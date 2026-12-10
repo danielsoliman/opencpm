@@ -23,7 +23,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
 6. **Lossless P6 round trip.** XER and P6 XML import and export with no data loss, targeting the data both formats carry (the lowest common denominator). No opaque passthrough: anything Batten does not model yet, the importer lists by name, never drops silently. P6 GUIDs and ObjectIds are not kept; activities link by Activity ID. → BAT-7, BAT-8
 7. **Real P6 schedules must load.** Open ends and multiple starts are warnings; logic loops are errors. House rules for AI-authored schedules live in the skill, not in the parser. → BAT-9
 8. **P6's vocabulary.** "Activity," never "task." Types: `activity` (P6's Task Dependent), `milestone start` / `milestone finish`, `level-of-effort`. Resource Dependent waits for resources. WBS Summary is not a type: the compiler rolls up every WBS node. Constraints use P6's names spelled out, including `mandatory-start` and `mandatory-finish`, with primary and secondary constraints. → BAT-10
-9. **Whole workdays for now.** Durations and lags are whole days; `h` and `m` suffixes are reserved for hours and minutes later, which must be a change inside the compiler, not to every file. → BAT-11
+9. **Work time in days, hours and minutes.** P6 stores durations, lags and float in hours, and real exports hold durations that aren't whole days, so whole days alone would lose data. Durations and lags are written with `d`, `h` and `m`; how a day converts to hours is settled in the v0 spec. → BAT-11
 10. **P6 is the answer key.** The compiler is tested against the early and late dates and float that P6 itself computed and stored in real exports. → BAT-12
 
 ## Packages

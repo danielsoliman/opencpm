@@ -64,14 +64,14 @@ A2100 "Install Underground Utilities" 15d
 
 Indented property lines, each at most once per activity:
 
-- `predecessors A1050 FS, A1040 SS+2d, A1030 FF-1d`: the type is always written; lags are whole workdays with no spaces.
+- `predecessors A1050 FS, A1040 SS+2d, A1030 FF-1d`: the type is always written; lags are work time with no spaces.
 - `constraint <kind> <date>` and `secondary-constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, `mandatory-start`, `mandatory-finish`, `as-late-as-possible` (no date).
 - `calendar <id>` when the activity doesn't use the project's calendar.
 - `progress started <date> remaining <N>d` or `progress complete <started> <finished>`.
 - `codes phase="Phase 1" area=East`
 - `note "..."`
 
-Durations and lags are whole workdays (`5d`). `0d` is not a milestone: write `milestone start` or `milestone finish`.
+Durations and lags are work time in days, hours or minutes (`5d`, `4h`, `30m`). A zero duration is not a milestone: write `milestone start` or `milestone finish`.
 
 ## Writing a good schedule
 

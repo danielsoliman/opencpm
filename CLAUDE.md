@@ -43,7 +43,8 @@ Branded types for values of the same plain type that mean different things (Acti
 
 ## Where things live
 
-- **Specs, decisions, research:** Linear, team batten.
+- **Specs, decisions, research:** Linear, team batten. How a feature moves through intent, spec, plan, build and closeout: `PIPELINE.md`, run by the skills in `.claude/skills/`.
+- **The owner's name** appears in no file except `README.md`. → `tests/owner-name.test.mjs`
 - **The agent skill:** `skills/batten/SKILL.md`. Any change to the syntax updates the skill in the same commit. → BAT-13
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → BAT-14
@@ -57,6 +58,6 @@ pnpm test
 
 # Owner preferences
 
-The model ladder and general preferences from Loft apply here. For Batten, talk to Daniel as the P6 expert he is, not as a BIM manager:
+The model ladder and general preferences from Loft apply here. For Batten, talk to the owner as a P6 expert, not as a BIM manager:
 
 @~/.claude/loft-preferences.md

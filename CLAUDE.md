@@ -8,18 +8,23 @@ This file says *why*, so decisions made in any session stay consistent. The spec
 
 Batten is "TypeScript for CPM schedules": typed, declarative, diffable text that compiles to a calculated schedule. It is to P6 what Loft is to Revit. A desktop app (git underneath for version history) and a cloud app both edit the same project. P6 XML and XER come in and go out without losing data, so a scheduler can move a schedule between P6 and Batten freely.
 
+## Rules live in tests, not in this file
+
+Anything that must be remembered becomes a test. A rule here names the test that enforces it; until that test can be written, it names the Linear issue to write it. A new rule, a correction, or a decision that would otherwise be "remember to…" gets a test or an issue in the same change, never only a line of prose. When a test lands, replace the issue key below with the test's path.
+
 ## Principles
 
 1. **Declarative data, never a program.** No loops, conditionals or runtime state. Repeated activities are written out.
-2. **One-way compile.** text → `parse` → `Schedule` → `compile` → computed dates, float and critical path. Computed values are never written back into the text, and nothing downstream (exports, viewers) changes the `Schedule`.
-3. **A project is a set of `.batten` files.** Folders and file names never carry meaning; they only name files for error messages. The parser takes `{ path, source }` files and never touches the disk, so the desktop app, the cloud app and the command line each read files their own way. Same rule as Loft (`packages/lang/src/parser/projectFiles.ts`).
-4. **Three file kinds, told apart by the first word.** `project`: exactly one per project, holding only the project block (dates, default calendar, schedule options). `calendar`: one calendar per file and nothing else; its ID is written in the text. Everything else holds `wbs` lines and activities.
-5. **Each piece of state has one owner.** The text owns what is authored; the compiler owns what is computed. Importers build a `Schedule` and `print` turns it into text: the only way text is ever generated.
-6. **Lossless P6 round trip.** XER and P6 XML import and export with no data loss, targeting the data both formats carry (the lowest common denominator). No opaque passthrough: anything Batten does not model yet, the importer lists by name, never drops silently. P6 GUIDs and ObjectIds are not kept; activities link by Activity ID.
-7. **Real P6 schedules must load.** Open ends and multiple starts are warnings; logic loops are errors. House rules for AI-authored schedules live in the skill, not in the parser.
-8. **P6's vocabulary.** "Activity," never "task." Types: `activity` (P6's Task Dependent), `milestone start` / `milestone finish`, `level-of-effort`. Resource Dependent waits for resources. WBS Summary is not a type: the compiler rolls up every WBS node. Constraints use P6's names spelled out, including `mandatory-start` and `mandatory-finish`, with primary and secondary constraints.
-9. **Whole workdays for now.** Durations and lags are whole days; `h` and `m` suffixes are reserved for hours and minutes later, which must be a change inside the compiler, not to every file.
-10. **P6 is the answer key.** The compiler is tested against the early and late dates and float that P6 itself computed and stored in real exports.
+2. **One-way compile.** text → `parse` → `Schedule` → `compile` → computed dates, float and critical path. Computed values are never written back into the text, and nothing downstream (exports, viewers) changes the `Schedule`. → BAT-5
+   - **2a. The compiled output is JSON.** A typed result (dates, float, critical path, WBS rollups, diagnostics) that saves as JSON. It's rebuilt from the text, never edited, and never committed; the Gantt, the logic diagram, Delay Brief and the exports read it. → BAT-1
+3. **A project is a set of `.batten` files.** Folders and file names never carry meaning; they only name files for error messages. The parser takes `{ path, source }` files and never touches the disk, so the desktop app, the cloud app and the command line each read files their own way. → BAT-2
+4. **Three file kinds, told apart by the first word.** `project`: exactly one per project, holding only the project block (dates, default calendar, schedule options). `calendar`: one calendar per file and nothing else; its ID is written in the text. Everything else holds `wbs` lines and activities. → BAT-3, BAT-2
+5. **Each piece of state has one owner.** The text owns what is authored; the compiler owns what is computed. Importers build a `Schedule` and `print` turns it into text: the only way text is ever generated. → BAT-6
+6. **Lossless P6 round trip.** XER and P6 XML import and export with no data loss, targeting the data both formats carry (the lowest common denominator). No opaque passthrough: anything Batten does not model yet, the importer lists by name, never drops silently. P6 GUIDs and ObjectIds are not kept; activities link by Activity ID. → BAT-7, BAT-8
+7. **Real P6 schedules must load.** Open ends and multiple starts are warnings; logic loops are errors. House rules for AI-authored schedules live in the skill, not in the parser. → BAT-9
+8. **P6's vocabulary.** "Activity," never "task." Types: `activity` (P6's Task Dependent), `milestone start` / `milestone finish`, `level-of-effort`. Resource Dependent waits for resources. WBS Summary is not a type: the compiler rolls up every WBS node. Constraints use P6's names spelled out, including `mandatory-start` and `mandatory-finish`, with primary and secondary constraints. → BAT-10
+9. **Whole workdays for now.** Durations and lags are whole days; `h` and `m` suffixes are reserved for hours and minutes later, which must be a change inside the compiler, not to every file. → BAT-11
+10. **P6 is the answer key.** The compiler is tested against the early and late dates and float that P6 itself computed and stored in real exports. → BAT-12
 
 ## Packages
 
@@ -30,7 +35,7 @@ Batten is "TypeScript for CPM schedules": typed, declarative, diffable text that
 | `@batten/p6-xml` | P6 XML import and export |
 | `@batten/msp-xml` | MS Project XML (later) |
 
-Format packages depend on `@batten/lang`, never the other way. Import and export of one format live in one package because they share the format's field definitions.
+Format packages depend on `@batten/lang`, never the other way. Import and export of one format live in one package because they share the format's field definitions. → BAT-4
 
 ## TypeScript
 
@@ -39,9 +44,9 @@ Branded types for values of the same plain type that mean different things (Acti
 ## Where things live
 
 - **Specs, decisions, research:** Linear, team batten.
-- **The agent skill:** `skills/batten/SKILL.md`. Any change to the syntax updates the skill in the same commit.
+- **The agent skill:** `skills/batten/SKILL.md`. Any change to the syntax updates the skill in the same commit. → BAT-13
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
-- **Real P6 exports are client project data.** Never commit them. Committed test fixtures are synthetic.
+- **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → BAT-14
 
 ## Commands
 

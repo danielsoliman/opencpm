@@ -1,8 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { forwardPass } from "../src/compiler/forward.ts";
-import { buildGraph } from "../src/compiler/graph.ts";
-import { localDateTimeFromMinutes } from "../src/schema/time.ts";
+import { passesWithPins } from "../src/testing.ts";
 import { activityOf, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const projectWith = (lagCalendarLine: string) => `project "Clinic"
@@ -22,29 +20,41 @@ function scheduleWith(lagCalendarLine: string) {
   return scheduleOf(withBasics({ ...FILES, "project.batten": projectWith(lagCalendarLine) }));
 }
 
-function earlyOfSuccessor(lagCalendarLine: string): string {
-  const graph = buildGraph(scheduleWith(lagCalendarLine), new Map());
-  const dates = forwardPass(graph)[1];
-  assert.ok(dates);
-  return `${localDateTimeFromMinutes(dates.start)} ${localDateTimeFromMinutes(dates.finish)}`;
+function datesOf(lagCalendarLine: string): Record<string, string> {
+  const { activities } = passesWithPins(scheduleWith(lagCalendarLine), new Map());
+  return Object.fromEntries([...activities].map(([id, d]) => [id, `${d.earlyStart} ${d.earlyFinish} / ${d.lateStart} ${d.lateFinish}`]));
 }
 
+const P_EARLY = "2027-03-01T07:00 2027-03-01T17:00";
+
 const EXPECTED = {
-  predecessor: "2027-03-04T09:00 2027-03-04T17:00",
-  successor: "2027-03-04T13:00 2027-03-05T13:00",
-  "24-hour": "2027-03-02T13:00 2027-03-03T13:00",
-  "project-default": "2027-03-04T12:00 2027-03-05T12:00",
+  predecessor: {
+    P: `${P_EARLY} / 2027-03-01T09:00 2027-03-02T09:00`,
+    S: "2027-03-04T09:00 2027-03-04T17:00 / 2027-03-04T09:00 2027-03-04T17:00",
+  },
+  successor: {
+    P: `${P_EARLY} / 2027-03-01T09:00 2027-03-02T09:00`,
+    S: "2027-03-04T13:00 2027-03-05T13:00 / 2027-03-04T13:00 2027-03-05T13:00",
+  },
+  "24-hour": {
+    P: `${P_EARLY} / 2027-03-01T07:00 2027-03-01T17:00`,
+    S: "2027-03-02T13:00 2027-03-03T13:00 / 2027-03-02T13:00 2027-03-03T13:00",
+  },
+  "project-default": {
+    P: `${P_EARLY} / 2027-03-01T08:00 2027-03-02T08:00`,
+    S: "2027-03-04T12:00 2027-03-05T12:00 / 2027-03-04T12:00 2027-03-05T12:00",
+  },
 } as const;
 
 describe("AC 47: lag calendars, from a predecessor on four tens finishing Monday 17:00 to a successor on six days", () => {
   for (const [option, expected] of Object.entries(EXPECTED)) {
     test(`lag-calendar ${option}`, () => {
-      assert.equal(earlyOfSuccessor(`    lag-calendar ${option}\n`), expected);
+      assert.deepEqual(datesOf(`    lag-calendar ${option}\n`), expected);
     });
   }
 
   test("with no lag-calendar line, the successor's calendar walks the lag", () => {
-    assert.equal(earlyOfSuccessor(""), EXPECTED.successor);
+    assert.deepEqual(datesOf(""), EXPECTED.successor);
   });
 
   test("a 2d lag converts on the predecessor's hours-per-day under all four", () => {

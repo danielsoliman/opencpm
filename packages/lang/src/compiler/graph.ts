@@ -4,8 +4,8 @@ import type { Activity, Schedule } from "../schema/schedule.ts";
 import type { LocalDateTime } from "../schema/time.ts";
 import { momentFrom, twentyFourHourCalendar, workCalendar, type Moment, type WorkCalendar } from "./calendar.ts";
 
-export type PinnedDates = { earlyStart: LocalDateTime; earlyFinish: LocalDateTime; lateStart: LocalDateTime; lateFinish: LocalDateTime };
-export type Pin = PinnedDates | "no-dates";
+export type ActivityDates = { earlyStart: LocalDateTime; earlyFinish: LocalDateTime; lateStart: LocalDateTime; lateFinish: LocalDateTime };
+export type Pin = ActivityDates | "no-dates";
 export type Pins = ReadonlyMap<ActivityId, Pin>;
 
 export type Dates = { start: Moment; finish: Moment };

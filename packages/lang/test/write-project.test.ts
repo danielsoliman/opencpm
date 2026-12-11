@@ -3,15 +3,15 @@ import assert from "node:assert/strict";
 import { canonical } from "../src/schema/canonical.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
-import { toCpm } from "../src/toCpm/toCpm.ts";
+import { writeProject } from "../src/writer/writeProject.ts";
 import { FIVE_DAY, PROJECT, scheduleOf, type Files } from "./helpers/project.ts";
 
-const printed = (schedule: Schedule): Files => Object.fromEntries(toCpm(schedule).map((file) => [file.path, file.source]));
-const printedFrom = (files: Files) => printed(scheduleOf(files));
+const written = (schedule: Schedule): Files => Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source]));
+const writtenFrom = (files: Files) => written(scheduleOf(files));
 const basics = { "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY };
 
 function activityFile(before: string, more: Files = {}): string | undefined {
-  return printedFrom({ ...basics, ...more, "a.cpm": before })["a.cpm"];
+  return writtenFrom({ ...basics, ...more, "a.cpm": before })["a.cpm"];
 }
 
 function fromData(input: ScheduleInput): Schedule {
@@ -33,7 +33,7 @@ describe("files", () => {
       "site.cpm": 'wbs SITE "Sitework"\n\nB2 "Second" 1d\n\nA1 "First" 1d\n',
       "building.cpm": 'Z9 "Root" 1d\n\nwbs BLDG "Building"\n\nC3 "Third" 1d\n',
     };
-    const out = toCpm(scheduleOf(files));
+    const out = writeProject(scheduleOf(files));
     assert.deepEqual(
       out.map((file) => file.path),
       ["settings.cpm", "5day.cpm", "site.cpm", "building.cpm"],
@@ -48,7 +48,7 @@ describe("files", () => {
   });
 
   test("a node's name stays on its own line; other files write the path alone", () => {
-    const out = printedFrom({ ...basics, "names.cpm": 'wbs SITE "Sitework"\n', "a.cpm": 'wbs SITE\n\nA1 "x" 1d\n' });
+    const out = writtenFrom({ ...basics, "names.cpm": 'wbs SITE "Sitework"\n', "a.cpm": 'wbs SITE\n\nA1 "x" 1d\n' });
     assert.equal(out["names.cpm"], 'wbs SITE "Sitework"\n');
     assert.equal(out["a.cpm"], 'wbs SITE\n\nA1 "x" 1d\n');
   });
@@ -73,7 +73,7 @@ describe("files", () => {
         { id: "S1", name: "Slash", kind: "milestone", edge: "finish", wbs: ["A/B"] },
       ],
     });
-    assert.deepEqual(printed(schedule), {
+    assert.deepEqual(written(schedule), {
       "project.cpm": 'project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n',
       "calendars/5day.cpm": 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n',
       "activities.cpm": 'R1 "Root one" 1d\n\nR2 "Root two" 1d\n',
@@ -93,7 +93,7 @@ describe("files", () => {
       activities: [],
     });
     assert.deepEqual(
-      Object.keys(printed(schedule)).filter((path) => path.startsWith("wbs/")),
+      Object.keys(written(schedule)).filter((path) => path.startsWith("wbs/")),
       ["wbs/a-b-c-d-e-f-g-h-i.cpm", "wbs/-lead.cpm", "wbs/trail-.cpm", "wbs/tab-here.cpm"],
     );
   });
@@ -106,7 +106,7 @@ describe("files", () => {
       activities: [],
     });
     assert.deepEqual(
-      Object.keys(printed(schedule)).filter((path) => path.startsWith("wbs/")),
+      Object.keys(written(schedule)).filter((path) => path.startsWith("wbs/")),
       ["wbs/Fdn.cpm", "wbs/FDN-2.cpm", "wbs/fdn-2-2.cpm"],
     );
   });
@@ -117,7 +117,7 @@ describe("files", () => {
       calendars: [dataCalendar],
       activities: [{ id: "A1", name: "x", kind: "activity", duration: 480 }],
     });
-    assert.deepEqual(Object.keys(printed(schedule)), ["activities.cpm", "calendars/5day.cpm", "activities-2.cpm"]);
+    assert.deepEqual(Object.keys(written(schedule)), ["activities.cpm", "calendars/5day.cpm", "activities-2.cpm"]);
   });
 
   test("names are always quoted", () => {
@@ -153,9 +153,9 @@ describe("layout", () => {
   test("weekdays with the same hours share a line: a range when they run on, a list when they don't", () => {
     const before = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon,tue 08:00-16:00\n    wed-fri 08:00-16:00\n    sat,sun 09:00-12:00\n    holiday 2027-05-31\n';
     const after = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n    sat-sun 09:00-12:00\n    holiday 2027-05-31\n';
-    assert.equal(printedFrom({ ...basics, "calendars/5day.cpm": before })["calendars/5day.cpm"], after);
+    assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": before })["calendars/5day.cpm"], after);
     const listed = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon,wed,fri 08:00-16:00\n';
-    assert.equal(printedFrom({ ...basics, "calendars/5day.cpm": listed })["calendars/5day.cpm"], listed);
+    assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": listed })["calendars/5day.cpm"], listed);
   });
 });
 
@@ -184,25 +184,25 @@ describe("spellings", () => {
     const always = 'calendar 5day "Always"\n    hours-per-day 24\n    mon-sun 00:00-24:00\n';
     const line = 'A1 "x" 1d\n    constraint finish-on-or-before 2027-03-07\n';
     for (const calendar of [sundayOff, always]) {
-      assert.equal(printedFrom({ ...basics, "calendars/5day.cpm": calendar, "a.cpm": line })["a.cpm"], line);
+      assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": calendar, "a.cpm": line })["a.cpm"], line);
     }
     const tuesday = 'A1 "x" 1d\n    constraint finish-on-or-before 2027-03-09 00:00\n';
-    assert.equal(printedFrom({ ...basics, "a.cpm": tuesday })["a.cpm"], tuesday);
+    assert.equal(writtenFrom({ ...basics, "a.cpm": tuesday })["a.cpm"], tuesday);
   });
 
   test("a 00:00 data date prints with no time, and 17:00 prints back unchanged", () => {
-    assert.match(printedFrom(basics)["project.cpm"] ?? "", /\n {4}data-date 2027-03-01\n/);
+    assert.match(writtenFrom(basics)["project.cpm"] ?? "", /\n {4}data-date 2027-03-01\n/);
     const timed = PROJECT.replace("data-date 2027-03-01", "data-date 2027-03-01 17:00");
-    assert.equal(printedFrom({ ...basics, "project.cpm": timed })["project.cpm"], timed);
+    assert.equal(writtenFrom({ ...basics, "project.cpm": timed })["project.cpm"], timed);
   });
 
   test("default options are left out; others are written in the table's order", () => {
     const allDefaults = `${PROJECT}    lag-calendar successor\n    ss-lag-from early-start\n    total-float finish\n    critical float-at-most 0d\n    open-ends-critical no\n`;
-    assert.equal(printedFrom({ ...basics, "project.cpm": allDefaults })["project.cpm"], PROJECT);
+    assert.equal(writtenFrom({ ...basics, "project.cpm": allDefaults })["project.cpm"], PROJECT);
     const others = `project "Clinic"\n    start 2027-01-04 07:00\n    data-date 2027-03-01\n    calendar 5day\n    finish-by 2028-06-30\n    out-of-sequence retained-logic\n    lag-calendar 24-hour\n    ss-lag-from actual-start\n    total-float smallest\n    critical float-at-most 1d2h\n    open-ends-critical yes\n    wbs-separator "/"\n`;
-    assert.equal(printedFrom({ ...basics, "project.cpm": others })["project.cpm"], others);
+    assert.equal(writtenFrom({ ...basics, "project.cpm": others })["project.cpm"], others);
     const longest = `${PROJECT}    critical longest-path\n    wbs-separator -\n`;
-    assert.equal(printedFrom({ ...basics, "project.cpm": longest })["project.cpm"], longest);
+    assert.equal(writtenFrom({ ...basics, "project.cpm": longest })["project.cpm"], longest);
   });
 
   test("WBS codes, code types and code values are quoted only when they aren't bare words", () => {
@@ -218,20 +218,20 @@ describe("spellings", () => {
     assert.equal(schedule.activities[0]?.name, 'say "hi" \\ there\nnext\tline');
   });
 
-  test("an actual start of 2027-02-08 and of 2027-02-08 12:00 on a 07:00 calendar print back as written", () => {
+  test("an actual start of 2027-02-08 and of 2027-02-08 12:00 on a 07:00 calendar come back as written", () => {
     const early = 'calendar 5day "Early"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n';
     const before = 'A1 "x" 5d\n    progress started 2027-02-08 remaining 2d\n\nA2 "y" 5d\n    progress started 2027-02-08 12:00 remaining 2d\n';
-    assert.equal(printedFrom({ ...basics, "calendars/5day.cpm": early, "a.cpm": before })["a.cpm"], before);
+    assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": early, "a.cpm": before })["a.cpm"], before);
   });
 
   test("a work day and a holiday keep their names", () => {
     const calendar = `${FIVE_DAY}    work 2027-03-06 07:00-15:00 "Concrete pour"\n    holiday 2027-03-08 "Founders Day"\n`;
-    assert.equal(printedFrom({ ...basics, "calendars/5day.cpm": calendar })["calendars/5day.cpm"], calendar);
+    assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": calendar })["calendars/5day.cpm"], calendar);
   });
 
-  test("a named WBS node with no activities survives toCpm and parse", () => {
+  test("a named WBS node with no activities survives writeProject and parse", () => {
     const schedule = scheduleOf({ ...basics, "a.cpm": 'wbs EMPTY "Nothing here"\n' });
-    const again = scheduleOf(printed(schedule));
+    const again = scheduleOf(written(schedule));
     assert.deepEqual(canonical(again).wbs, [{ path: ["EMPTY"], name: "Nothing here" }]);
   });
 });

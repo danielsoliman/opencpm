@@ -102,7 +102,7 @@ Pre-release. The language, the compiler, the command line and P6 XML import work
 
 | Package | Job |
 |---|---|
-| `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `toCpm`, which writes a schedule back as text |
+| `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
 | `@opencpm/cli` | `opencpm check` and `opencpm compile` |
 | `@opencpm/p6-xml` | P6 XML import |
 

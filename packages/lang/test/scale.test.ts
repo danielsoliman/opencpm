@@ -6,7 +6,7 @@ import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
 import { calendarFor } from "../src/testing.ts";
-import { toCpm } from "../src/toCpm/toCpm.ts";
+import { writeProject } from "../src/writer/writeProject.ts";
 import { generate } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
 import { medianMilliseconds } from "./helpers/scale.ts";
@@ -25,13 +25,13 @@ test("the generated schedule parses, across many files, with every relationship 
   assert.deepEqual(new Set(schedule?.activities.map((a) => a.calendar ?? "5day")), new Set(["5day", "6day"]));
 });
 
-test(`parseProject then toCpm on 20,000 activities take at most ${MAX_RATIO} times as long as on 2,000`, () => {
+test(`parseProject then writeProject on 20,000 activities take at most ${MAX_RATIO} times as long as on 2,000`, () => {
   const textAndBack = (count: number) => {
     const files = sourceFiles(generate(count));
     return () => {
       const { schedule } = parseProject(files);
       assert.ok(schedule);
-      toCpm(schedule);
+      writeProject(schedule);
     };
   };
   const small = medianMilliseconds(textAndBack(2000));

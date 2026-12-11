@@ -6,7 +6,7 @@ import { canonical } from "../src/schema/canonical.ts";
 import { projectChecks } from "../src/schema/projectChecks.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
-import { toCpm } from "../src/toCpm/toCpm.ts";
+import { writeProject } from "../src/writer/writeProject.ts";
 import { FIVE_DAY, PROJECT, parse, scheduleOf } from "./helpers/project.ts";
 
 function fromData(input: ScheduleInput): Schedule {
@@ -18,7 +18,7 @@ function fromData(input: ScheduleInput): Schedule {
 }
 
 function reparsed(schedule: Schedule): Schedule {
-  const { schedule: again, diagnostics } = parse(Object.fromEntries(toCpm(schedule).map((file) => [file.path, file.source])));
+  const { schedule: again, diagnostics } = parse(Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source])));
   assert.deepEqual(diagnostics, []);
   assert.ok(again);
   return again;
@@ -157,7 +157,7 @@ const dataBuilt: Record<string, () => Schedule> = {
 
 const everySchedule = { ...textBuilt, ...dataBuilt };
 
-describe("canonical(parse(toCpm(s))) equals canonical(s)", () => {
+describe("canonical(parse(writeProject(s))) equals canonical(s)", () => {
   for (const [name, build] of Object.entries(everySchedule)) {
     test(name, () => {
       const schedule = build();
@@ -166,17 +166,17 @@ describe("canonical(parse(toCpm(s))) equals canonical(s)", () => {
   }
 });
 
-describe("toCpm is idempotent", () => {
+describe("writeProject is idempotent", () => {
   for (const [name, build] of Object.entries(everySchedule)) {
     test(name, () => {
-      const once = toCpm(build());
-      assert.deepEqual(toCpm(reparsed(build())), once);
+      const once = writeProject(build());
+      assert.deepEqual(writeProject(reparsed(build())), once);
     });
   }
 });
 
 test("the mixed schedule puts each item where it can go", () => {
-  const files = Object.fromEntries(toCpm(fromData(mixedSources)).map((file) => [file.path, file.source]));
+  const files = Object.fromEntries(writeProject(fromData(mixedSources)).map((file) => [file.path, file.source]));
   assert.deepEqual(Object.keys(files), ["settings.cpm", "calendars/5day.cpm", "site.cpm", "wbs/BLDG.cpm", "activities.cpm"]);
   assert.equal(files["site.cpm"], 'R1 "Root, written after a wbs line" 1d\n\nwbs SITE "Sitework"\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "In an unsourced node" 1d\n');
   assert.equal(files["wbs/BLDG.cpm"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');

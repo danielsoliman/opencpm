@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { parseProject, toCpm } from "@opencpm/lang";
+import { parseProject, writeProject } from "@opencpm/lang";
 import { readP6Xml } from "../src/read.ts";
 
 const [number, folder] = process.argv.slice(2);
@@ -22,7 +22,7 @@ if (existsSync(target) && readdirSync(target).length > 0) {
   console.error(`${target} isn't empty. Delete it first.`);
   process.exit(1);
 }
-const files = toCpm(read.schedule);
+const files = writeProject(read.schedule);
 for (const file of files) {
   const path = join(target, file.path);
   mkdirSync(dirname(path), { recursive: true });

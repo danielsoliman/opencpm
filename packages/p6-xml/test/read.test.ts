@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProject, toCpm, type Activity, type Schedule } from "@opencpm/lang";
+import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { readP6Xml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
@@ -106,7 +106,7 @@ function activityOf(schedule: Schedule, id: string): Activity {
 }
 
 function roundTrips(schedule: Schedule) {
-  const { schedule: again, diagnostics } = parseProject(toCpm(schedule));
+  const { schedule: again, diagnostics } = parseProject(writeProject(schedule));
   assert.deepEqual(diagnostics, []);
   assert.ok(again);
   assert.deepEqual(canonical(again), canonical(schedule));

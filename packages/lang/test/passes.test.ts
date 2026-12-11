@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { toCpm } from "../src/toCpm/toCpm.ts";
+import { writeProject } from "../src/writer/writeProject.ts";
 import { compiledOf, datesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const TWO_SHIFTS = `calendar shifts "Two shifts"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n`;
@@ -225,7 +225,7 @@ describe("AC 51: Progress Override", () => {
       S: "2027-03-01T08:00 2027-03-02T16:00 / 2027-03-02T08:00 2027-03-03T16:00",
     });
     const schedule = scheduleOf(withBasics({ "activities.cpm": activities }));
-    assert.match(toCpm(schedule).find((file) => file.path === "activities.cpm")?.source ?? "", /preds P FS\n/);
+    assert.match(writeProject(schedule).find((file) => file.path === "activities.cpm")?.source ?? "", /preds P FS\n/);
   });
 
   test("FF in the same position pushes the early finish, and early start is early finish minus remaining", () => {

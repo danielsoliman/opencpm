@@ -2,7 +2,7 @@ import {
   RELATIONSHIP_TYPES,
   diagnosticCodes,
   parseProject,
-  toCpm,
+  writeProject,
   type Activity,
   type ActivityId,
   type ActivityResult,
@@ -59,8 +59,8 @@ export const PIN_CAUSE_ISSUES: Record<PinCause, CpmIssue | undefined> = {
 };
 
 function printedAndParsed(schedule: Schedule): Schedule {
-  const { schedule: parsed, diagnostics } = parseProject(toCpm(schedule));
-  if (!parsed) throw new Error(`The printed fixture doesn't parse: ${diagnostics.map((d) => `${d.code} ${d.message}`).join("; ")}`);
+  const { schedule: parsed, diagnostics } = parseProject(writeProject(schedule));
+  if (!parsed) throw new Error(`The written fixture doesn't parse: ${diagnostics.map((d) => `${d.code} ${d.message}`).join("; ")}`);
   return parsed;
 }
 

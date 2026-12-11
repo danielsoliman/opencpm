@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProject, scheduleSchema, toCpm } from "@opencpm/lang";
+import { parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { elementPaths, isKept } from "../src/fields.ts";
 import { parseXml } from "../src/read.ts";
@@ -20,7 +20,7 @@ describe("each fixture", () => {
     test(`${name} reads, turns into OpenCPM text and parses back to the same schedule`, () => {
       const { schedule } = readFixture(name);
       assert.ok(scheduleSchema.safeParse(schedule).success);
-      const { schedule: again, diagnostics } = parseProject(toCpm(schedule));
+      const { schedule: again, diagnostics } = parseProject(writeProject(schedule));
       assert.deepEqual(diagnostics, []);
       assert.ok(again);
       assert.deepEqual(canonical(again), canonical(schedule));

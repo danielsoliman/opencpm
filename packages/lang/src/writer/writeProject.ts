@@ -45,7 +45,7 @@ function calendarBlock(calendar: Calendar): string {
   ]);
 }
 
-export function toCpm(schedule: Schedule): SourceFile[] {
+export function writeProject(schedule: Schedule): SourceFile[] {
   const { project } = schedule;
   const calendarById = new Map<string, Calendar>();
   for (const calendar of schedule.calendars) if (!calendarById.has(calendar.id)) calendarById.set(calendar.id, calendar);

@@ -19,7 +19,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
    - **2a. The compiled output is JSON.** A typed result (dates, float, critical path, WBS rollups, diagnostics) that saves as JSON. It's rebuilt from the text, never edited, and never committed; the Gantt, the logic diagram, Delay Brief and the exports read it. → `packages/lang/test/compiled-json.test.ts`, `packages/lang/test/schemas.test.ts`
 3. **A project is a set of `.cpm` files.** Folders and file names never carry meaning; they only name files for error messages. The parser takes `{ path, source }` files and never touches the disk, so the desktop app, the cloud app and the command line each read files their own way. → `packages/lang/test/rename.test.ts`
 4. **Three file kinds, told apart by the first word.** `project`: exactly one per project, holding only the project block (dates, default calendar, schedule options). `calendar`: one calendar per file and nothing else; its ID is written in the text. Everything else holds `wbs` lines and activities. → `packages/lang/test/file-kinds.test.ts`, `packages/lang/test/rename.test.ts`
-5. **Each piece of state has one owner.** The text owns what is authored; the compiler owns what is computed. Importers build a `Schedule` and `toCpm` turns it into text: the only way text is ever generated. → `packages/lang/test/round-trip.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
+5. **Each piece of state has one owner.** The text owns what is authored; the compiler owns what is computed. Importers build a `Schedule` and `writeProject` turns it into text: the only way text is ever generated. → `packages/lang/test/round-trip.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
 6. **Lossless P6 round trip.** XER and P6 XML import and export with no data loss, targeting the data both formats carry (the lowest common denominator). No opaque passthrough: anything OpenCPM does not model yet, the importer lists by name, never drops silently. P6 GUIDs and ObjectIds are not kept; activities link by Activity ID. → CPM-7, CPM-8
 7. **Real P6 schedules must load.** Open ends and multiple starts are warnings; logic loops are errors. House rules for AI-authored schedules live in the skill, not in the parser. → `packages/p6-xml/test/fixtures.test.ts`
 8. **P6's vocabulary.** "Activity," never "task." Types: `activity` (P6's Task Dependent), `milestone start` / `milestone finish`, `level-of-effort`. Resource Dependent waits for resources. WBS Summary is not a type: the compiler rolls up every WBS node. Constraints use P6's names spelled out (`start-on-or-after`, `as-late-as-possible`), one per activity; secondary and mandatory constraints aren't in OpenCPM yet (`LIMITATIONS.md`). → `packages/lang/test/vocabulary.test.ts`
@@ -30,7 +30,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
 
 | Package | Job |
 |---|---|
-| `@opencpm/lang` | `schema/` (what may exist), `parser/` (reading text), `toCpm/` (writing text), `compiler/` (CPM). No UI and no file-format code. |
+| `@opencpm/lang` | `schema/` (what may exist), `parser/` (reading text), `writer/` (writing text), `compiler/` (CPM). No UI and no file-format code. |
 | `@opencpm/cli` | `opencpm check` and `opencpm compile` (OpenCPM's F9) |
 | `@opencpm/xer` | XER import and export |
 | `@opencpm/p6-xml` | P6 XML import and export |

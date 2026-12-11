@@ -1,0 +1,57 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { parseProject, scheduleSchema, toBatten } from "@batten/lang";
+import { canonical } from "@batten/lang/testing";
+import { elementPaths, isKept } from "../src/fields.ts";
+import { parseXml } from "../src/read.ts";
+import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../src/safety.ts";
+import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
+
+test("there are 11 fixtures, with the spec's activity counts", () => {
+  assert.equal(FIXTURES.length, 11);
+  const reads = FIXTURES.map(readFixture);
+  const activities = reads.flatMap((read) => [...read.activities.values()]);
+  assert.equal(activities.length, 10_519);
+  assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 7_848);
+});
+
+describe("each fixture", () => {
+  for (const name of FIXTURES) {
+    test(`${name} reads, turns into Batten text and parses back to the same schedule`, () => {
+      const { schedule } = readFixture(name);
+      assert.ok(scheduleSchema.safeParse(schedule).success);
+      const { schedule: again, diagnostics } = parseProject(toBatten(schedule));
+      assert.deepEqual(diagnostics, []);
+      assert.ok(again);
+      assert.deepEqual(canonical(again), canonical(schedule));
+    });
+
+    test(`${name} holds no owner's name and no element the reader doesn't read`, () => {
+      assert.deepEqual(checkFixture(fixtureXml(name), [], ownerNames()), []);
+    });
+
+    test(`${name} holds no word from the forbidden list`, (t) => {
+      const list = readForbiddenList();
+      if (list.kind === "absent") {
+        t.skip(list.reason);
+        return;
+      }
+      const problems = checkFixture(fixtureXml(name), list.words, []);
+      assert.deepEqual(
+        problems.map((problem) => describeProblem(problem, list.words)),
+        [],
+      );
+    });
+
+    test(`${name}'s not-read report names only elements the reader skips, none of them in the fixture`, () => {
+      const report = notReadReport(name);
+      const inFixture = elementPaths(parseXml(fixtureXml(name)));
+      assert.ok(Object.keys(report).length > 0);
+      for (const [path, count] of Object.entries(report)) {
+        assert.equal(isKept(path), false, path);
+        assert.equal(inFixture.has(path), false, path);
+        assert.ok(Number.isInteger(count) && count > 0, path);
+      }
+    });
+  }
+});

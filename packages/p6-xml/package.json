@@ -1,0 +1,14 @@
+{
+  "name": "@batten/p6-xml",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
+    "anonymize": "node scripts/anonymize.ts"
+  },
+  "dependencies": {
+    "@batten/lang": "workspace:*",
+    "fast-xml-parser": "5.12.1"
+  }
+}

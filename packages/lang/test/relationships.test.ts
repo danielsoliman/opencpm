@@ -1,0 +1,210 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
+import { buildGraph, type Dates, type Graph, type Pin, type Pins } from "../src/compiler/graph.ts";
+import { backwardBound, counts, forwardBound, lagCalendar, lagInUse, predecessorDates, successorDates } from "../src/compiler/relationships.ts";
+import type { ActivityId } from "../src/schema/ids.ts";
+import { RELATIONSHIP_TYPES, type RelationshipType } from "../src/schema/keywords.ts";
+import { localDateTimeFromMinutes, localDateTimeSchema } from "../src/schema/time.ts";
+import { scheduleOf, withBasics } from "./helpers/project.ts";
+
+const at = (text: string) => momentFrom(localDateTimeSchema.parse(text));
+const shown = (moment: Moment | undefined) => (moment === undefined ? undefined : localDateTimeFromMinutes(moment));
+const dates = (start: string, finish: string): Dates => ({ start: at(start), finish: at(finish) });
+
+const STATUSES = ["not-started", "in-progress", "complete"] as const;
+type Status = (typeof STATUSES)[number];
+
+const PROGRESS: Record<Status, string> = {
+  "not-started": "",
+  "in-progress": "\n    progress started 2027-02-25 remaining 3d",
+  complete: "\n    progress complete 2027-02-15 2027-02-19",
+};
+
+function graphOf(activities: string, pins: Pins = new Map()): Graph {
+  return buildGraph(scheduleOf(withBasics({ "activities.batten": activities })), pins);
+}
+
+const indexOf = (graph: Graph, id: string) => graph.nodes.findIndex((node) => node.activity.id === id);
+
+function onlyLinkInto(graph: Graph, id: string) {
+  const [link] = graph.nodes[indexOf(graph, id)]!.predecessors;
+  assert.ok(link, `${id} has no predecessor`);
+  return link;
+}
+
+function pair(predecessor: Status, successor: Status, type: RelationshipType, lag = "") {
+  return `P "Predecessor" 3d${PROGRESS[predecessor]}\n\nS "Successor" 2d\n    preds P ${type}${lag}${PROGRESS[successor]}\n`;
+}
+
+describe("Progress Override: which relationships count", () => {
+  const expected: Record<Status, (type: RelationshipType) => boolean> = {
+    "not-started": () => true,
+    "in-progress": (type) => type === "FF",
+    complete: () => false,
+  };
+  for (const successor of STATUSES) {
+    for (const type of RELATIONSHIP_TYPES) {
+      const verdict = expected[successor](type);
+      test(`${type} into a ${successor} successor ${verdict ? "counts" : "is moot"}, whatever the predecessor`, () => {
+        for (const predecessor of STATUSES) {
+          const graph = graphOf(pair(predecessor, successor, type));
+          assert.equal(counts(graph, onlyLinkInto(graph, "S")), verdict, `predecessor ${predecessor}`);
+        }
+      });
+    }
+  }
+
+  test("a moot relationship stays in the schedule", () => {
+    const graph = graphOf(pair("not-started", "in-progress", "FS"));
+    assert.deepEqual(graph.schedule.activities[1]?.predecessors.map((p) => `${p.id} ${p.type}`), ["P FS"]);
+    assert.equal(graph.nodes[indexOf(graph, "P")]!.successors.length, 1);
+  });
+
+  test("relationships to and from a level of effort are ignored", () => {
+    const graph = graphOf(`A "First" 1d\n\nL "Supervision" level-of-effort\n    preds A SS\n\nB "Last" 1d\n    preds L FF\n`);
+    assert.equal(counts(graph, onlyLinkInto(graph, "L")), false);
+    assert.equal(counts(graph, onlyLinkInto(graph, "B")), false);
+  });
+});
+
+describe("the predecessor's dates, as used by a counted relationship", () => {
+  test("a complete predecessor gives its actual dates", () => {
+    const graph = graphOf(pair("complete", "not-started", "FS"));
+    const used = predecessorDates(graph, indexOf(graph, "P"), []);
+    assert.deepEqual([shown(used?.start), shown(used?.finish)], ["2027-02-15T08:00", "2027-02-19T16:00"]);
+  });
+
+  test("a complete predecessor's actual dates after the data date count as the data date", () => {
+    const graph = graphOf(`P "Late finish" 3d\n    progress complete 2027-02-26 2027-03-03\n\nQ "Late both" 3d\n    progress complete 2027-03-02 2027-03-03\n`);
+    const finishLate = predecessorDates(graph, indexOf(graph, "P"), []);
+    const bothLate = predecessorDates(graph, indexOf(graph, "Q"), []);
+    assert.deepEqual([shown(finishLate?.start), shown(finishLate?.finish)], ["2027-02-26T08:00", "2027-03-01T00:00"]);
+    assert.deepEqual([shown(bothLate?.start), shown(bothLate?.finish)], ["2027-03-01T00:00", "2027-03-01T00:00"]);
+  });
+
+  test("a complete milestone gives its one date as both", () => {
+    const graph = graphOf(`M "Done" milestone finish\n    progress complete 2027-02-19\n`);
+    const used = predecessorDates(graph, indexOf(graph, "M"), []);
+    assert.deepEqual([shown(used?.start), shown(used?.finish)], ["2027-02-19T16:00", "2027-02-19T16:00"]);
+  });
+
+  for (const status of ["in-progress", "not-started"] as const) {
+    test(`a predecessor ${status} gives its early dates`, () => {
+      const graph = graphOf(pair(status, "not-started", "FS"));
+      const early = dates("2027-03-01T08:00", "2027-03-03T16:00");
+      assert.deepEqual(predecessorDates(graph, indexOf(graph, "P"), [early]), early);
+      assert.equal(predecessorDates(graph, indexOf(graph, "P"), []), undefined);
+    });
+  }
+
+  test("a relationship walks from the predecessor end its type names", () => {
+    const early = dates("2027-03-01T08:00", "2027-03-03T16:00");
+    const fromEnd = (type: RelationshipType) => {
+      const graph = graphOf(pair("not-started", "not-started", type));
+      const bound = forwardBound(graph, onlyLinkInto(graph, "S"), [early]);
+      return `${bound?.side} ${shown(bound?.at)}`;
+    };
+    assert.deepEqual(RELATIONSHIP_TYPES.map(fromEnd), ["start 2027-03-03T16:00", "start 2027-03-01T08:00", "finish 2027-03-03T16:00", "finish 2027-03-01T08:00"]);
+  });
+});
+
+describe("SS lag from an in-progress predecessor", () => {
+  const expiredTwoDays = (lag: string) => {
+    const graph = graphOf(pair("in-progress", "not-started", "SS", lag));
+    return lagInUse(graph, onlyLinkInto(graph, "S"));
+  };
+
+  test("the lag shrinks by the work time between the actual start and the data date", () => {
+    assert.equal(expiredTwoDays("+3d"), 480);
+  });
+
+  test("the remaining lag never goes below 0", () => {
+    assert.equal(expiredTwoDays("+1d"), 0);
+  });
+
+  test("a lag of 0 or less is used as written", () => {
+    assert.equal(expiredTwoDays(""), 0);
+    assert.equal(expiredTwoDays("-1d"), -480);
+  });
+
+  test("only SS, and only from an in-progress predecessor", () => {
+    const fs = graphOf(pair("in-progress", "not-started", "FS", "+3d"));
+    const notStarted = graphOf(pair("not-started", "not-started", "SS", "+3d"));
+    assert.equal(lagInUse(fs, onlyLinkInto(fs, "S")), 1440);
+    assert.equal(lagInUse(notStarted, onlyLinkInto(notStarted, "S")), 1440);
+  });
+
+  test("both passes use the remaining lag", () => {
+    const graph = graphOf(pair("in-progress", "not-started", "SS", "+3d"));
+    const link = onlyLinkInto(graph, "S");
+    const forward = forwardBound(graph, link, [dates("2027-03-01T08:00", "2027-03-03T16:00")]);
+    const backward = backwardBound(graph, link, [undefined, dates("2027-03-05T08:00", "2027-03-08T16:00")]);
+    assert.deepEqual([forward?.side, shown(forward?.at)], ["start", "2027-03-01T16:00"]);
+    assert.deepEqual([backward?.side, shown(backward?.at)], ["start", "2027-03-04T08:00"]);
+  });
+});
+
+describe("the lag calendar", () => {
+  const SIX_DAY = `calendar 6day "Six"\n    hours-per-day 10\n    mon-sat 07:00-17:00\n`;
+  const ACTIVITIES = `P "Predecessor" 3d\n    calendar 6day\n\nS "Successor" 2d\n    preds P FS+1d\n`;
+  const graphWith = (option: string) =>
+    buildGraph(
+      scheduleOf(
+        withBasics({
+          "project.batten": `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n    lag-calendar ${option}\n`,
+          "calendars/6day.batten": SIX_DAY,
+          "activities.batten": ACTIVITIES,
+        }),
+      ),
+      new Map(),
+    );
+
+  test("each option picks its calendar", () => {
+    for (const [option, expected] of [
+      ["predecessor", (g: Graph) => g.nodes[0]!.calendar],
+      ["successor", (g: Graph) => g.nodes[1]!.calendar],
+      ["24-hour", (g: Graph) => g.twentyFourHour],
+      ["project-default", (g: Graph) => g.projectCalendar],
+    ] as const) {
+      const graph = graphWith(option);
+      assert.equal(lagCalendar(graph, onlyLinkInto(graph, "S")), expected(graph), option);
+    }
+  });
+});
+
+describe("pins", () => {
+  const PINNED: Pin = {
+    earlyStart: localDateTimeSchema.parse("2027-03-08T08:00"),
+    earlyFinish: localDateTimeSchema.parse("2027-03-10T16:00"),
+    lateStart: localDateTimeSchema.parse("2027-03-15T08:00"),
+    lateFinish: localDateTimeSchema.parse("2027-03-17T16:00"),
+  };
+  const pins = (id: string, pin: Pin): Pins => new Map([[id as ActivityId, pin]]);
+  const CHAIN = `A "First" 1d\n\nP "Pinned" 3d\n    preds A FS\n\nB "Last" 1d\n    preds P FS\n`;
+
+  test("a pinned activity's stored early dates feed its successors", () => {
+    const graph = graphOf(CHAIN, pins("P", PINNED));
+    const bound = forwardBound(graph, onlyLinkInto(graph, "B"), []);
+    assert.deepEqual([bound?.side, shown(bound?.at)], ["start", "2027-03-10T16:00"]);
+  });
+
+  test("a pinned activity's stored late dates feed its predecessors", () => {
+    const graph = graphOf(CHAIN, pins("P", PINNED));
+    const bound = backwardBound(graph, onlyLinkInto(graph, "P"), []);
+    assert.deepEqual([bound?.side, shown(bound?.at)], ["finish", "2027-03-15T08:00"]);
+    assert.deepEqual(successorDates(graph, indexOf(graph, "P"), []), dates("2027-03-15T08:00", "2027-03-17T16:00"));
+  });
+
+  test("a no-dates activity's relationships are ignored both ways", () => {
+    const graph = graphOf(CHAIN, pins("P", "no-dates"));
+    assert.equal(counts(graph, onlyLinkInto(graph, "P")), false);
+    assert.equal(counts(graph, onlyLinkInto(graph, "B")), false);
+    assert.equal(predecessorDates(graph, indexOf(graph, "P"), []), undefined);
+  });
+
+  test("a complete activity is never pinned", () => {
+    const graph = graphOf(`P "Done" 3d\n    progress complete 2027-02-15 2027-02-19\n`, pins("P", "no-dates"));
+    assert.equal(graph.nodes[0]!.role.kind, "complete");
+  });
+});

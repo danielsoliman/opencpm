@@ -1,5 +1,7 @@
 import type { ErrorCode } from "../schema/codes.ts";
 import type { ErrorDiagnostic } from "../schema/diagnostic.ts";
+import { diagnosticCodes } from "../schema/codes.ts";
+import { didYouMean } from "../schema/didYouMean.ts";
 
 export type SourceFile = { path: string; source: string };
 
@@ -11,6 +13,14 @@ export type FileKind = "project" | "calendar" | "activities";
 export type LexedFile = { path: string; kind: FileKind; blocks: Block[] };
 
 export type Report = (code: ErrorCode, at: Line, message: string, suggestion?: string) => void;
+export type Fail = (code: ErrorCode, message: string, suggestion?: string) => undefined;
+
+export const failAt =
+  (report: Report, at: Line): Fail =>
+  (code, message, suggestion) => {
+    report(code, at, message, suggestion);
+    return undefined;
+  };
 
 export function reportInto(diagnostics: ErrorDiagnostic[], path: string): Report {
   return (code, at, message, suggestion) =>
@@ -46,7 +56,7 @@ function lex(raw: string, from: number, at: Line, report: Report): { words: Word
     }
     if (parts.length === 0) wordStart = i;
     if (c === "#") {
-      report("B0904", at, "Comments can't be written yet (BAT-31)");
+      report("B0904", at, `Comments can't be written yet (${diagnosticCodes.B0904.issue})`);
       endWord(i);
       return { words, broken: false };
     }
@@ -121,4 +131,35 @@ export function readLines(file: SourceFile, report: Report): LexedFile {
   });
 
   return { path: file.path, kind: kind ?? "activities", blocks };
+}
+
+export type RetiredProperty = { code: ErrorCode; message: string; suggestion?: string };
+
+export function propertyLines<const K extends string>(
+  lines: readonly Line[],
+  allowed: readonly K[],
+  report: Report,
+  retired: Readonly<Record<string, RetiredProperty>> = {},
+): Map<K, Line> {
+  const found = new Map<K, Line>();
+  for (const line of lines) {
+    const keyword = bareText(line.words[0]) ?? line.words[0]?.raw ?? "";
+    const known = allowed.find((candidate) => candidate === keyword);
+    if (known === undefined) {
+      const replaced = Object.hasOwn(retired, keyword) ? retired[keyword] : undefined;
+      if (replaced) report(replaced.code, line, replaced.message, replaced.suggestion);
+      else report("B0105", line, `Unknown property ${keyword}`, didYouMean(keyword, allowed));
+    } else if (found.has(known)) {
+      report("B0106", line, `${known} is written twice`);
+    } else {
+      found.set(known, line);
+    }
+  }
+  return found;
+}
+
+export function expectEnd(words: readonly Word[], at: number, fail: Fail, code: ErrorCode): boolean {
+  if (at >= words.length) return true;
+  fail(code, `Unexpected ${words.slice(at).map((word) => word.raw).join(" ")}`);
+  return false;
 }

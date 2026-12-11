@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" role="img" aria-label="batten">
+  <style>
+    path { fill: #c2109e; }
+    @media (prefers-color-scheme: dark) { path { fill: #f26dd6; } }
+  </style>
+  <path d="M8 0H52A4 4 0 0 1 56 4V52A4 4 0 0 0 60 56H92A4 4 0 0 1 96 60V88A8 8 0 0 1 88 96H44A4 4 0 0 1 40 92V44A4 4 0 0 0 36 40H4A4 4 0 0 1 0 36V8A8 8 0 0 1 8 0Z"/>
+</svg>

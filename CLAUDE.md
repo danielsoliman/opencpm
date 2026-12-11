@@ -47,6 +47,7 @@ Branded types for values of the same plain type that mean different things (Acti
 - **Specs, decisions, research:** Linear, team OpenCPM. How a feature moves through intent, spec, plan, build and closeout: `PIPELINE.md`, run by the skills in `.claude/skills/`.
 - **The owner's name** appears in no file except `README.md`. → `tests/owner-name.test.mjs`
 - **The agent skill:** `skills/opencpm/SKILL.md`. Any change to the syntax updates the skill in the same commit. → `packages/lang/test/skill-samples.test.ts`
+- **The README's example schedule:** `examples/clinic`, shown file for file in `README.md` with its `opencpm check` output. → `packages/cli/test/readme.test.ts`
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → `packages/p6-xml/test/safety.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
 - **The P6 originals, the Python simulator and the forbidden-words list:** the owner's private `opencpm-private` repo, whose README says how to use them. `OPENCPM_FORBIDDEN_WORDS` holds the list's path, and CI reads the list from the `FORBIDDEN_WORDS` secret. → `packages/p6-xml/test/safety.test.ts`

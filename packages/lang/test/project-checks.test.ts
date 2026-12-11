@@ -1,0 +1,233 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { projectChecks } from "../src/schema/projectChecks.ts";
+import { readSchedule } from "../src/schema/readSchedule.ts";
+import type { ScheduleInput } from "../src/schema/schedule.ts";
+
+const day = [{ start: "08:00", end: "16:00" }];
+
+function base(): ScheduleInput {
+  return {
+    project: { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
+    calendars: [
+      { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } },
+      { id: "6day", name: "Six", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day } },
+    ],
+    wbs: [
+      { path: ["SITE"], name: "Sitework" },
+      { path: ["SITE", "UTIL"], name: "Utilities" },
+      { path: ["BLDG A"], name: "Building A" },
+      { path: ["BLDG A", "FDN"], name: "Foundations" },
+      { path: ["SITE", "FDN"], name: "Site foundations" },
+    ],
+    activities: [
+      { id: "M1", name: "NTP", kind: "milestone", edge: "start" },
+      { id: "A1", name: "Mobilize", kind: "activity", duration: 2400, wbs: ["SITE"], predecessors: [{ id: "M1", type: "FS" }] },
+      { id: "A2", name: "Utilities", kind: "activity", duration: 960, wbs: ["SITE", "UTIL"], calendar: "6day", predecessors: [{ id: "A1", type: "FS" }, { id: "A1", type: "SS", lag: 480 }], codes: [{ type: "Phase", value: "Site" }, { type: "Area", value: "North" }] },
+      { id: "A3", name: "Footings", kind: "activity", duration: 960, wbs: ["BLDG A", "FDN"], predecessors: [{ id: "A1", type: "FS" }], progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-08T08:00" } },
+      { id: "M2", name: "Done", kind: "milestone", edge: "finish", predecessors: [{ id: "A2", type: "FS" }, { id: "A3", type: "FS" }] },
+    ],
+  };
+}
+
+function checked(change: (s: ScheduleInput) => void) {
+  const input = base();
+  change(input);
+  const read = readSchedule(input);
+  assert.deepEqual(read.diagnostics, []);
+  assert.ok(read.schedule);
+  return projectChecks(read.schedule);
+}
+
+const activity = (s: ScheduleInput, id: string) => {
+  const found = s.activities.find((a) => a.id === id);
+  assert.ok(found);
+  return found;
+};
+
+test("the base schedule passes every check", () => {
+  assert.deepEqual(checked(() => {}), []);
+});
+
+type Probe = { code: string; passes: (s: ScheduleInput) => void; fails: (s: ScheduleInput) => void; path: string };
+
+const probes: Record<string, Probe> = {
+  "unknown project calendar": {
+    code: "B0301",
+    passes: (s) => void (s.project.calendar = "6day"),
+    fails: (s) => void (s.project.calendar = "7day"),
+    path: "project.calendar",
+  },
+  "duplicate calendar ID": {
+    code: "B0401",
+    passes: (s) => void s.calendars.push({ ...s.calendars[0]!, id: "5dayB" }),
+    fails: (s) => void s.calendars.push({ ...s.calendars[0]! }),
+    path: "calendars[2].id",
+  },
+  "reversed period": {
+    code: "B0403",
+    passes: (s) => void (s.calendars[0]!.week.mon = [{ start: "08:00", end: "12:00" }, { start: "12:00", end: "16:00" }]),
+    fails: (s) => void (s.calendars[0]!.week.mon = [{ start: "08:00", end: "07:00" }]),
+    path: "calendars[0].week.mon[0]",
+  },
+  "overlapping periods": {
+    code: "B0403",
+    passes: (s) => void (s.calendars[0]!.week.tue = [{ start: "00:00", end: "12:00" }, { start: "13:00", end: "24:00" }]),
+    fails: (s) => void (s.calendars[0]!.week.tue = [{ start: "08:00", end: "12:00" }, { start: "11:00", end: "16:00" }]),
+    path: "calendars[0].week.tue[1]",
+  },
+  "periods out of order in a work exception": {
+    code: "B0403",
+    passes: (s) => void (s.calendars[0]!.exceptions = [{ date: "2027-03-06", kind: "work", periods: [{ start: "07:00", end: "15:00" }] }]),
+    fails: (s) =>
+      void (s.calendars[0]!.exceptions = [{ date: "2027-03-06", kind: "work", periods: [{ start: "13:00", end: "15:00" }, { start: "07:00", end: "11:00" }] }]),
+    path: "calendars[0].exceptions[0].periods[1]",
+  },
+  "a week with no work": {
+    code: "B0404",
+    passes: (s) => void (s.calendars[1]!.week = { sun: day }),
+    fails: (s) => void (s.calendars[1]!.week = {}),
+    path: "calendars[1].week",
+  },
+  "an exception date given twice": {
+    code: "B0405",
+    passes: (s) => void (s.calendars[0]!.exceptions = [{ date: "2027-05-31", kind: "holiday" }, { date: "2027-07-05", kind: "holiday" }]),
+    fails: (s) =>
+      void (s.calendars[0]!.exceptions = [{ date: "2027-05-31", kind: "holiday" }, { date: "2027-05-31", kind: "work", periods: day }]),
+    path: "calendars[0].exceptions[1].date",
+  },
+  "duplicate Activity ID": {
+    code: "B0501",
+    passes: (s) => void s.activities.push({ id: "A9", name: "Other", kind: "activity", duration: 480, predecessors: [{ id: "A1", type: "FS" }] }),
+    fails: (s) => void s.activities.push({ id: "A1", name: "Again", kind: "activity", duration: 480 }),
+    path: "activities[5].id",
+  },
+  "WBS name given twice": {
+    code: "B0502",
+    passes: (s) => void s.wbs?.push({ path: ["BLDG A", "UTIL"], name: "Building utilities" }),
+    fails: (s) => void s.wbs?.push({ path: ["SITE", "UTIL"], name: "Again" }),
+    path: "wbs[5].path",
+  },
+  "WBS path never named": {
+    code: "B0503",
+    passes: (s) => void (activity(s, "A1").wbs = []),
+    fails: (s) => void (activity(s, "A1").wbs = ["SITE", "PAVE"]),
+    path: "activities[1].wbs",
+  },
+  "WBS parent never named": {
+    code: "B0504",
+    passes: (s) => void s.wbs?.push({ path: ["SITE", "UTIL", "STORM"], name: "Storm" }),
+    fails: (s) => void s.wbs?.push({ path: ["ROOF", "MEMBRANE"], name: "Membrane" }),
+    path: "wbs[5].path",
+  },
+  "unknown activity calendar": {
+    code: "B0507",
+    passes: (s) => void (activity(s, "A1").calendar = "5day"),
+    fails: (s) => void (activity(s, "A1").calendar = "4day"),
+    path: "activities[1].calendar",
+  },
+  "WBS code containing a dot": {
+    code: "B0509",
+    passes: (s) => void s.wbs?.push({ path: ["A-1"], name: "Dash" }),
+    fails: (s) => void s.wbs?.push({ path: ["A.1"], name: "Dot" }),
+    path: "wbs[5].path[0]",
+  },
+  "WBS code containing the separator": {
+    code: "B0509",
+    passes: (s) => void s.wbs?.push({ path: ["A_1"], name: "Underscore" }),
+    fails: (s) => {
+      s.project.wbsSeparator = "-";
+      s.wbs?.push({ path: ["A-1"], name: "Dash" });
+    },
+    path: "wbs[5].path[0]",
+  },
+  "code type twice": {
+    code: "B0510",
+    passes: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "phase", value: "B" }]),
+    fails: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "Phase", value: "B" }]),
+    path: "activities[1].codes[1].type",
+  },
+  "unknown predecessor": {
+    code: "B0601",
+    passes: (s) => void activity(s, "A3").predecessors?.push({ id: "M1", type: "FS" }),
+    fails: (s) => void activity(s, "A3").predecessors?.push({ id: "X9", type: "FS" }),
+    path: "activities[3].predecessors[1]",
+  },
+  "own predecessor": {
+    code: "B0602",
+    passes: (s) => void activity(s, "A3").predecessors?.push({ id: "A2", type: "SS" }),
+    fails: (s) => void activity(s, "A3").predecessors?.push({ id: "A3", type: "FS" }),
+    path: "activities[3].predecessors[1]",
+  },
+  "same predecessor and type twice": {
+    code: "B0603",
+    passes: (s) => void activity(s, "A3").predecessors?.push({ id: "A1", type: "FF" }),
+    fails: (s) => void activity(s, "A3").predecessors?.push({ id: "A1", type: "FS", lag: 960 }),
+    path: "activities[3].predecessors[1]",
+  },
+  "logic loop": {
+    code: "B0604",
+    passes: (s) => void activity(s, "A3").predecessors?.push({ id: "M1", type: "SS" }),
+    fails: (s) => void activity(s, "A1").predecessors?.push({ id: "M2", type: "FS" }),
+    path: "activities[1]",
+  },
+  "actual finish before actual start": {
+    code: "B0702",
+    passes: (s) => void (activity(s, "A3").progress = { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-09T16:00" }),
+    fails: (s) => void (activity(s, "A3").progress = { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-07T16:00" }),
+    path: "activities[3].progress.actualFinish",
+  },
+};
+
+describe("one positive and one negative probe per code", () => {
+  for (const [name, probe] of Object.entries(probes)) {
+    test(`${probe.code} ${name}: accepted near the edge`, () => assert.deepEqual(checked(probe.passes), []));
+    test(`${probe.code} ${name}: rejected with its exact code and path`, () => {
+      assert.deepEqual(
+        checked(probe.fails).map((d) => [d.code, d.where]),
+        [[probe.code, { path: probe.path }]],
+      );
+    });
+  }
+});
+
+test("a loop names every activity in it", () => {
+  const diagnostics = checked((s) => {
+    s.activities.push(
+      { id: "L3", name: "c", kind: "activity", duration: 480, predecessors: [{ id: "L2", type: "FS" }] },
+      { id: "L1", name: "a", kind: "activity", duration: 480, predecessors: [{ id: "L3", type: "FS" }] },
+      { id: "L2", name: "b", kind: "activity", duration: 480, predecessors: [{ id: "L1", type: "FS" }] },
+    );
+  });
+  assert.equal(diagnostics.length, 1);
+  assert.equal(diagnostics[0]?.code, "B0604");
+  assert.deepEqual(diagnostics[0]?.where, { path: "activities[5]" });
+  assert.match(diagnostics[0]?.message ?? "", /L1, L2, L3/);
+});
+
+test("two separate loops give two diagnostics", () => {
+  const diagnostics = checked((s) => {
+    activity(s, "A1").predecessors?.push({ id: "A2", type: "FS" });
+    s.activities.push(
+      { id: "X1", name: "x", kind: "activity", duration: 480, predecessors: [{ id: "X2", type: "SS" }] },
+      { id: "X2", name: "y", kind: "activity", duration: 480, predecessors: [{ id: "X1", type: "SS" }] },
+    );
+  });
+  assert.deepEqual(
+    diagnostics.map((d) => [d.code, d.where]),
+    [
+      ["B0604", { path: "activities[1]" }],
+      ["B0604", { path: "activities[5]" }],
+    ],
+  );
+});
+
+test("a duplicate ID names both places", () => {
+  const diagnostics = checked((s) => {
+    activity(s, "A1").source = { file: "site.batten", line: 4 };
+    s.activities.push({ id: "A1", name: "Again", kind: "activity", duration: 480, source: { file: "building.batten", line: 9 } });
+  });
+  assert.equal(diagnostics.length, 1);
+  assert.deepEqual(diagnostics[0]?.where, { file: "building.batten", line: 9 });
+  assert.match(diagnostics[0]?.message ?? "", /site\.batten:4/);
+});

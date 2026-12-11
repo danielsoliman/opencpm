@@ -9,6 +9,8 @@ export function mainCheckoutScratch(): string {
   return join(dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir")), ".scratch", "lang-v0");
 }
 
+export const forbiddenListPath = () => join(mainCheckoutScratch(), "forbidden-words.txt");
+
 export function ownerNames(): string[] {
   const rootCommit = git("rev-list", "--max-parents=0", "HEAD");
   return git("show", "-s", "--format=%an", rootCommit)
@@ -29,10 +31,16 @@ function hits(text: string, word: string): number[] {
   return found;
 }
 
+export function wordProblems(text: string, forbidden: readonly string[], owner: readonly string[]): SafetyProblem[] {
+  return [
+    ...forbidden.flatMap((word) => hits(text, word).map((at) => ({ kind: "forbidden-word" as const, word, at }))),
+    ...owner.flatMap((word) => hits(text, word).map((at) => ({ kind: "owner-name" as const, at }))),
+  ];
+}
+
 export function checkFixture(xml: string, forbidden: readonly string[], owner: readonly string[]): SafetyProblem[] {
   return [
-    ...forbidden.flatMap((word) => hits(xml, word).map((at) => ({ kind: "forbidden-word" as const, word, at }))),
-    ...owner.flatMap((word) => hits(xml, word).map((at) => ({ kind: "owner-name" as const, at }))),
+    ...wordProblems(xml, forbidden, owner),
     ...[...elementPaths(parseXml(xml))].filter((path) => !isKept(path)).map((path) => ({ kind: "element-not-read" as const, path })),
   ];
 }

@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { REWRITTEN_FIELDS, forbiddenWords } from "../src/anonymize.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
-import { checkFixture, mainCheckoutScratch, ownerNames } from "../src/safety.ts";
+import { checkFixture, forbiddenListPath, mainCheckoutScratch, ownerNames } from "../src/safety.ts";
 
 const scratch = mainCheckoutScratch();
-const forbiddenPath = join(scratch, "forbidden-words.txt");
+const forbiddenPath = forbiddenListPath();
 const mapPath = join(scratch, "fixture-map.txt");
 for (const path of [forbiddenPath, mapPath]) {
   if (!existsSync(path)) {
@@ -73,8 +73,8 @@ const identityHits = fields.flatMap((field) => {
 });
 console.log(`Words checked: ${identityWords.join(", ")}`);
 console.log(identityHits.length === 0 ? "(none)" : identityHits.join("\n"));
-const otherHits = allFields.filter((field) => !field.rewritten && hitsOf(field.text).length > 0);
-console.log(`Values outside the text fields (dates, numbers, ObjectIds) holding one of those words: ${otherHits.length}`);
+const otherHits = allFields.filter((field) => !field.rewritten && !/^\d{4}-\d{2}-\d{2}T/.test(field.text) && hitsOf(field.text).length > 0);
+console.log(`Numbers and ObjectIds outside the text fields holding one of those words (dates skipped): ${otherHits.length}`);
 for (const hit of otherHits.slice(0, 20)) console.log(`  ${hit.fixture} ${hit.path}: ${hit.text}  [${hitsOf(hit.text).join(", ")}]`);
 
 heading("Calendar names");

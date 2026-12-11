@@ -10,7 +10,14 @@ const projectWith = (lines: string) =>
   `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
 const OPEN_ENDS_CRITICAL = { "project.batten": projectWith("    open-ends-critical yes\n") };
 
-const passes = (activities: string, extra: Files = {}) => datesOf(compiledOf(withBasics({ ...extra, "activities.batten": activities })));
+const compiled = (activities: string, extra: Files = {}) => compiledOf(withBasics({ ...extra, "activities.batten": activities }));
+const passes = (activities: string, extra: Files = {}) => datesOf(compiled(activities, extra));
+
+function floatOf(activities: string, extra: Files = {}): Record<string, string> {
+  return Object.fromEntries(
+    compiled(activities, extra).activities.map((r) => [r.id, r.result === "scheduled" ? `${r.totalFloatMinutes}${r.critical ? " critical" : ""}` : r.result]),
+  );
+}
 
 describe("AC 41 to AC 44 as schedules", () => {
   test("AC 41: a 1d activity from Monday 08:00 finishes Monday 16:00, and its FS successor starts Tuesday 08:00", () => {
@@ -169,10 +176,12 @@ describe("AC 49: open ends and the anchor", () => {
 
   test("with finish-by, every late finish is at most that date, and float goes negative", () => {
     const activities = `A "First" 1d\n\nB "Second" 2d\n    preds A FS\n`;
-    assert.deepEqual(passes(activities, { "project.batten": projectWith("    finish-by 2027-03-02\n") }), {
+    const finishBy = { "project.batten": projectWith("    finish-by 2027-03-02\n") };
+    assert.deepEqual(passes(activities, finishBy), {
       A: "2027-03-01T08:00 2027-03-01T16:00 / 2027-02-26T08:00 2027-02-26T16:00",
       B: "2027-03-02T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-02T16:00",
     });
+    assert.deepEqual(floatOf(activities, finishBy), { A: "-480 critical", B: "-480 critical" });
   });
 
   test("with open-ends-critical yes, an open end's late finish is its early finish, snapped back: a finish milestone at Monday 08:00 gets Friday 16:00", () => {
@@ -182,6 +191,7 @@ describe("AC 49: open ends and the anchor", () => {
       MF: "2027-03-08T08:00 2027-03-08T08:00 / 2027-03-05T16:00 2027-03-05T16:00",
       C: "2027-03-01T08:00 2027-03-12T16:00 / 2027-03-01T08:00 2027-03-12T16:00",
     });
+    assert.deepEqual(floatOf(activities, OPEN_ENDS_CRITICAL), { A: "0 critical", MF: "0 critical", C: "0 critical" });
     assert.equal(passes(activities).A, "2027-03-01T08:00 2027-03-05T16:00 / 2027-03-08T08:00 2027-03-12T16:00");
   });
 
@@ -251,6 +261,20 @@ describe("AC 53: complete activities", () => {
   test("a complete activity has no early or late dates, and its successors use its actual dates", () => {
     const activities = `P "Done" 3d\n    progress complete 2027-02-15 2027-02-26\n\nS "After" 1d\n    preds P FS+2d\n`;
     assert.deepEqual(passes(activities), { P: "none", S: "2027-03-03T08:00 2027-03-03T16:00 / 2027-03-03T08:00 2027-03-03T16:00" });
+  });
+
+  test("a complete level of effort, a complete As Late As Possible activity and a complete milestone are each complete, the milestone with its one date as both actuals", () => {
+    const activities = `L "Supervision" level-of-effort\n    progress complete 2027-02-01 2027-02-12\n\nX "Late" 2d\n    constraint as-late-as-possible\n    progress complete 2027-02-15 2027-02-16\n\nM "Done" milestone finish\n    progress complete 2027-02-19\n\nA "Next" 1d\n    preds M FS\n`;
+    const result = compiled(activities);
+    assert.deepEqual(
+      result.activities.filter((a) => a.id !== "A"),
+      [
+        { id: "L", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-12T16:00" },
+        { id: "M", result: "complete", actualStart: "2027-02-19T16:00", actualFinish: "2027-02-19T16:00" },
+        { id: "X", result: "complete", actualStart: "2027-02-15T08:00", actualFinish: "2027-02-16T16:00" },
+      ],
+    );
+    assert.deepEqual(result.diagnostics.filter((d) => d.severity === "limitation"), []);
   });
 
   test("an actual finish after the data date counts as the data date", () => {

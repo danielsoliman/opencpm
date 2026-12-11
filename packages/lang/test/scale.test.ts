@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
+import { compile } from "../src/compiler/compile.ts";
 import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
@@ -12,6 +13,7 @@ import { medianMilliseconds } from "./helpers/scale.ts";
 
 const MAX_RATIO = 15;
 const WALK_BUDGET_MS = 2000;
+const COMPILE_BUDGET_MS = 10_000;
 
 test("the generated schedule parses, across many files, with every relationship type and both calendars", () => {
   const files = generate(2000);
@@ -64,3 +66,15 @@ test(
     assert.ok(big <= small * MAX_RATIO, `2,000 walks took ${small.toFixed(1)} ms and 20,000 took ${big.toFixed(1)} ms: ${(big / small).toFixed(1)} times`);
   },
 );
+
+test(`AC 70: 20,000 activities in 200 files compile in under ${COMPILE_BUDGET_MS / 1000} seconds, at most ${MAX_RATIO} times as long as 2,000`, () => {
+  const files = generate(20000);
+  const big = scheduleOf(files);
+  const small = scheduleOf(generate(2000));
+  assert.equal(Object.keys(files).length - 3, 200);
+  assert.ok(big.activities.some((a) => a.kind === "activity" && a.duration === 2000 * 480), "some activities last 2,000 days");
+  const smallMs = medianMilliseconds(() => assert.equal(compile(small).calculated, true));
+  const bigMs = medianMilliseconds(() => assert.equal(compile(big).calculated, true));
+  assert.ok(bigMs < COMPILE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
+  assert.ok(bigMs <= smallMs * MAX_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${(bigMs / smallMs).toFixed(1)} times`);
+});

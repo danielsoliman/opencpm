@@ -1,12 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
 import { parseProject } from "../src/parser/parseProject.ts";
+import { calendarIdSchema } from "../src/schema/ids.ts";
+import { localDateTimeSchema } from "../src/schema/time.ts";
+import { calendarFor } from "../src/testing.ts";
 import { toBatten } from "../src/toBatten/toBatten.ts";
 import { generate } from "./helpers/generate.ts";
-import { sourceFiles } from "./helpers/project.ts";
+import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
 import { medianMilliseconds } from "./helpers/scale.ts";
 
 const MAX_RATIO = 15;
+const WALK_BUDGET_MS = 2000;
 
 test("the generated schedule parses, across many files, with every relationship type and both calendars", () => {
   const files = generate(2000);
@@ -31,3 +36,31 @@ test(`parseProject then toBatten on 20,000 activities take at most ${MAX_RATIO} 
   const big = medianMilliseconds(textAndBack(20000));
   assert.ok(big <= small * MAX_RATIO, `2,000 activities took ${small.toFixed(0)} ms and 20,000 took ${big.toFixed(0)} ms: ${(big / small).toFixed(1)} times`);
 });
+
+const HOLIDAYS = ["01-01", "01-18", "02-15", "05-31", "07-05", "09-06", "10-11", "11-11", "11-25", "12-24", "12-31"];
+const TWO_SHIFTS_WITH_HOLIDAYS = [
+  `calendar test "Two shifts"`,
+  "    hours-per-day 16",
+  "    mon-fri 06:00-14:00 14:30-22:30",
+  ...[2025, 2026, 2027, 2028, 2029, 2030, 2031, 2032, 2033].flatMap((year) => HOLIDAYS.map((day) => `    holiday ${year}-${day}`)),
+].join("\n");
+const FIVE_YEARS_OF_WORK = 5 * 52 * 5 * 16 * 60;
+
+test(
+  `20,000 walks of up to five years on a two-shift calendar with holidays finish in under ${WALK_BUDGET_MS} ms, at most ${MAX_RATIO} times as long as 2,000`,
+  () => {
+    const calendar = calendarFor(scheduleOf(withBasics({ "calendars/test.batten": `${TWO_SHIFTS_WITH_HOLIDAYS}\n` })), calendarIdSchema.parse("test"));
+    const from = momentFrom(localDateTimeSchema.parse("2029-01-01T00:00"));
+    const walks = (count: number) => () => {
+      for (let i = 0; i < count; i++) {
+        const start = (from + ((i * 7919) % 525_600)) as Moment;
+        const minutes = 1 + ((i * 104_729) % FIVE_YEARS_OF_WORK);
+        calendar.walk(start, i % 2 === 0 ? minutes : -minutes);
+      }
+    };
+    const small = medianMilliseconds(walks(2000));
+    const big = medianMilliseconds(walks(20000));
+    assert.ok(big < WALK_BUDGET_MS, `20,000 walks took ${big.toFixed(0)} ms`);
+    assert.ok(big <= small * MAX_RATIO, `2,000 walks took ${small.toFixed(1)} ms and 20,000 took ${big.toFixed(1)} ms: ${(big / small).toFixed(1)} times`);
+  },
+);

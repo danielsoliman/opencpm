@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
@@ -242,6 +242,7 @@ describe("finding the forbidden list", () => {
 describe("choosing the originals", () => {
   test("every .xml file in the folder and its subfolders that uses Progress Override and has early dates, sorted by path", () => {
     const folder = join(repoRoot, ".scratch", "p6-xml-test", "originals");
+    rmSync(folder, { recursive: true, force: true });
     const qualifies = "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>";
     const files: Record<string, string> = {
       "b.xml": qualifies,

@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
-    "anonymize": "node scripts/anonymize.ts"
+    "anonymize": "node scripts/anonymize.ts",
+    "print-fixture": "node scripts/print-fixture.ts"
   },
   "dependencies": {
     "@batten/lang": "workspace:*",

@@ -21,13 +21,13 @@ function isCalendarDate(text: string): boolean {
 
 export const localDateSchema = z
   .string()
-  .regex(new RegExp(`^${YEAR}-${MONTH}-${DAY}$`))
+  .regex(new RegExp(`^${YEAR}-${MONTH}-${DAY}$`), { abort: true })
   .refine(isCalendarDate, "not a calendar date")
   .brand<"LocalDate">();
 
 export const localDateTimeSchema = z
   .string()
-  .regex(new RegExp(`^${YEAR}-${MONTH}-${DAY}T${CLOCK}$`))
+  .regex(new RegExp(`^${YEAR}-${MONTH}-${DAY}T${CLOCK}$`), { abort: true })
   .refine(isCalendarDate, "not a calendar date")
   .brand<"LocalDateTime">();
 

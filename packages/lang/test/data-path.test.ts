@@ -62,7 +62,7 @@ describe("each bad value gives B0801 with its data path and no schedule", () => 
   test("a date without a time", () =>
     rejects(schedule([activity({ constraint: { kind: "start-on-or-after", at: "2027-02-01" } })]), "activities[0].constraint.at"));
   test("a date that isn't a date at all gives one diagnostic", () =>
-    rejects(schedule([activity({ constraint: { kind: "start-on-or-after", at: "soon" } })]), "activities[0].constraint.at"));
+    rejects(schedule([activity({ constraint: { kind: "start-on-or-after", at: "2027-02-30" } })]), "activities[0].constraint.at"));
   test("an unknown constraint kind", () =>
     rejects(schedule([activity({ constraint: { kind: "mandatory-start", at: "2027-02-01T08:00" } })]), "activities[0].constraint.kind"));
   test("an Activity ID with a space", () => rejects(schedule([activity({ id: "A 1" })]), "activities[0].id"));

@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { backwardPass } from "../../src/compiler/backward.ts";
+import { forwardPass } from "../../src/compiler/forward.ts";
+import { buildGraph } from "../../src/compiler/graph.ts";
 import { parseProject } from "../../src/parser/parseProject.ts";
 import type { SourceFile } from "../../src/parser/lines.ts";
 import type { Schedule } from "../../src/schema/schedule.ts";
@@ -36,4 +39,18 @@ export function activityOf(schedule: Schedule, id: string) {
   const activity = schedule.activities.find((a) => a.id === id);
   assert.ok(activity, `no activity ${id}`);
   return activity;
+}
+
+export function passesOf(files: Files) {
+  const schedule = scheduleOf(files);
+  const graph = buildGraph(schedule, new Map());
+  const early = forwardPass(graph);
+  const { late, finish } = backwardPass(graph, early);
+  assert.ok(finish !== undefined);
+  const indexOf = (id: string) => {
+    const index = graph.nodes.findIndex((node) => node.activity.id === id);
+    assert.ok(index >= 0, `no activity ${id}`);
+    return index;
+  };
+  return { schedule, graph, early, late, finish, indexOf };
 }

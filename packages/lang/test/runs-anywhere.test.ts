@@ -8,8 +8,7 @@ const packageRoot = join(import.meta.dirname, "..");
 const srcRoot = join(packageRoot, "src");
 
 const IMPORT_SPECIFIERS = [
-  /\bfrom\s*["']([^"']+)["']/g,
-  /\bimport\s*["']([^"']+)["']/g,
+  /^(?:import|export)\s+(?:[\w$*{}\s,]+?\s+from\s+)?["']([^"']+)["']/gm,
   /\bimport\s*\(\s*["']([^"']+)["']/g,
   /\brequire\s*\(\s*["']([^"']+)["']/g,
 ];

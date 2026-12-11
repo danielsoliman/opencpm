@@ -21,3 +21,5 @@ export type {
   WbsNode,
 } from "./schema/schedule.ts";
 export { readSchedule } from "./schema/readSchedule.ts";
+export { compiledSchema } from "./schema/compiled.ts";
+export type { ActivityResult, Compiled, Driver, WbsRollup } from "./schema/compiled.ts";

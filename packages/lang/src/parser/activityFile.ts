@@ -53,7 +53,8 @@ export type ParsedActivity = ParsedKind & {
 };
 
 export type ParsedWbsNode = { path: string[]; name: string; source: Source };
-export type ParsedActivityFile = { wbs: ParsedWbsNode[]; activities: ParsedActivity[] };
+export type ParsedWbsReference = { path: string[]; source: Source };
+export type ParsedActivityFile = { wbs: ParsedWbsNode[]; emptyReferences: ParsedWbsReference[]; activities: ParsedActivity[] };
 
 export type HoursPerDay = (calendar: CalendarId | undefined) => number | undefined;
 
@@ -161,6 +162,7 @@ function readCode(word: Word, fail: Fail): ParsedCode | undefined {
 }
 
 function readCodes(line: Line, fail: Fail): ParsedCode[] | undefined {
+  if (line.words.length < 2) return fail("B0204", "codes needs at least one type=value, like codes Phase=Site");
   const codes: ParsedCode[] = [];
   for (const word of line.words.slice(1)) {
     const code = readCode(word, fail);
@@ -182,12 +184,18 @@ function readDates(words: readonly Word[], fail: Fail): TextMoment[] | undefined
   return dates;
 }
 
-function readProgressWords(line: Line, fail: Fail, hours: number | undefined) {
+const DATE_OR_TIME = /^(?:\d{4}-\d{2}-\d{2}|\d+:\d+)$/;
+
+function readProgressWords(line: Line, kind: Header["kind"], fail: Fail, wrong: () => undefined, hours: number | undefined) {
   const { words } = line;
   const status = written(words[1]);
-  if (status !== "started" && status !== "complete") return fail("B0701", `Write ${PROGRESS_FORMS.activity}`);
-  const remainingAt = status === "started" ? words.findIndex((word, i) => i > 1 && bareText(word) === "remaining") : -1;
-  const dates = readDates(remainingAt === -1 ? words.slice(2) : words.slice(2, remainingAt), fail);
+  if (status !== "started" && status !== "complete") return wrong();
+  if (status === "started" && kind === "milestone") return wrong();
+  const remainingAt = words.findIndex((word, i) => i > 1 && bareText(word) === "remaining");
+  if ((remainingAt !== -1) !== (status === "started" && kind === "activity")) return wrong();
+  const dateWords = remainingAt === -1 ? words.slice(2) : words.slice(2, remainingAt);
+  if (!dateWords.every((word) => DATE_OR_TIME.test(written(word) ?? ""))) return wrong();
+  const dates = readDates(dateWords, fail);
   if (dates === undefined) return undefined;
   if (remainingAt === -1) return { status, dates };
   const remaining = readWorkTime(written(words[remainingAt + 1]), fail, hours);
@@ -198,13 +206,13 @@ function readProgressWords(line: Line, fail: Fail, hours: number | undefined) {
 function withProgress(header: Header, line: Line | undefined, report: Report, hours: number | undefined): ParsedKind | undefined {
   if (line === undefined) return { ...header, progress: { status: "not-started" } };
   const fail = failAt(report, line);
-  const read = readProgressWords(line, fail, hours);
+  const wrong = () => fail("B0701", `Progress on ${header.kind === "milestone" ? "a milestone" : `an ${header.kind}`} is written ${PROGRESS_FORMS[header.kind]}`);
+  const read = readProgressWords(line, header.kind, fail, wrong, hours);
   if (read === undefined) return undefined;
   const remaining = "remaining" in read ? read.remaining : undefined;
   const [first, second, ...more] = read.dates;
   const one = first !== undefined && second === undefined ? first : undefined;
   const two = first !== undefined && second !== undefined && more.length === 0 ? { actualStart: first, actualFinish: second } : undefined;
-  const wrong = () => fail("B0701", `Progress on ${header.kind === "milestone" ? "a milestone" : `an ${header.kind}`} is written ${PROGRESS_FORMS[header.kind]}`);
 
   switch (header.kind) {
     case "activity":
@@ -215,7 +223,7 @@ function withProgress(header: Header, line: Line | undefined, report: Report, ho
       if (read.status === "complete" && one) return { ...header, progress: { status: "complete", at: one } };
       return wrong();
     case "level-of-effort":
-      if (read.status === "started" && one && !remaining) return { ...header, progress: { status: "in-progress", actualStart: one } };
+      if (read.status === "started" && one) return { ...header, progress: { status: "in-progress", actualStart: one } };
       if (read.status === "complete" && two) return { ...header, progress: { status: "complete", ...two } };
       return wrong();
   }
@@ -304,17 +312,23 @@ const isProperty = (word: string) => ACTIVITY_PROPERTIES.some((property) => prop
 export function parseActivityFile(file: LexedFile, report: Report, hoursPerDay: HoursPerDay): ParsedActivityFile {
   const wbs: ParsedWbsNode[] = [];
   const activities: ParsedActivity[] = [];
+  const emptyReferences: ParsedWbsReference[] = [];
   let current: string[] = [];
+  let pending: ParsedWbsReference | undefined;
 
   for (const block of file.blocks) {
     const { header } = block;
     const first = bareText(header.words[0]);
     if (first === "wbs") {
+      if (pending) emptyReferences.push(pending);
+      pending = undefined;
       for (const property of block.properties) report("B0110", property, "A wbs line takes no property lines");
       const node = readWbsLine(header, report);
       if (node === undefined) continue;
       current = node.path;
-      if (node.name !== undefined) wbs.push({ path: node.path, name: node.name, source: { file: file.path, line: header.line } });
+      const source = { file: file.path, line: header.line };
+      if (node.name !== undefined) wbs.push({ path: node.path, name: node.name, source });
+      else pending = { path: node.path, source };
       continue;
     }
     if (first !== undefined && isProperty(first) && quotedText(header.words[1]) === undefined) {
@@ -325,8 +339,10 @@ export function parseActivityFile(file: LexedFile, report: Report, hoursPerDay: 
       report("B0101", header, "A line starts with wbs or an Activity ID");
       continue;
     }
+    pending = undefined;
     const activity = parseActivity(block, current, file.path, report, hoursPerDay);
     if (activity) activities.push(activity);
   }
-  return { wbs, activities };
+  if (pending) emptyReferences.push(pending);
+  return { wbs, emptyReferences, activities };
 }

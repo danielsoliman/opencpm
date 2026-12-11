@@ -163,7 +163,7 @@ describe("codes", () => {
   });
 
   test("a code that isn't type=value, or isn't a bare word, gives B0204", () => {
-    for (const code of ["Phase", "Phase=North Lot", "Phase=a/b", '=x', '""=x']) {
+    for (const code of ["", "Phase", "Phase=North Lot", "Phase=a/b", '=x', '""=x']) {
       assert.deepEqual(one('A1 "x" 1d', `codes ${code}`).codes, ["B0204"], code);
     }
   });
@@ -239,6 +239,10 @@ describe("progress", () => {
     ['L1 "x" level-of-effort', "progress complete 2027-02-08"],
     ['A1 "x" 5d', "progress done 2027-02-08"],
     ['A1 "x" 5d', "progress"],
+    ['A1 "x" 5d', "progress complete 2027-02-08 remaining 2d"],
+    ['A1 "x" 5d', "progress started 2027-02-08 2d"],
+    ['M1 "x" milestone start', "progress started 2027-02-08 remaining bad"],
+    ['L1 "x" level-of-effort', "progress started 2027-02-08 remaining bad"],
   ];
   for (const [header, line] of refused) {
     test(`B0701: ${header.split('"x" ')[1]}: ${line}`, () => assert.deepEqual(one(header, line).codes, ["B0701"]));
@@ -295,6 +299,12 @@ describe("WBS", () => {
 
   test("a path never named gives B0503", () => {
     assert.deepEqual(codesOf({ "a.batten": 'wbs SITE\n\nA1 "x" 1d' }), ["B0503"]);
+  });
+
+  test("a wbs line with nothing after it still has to name a node that exists", () => {
+    assert.deepEqual(diagnosticsOf({ "a.batten": 'A1 "x" 1d\n\nwbs UNNAMED' }).map((d) => [d.code, d.where]), [["B0503", { file: "a.batten", line: 3 }]]);
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE.UTL\nwbs SITE "Sitework"' }), ["B0503"]);
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE "Sitework"', "b.batten": "wbs SITE" }), []);
   });
 
   test("SITE.UTIL without SITE named gives B0504", () => {

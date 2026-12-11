@@ -159,6 +159,11 @@ export function parseProject(files: readonly SourceFile[]): { schedule?: Schedul
   const resolved = resolve(project, calendars, activityFiles.flatMap((file) => file.activities), projectFile.path);
   const read = readSchedule({ ...resolved, wbs: activityFiles.flatMap((file) => file.wbs) });
   if (!read.schedule) return read;
-  const checks = projectChecks(read.schedule);
-  return checks.length > 0 ? { diagnostics: checks } : { schedule: read.schedule, diagnostics: [] };
+  const named = new Set(read.schedule.wbs.map((node) => JSON.stringify(node.path)));
+  const neverNamed = activityFiles
+    .flatMap((file) => file.emptyReferences)
+    .filter((reference) => !named.has(JSON.stringify(reference.path)))
+    .map(({ path, source }): ErrorDiagnostic => ({ code: "B0503", where: source, message: `WBS ${path.join(".")} is never named` }));
+  const problems = sortDiagnostics([...projectChecks(read.schedule), ...neverNamed]);
+  return problems.length > 0 ? { diagnostics: problems } : { schedule: read.schedule, diagnostics: [] };
 }

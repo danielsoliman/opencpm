@@ -1,0 +1,468 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { parseProject, toBatten, type Activity, type Schedule } from "@batten/lang";
+import { canonical } from "@batten/lang/testing";
+import { readP6Xml, type P6Read } from "../src/read.ts";
+import { isKept } from "../src/fields.ts";
+
+type Fields = Record<string, string | undefined>;
+
+const element = (name: string, fields: Fields, inner = "") =>
+  `<${name}>${Object.entries(fields)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => (value === "" ? `<${key}/>` : `<${key}>${value}</${key}>`))
+    .join("")}${inner}</${name}>`;
+
+const workTime = (start: string, finish: string) => `<WorkTime><Start>${start}</Start><Finish>${finish}</Finish></WorkTime>`;
+
+const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+function calendar(objectId: string, name: string, options: { hoursPerDay?: string; day?: string; exceptions?: string } = {}) {
+  const week = DAYS.map((day, i) =>
+    i < 5 ? `<StandardWorkHours><DayOfWeek>${day}</DayOfWeek>${options.day ?? workTime("08:00:00", "15:59:00")}</StandardWorkHours>` : `<StandardWorkHours><DayOfWeek>${day}</DayOfWeek><WorkTime/></StandardWorkHours>`,
+  ).join("");
+  return element(
+    "Calendar",
+    { HoursPerDay: options.hoursPerDay ?? "8.0", HoursPerMonth: "172.0", IsDefault: "0", Name: name, ObjectId: objectId, Type: "Global" },
+    `<StandardWorkWeek>${week}</StandardWorkWeek><HolidayOrExceptions>${options.exceptions ?? ""}</HolidayOrExceptions>`,
+  );
+}
+
+const ACTIVITY_DEFAULTS: Fields = {
+  ActualDuration: "0.0",
+  AtCompletionDuration: "8.0",
+  CalendarObjectId: "5",
+  DurationType: "Fixed Duration and Units/Time",
+  PlannedDuration: "8.0",
+  PrimaryConstraintType: "",
+  RemainingDuration: "8.0",
+  SecondaryConstraintType: "",
+  Status: "Not Started",
+  Type: "Task Dependent",
+  WBSObjectId: "100",
+};
+
+let nextObjectId = 1000;
+function activity(id: string, fields: Fields = {}) {
+  return element("Activity", { ...ACTIVITY_DEFAULTS, Id: id, Name: `Activity ${id}`, ObjectId: String(nextObjectId++), ...fields });
+}
+
+const relationship = (predecessorObjectId: number, successorObjectId: number, type: string, lag = "0.0") =>
+  element("Relationship", {
+    Lag: lag,
+    ObjectId: `9${predecessorObjectId}${successorObjectId}`,
+    PredecessorActivityObjectId: String(predecessorObjectId),
+    PredecessorProjectObjectId: "888",
+    SuccessorActivityObjectId: String(successorObjectId),
+    SuccessorProjectObjectId: "888",
+    Type: type,
+  });
+
+const wbs = (objectId: string, code: string | undefined, name: string, parent?: string) =>
+  element("WBS", { Code: code, Name: name, ObjectId: objectId, ParentObjectId: parent, ProjectObjectId: "888", SequenceNumber: "1" });
+
+const PROJECT_DEFAULTS: Fields = {
+  ActivityDefaultCalendarObjectId: "5",
+  CalculateFloatBasedOnFinishDate: "1",
+  ComputeTotalFloatType: "Finish Float = Late Finish - Early Finish",
+  CriticalActivityFloatLimit: "80.0",
+  CriticalActivityPathType: "Critical Float",
+  DataDate: "2027-03-01T00:00:00",
+  Id: "7001",
+  MakeOpenEndedActivitiesCritical: "1",
+  Name: "Clinic Addition",
+  ObjectId: "888",
+  OutOfSequenceScheduleType: "Progress Override",
+  PlannedStartDate: "2027-01-04T00:00:00",
+  RelationshipLagCalendar: "Predecessor Activity Calendar",
+  StartToStartLagCalculationType: "1",
+  UseExpectedFinishDates: "1",
+  WBSObjectId: "99",
+};
+
+function p6(body: { project?: Fields; calendars?: string; inside?: string; codes?: string }) {
+  return `<?xml version="1.0" encoding="UTF-8"?><APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects" xmlSource="OPC">
+  <ProjectList><Project ObjectId="888"><Id>7001</Id><Name><![CDATA[Clinic Addition]]></Name></Project></ProjectList>
+  <Currency><DecimalPlaces>2</DecimalPlaces><Symbol>$</Symbol></Currency>
+  ${body.codes ?? ""}
+  ${body.calendars ?? calendar("5", "5x8, with holidays")}
+  ${element("Project", { ...PROJECT_DEFAULTS, ...body.project }, body.inside ?? `${wbs("100", "SITE", "Sitework")}${activity("A1000")}`)}
+</APIBusinessObjects>`;
+}
+
+function read(xml: string): P6Read {
+  const result = readP6Xml(xml);
+  assert.deepEqual(result.diagnostics, []);
+  assert.ok(result.read);
+  return result.read;
+}
+
+const scheduleOf = (xml: string) => read(xml).schedule;
+
+function activityOf(schedule: Schedule, id: string): Activity {
+  const found = schedule.activities.find((a) => a.id === id);
+  assert.ok(found, `no activity ${id}`);
+  return found;
+}
+
+function roundTrips(schedule: Schedule) {
+  const { schedule: again, diagnostics } = parseProject(toBatten(schedule));
+  assert.deepEqual(diagnostics, []);
+  assert.ok(again);
+  assert.deepEqual(canonical(again), canonical(schedule));
+}
+
+const codesOf = (xml: string) => readP6Xml(xml).diagnostics.map((d) => d.code);
+
+describe("units", () => {
+  test("durations, remaining durations and lags come in hours and become minutes", () => {
+    const first = nextObjectId;
+    const schedule = scheduleOf(
+      p6({
+        inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", { PlannedDuration: "12.5" })}${activity("A2", {
+          Status: "In Progress",
+          ActualStartDate: "2027-02-01T08:00:00",
+          PlannedDuration: "40.0",
+          RemainingDuration: "7.25",
+        })}${relationship(first, first + 1, "Start to Start", "-4.5")}`,
+      }),
+    );
+    const a1 = activityOf(schedule, "A1");
+    assert.ok(a1.kind === "activity");
+    assert.equal(a1.duration, 750);
+    const a2 = activityOf(schedule, "A2");
+    assert.ok(a2.kind === "activity" && a2.progress.status === "in-progress");
+    assert.equal(a2.duration, 2400);
+    assert.equal(a2.progress.remaining, 435);
+    assert.deepEqual(a2.predecessors, [{ id: "A1", type: "SS", lag: -270 }]);
+  });
+
+  test("work periods ending at :59 gain one minute; other ends are kept", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars:
+          calendar("5", "Two shift", { day: `${workTime("06:00:00", "13:59:00")}${workTime("14:00:00", "22:30:00")}` }) +
+          calendar("6", "Around the clock", { hoursPerDay: "24.0", day: workTime("00:00:00", "23:59:00") }),
+      }),
+    );
+    assert.deepEqual(schedule.calendars[0]?.week.mon, [
+      { start: "06:00", end: "14:00" },
+      { start: "14:00", end: "22:30" },
+    ]);
+    assert.deepEqual(schedule.calendars[1]?.week.fri, [{ start: "00:00", end: "24:00" }]);
+    assert.deepEqual(schedule.calendars[1]?.week.sat, []);
+  });
+
+  test("seconds on a P6 date are dropped", () => {
+    const schedule = scheduleOf(
+      p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", { Status: "In Progress", ActualStartDate: "2027-02-01T08:00:25", RemainingDuration: "8.0" })}` }),
+    );
+    const a1 = activityOf(schedule, "A1");
+    assert.ok(a1.kind === "activity" && a1.progress.status === "in-progress");
+    assert.equal(a1.progress.actualStart, "2027-02-01T08:00");
+  });
+});
+
+describe("calendars", () => {
+  test("HoursPerDay, the name, holidays and work exceptions", () => {
+    const exceptions =
+      `<HolidayOrException><Date>2027-05-31T00:00:00</Date><WorkTime/></HolidayOrException>` +
+      `<HolidayOrException><Date>2027-03-06T00:00:00</Date>${workTime("07:00:00", "14:59:00")}</HolidayOrException>`;
+    const schedule = scheduleOf(p6({ calendars: calendar("5", "5x10, with holidays", { hoursPerDay: "10.0", exceptions }) }));
+    const [only] = schedule.calendars;
+    assert.ok(only);
+    assert.equal(only.id, "5x10-with-holidays");
+    assert.equal(only.name, "5x10, with holidays");
+    assert.equal(only.hoursPerDay, 10);
+    assert.deepEqual(only.exceptions, [
+      { date: "2027-05-31", kind: "holiday" },
+      { date: "2027-03-06", kind: "work", periods: [{ start: "07:00", end: "15:00" }] },
+    ]);
+  });
+
+  test("activities and the project point at calendars by ID; names that slug alike get -2", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars: calendar("5", "Standard") + calendar("6", "standard"),
+        project: { ActivityDefaultCalendarObjectId: "6" },
+        inside: `${wbs("100", "SITE", "Sitework")}${activity("A1")}${activity("A2", { CalendarObjectId: "6" })}`,
+      }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["standard", "standard-2"],
+    );
+    assert.equal(schedule.project.calendar, "standard-2");
+    assert.equal(activityOf(schedule, "A1").calendar, "standard");
+    assert.equal(activityOf(schedule, "A2").calendar, "standard-2");
+    roundTrips(schedule);
+  });
+});
+
+describe("WBS", () => {
+  test("each node's own code is one level of its path; the project's own node is the root", () => {
+    const schedule = scheduleOf(
+      p6({
+        inside:
+          wbs("100", "BLDG A", "Building A") +
+          wbs("101", "FDN", "Foundations", "100") +
+          wbs("102", "STR", "Structure", "100") +
+          activity("A1", { WBSObjectId: "101" }) +
+          activity("A2", { WBSObjectId: "99" }),
+      }),
+    );
+    assert.deepEqual(schedule.wbs, [
+      { path: ["BLDG A"], name: "Building A" },
+      { path: ["BLDG A", "FDN"], name: "Foundations" },
+      { path: ["BLDG A", "STR"], name: "Structure" },
+    ]);
+    assert.deepEqual(activityOf(schedule, "A1").wbs, ["BLDG A", "FDN"]);
+    assert.deepEqual(activityOf(schedule, "A2").wbs, []);
+    roundTrips(schedule);
+  });
+
+  test("a missing code becomes the first unused _1, _2 among its siblings", () => {
+    const schedule = scheduleOf(
+      p6({
+        inside:
+          wbs("100", "SITE", "Sitework") +
+          wbs("101", undefined, "No code one", "100") +
+          wbs("102", "_2", "Coded _2", "100") +
+          wbs("103", undefined, "No code two", "100") +
+          wbs("104", undefined, "Top, no code") +
+          activity("A1", { WBSObjectId: "103" }),
+      }),
+    );
+    assert.deepEqual(
+      schedule.wbs.map((node) => node.path),
+      [["SITE"], ["SITE", "_1"], ["SITE", "_2"], ["SITE", "_3"], ["_1"]],
+    );
+    assert.deepEqual(activityOf(schedule, "A1").wbs, ["SITE", "_3"]);
+    roundTrips(schedule);
+  });
+
+  test("a code holding . or the separator stops the load with B0509", () => {
+    assert.deepEqual(codesOf(p6({ inside: `${wbs("100", "PH.1", "Phase 1")}${activity("A1")}` })), ["B0509"]);
+    assert.deepEqual(codesOf(p6({ project: { WBSCodeSeparator: "-" }, inside: `${wbs("100", "PH-1", "Phase 1")}${activity("A1")}` })), ["B0509"]);
+  });
+
+  test("a missing WBSCodeSeparator means . and a given one is kept", () => {
+    assert.equal(scheduleOf(p6({})).project.wbsSeparator, ".");
+    const schedule = scheduleOf(p6({ project: { WBSCodeSeparator: "/" } }));
+    assert.equal(schedule.project.wbsSeparator, "/");
+    roundTrips(schedule);
+  });
+});
+
+describe("activity types and constraints", () => {
+  test("each P6 type maps to Batten's; Resource Dependent is read as an activity and recorded", () => {
+    const result = read(
+      p6({
+        inside:
+          wbs("100", "SITE", "Sitework") +
+          activity("T1") +
+          activity("R1", { Type: "Resource Dependent" }) +
+          activity("S1", { Type: "Start Milestone", PlannedDuration: "0.0", RemainingDuration: "0.0" }) +
+          activity("F1", { Type: "Finish Milestone", PlannedDuration: "0.0", RemainingDuration: "0.0" }) +
+          activity("L1", { Type: "Level of Effort" }),
+      }),
+    );
+    const kinds = result.schedule.activities.map((a) => (a.kind === "milestone" ? `milestone ${a.edge}` : a.kind));
+    assert.deepEqual(kinds, ["activity", "activity", "milestone start", "milestone finish", "level-of-effort"]);
+    assert.deepEqual(result.activities.get("R1")?.limitations, ["resource-dependent"]);
+    assert.deepEqual(result.activities.get("T1")?.limitations, []);
+    roundTrips(result.schedule);
+  });
+
+  test("a WBS Summary activity stops the load, naming it", () => {
+    assert.throws(() => readP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })), /WS1.*WBS Summary/);
+  });
+
+  test("primary constraints map to Batten's names", () => {
+    const kinds: [string, string][] = [
+      ["Start On", "start-on"],
+      ["Start On or Before", "start-on-or-before"],
+      ["Start On or After", "start-on-or-after"],
+      ["Finish On", "finish-on"],
+      ["Finish On or Before", "finish-on-or-before"],
+      ["Finish On or After", "finish-on-or-after"],
+    ];
+    const inside =
+      wbs("100", "SITE", "Sitework") +
+      kinds.map(([p6Kind], i) => activity(`C${i}`, { PrimaryConstraintType: p6Kind, PrimaryConstraintDate: "2027-04-05T08:00:00" })).join("") +
+      activity("ALAP", { PrimaryConstraintType: "As Late As Possible" });
+    const schedule = scheduleOf(p6({ inside }));
+    kinds.forEach(([, kind], i) => assert.deepEqual(activityOf(schedule, `C${i}`).constraint, { kind, at: "2027-04-05T08:00" }));
+    assert.deepEqual(activityOf(schedule, "ALAP").constraint, { kind: "as-late-as-possible" });
+    roundTrips(schedule);
+  });
+
+  test("a mandatory constraint stops the load with B0902, a secondary one with B0901", () => {
+    const inside = (fields: Fields) => `${wbs("100", "SITE", "Sitework")}${activity("A1", fields)}`;
+    assert.deepEqual(codesOf(p6({ inside: inside({ PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" }) })), ["B0902"]);
+    assert.deepEqual(codesOf(p6({ inside: inside({ PrimaryConstraintType: "Mandatory Finish", PrimaryConstraintDate: "2027-04-05T16:00:00" }) })), ["B0902"]);
+    assert.deepEqual(
+      codesOf(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) })),
+      ["B0901"],
+    );
+    const result = readP6Xml(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) }));
+    assert.equal(result.read, undefined);
+    assert.deepEqual(result.diagnostics[0]?.where, { path: "Project.Activity[0].SecondaryConstraintType" });
+  });
+});
+
+describe("progress", () => {
+  test("in progress and complete, by type", () => {
+    const schedule = scheduleOf(
+      p6({
+        inside:
+          wbs("100", "SITE", "Sitework") +
+          activity("IP", { Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00", RemainingDuration: "4.0" }) +
+          activity("CP", { Status: "Completed", ActualStartDate: "2027-01-05T08:00:00", ActualFinishDate: "2027-01-08T16:00:00", RemainingDuration: "0.0" }) +
+          activity("SM", { Type: "Start Milestone", Status: "Completed", ActualStartDate: "2027-01-04T08:00:00", PlannedDuration: "0.0" }) +
+          activity("FM", { Type: "Finish Milestone", Status: "Completed", ActualFinishDate: "2027-01-29T16:00:00", PlannedDuration: "0.0" }) +
+          activity("FS", { Type: "Finish Milestone", Status: "Completed", ActualStartDate: "2027-01-22T16:00:00", ActualFinishDate: "2027-01-22T16:00:00", PlannedDuration: "0.0" }) +
+          activity("LP", { Type: "Level of Effort", Status: "In Progress", ActualStartDate: "2027-01-04T08:00:00" }),
+      }),
+    );
+    assert.deepEqual(activityOf(schedule, "IP").progress, { status: "in-progress", actualStart: "2027-02-01T08:00", remaining: 240 });
+    assert.deepEqual(activityOf(schedule, "CP").progress, { status: "complete", actualStart: "2027-01-05T08:00", actualFinish: "2027-01-08T16:00" });
+    assert.deepEqual(activityOf(schedule, "SM").progress, { status: "complete", at: "2027-01-04T08:00" });
+    assert.deepEqual(activityOf(schedule, "FM").progress, { status: "complete", at: "2027-01-29T16:00" });
+    assert.deepEqual(activityOf(schedule, "FS").progress, { status: "complete", at: "2027-01-22T16:00" });
+    assert.deepEqual(activityOf(schedule, "LP").progress, { status: "in-progress", actualStart: "2027-01-04T08:00" });
+    roundTrips(schedule);
+  });
+});
+
+describe("the project and its options", () => {
+  test("name, start, data date, project calendar and options", () => {
+    const { project } = scheduleOf(p6({}));
+    assert.deepEqual(project, {
+      name: "Clinic Addition",
+      start: "2027-01-04T00:00",
+      dataDate: "2027-03-01T00:00",
+      calendar: "5x8-with-holidays",
+      options: {
+        outOfSequence: "progress-override",
+        lagCalendar: "predecessor",
+        ssLagFrom: "early-start",
+        totalFloat: "finish",
+        critical: { kind: "float-at-most", threshold: 4800 },
+        openEndsCritical: true,
+      },
+      wbsSeparator: ".",
+    });
+  });
+
+  test("every option value maps", () => {
+    const options = (project: Fields) => scheduleOf(p6({ project })).project.options;
+    assert.equal(options({ OutOfSequenceScheduleType: "Retained Logic" }).outOfSequence, "retained-logic");
+    assert.equal(options({ OutOfSequenceScheduleType: "Actual Dates" }).outOfSequence, "actual-dates");
+    assert.equal(options({ RelationshipLagCalendar: "Successor Activity Calendar" }).lagCalendar, "successor");
+    assert.equal(options({ RelationshipLagCalendar: "24 Hour Calendar" }).lagCalendar, "24-hour");
+    assert.equal(options({ RelationshipLagCalendar: "Project Default Calendar" }).lagCalendar, "project-default");
+    assert.equal(options({ StartToStartLagCalculationType: "0" }).ssLagFrom, "actual-start");
+    assert.equal(options({ ComputeTotalFloatType: "Start Float = Late Start - Early Start" }).totalFloat, "start");
+    assert.equal(options({ ComputeTotalFloatType: "Smallest of Start Float and Finish Float" }).totalFloat, "smallest");
+    assert.deepEqual(options({ CriticalActivityPathType: "Longest Path" }).critical, { kind: "longest-path" });
+    assert.equal(options({ MakeOpenEndedActivitiesCritical: "0" }).openEndsCritical, false);
+  });
+
+  test("a Must Finish By date becomes finish-by", () => {
+    assert.equal(scheduleOf(p6({ project: { MustFinishByDate: "2028-06-30T16:00:00" } })).project.finishBy, "2028-06-30T16:00");
+  });
+
+  test("UseExpectedFinishDates is recorded", () => {
+    assert.equal(read(p6({})).useExpectedFinishDates, true);
+    assert.equal(read(p6({ project: { UseExpectedFinishDates: "0" } })).useExpectedFinishDates, false);
+  });
+});
+
+describe("recorded per activity", () => {
+  test("expected finish, suspend and resume, the stored P6 dates and the ObjectId", () => {
+    const result = read(
+      p6({
+        inside:
+          wbs("100", "SITE", "Sitework") +
+          element("Activity", {
+            ...ACTIVITY_DEFAULTS,
+            Id: "E1",
+            Name: "Expected",
+            ObjectId: "4242",
+            ExpectedFinishDate: "2027-03-12T16:00:00",
+            EarlyStartDate: "2027-03-01T08:00:00",
+            EarlyFinishDate: "2027-03-01T16:00:00",
+            LateStartDate: "2027-03-08T08:00:00",
+            LateFinishDate: "2027-03-08T16:00:00",
+          }) +
+          activity("S1", { SuspendDate: "2027-03-02T16:00:00" }) +
+          activity("S2", { ResumeDate: "2027-03-09T08:00:00" }),
+      }),
+    );
+    assert.deepEqual(result.activities.get("E1"), {
+      objectId: "4242",
+      limitations: ["expected-finish"],
+      stored: { earlyStart: "2027-03-01T08:00", earlyFinish: "2027-03-01T16:00", lateStart: "2027-03-08T08:00", lateFinish: "2027-03-08T16:00" },
+    });
+    assert.deepEqual(result.activities.get("S1")?.limitations, ["suspend-resume"]);
+    assert.deepEqual(result.activities.get("S2")?.limitations, ["suspend-resume"]);
+  });
+
+  test("a milestone keeps only the stored dates P6 wrote", () => {
+    const result = read(
+      p6({
+        inside:
+          wbs("100", "SITE", "Sitework") +
+          activity("M1", { Type: "Finish Milestone", PlannedDuration: "0.0", EarlyFinishDate: "2027-03-05T16:00:00", LateFinishDate: "2027-03-05T16:00:00" }),
+      }),
+    );
+    assert.deepEqual(result.activities.get("M1")?.stored, { earlyFinish: "2027-03-05T16:00", lateFinish: "2027-03-05T16:00" });
+  });
+});
+
+describe("codes", () => {
+  test("activity codes read their type's name and their value", () => {
+    const codes =
+      element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) +
+      element("ActivityCodeType", { Name: "Area", ObjectId: "72", Scope: "Global" }) +
+      element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", Description: "Sitework phase", ObjectId: "710" }) +
+      element("ActivityCode", { CodeTypeObjectId: "72", CodeValue: "North Lot", Description: "North", ObjectId: "720" });
+    const schedule = scheduleOf(
+      p6({
+        codes,
+        inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", {}).replace(
+          "</Activity>",
+          "<Code><TypeObjectId>71</TypeObjectId><ValueObjectId>710</ValueObjectId></Code><Code><TypeObjectId>72</TypeObjectId><ValueObjectId>720</ValueObjectId></Code></Activity>",
+        )}`,
+      }),
+    );
+    assert.deepEqual(activityOf(schedule, "A1").codes, [
+      { type: "Phase", value: "Site" },
+      { type: "Area", value: "North Lot" },
+    ]);
+    roundTrips(schedule);
+  });
+});
+
+describe("fields", () => {
+  test("every element not read is reported by path, outermost only, with its count", () => {
+    const { notRead } = read(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("A1")}${activity("A2")}` }));
+    assert.deepEqual(notRead, {
+      "Calendar/HoursPerMonth": 1,
+      "Calendar/IsDefault": 1,
+      "Calendar/Type": 1,
+      Currency: 1,
+      "Project/CalculateFloatBasedOnFinishDate": 1,
+      "Project/Id": 1,
+      "Project/ObjectId": 1,
+      "Project/Activity/ActualDuration": 2,
+      "Project/Activity/AtCompletionDuration": 2,
+      "Project/Activity/DurationType": 2,
+      "Project/WBS/ProjectObjectId": 1,
+      "Project/WBS/SequenceNumber": 1,
+      ProjectList: 1,
+    });
+    for (const path of Object.keys(notRead)) assert.equal(isKept(path), false, path);
+  });
+});

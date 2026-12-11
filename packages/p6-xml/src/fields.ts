@@ -1,0 +1,124 @@
+import type { XmlElement } from "./read.ts";
+
+const P6_XML = "Delay Brief lib/schedule/core/p6-xml.ts";
+const WORK_TIME = "Delay Brief lib/schedule/core/schedule-calendar-work-time.ts";
+const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
+
+export const READ_FIELDS = {
+  "Project/Name": `${P6_XML}:120`,
+  "Project/PlannedStartDate": `${P6_XML}:128`,
+  "Project/DataDate": `${P6_XML}:125`,
+  "Project/MustFinishByDate": `${P6_XML}:127`,
+  "Project/ActivityDefaultCalendarObjectId": `${P6_XML}:121`,
+  "Project/WBSObjectId": `${P6_XML}:878 (the project's own WBS node)`,
+  "Project/WBSCodeSeparator": `${P6_XML}:253`,
+  "Project/OutOfSequenceScheduleType": `${P6_XML}:159`,
+  "Project/RelationshipLagCalendar": `${P6_XML}:184`,
+  "Project/StartToStartLagCalculationType": `${P6_XML}:160`,
+  "Project/ComputeTotalFloatType": `${P6_XML}:218`,
+  "Project/CriticalActivityPathType": `${P6_XML}:217`,
+  "Project/CriticalActivityFloatLimit": `${P6_XML}:197`,
+  "Project/MakeOpenEndedActivitiesCritical": `${P6_XML}:162`,
+  "Project/UseExpectedFinishDates": `${P6_XML}:163`,
+
+  "Project/WBS/ObjectId": `${P6_XML}:853`,
+  "Project/WBS/ParentObjectId": `${P6_XML}:859`,
+  "Project/WBS/Code": `${P6_XML}:861`,
+  "Project/WBS/Name": `${P6_XML}:854`,
+
+  "Project/Activity/ObjectId": `${P6_XML}:270`,
+  "Project/Activity/Id": `${P6_XML}:269`,
+  "Project/Activity/Name": `${P6_XML}:549`,
+  "Project/Activity/Type": `${P6_XML}:505`,
+  "Project/Activity/Status": `${P6_XML}:480`,
+  "Project/Activity/WBSObjectId": `${P6_XML}:478`,
+  "Project/Activity/CalendarObjectId": `${P6_XML}:468`,
+  "Project/Activity/PlannedDuration": `${P6_XML}:532`,
+  "Project/Activity/RemainingDuration": `${P6_XML}:536`,
+  "Project/Activity/ActualStartDate": `${P6_XML}:449`,
+  "Project/Activity/ActualFinishDate": `${P6_XML}:450`,
+  "Project/Activity/EarlyStartDate": `${P6_XML}:1520`,
+  "Project/Activity/EarlyFinishDate": `${P6_XML}:1521`,
+  "Project/Activity/LateStartDate": `${P6_XML}:458`,
+  "Project/Activity/LateFinishDate": `${P6_XML}:459`,
+  "Project/Activity/PrimaryConstraintType": `${P6_XML}:576`,
+  "Project/Activity/PrimaryConstraintDate": `${P6_XML}:463`,
+  "Project/Activity/SecondaryConstraintType": `${P6_XML}:578`,
+  "Project/Activity/SecondaryConstraintDate": `${P6_XML}:464`,
+  "Project/Activity/ExpectedFinishDate": `${P6_XML}:453`,
+  "Project/Activity/SuspendDate": `${P6_XML}:451`,
+  "Project/Activity/ResumeDate": `${P6_XML}:452`,
+  "Project/Activity/Code/TypeObjectId": XSD,
+  "Project/Activity/Code/ValueObjectId": XSD,
+
+  "Project/Relationship/PredecessorActivityObjectId": `${P6_XML}:773`,
+  "Project/Relationship/SuccessorActivityObjectId": `${P6_XML}:774`,
+  "Project/Relationship/Type": `${P6_XML}:817`,
+  "Project/Relationship/Lag": `${P6_XML}:801`,
+
+  "Calendar/ObjectId": `${WORK_TIME}:66`,
+  "Calendar/Name": `${WORK_TIME}:73`,
+  "Calendar/HoursPerDay": `${WORK_TIME}:77`,
+  "Calendar/StandardWorkWeek/StandardWorkHours/DayOfWeek": `${WORK_TIME}:93`,
+  "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Start": `${WORK_TIME}:95`,
+  "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Finish": `${WORK_TIME}:96, finish inclusive at :1052`,
+  "Calendar/HolidayOrExceptions/HolidayOrException/Date": `${WORK_TIME}:117`,
+  "Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Start": `${WORK_TIME}:146`,
+  "Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Finish": `${WORK_TIME}:147`,
+
+  "ActivityCodeType/ObjectId": XSD,
+  "ActivityCodeType/Name": XSD,
+  "ActivityCode/ObjectId": XSD,
+  "ActivityCode/CodeValue": XSD,
+} as const satisfies Record<string, string>;
+
+export type ReadPath = keyof typeof READ_FIELDS;
+
+const keptPaths: ReadonlySet<string> = new Set(
+  Object.keys(READ_FIELDS).flatMap((path) => {
+    const parts = path.split("/");
+    return parts.map((_, i) => parts.slice(0, i + 1).join("/"));
+  }),
+);
+
+export const isKept = (path: string) => keptPaths.has(path);
+
+const childPath = (parent: string, name: string) => (parent === "" ? name : `${parent}/${name}`);
+
+export function keepRead(element: XmlElement, path = ""): XmlElement {
+  return {
+    ...element,
+    children: element.children.flatMap((child) => {
+      const p = childPath(path, child.name);
+      return isKept(p) ? [keepRead(child, p)] : [];
+    }),
+  };
+}
+
+export type NotRead = Record<string, number>;
+
+export function notRead(root: XmlElement): NotRead {
+  const counts = new Map<string, number>();
+  const visit = (element: XmlElement, path: string) => {
+    for (const child of element.children) {
+      const p = childPath(path, child.name);
+      if (isKept(p)) visit(child, p);
+      else counts.set(p, (counts.get(p) ?? 0) + 1);
+    }
+  };
+  visit(root, "");
+  return Object.fromEntries([...counts].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+}
+
+export function elementPaths(root: XmlElement): Set<string> {
+  const paths = new Set<string>();
+  const visit = (element: XmlElement, path: string) => {
+    for (const child of element.children) {
+      const p = childPath(path, child.name);
+      paths.add(p);
+      visit(child, p);
+    }
+  };
+  visit(root, "");
+  return paths;
+}

@@ -12,10 +12,10 @@ describe("AC 62: level of effort", () => {
   const WITH = `A "Start" 2d\n\nB "Work" 3d\n    preds A FS\n\nL "Supervision" level-of-effort\n    preds A SS\n\nC "Finish" 1d\n    preds B FS, L FF\n`;
   const WITHOUT = `A "Start" 2d\n\nB "Work" 3d\n    preds A FS\n\nC "Finish" 1d\n    preds B FS\n`;
 
-  test("gets not-calculated and B0910", () => {
+  test("gets not-calculated and C0910", () => {
     const c = compiled(WITH);
     assert.deepEqual(resultOf(c, "L"), { id: "L", result: "not-calculated" });
-    assert.ok(codes(c).includes("B0910"));
+    assert.ok(codes(c).includes("C0910"));
   });
 
   test("every other activity's result is the same as without it, when each of its predecessors has another successor", () => {
@@ -31,11 +31,11 @@ describe("AC 63: As Late As Possible", () => {
   const withIt = compiled(activities("\n    constraint as-late-as-possible"));
   const without = compiled(activities(""));
 
-  test("gets late-only, with the late dates it would have anyway, and B0911", () => {
+  test("gets late-only, with the late dates it would have anyway, and C0911", () => {
     const plain = resultOf(without, "X");
     assert.ok(plain?.result === "scheduled");
     assert.deepEqual(resultOf(withIt, "X"), { id: "X", result: "late-only", lateStart: plain.lateStart, lateFinish: plain.lateFinish });
-    assert.ok(codes(withIt).includes("B0911"));
+    assert.ok(codes(withIt).includes("C0911"));
   });
 
   test("its successors' dates, and its predecessors', are the same as if it had no constraint", () => {
@@ -49,9 +49,9 @@ describe("AC 64: schedule-wide limitations", () => {
   const projectWith = (outOfSequence: string, extra = "") =>
     `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence ${outOfSequence}\n${extra}`;
   const cases = [
-    ["B0914", projectWith("retained-logic")],
-    ["B0915", projectWith("actual-dates")],
-    ["B0916", projectWith("progress-override", "    ss-lag-from actual-start\n")],
+    ["C0914", projectWith("retained-logic")],
+    ["C0915", projectWith("actual-dates")],
+    ["C0916", projectWith("progress-override", "    ss-lag-from actual-start\n")],
   ] as const;
 
   for (const [code, project] of cases) {

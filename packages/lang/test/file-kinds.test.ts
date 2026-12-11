@@ -4,26 +4,26 @@ import { FIVE_DAY, PROJECT, parse, scheduleOf } from "./helpers/project.ts";
 
 const diagnosticsOf = (files: Record<string, string>) => parse(files).diagnostics.map((d) => [d.code, d.where]);
 
-test("zero project files give B0102", () => {
+test("zero project files give C0102", () => {
   const { schedule, diagnostics } = parse({ "calendars/5day.cpm": FIVE_DAY, "site.cpm": 'A1 "x" 1d' });
   assert.equal(schedule, undefined);
-  assert.deepEqual(diagnostics.map((d) => d.code), ["B0102"]);
-  assert.deepEqual(parse({}).diagnostics.map((d) => d.code), ["B0102"]);
+  assert.deepEqual(diagnostics.map((d) => d.code), ["C0102"]);
+  assert.deepEqual(parse({}).diagnostics.map((d) => d.code), ["C0102"]);
 });
 
-test("two project files give B0103 on the second", () => {
-  assert.deepEqual(diagnosticsOf({ "a.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "b.cpm": PROJECT }), [["B0103", { file: "b.cpm", line: 1 }]]);
+test("two project files give C0103 on the second", () => {
+  assert.deepEqual(diagnosticsOf({ "a.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "b.cpm": PROJECT }), [["C0103", { file: "b.cpm", line: 1 }]]);
 });
 
-test("a calendar file with an activity in it gives B0104", () => {
+test("a calendar file with an activity in it gives C0104", () => {
   assert.deepEqual(diagnosticsOf({ "project.cpm": PROJECT, "calendars/5day.cpm": `${FIVE_DAY}\nA1 "x" 1d\n` }), [
-    ["B0104", { file: "calendars/5day.cpm", line: 5 }],
+    ["C0104", { file: "calendars/5day.cpm", line: 5 }],
   ]);
 });
 
-test("a project file with a wbs line gives B0104", () => {
+test("a project file with a wbs line gives C0104", () => {
   assert.deepEqual(diagnosticsOf({ "project.cpm": `${PROJECT}wbs SITE "Sitework"\n`, "calendars/5day.cpm": FIVE_DAY }), [
-    ["B0104", { file: "project.cpm", line: 6 }],
+    ["C0104", { file: "project.cpm", line: 6 }],
   ]);
 });
 

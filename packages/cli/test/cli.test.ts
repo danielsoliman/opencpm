@@ -23,8 +23,8 @@ function sampleCopy(name: string): string {
   return folder;
 }
 
-const SAMPLE_CHECK = `activities.cpm:1 B0605 M1000 has no predecessors
-activities.cpm:27 B0606 M1090 has no successors
+const SAMPLE_CHECK = `activities.cpm:1 C0605 M1000 has no predecessors
+activities.cpm:27 C0606 M1090 has no successors
 Finish: 2027-02-26 16:00
 Activities: 10
 Critical path:
@@ -57,7 +57,7 @@ describe("opencpm check", () => {
     const folder = sampleCopy("check-error");
     writeFileSync(join(folder, "activities.cpm"), readFileSync(join(SAMPLE, "activities.cpm"), "utf8") + UNKNOWN_PREDECESSOR);
     const { status, stdout } = opencpm("check", folder);
-    assert.equal(stdout, "activities.cpm:30 B0601 Unknown predecessor A9999\n");
+    assert.equal(stdout, "activities.cpm:30 C0601 Unknown predecessor A9999\n");
     assert.equal(status, 1);
   });
 
@@ -84,7 +84,7 @@ describe("opencpm compile", () => {
     assert.ok(schedule);
     const { status, stdout, stderr } = opencpm("compile", SAMPLE);
     assert.equal(stdout, `${JSON.stringify(compile(schedule), null, 2)}\n`);
-    assert.equal(stderr, "activities.cpm:1 B0605 M1000 has no predecessors\nactivities.cpm:27 B0606 M1090 has no successors\n");
+    assert.equal(stderr, "activities.cpm:1 C0605 M1000 has no predecessors\nactivities.cpm:27 C0606 M1090 has no successors\n");
     assert.equal(status, 0);
   });
 
@@ -93,7 +93,7 @@ describe("opencpm compile", () => {
     writeFileSync(join(folder, "activities.cpm"), readFileSync(join(SAMPLE, "activities.cpm"), "utf8") + UNKNOWN_PREDECESSOR);
     const { status, stdout, stderr } = opencpm("compile", folder);
     assert.equal(stdout, "");
-    assert.equal(stderr, "activities.cpm:30 B0601 Unknown predecessor A9999\n");
+    assert.equal(stderr, "activities.cpm:30 C0601 Unknown predecessor A9999\n");
     assert.equal(status, 1);
   });
 });

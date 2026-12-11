@@ -18,14 +18,14 @@ describe("indent", () => {
     assert.deepEqual(codesOf('A1 "x" 1d\n    preds M1 FS'), []);
   });
 
-  test("a 2- or 3-space indent gives B0107", () => {
-    assert.deepEqual(codesOf('A1 "x" 1d\n  preds M1 FS'), ["B0107@2"]);
-    assert.deepEqual(codesOf('A1 "x" 1d\n   preds M1 FS'), ["B0107@2"]);
+  test("a 2- or 3-space indent gives C0107", () => {
+    assert.deepEqual(codesOf('A1 "x" 1d\n  preds M1 FS'), ["C0107@2"]);
+    assert.deepEqual(codesOf('A1 "x" 1d\n   preds M1 FS'), ["C0107@2"]);
   });
 
-  test("a 5-space or tab indent gives B0107", () => {
-    assert.deepEqual(codesOf('A1 "x" 1d\n     preds M1 FS'), ["B0107@2"]);
-    assert.deepEqual(codesOf('A1 "x" 1d\n\tpreds M1 FS'), ["B0107@2"]);
+  test("a 5-space or tab indent gives C0107", () => {
+    assert.deepEqual(codesOf('A1 "x" 1d\n     preds M1 FS'), ["C0107@2"]);
+    assert.deepEqual(codesOf('A1 "x" 1d\n\tpreds M1 FS'), ["C0107@2"]);
   });
 });
 
@@ -36,12 +36,12 @@ describe("strings", () => {
     ]);
   });
 
-  test("a string left open gives B0108", () => {
-    assert.deepEqual(codesOf('A1 "Pour 1d'), ["B0108@1"]);
+  test("a string left open gives C0108", () => {
+    assert.deepEqual(codesOf('A1 "Pour 1d'), ["C0108@1"]);
   });
 
-  test("any other backslash gives B0108", () => {
-    assert.deepEqual(codesOf('A1 "a\\q" 1d'), ["B0108@1"]);
+  test("any other backslash gives C0108", () => {
+    assert.deepEqual(codesOf('A1 "a\\q" 1d'), ["C0108@1"]);
   });
 
   test("a string joins the bare text around it into one word", () => {
@@ -54,23 +54,23 @@ describe("strings", () => {
   });
 
   test("the properties under a header with a bad string are skipped, not orphaned", () => {
-    assert.deepEqual(codesOf('A1 "Pour 1d\n    preds M1 FS'), ["B0108@1"]);
+    assert.deepEqual(codesOf('A1 "Pour 1d\n    preds M1 FS'), ["C0108@1"]);
   });
 });
 
 describe("property lines with no header", () => {
-  test("a property line at the top of a file gives B0110", () => {
-    assert.deepEqual(codesOf('    preds M1 FS\nA1 "x" 1d'), ["B0110@1"]);
+  test("a property line at the top of a file gives C0110", () => {
+    assert.deepEqual(codesOf('    preds M1 FS\nA1 "x" 1d'), ["C0110@1"]);
   });
 });
 
 describe("comments", () => {
-  test("# on its own line gives B0904", () => {
-    assert.deepEqual(codesOf('# note\nA1 "x" 1d'), ["B0904@1"]);
+  test("# on its own line gives C0904", () => {
+    assert.deepEqual(codesOf('# note\nA1 "x" 1d'), ["C0904@1"]);
   });
 
-  test("# after a line gives B0904", () => {
-    assert.deepEqual(codesOf('A1 "x" 1d # note'), ["B0904@1"]);
+  test("# after a line gives C0904", () => {
+    assert.deepEqual(codesOf('A1 "x" 1d # note'), ["C0904@1"]);
   });
 
   test("# inside a string is text", () => {
@@ -116,6 +116,6 @@ describe("file kind", () => {
 test("each line keeps its number and its trimmed text for diagnostics", () => {
   const { diagnostics } = lexed('\n\nA1 "x" 1d\n  preds M1 FS   ');
   assert.deepEqual(diagnostics, [
-    { code: "B0107", where: { file: "a.cpm", line: 4 }, text: "preds M1 FS", message: "Indent property lines by exactly 4 spaces" },
+    { code: "C0107", where: { file: "a.cpm", line: 4 }, text: "preds M1 FS", message: "Indent property lines by exactly 4 spaces" },
   ]);
 });

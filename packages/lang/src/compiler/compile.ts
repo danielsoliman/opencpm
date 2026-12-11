@@ -25,19 +25,19 @@ function warnings(schedule: Schedule): Diagnostic[] {
   const { project } = schedule;
   const found: Diagnostic[] = [];
   if (project.dataDate < project.start) {
-    found.push({ code: "B0303", severity: "warning", where: whereOf(project.source, "project.dataDate"), message: `Data date ${project.dataDate} is before the start ${project.start}` });
+    found.push({ code: "C0303", severity: "warning", where: whereOf(project.source, "project.dataDate"), message: `Data date ${project.dataDate} is before the start ${project.start}` });
   }
   const withSuccessors = new Set(schedule.activities.flatMap((activity) => activity.predecessors.map((p) => p.id)));
   schedule.activities.forEach((activity, i) => {
     const where = whereOf(activity.source, `activities[${i}]`);
     if (activity.kind === "activity" && activity.duration === 0) {
-      found.push({ code: "B0508", severity: "warning", where, message: `${activity.id} has a zero duration`, suggestion: "milestone start or milestone finish" });
+      found.push({ code: "C0508", severity: "warning", where, message: `${activity.id} has a zero duration`, suggestion: "milestone start or milestone finish" });
     }
-    if (activity.predecessors.length === 0) found.push({ code: "B0605", severity: "warning", where, message: `${activity.id} has no predecessors` });
-    if (!withSuccessors.has(activity.id)) found.push({ code: "B0606", severity: "warning", where, message: `${activity.id} has no successors` });
+    if (activity.predecessors.length === 0) found.push({ code: "C0605", severity: "warning", where, message: `${activity.id} has no predecessors` });
+    if (!withSuccessors.has(activity.id)) found.push({ code: "C0606", severity: "warning", where, message: `${activity.id} has no successors` });
     const late = actualDates(activity).find((date) => date > project.dataDate);
     if (late) {
-      found.push({ code: "B0703", severity: "warning", where, message: `${activity.id} has an actual date ${late} after the data date; its successors use the data date` });
+      found.push({ code: "C0703", severity: "warning", where, message: `${activity.id} has an actual date ${late} after the data date; its successors use the data date` });
     }
   });
   return found;
@@ -49,27 +49,27 @@ function limitations(schedule: Schedule): Diagnostic[] {
   schedule.activities.forEach((activity, i) => {
     if (activity.progress.status === "complete") return;
     const where = whereOf(activity.source, `activities[${i}]`);
-    if (activity.kind === "level-of-effort") found.push({ code: "B0910", severity: "limitation", where, message: `${activity.id} is a level of effort; it gets no dates yet` });
+    if (activity.kind === "level-of-effort") found.push({ code: "C0910", severity: "limitation", where, message: `${activity.id} is a level of effort; it gets no dates yet` });
     if (activity.constraint?.kind === "as-late-as-possible") {
-      found.push({ code: "B0911", severity: "limitation", where, message: `${activity.id} is As Late As Possible; it shows late dates only` });
+      found.push({ code: "C0911", severity: "limitation", where, message: `${activity.id} is As Late As Possible; it shows late dates only` });
     }
   });
   if (options.critical.kind === "longest-path") {
-    found.push({ code: "B0913", severity: "limitation", where: whereOf(source, "project.options.critical"), message: "Longest Path critical activities aren't calculated yet" });
+    found.push({ code: "C0913", severity: "limitation", where: whereOf(source, "project.options.critical"), message: "Longest Path critical activities aren't calculated yet" });
   }
   if (options.outOfSequence === "retained-logic") {
-    found.push({ code: "B0914", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Retained Logic isn't calculated yet; no dates are calculated" });
+    found.push({ code: "C0914", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Retained Logic isn't calculated yet; no dates are calculated" });
   }
   if (options.outOfSequence === "actual-dates") {
-    found.push({ code: "B0915", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Actual Dates isn't calculated yet; no dates are calculated" });
+    found.push({ code: "C0915", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Actual Dates isn't calculated yet; no dates are calculated" });
   }
   if (options.ssLagFrom === "actual-start") {
-    found.push({ code: "B0916", severity: "limitation", where: whereOf(source, "project.options.ssLagFrom"), message: "SS lag from the actual start isn't calculated yet; no dates are calculated" });
+    found.push({ code: "C0916", severity: "limitation", where: whereOf(source, "project.options.ssLagFrom"), message: "SS lag from the actual start isn't calculated yet; no dates are calculated" });
   }
   return found;
 }
 
-const SCHEDULE_WIDE = new Set<Diagnostic["code"]>(["B0914", "B0915", "B0916"]);
+const SCHEDULE_WIDE = new Set<Diagnostic["code"]>(["C0914", "C0915", "C0916"]);
 
 function completeResult(activity: Activity): ActivityResult | undefined {
   const progress = activity.progress;

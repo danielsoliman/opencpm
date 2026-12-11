@@ -31,7 +31,7 @@ const compiled = (activities: unknown[], changes: Record<string, unknown> = {}) 
   activities,
   wbs: [{ path: ["SITE"], start: "2027-03-01T08:00", activities: 4 }],
   criticalPath: ["A1"],
-  diagnostics: [{ code: "B0910", severity: "limitation", where: { path: "activities[3]" }, message: "Level of effort" }],
+  diagnostics: [{ code: "C0910", severity: "limitation", where: { path: "activities[3]" }, message: "Level of effort" }],
   ...changes,
 });
 
@@ -60,7 +60,7 @@ test("compiledSchema rejects early dates on a late-only result, and a scheduled 
 test("compiledSchema rejects another format and a mislabeled warning", () => {
   assert.equal(compiledSchema.safeParse(compiled([], { format: "opencpm-compiled/1" })).success, false);
   assert.equal(
-    compiledSchema.safeParse(compiled([], { diagnostics: [{ code: "B0605", where: { path: "activities[0]" }, message: "No predecessors" }] })).success,
+    compiledSchema.safeParse(compiled([], { diagnostics: [{ code: "C0605", where: { path: "activities[0]" }, message: "No predecessors" }] })).success,
     false,
   );
 });

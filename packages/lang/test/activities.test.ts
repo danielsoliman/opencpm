@@ -90,37 +90,37 @@ describe("the spec's activity file", () => {
 });
 
 describe("structure", () => {
-  test("an unindented line that isn't wbs or an Activity ID gives B0101", () => {
-    assert.deepEqual(parsed('-A1 "x" 1d').codes, ["B0101"]);
-    assert.deepEqual(parsed('A1 "x" 1d\npreds A0 FS').codes, ["B0101"]);
+  test("an unindented line that isn't wbs or an Activity ID gives C0101", () => {
+    assert.deepEqual(parsed('-A1 "x" 1d').codes, ["C0101"]);
+    assert.deepEqual(parsed('A1 "x" 1d\npreds A0 FS').codes, ["C0101"]);
   });
 
-  test("pred and predecessors give B0105 suggesting preds", () => {
+  test("pred and predecessors give C0105 suggesting preds", () => {
     for (const keyword of ["pred", "predecessors"]) {
       const { diagnostics } = one('A1 "x" 1d', `${keyword} A0 FS`);
-      assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0105", "preds"]], keyword);
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["C0105", "preds"]], keyword);
     }
   });
 
-  test("a property written twice gives B0106", () => {
-    assert.deepEqual(one('A1 "x" 1d', "calendar 6day", "calendar 5day").codes, ["B0106"]);
+  test("a property written twice gives C0106", () => {
+    assert.deepEqual(one('A1 "x" 1d', "calendar 6day", "calendar 5day").codes, ["C0106"]);
   });
 
   test("an activity's name is quoted", () => {
-    assert.deepEqual(parsed("A1 Pour 1d").codes, ["B0108"]);
+    assert.deepEqual(parsed("A1 Pour 1d").codes, ["C0108"]);
   });
 
   test("project and calendar in an activity file are reserved words, not headers", () => {
-    assert.deepEqual(parsed('A1 "x" 1d\ncalendar "x" 1d').codes, ["B0204"]);
+    assert.deepEqual(parsed('A1 "x" 1d\ncalendar "x" 1d').codes, ["C0204"]);
   });
 
   test("a wbs line takes no property lines", () => {
-    assert.deepEqual(parsed('wbs SITE "Sitework"\n    preds A0 FS').codes, ["B0110"]);
+    assert.deepEqual(parsed('wbs SITE "Sitework"\n    preds A0 FS').codes, ["C0110"]);
   });
 
-  test("bad WBS paths give B0204", () => {
+  test("bad WBS paths give C0204", () => {
     for (const path of ["SITE..UTIL", ".SITE", "SITE.", '""', '"A""B"', "SITE/UTIL"]) {
-      assert.deepEqual(parsed(`wbs ${path} "x"`).codes, ["B0204"], path);
+      assert.deepEqual(parsed(`wbs ${path} "x"`).codes, ["C0204"], path);
     }
   });
 
@@ -132,9 +132,9 @@ describe("structure", () => {
 });
 
 describe("activity types", () => {
-  test("milestone without start or finish, or with a duration, gives B0505", () => {
+  test("milestone without start or finish, or with a duration, gives C0505", () => {
     for (const header of ['M1 "x" milestone', 'M1 "x" milestone 5d', 'M1 "x" 5d milestone start', 'M1 "x" milestone start 1d']) {
-      assert.deepEqual(parsed(header).codes, ["B0505"], header);
+      assert.deepEqual(parsed(header).codes, ["C0505"], header);
     }
   });
 
@@ -144,19 +144,19 @@ describe("activity types", () => {
     assert.deepEqual(activities.map((a) => a.kind), ["level-of-effort", "milestone"]);
   });
 
-  test("a missing type gives B0203", () => {
-    assert.deepEqual(parsed('A1 "x"').codes, ["B0203"]);
+  test("a missing type gives C0203", () => {
+    assert.deepEqual(parsed('A1 "x"').codes, ["C0203"]);
   });
 
   test("2.5d suggests 2d4h on the activity's 8h calendar", () => {
     const { diagnostics } = parsed('A1 "x" 2.5d');
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0203", "2d4h"]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["C0203", "2d4h"]]);
   });
 });
 
 describe("codes", () => {
-  test("a code type given twice on one line gives B0510", () => {
-    assert.deepEqual(one('A1 "x" 1d', "codes Phase=A Phase=B").codes, ["B0510"]);
+  test("a code type given twice on one line gives C0510", () => {
+    assert.deepEqual(one('A1 "x" 1d', "codes Phase=A Phase=B").codes, ["C0510"]);
   });
 
   test("quoted types and values, and an empty value", () => {
@@ -165,17 +165,17 @@ describe("codes", () => {
     assert.deepEqual(activities[0]?.codes, [{ type: "Work Area", value: "North Lot" }, { type: "Phase", value: "" }]);
   });
 
-  test("a code that isn't type=value, or isn't a bare word, gives B0204", () => {
+  test("a code that isn't type=value, or isn't a bare word, gives C0204", () => {
     for (const code of ["", "Phase", "Phase=North Lot", "Phase=a/b", '=x', '""=x']) {
-      assert.deepEqual(one('A1 "x" 1d', `codes ${code}`).codes, ["B0204"], code);
+      assert.deepEqual(one('A1 "x" 1d', `codes ${code}`).codes, ["C0204"], code);
     }
   });
 });
 
 describe("constraints", () => {
-  test("start-on-or-after without a date, or as-late-as-possible with one, gives B0506", () => {
-    assert.deepEqual(one('A1 "x" 1d', "constraint start-on-or-after").codes, ["B0506"]);
-    assert.deepEqual(one('A1 "x" 1d', "constraint as-late-as-possible 2027-01-01").codes, ["B0506"]);
+  test("start-on-or-after without a date, or as-late-as-possible with one, gives C0506", () => {
+    assert.deepEqual(one('A1 "x" 1d', "constraint start-on-or-after").codes, ["C0506"]);
+    assert.deepEqual(one('A1 "x" 1d', "constraint as-late-as-possible 2027-01-01").codes, ["C0506"]);
   });
 
   test("as-late-as-possible and a dated finish constraint with a time", () => {
@@ -186,26 +186,26 @@ describe("constraints", () => {
     });
   });
 
-  test("an unknown constraint kind gives B0302 listing the kinds", () => {
+  test("an unknown constraint kind gives C0302 listing the kinds", () => {
     const { diagnostics } = one('A1 "x" 1d', "constraint start-no-later-than 2027-01-01");
-    assert.deepEqual(diagnostics.map((d) => d.code), ["B0302"]);
+    assert.deepEqual(diagnostics.map((d) => d.code), ["C0302"]);
     assert.match(diagnostics[0]!.message, /start-on-or-before/);
   });
 });
 
 describe("relationships", () => {
-  test("preds A1 with no type gives B0607", () => {
-    assert.deepEqual(one('A2 "x" 1d', "preds A1").codes, ["B0607"]);
+  test("preds A1 with no type gives C0607", () => {
+    assert.deepEqual(one('A2 "x" 1d', "preds A1").codes, ["C0607"]);
   });
 
-  test("a bad type, a lag after a space, or an empty item gives B0607", () => {
+  test("a bad type, a lag after a space, or an empty item gives C0607", () => {
     for (const preds of ["", "A1 XX", "A1 fs", "A1 SS +5d", "A1 FS,", "A1 FS5d"]) {
-      assert.deepEqual(one('A2 "x" 1d', `preds ${preds}`).codes, ["B0607"], preds);
+      assert.deepEqual(one('A2 "x" 1d', `preds ${preds}`).codes, ["C0607"], preds);
     }
   });
 
-  test("a bad lag gives B0203", () => {
-    assert.deepEqual(one('A2 "x" 1d', "preds A1 SS+5x").codes, ["B0203"]);
+  test("a bad lag gives C0203", () => {
+    assert.deepEqual(one('A2 "x" 1d', "preds A1 SS+5x").codes, ["C0203"]);
   });
 
   test("lags carry a sign; commas need no space", () => {
@@ -248,7 +248,7 @@ describe("progress", () => {
     ['L1 "x" level-of-effort', "progress started 2027-02-08 remaining bad"],
   ];
   for (const [header, line] of refused) {
-    test(`B0701: ${header.split('"x" ')[1]}: ${line}`, () => assert.deepEqual(one(header, line).codes, ["B0701"]));
+    test(`C0701: ${header.split('"x" ')[1]}: ${line}`, () => assert.deepEqual(one(header, line).codes, ["C0701"]));
   }
 
   test("the in-progress activity's parts", () => {
@@ -262,10 +262,10 @@ describe("progress", () => {
 
 describe("not in v0", () => {
   const cases: [string, string, string][] = [
-    ['note "Permit expected"', "B0903", "CPM-30"],
-    ["secondary-constraint finish-on-or-before 2027-06-01", "B0901", "CPM-22"],
-    ["constraint mandatory-start 2027-06-01", "B0902", "CPM-22"],
-    ["constraint mandatory-finish 2027-06-01", "B0902", "CPM-22"],
+    ['note "Permit expected"', "C0903", "CPM-30"],
+    ["secondary-constraint finish-on-or-before 2027-06-01", "C0901", "CPM-22"],
+    ["constraint mandatory-start 2027-06-01", "C0902", "CPM-22"],
+    ["constraint mandatory-finish 2027-06-01", "C0902", "CPM-22"],
   ];
   for (const [line, code, issue] of cases) {
     test(`${line.split(" ").slice(0, 2).join(" ")} gives ${code}, naming ${issue}`, () => {
@@ -279,14 +279,14 @@ describe("not in v0", () => {
 const diagnosticsOf = (files: Record<string, string>) => parse(withBasics(files)).diagnostics;
 
 describe("across files", () => {
-  test("duplicate Activity IDs in two files give B0501, naming both places", () => {
+  test("duplicate Activity IDs in two files give C0501, naming both places", () => {
     const diagnostics = diagnosticsOf({ "a.cpm": 'A1 "x" 1d', "b.cpm": '\nA1 "y" 2d' });
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["B0501", { file: "b.cpm", line: 2 }]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0501", { file: "b.cpm", line: 2 }]]);
     assert.match(diagnostics[0]!.message, /a\.cpm:1/);
   });
 
-  test("an unknown activity calendar gives B0507", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n    calendar 7day' }), ["B0507"]);
+  test("an unknown activity calendar gives C0507", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n    calendar 7day' }), ["C0507"]);
   });
 
   test("a predecessor in another file resolves", () => {
@@ -296,22 +296,22 @@ describe("across files", () => {
 });
 
 describe("WBS", () => {
-  test("a name given twice gives B0502", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE "Sitework"', "b.cpm": 'wbs SITE "Site"' }), ["B0502"]);
+  test("a name given twice gives C0502", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE "Sitework"', "b.cpm": 'wbs SITE "Site"' }), ["C0502"]);
   });
 
-  test("a path never named gives B0503", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE\n\nA1 "x" 1d' }), ["B0503"]);
+  test("a path never named gives C0503", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE\n\nA1 "x" 1d' }), ["C0503"]);
   });
 
   test("a wbs line with nothing after it still has to name a node that exists", () => {
-    assert.deepEqual(diagnosticsOf({ "a.cpm": 'A1 "x" 1d\n\nwbs UNNAMED' }).map((d) => [d.code, d.where]), [["B0503", { file: "a.cpm", line: 3 }]]);
-    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE.UTL\nwbs SITE "Sitework"' }), ["B0503"]);
+    assert.deepEqual(diagnosticsOf({ "a.cpm": 'A1 "x" 1d\n\nwbs UNNAMED' }).map((d) => [d.code, d.where]), [["C0503", { file: "a.cpm", line: 3 }]]);
+    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE.UTL\nwbs SITE "Sitework"' }), ["C0503"]);
     assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE "Sitework"', "b.cpm": "wbs SITE" }), []);
   });
 
-  test("SITE.UTIL without SITE named gives B0504", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE.UTIL "Utilities"\n\nA1 "x" 1d' }), ["B0504"]);
+  test("SITE.UTIL without SITE named gives C0504", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'wbs SITE.UTIL "Utilities"\n\nA1 "x" 1d' }), ["C0504"]);
   });
 
   test('wbs "BLDG A".FDN is two levels, and FDN under two parents is accepted', () => {
@@ -324,9 +324,9 @@ describe("WBS", () => {
     assert.deepEqual(schedule.activities.map((a) => a.wbs), [["BLDG A", "FDN"], ["SITE", "FDN"]]);
   });
 
-  test('a code "A.1" gives B0509, and so does "A-1" with wbs-separator -', () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'wbs "A.1" "x"' }), ["B0509"]);
-    assert.deepEqual(codesOf({ "project.cpm": `${PROJECT}    wbs-separator -\n`, "a.cpm": 'wbs "A-1" "x"' }), ["B0509"]);
+  test('a code "A.1" gives C0509, and so does "A-1" with wbs-separator -', () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'wbs "A.1" "x"' }), ["C0509"]);
+    assert.deepEqual(codesOf({ "project.cpm": `${PROJECT}    wbs-separator -\n`, "a.cpm": 'wbs "A-1" "x"' }), ["C0509"]);
   });
 
   test("a later file writes the path alone to add activities to a node", () => {
@@ -342,29 +342,29 @@ describe("WBS", () => {
 });
 
 describe("logic", () => {
-  test("an unknown predecessor gives B0601", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'A2 "x" 1d\n    preds A1 FS' }), ["B0601"]);
+  test("an unknown predecessor gives C0601", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'A2 "x" 1d\n    preds A1 FS' }), ["C0601"]);
   });
 
-  test("a self-link gives B0602", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n    preds A1 FS' }), ["B0602"]);
+  test("a self-link gives C0602", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n    preds A1 FS' }), ["C0602"]);
   });
 
-  test("A1 FS, A1 FS+2d gives B0603, while A1 FS, A1 SS is accepted", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 FS+2d' }), ["B0603"]);
+  test("A1 FS, A1 FS+2d gives C0603, while A1 FS, A1 SS is accepted", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 FS+2d' }), ["C0603"]);
     assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 SS' }), []);
   });
 
-  test("a three-activity loop gives B0604 listing all three IDs", () => {
+  test("a three-activity loop gives C0604 listing all three IDs", () => {
     const diagnostics = diagnosticsOf({ "a.cpm": 'A1 "x" 1d\n    preds A3 FS\n\nA2 "y" 1d\n    preds A1 FS', "b.cpm": 'A3 "z" 1d\n    preds A2 SS' });
-    assert.deepEqual(diagnostics.map((d) => d.code), ["B0604"]);
+    assert.deepEqual(diagnostics.map((d) => d.code), ["C0604"]);
     assert.match(diagnostics[0]!.message, /A1, A2, A3/);
   });
 });
 
 describe("progress order", () => {
-  test("an actual finish before the actual start gives B0702", () => {
-    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 5d\n    progress complete 2027-02-12 2027-02-08' }), ["B0702"]);
+  test("an actual finish before the actual start gives C0702", () => {
+    assert.deepEqual(codesOf({ "a.cpm": 'A1 "x" 5d\n    progress complete 2027-02-12 2027-02-08' }), ["C0702"]);
   });
 
   test("a finish on the same day as the start is accepted", () => {
@@ -388,31 +388,31 @@ describe("AC 28: a logic loop stops the compile", () => {
     assert.ok(compiledSchema.safeParse(compiled).success);
     assert.deepEqual(
       { calculated: compiled.calculated, activities: compiled.activities, wbs: compiled.wbs, criticalPath: compiled.criticalPath, codes: compiled.diagnostics.map((d) => d.code) },
-      { calculated: false, activities: [], wbs: [], criticalPath: [], codes: ["B0604"] },
+      { calculated: false, activities: [], wbs: [], criticalPath: [], codes: ["C0604"] },
     );
   });
 });
 
 describe("AC 29 and AC 30: warnings still compile", () => {
-  test("no predecessors gives B0605, no successors B0606, and a zero duration B0508", () => {
+  test("no predecessors gives C0605, no successors C0606, and a zero duration C0508", () => {
     const compiled = compiledOf(withBasics({ "a.cpm": 'A1 "x" 1d\n\nA2 "y" 0d\n    preds A1 FS' }));
     assert.equal(compiled.calculated, true);
     assert.deepEqual(
       compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
       [
-        ["B0508", "warning", { file: "a.cpm", line: 3 }],
-        ["B0605", "warning", { file: "a.cpm", line: 1 }],
-        ["B0606", "warning", { file: "a.cpm", line: 3 }],
+        ["C0508", "warning", { file: "a.cpm", line: 3 }],
+        ["C0605", "warning", { file: "a.cpm", line: 1 }],
+        ["C0606", "warning", { file: "a.cpm", line: 3 }],
       ],
     );
   });
 
-  test("an actual date after the data date gives B0703", () => {
+  test("an actual date after the data date gives C0703", () => {
     const compiled = compiledOf(withBasics({ "a.cpm": 'A0 "x" 1d\n\nA1 "y" 5d\n    preds A0 FS\n    progress started 2027-03-03 remaining 2d\n\nA2 "z" 1d\n    preds A1 FS' }));
     assert.equal(compiled.calculated, true);
     assert.deepEqual(
-      compiled.diagnostics.filter((d) => d.code !== "B0605" && d.code !== "B0606").map((d) => [d.code, d.severity, d.where]),
-      [["B0703", "warning", { file: "a.cpm", line: 3 }]],
+      compiled.diagnostics.filter((d) => d.code !== "C0605" && d.code !== "C0606").map((d) => [d.code, d.severity, d.where]),
+      [["C0703", "warning", { file: "a.cpm", line: 3 }]],
     );
   });
 });

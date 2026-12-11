@@ -60,12 +60,12 @@ export type HoursPerDay = (calendar: CalendarId | undefined) => number | undefin
 
 type ActivityProperty = (typeof ACTIVITY_PROPERTIES)[number];
 
-const notYet = (code: "B0901" | "B0902" | "B0903", what: string) => `${what} can't be written yet (${diagnosticCodes[code].issue})`;
+const notYet = (code: "C0901" | "C0902" | "C0903", what: string) => `${what} can't be written yet (${diagnosticCodes[code].issue})`;
 
 const RETIRED: Readonly<Record<string, RetiredProperty>> = {
-  predecessors: { code: "B0105", message: "predecessors is written preds", suggestion: "preds" },
-  note: { code: "B0903", message: notYet("B0903", "Activity notes") },
-  "secondary-constraint": { code: "B0901", message: notYet("B0901", "Secondary constraints") },
+  predecessors: { code: "C0105", message: "predecessors is written preds", suggestion: "preds" },
+  note: { code: "C0903", message: notYet("C0903", "Activity notes") },
+  "secondary-constraint": { code: "C0901", message: notYet("C0901", "Secondary constraints") },
 };
 
 const PROGRESS_FORMS: Record<Header["kind"], string> = {
@@ -80,22 +80,22 @@ const LAGGED_TYPE = /^(FS|SS|FF|SF)(?:([+-])(.*))?$/;
 function readHeader(header: Line, fail: Fail, hours: number | undefined): Header | undefined {
   const [first, second, ...rest] = header.words.slice(2).map(written);
   if (first === undefined) {
-    return fail("B0203", "Write the activity type after the name: a duration like 5d, milestone start, milestone finish or level-of-effort");
+    return fail("C0203", "Write the activity type after the name: a duration like 5d, milestone start, milestone finish or level-of-effort");
   }
   if (first === "milestone") {
     if ((second === "start" || second === "finish") && rest.length === 0) return { kind: "milestone", edge: second };
-    return fail("B0505", second === undefined ? "Write milestone start or milestone finish" : "A milestone has no duration: write milestone start or milestone finish");
+    return fail("C0505", second === undefined ? "Write milestone start or milestone finish" : "A milestone has no duration: write milestone start or milestone finish");
   }
-  if (first === "level-of-effort") return expectEnd(header.words, 3, fail, "B0203") ? { kind: first } : undefined;
+  if (first === "level-of-effort") return expectEnd(header.words, 3, fail, "C0203") ? { kind: first } : undefined;
   const duration = readWorkTime(first, fail, hours);
   if (duration === undefined) return undefined;
-  if (second === "milestone") return fail("B0505", "A milestone has no duration: write milestone start or milestone finish");
-  return expectEnd(header.words, 3, fail, "B0203") ? { kind: "activity", duration } : undefined;
+  if (second === "milestone") return fail("C0505", "A milestone has no duration: write milestone start or milestone finish");
+  return expectEnd(header.words, 3, fail, "C0203") ? { kind: "activity", duration } : undefined;
 }
 
 function readPredecessors(line: Line, fail: Fail): ParsedPredecessor[] | undefined {
   const words = line.words.slice(1);
-  if (words.some((word) => word.parts.some((part) => part.quoted))) return fail("B0204", "Activity IDs in preds aren't quoted");
+  if (words.some((word) => word.parts.some((part) => part.quoted))) return fail("C0204", "Activity IDs in preds aren't quoted");
   const items = words
     .map((word) => word.raw)
     .join(" ")
@@ -103,14 +103,14 @@ function readPredecessors(line: Line, fail: Fail): ParsedPredecessor[] | undefin
     .map((item) => item.trim().split(/\s+/).filter((token) => token !== ""));
   const predecessors: ParsedPredecessor[] = [];
   for (const [idText, typeText, ...extra] of items) {
-    if (idText === undefined) return fail("B0607", "Each item in preds is an Activity ID and a type, like preds A1 FS, A2 SS+5d");
+    if (idText === undefined) return fail("C0607", "Each item in preds is an Activity ID and a type, like preds A1 FS, A2 SS+5d");
     const id = readActivityId(idText, fail);
     if (id === undefined) return undefined;
-    if (typeText === undefined) return fail("B0607", `Write the relationship type after ${id}: FS, SS, FF or SF`);
+    if (typeText === undefined) return fail("C0607", `Write the relationship type after ${id}: FS, SS, FF or SF`);
     const match = LAGGED_TYPE.exec(typeText);
     const type = RELATIONSHIP_TYPES.find((candidate) => candidate === match?.[1]);
-    if (!match || type === undefined) return fail("B0607", `${typeText} isn't a relationship type: write FS, SS, FF or SF, then any lag, like SS+5d`);
-    if (extra.length > 0) return fail("B0607", `Write the type and lag with no spaces, like ${id} SS+5d`);
+    if (!match || type === undefined) return fail("C0607", `${typeText} isn't a relationship type: write FS, SS, FF or SF, then any lag, like SS+5d`);
+    if (extra.length > 0) return fail("C0607", `Write the type and lag with no spaces, like ${id} SS+5d`);
     if (match[2] === undefined) {
       predecessors.push({ id, type });
       continue;
@@ -124,13 +124,13 @@ function readPredecessors(line: Line, fail: Fail): ParsedPredecessor[] | undefin
 
 function readConstraint(line: Line, fail: Fail): ParsedConstraint | undefined {
   const kindText = written(line.words[1]);
-  if (kindText === "mandatory-start" || kindText === "mandatory-finish") return fail("B0902", notYet("B0902", "Mandatory constraints"));
+  if (kindText === "mandatory-start" || kindText === "mandatory-finish") return fail("C0902", notYet("C0902", "Mandatory constraints"));
   const kind = readChoice(kindText, CONSTRAINT_KINDS, "constraint kind", fail);
   if (kind === undefined) return undefined;
-  if (kind === "as-late-as-possible") return line.words.length > 2 ? fail("B0506", "as-late-as-possible takes no date") : { kind };
-  if (line.words.length <= 2) return fail("B0506", `${kind} needs a date`);
+  if (kind === "as-late-as-possible") return line.words.length > 2 ? fail("C0506", "as-late-as-possible takes no date") : { kind };
+  if (line.words.length <= 2) return fail("C0506", `${kind} needs a date`);
   const read = readMoment(line.words, 2, fail);
-  return read && expectEnd(line.words, read.next, fail, "B0202") ? { kind, at: read.moment } : undefined;
+  return read && expectEnd(line.words, read.next, fail, "C0202") ? { kind, at: read.moment } : undefined;
 }
 
 function codeWord(parts: readonly Part[]): string | undefined {
@@ -156,18 +156,18 @@ function readCode(word: Word, fail: Fail): ParsedCode | undefined {
   const type = codeWord(left);
   const value = codeWord(right);
   if (!seenEquals || type === undefined || type === "" || value === undefined) {
-    return fail("B0204", `${word.raw} isn't a code: write type=value, quoting anything that isn't letters, digits, _ and -, like Area="North Lot"`);
+    return fail("C0204", `${word.raw} isn't a code: write type=value, quoting anything that isn't letters, digits, _ and -, like Area="North Lot"`);
   }
   return { type, value };
 }
 
 function readCodes(line: Line, fail: Fail): ParsedCode[] | undefined {
-  if (line.words.length < 2) return fail("B0204", "codes needs at least one type=value, like codes Phase=Site");
+  if (line.words.length < 2) return fail("C0204", "codes needs at least one type=value, like codes Phase=Site");
   const codes: ParsedCode[] = [];
   for (const word of line.words.slice(1)) {
     const code = readCode(word, fail);
     if (code === undefined) return undefined;
-    if (codes.some((other) => other.type === code.type)) return fail("B0510", `Code type ${code.type} is given twice`);
+    if (codes.some((other) => other.type === code.type)) return fail("C0510", `Code type ${code.type} is given twice`);
     codes.push(code);
   }
   return codes;
@@ -199,14 +199,14 @@ function readProgressWords(line: Line, kind: Header["kind"], fail: Fail, wrong: 
   if (dates === undefined) return undefined;
   if (remainingAt === -1) return { status, dates };
   const remaining = readWorkTime(written(words[remainingAt + 1]), fail, hours);
-  if (remaining === undefined || !expectEnd(words, remainingAt + 2, fail, "B0701")) return undefined;
+  if (remaining === undefined || !expectEnd(words, remainingAt + 2, fail, "C0701")) return undefined;
   return { status, dates, remaining };
 }
 
 function withProgress(header: Header, line: Line | undefined, report: Report, hours: number | undefined): ParsedKind | undefined {
   if (line === undefined) return { ...header, progress: { status: "not-started" } };
   const fail = failAt(report, line);
-  const wrong = () => fail("B0701", `Progress on ${header.kind === "milestone" ? "a milestone" : `an ${header.kind}`} is written ${PROGRESS_FORMS[header.kind]}`);
+  const wrong = () => fail("C0701", `Progress on ${header.kind === "milestone" ? "a milestone" : `an ${header.kind}`} is written ${PROGRESS_FORMS[header.kind]}`);
   const read = readProgressWords(line, header.kind, fail, wrong, hours);
   if (read === undefined) return undefined;
   const remaining = "remaining" in read ? read.remaining : undefined;
@@ -234,7 +234,7 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
   const fail = failAt(report, header);
   const id = readActivityId(written(header.words[0]), fail);
   const name = quotedText(header.words[1]);
-  if (id !== undefined && name === undefined) fail("B0108", `Write the activity's name in quotes: ${id} "Pour Footings" 5d`);
+  if (id !== undefined && name === undefined) fail("C0108", `Write the activity's name in quotes: ${id} "Pour Footings" 5d`);
 
   const lines = propertyLines(block.properties, ACTIVITY_PROPERTIES, report, RETIRED);
   let broken = false;
@@ -248,7 +248,7 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
 
   const calendar = read("calendar", (line, lineFail) => {
     const found = readCalendarId(written(line.words[1]), lineFail);
-    return found !== undefined && expectEnd(line.words, 2, lineFail, "B0204") ? found : undefined;
+    return found !== undefined && expectEnd(line.words, 2, lineFail, "C0204") ? found : undefined;
   });
   const hours = hoursPerDay(calendar);
   const kind = name === undefined ? undefined : readHeader(header, fail, hours);
@@ -274,7 +274,7 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
 type WbsToken = { dot: true } | { code: string; quoted: boolean };
 
 function readWbsPath(word: Word | undefined, fail: Fail): string[] | undefined {
-  if (word === undefined) return fail("B0204", "wbs needs a path, like wbs SITE.UTIL");
+  if (word === undefined) return fail("C0204", "wbs needs a path, like wbs SITE.UTIL");
   const tokens: WbsToken[] = word.parts.flatMap((part): WbsToken[] =>
     part.quoted
       ? [{ code: part.text, quoted: true }]
@@ -287,13 +287,13 @@ function readWbsPath(word: Word | undefined, fail: Fail): string[] | undefined {
   const problem = `${word.raw} isn't a WBS path: join codes with ., quoting any code that isn't letters, digits, _ and -`;
   for (const [i, token] of tokens.entries()) {
     const wantCode = i % 2 === 0;
-    if (wantCode !== "code" in token) return fail("B0204", problem);
+    if (wantCode !== "code" in token) return fail("C0204", problem);
     if ("code" in token) {
-      if (token.code === "" || (!token.quoted && !isBareWord(token.code))) return fail("B0204", problem);
+      if (token.code === "" || (!token.quoted && !isBareWord(token.code))) return fail("C0204", problem);
       codes.push(token.code);
     }
   }
-  return tokens.length % 2 === 1 ? codes : fail("B0204", problem);
+  return tokens.length % 2 === 1 ? codes : fail("C0204", problem);
 }
 
 function readWbsLine(line: Line, report: Report): { path: string[]; name?: string } | undefined {
@@ -303,8 +303,8 @@ function readWbsLine(line: Line, report: Report): { path: string[]; name?: strin
   if (path === undefined || pathWord === undefined) return undefined;
   if (nameWord === undefined) return { path };
   const name = quotedText(nameWord);
-  if (name === undefined) return fail("B0108", `Write the WBS name in quotes, like wbs ${pathWord.raw} "Sitework"`);
-  return expectEnd(line.words, 3, fail, "B0108") ? { path, name } : undefined;
+  if (name === undefined) return fail("C0108", `Write the WBS name in quotes, like wbs ${pathWord.raw} "Sitework"`);
+  return expectEnd(line.words, 3, fail, "C0108") ? { path, name } : undefined;
 }
 
 const isProperty = (word: string) => ACTIVITY_PROPERTIES.some((property) => property === word);
@@ -322,7 +322,7 @@ export function parseActivityFile(file: LexedFile, report: Report, hoursPerDay: 
     if (first === "wbs") {
       if (pending) emptyReferences.push(pending);
       pending = undefined;
-      for (const property of block.properties) report("B0110", property, "A wbs line takes no property lines");
+      for (const property of block.properties) report("C0110", property, "A wbs line takes no property lines");
       const node = readWbsLine(header, report);
       if (node === undefined) continue;
       current = node.path;
@@ -332,11 +332,11 @@ export function parseActivityFile(file: LexedFile, report: Report, hoursPerDay: 
       continue;
     }
     if (first !== undefined && isProperty(first) && quotedText(header.words[1]) === undefined) {
-      report("B0101", header, `${first} is a property line: indent it 4 spaces under its activity`);
+      report("C0101", header, `${first} is a property line: indent it 4 spaces under its activity`);
       continue;
     }
     if (first !== undefined && !STARTS_LIKE_AN_ID.test(first)) {
-      report("B0101", header, "A line starts with wbs or an Activity ID");
+      report("C0101", header, "A line starts with wbs or an Activity ID");
       continue;
     }
     pending = undefined;

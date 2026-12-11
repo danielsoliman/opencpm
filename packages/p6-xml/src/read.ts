@@ -240,12 +240,12 @@ type ActivityContext = {
 function constraintOf(element: XmlElement, where: string, diagnostics: Diagnostic[]): ActivityInput["constraint"] {
   const secondary = text(element, "SecondaryConstraintType");
   if (secondary !== undefined) {
-    diagnostics.push({ code: "B0901", where: { path: `${where}.SecondaryConstraintType` }, message: `Secondary constraint "${secondary}"` });
+    diagnostics.push({ code: "C0901", where: { path: `${where}.SecondaryConstraintType` }, message: `Secondary constraint "${secondary}"` });
   }
   const primary = text(element, "PrimaryConstraintType");
   if (primary === undefined) return undefined;
   if (MANDATORY_CONSTRAINTS.has(primary)) {
-    diagnostics.push({ code: "B0902", where: { path: `${where}.PrimaryConstraintType` }, message: `Mandatory constraint "${primary}"` });
+    diagnostics.push({ code: "C0902", where: { path: `${where}.PrimaryConstraintType` }, message: `Mandatory constraint "${primary}"` });
     return undefined;
   }
   if (primary === "As Late As Possible") return { kind: "as-late-as-possible" };

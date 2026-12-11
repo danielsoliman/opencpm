@@ -53,87 +53,87 @@ type Probe = { code: string; passes: (s: ScheduleInput) => void; fails: (s: Sche
 
 const probes: Record<string, Probe> = {
   "unknown project calendar": {
-    code: "B0301",
+    code: "C0301",
     passes: (s) => void (s.project.calendar = "6day"),
     fails: (s) => void (s.project.calendar = "7day"),
     path: "project.calendar",
   },
   "duplicate calendar ID": {
-    code: "B0401",
+    code: "C0401",
     passes: (s) => void s.calendars.push({ ...s.calendars[0]!, id: "5dayB" }),
     fails: (s) => void s.calendars.push({ ...s.calendars[0]! }),
     path: "calendars[2].id",
   },
   "reversed period": {
-    code: "B0403",
+    code: "C0403",
     passes: (s) => void (s.calendars[0]!.week.mon = [{ start: "08:00", end: "12:00" }, { start: "12:00", end: "16:00" }]),
     fails: (s) => void (s.calendars[0]!.week.mon = [{ start: "08:00", end: "07:00" }]),
     path: "calendars[0].week.mon[0]",
   },
   "overlapping periods": {
-    code: "B0403",
+    code: "C0403",
     passes: (s) => void (s.calendars[0]!.week.tue = [{ start: "00:00", end: "12:00" }, { start: "13:00", end: "24:00" }]),
     fails: (s) => void (s.calendars[0]!.week.tue = [{ start: "08:00", end: "12:00" }, { start: "11:00", end: "16:00" }]),
     path: "calendars[0].week.tue[1]",
   },
   "periods out of order in a work exception": {
-    code: "B0403",
+    code: "C0403",
     passes: (s) => void (s.calendars[0]!.exceptions = [{ date: "2027-03-06", kind: "work", periods: [{ start: "07:00", end: "15:00" }] }]),
     fails: (s) =>
       void (s.calendars[0]!.exceptions = [{ date: "2027-03-06", kind: "work", periods: [{ start: "13:00", end: "15:00" }, { start: "07:00", end: "11:00" }] }]),
     path: "calendars[0].exceptions[0].periods[1]",
   },
   "a week with no work": {
-    code: "B0404",
+    code: "C0404",
     passes: (s) => void (s.calendars[1]!.week = { sun: day }),
     fails: (s) => void (s.calendars[1]!.week = {}),
     path: "calendars[1].week",
   },
   "an exception date given twice": {
-    code: "B0405",
+    code: "C0405",
     passes: (s) => void (s.calendars[0]!.exceptions = [{ date: "2027-05-31", kind: "holiday" }, { date: "2027-07-05", kind: "holiday" }]),
     fails: (s) =>
       void (s.calendars[0]!.exceptions = [{ date: "2027-05-31", kind: "holiday" }, { date: "2027-05-31", kind: "work", periods: day }]),
     path: "calendars[0].exceptions[1].date",
   },
   "duplicate Activity ID": {
-    code: "B0501",
+    code: "C0501",
     passes: (s) => void s.activities.push({ id: "A9", name: "Other", kind: "activity", duration: 480, predecessors: [{ id: "A1", type: "FS" }] }),
     fails: (s) => void s.activities.push({ id: "A1", name: "Again", kind: "activity", duration: 480 }),
     path: "activities[5].id",
   },
   "WBS name given twice": {
-    code: "B0502",
+    code: "C0502",
     passes: (s) => void s.wbs?.push({ path: ["BLDG A", "UTIL"], name: "Building utilities" }),
     fails: (s) => void s.wbs?.push({ path: ["SITE", "UTIL"], name: "Again" }),
     path: "wbs[5].path",
   },
   "WBS path never named": {
-    code: "B0503",
+    code: "C0503",
     passes: (s) => void (activity(s, "A1").wbs = []),
     fails: (s) => void (activity(s, "A1").wbs = ["SITE", "PAVE"]),
     path: "activities[1].wbs",
   },
   "WBS parent never named": {
-    code: "B0504",
+    code: "C0504",
     passes: (s) => void s.wbs?.push({ path: ["SITE", "UTIL", "STORM"], name: "Storm" }),
     fails: (s) => void s.wbs?.push({ path: ["ROOF", "MEMBRANE"], name: "Membrane" }),
     path: "wbs[5].path",
   },
   "unknown activity calendar": {
-    code: "B0507",
+    code: "C0507",
     passes: (s) => void (activity(s, "A1").calendar = "5day"),
     fails: (s) => void (activity(s, "A1").calendar = "4day"),
     path: "activities[1].calendar",
   },
   "WBS code containing a dot": {
-    code: "B0509",
+    code: "C0509",
     passes: (s) => void s.wbs?.push({ path: ["A-1"], name: "Dash" }),
     fails: (s) => void s.wbs?.push({ path: ["A.1"], name: "Dot" }),
     path: "wbs[5].path[0]",
   },
   "WBS code containing the separator": {
-    code: "B0509",
+    code: "C0509",
     passes: (s) => void s.wbs?.push({ path: ["A_1"], name: "Underscore" }),
     fails: (s) => {
       s.project.wbsSeparator = "-";
@@ -142,37 +142,37 @@ const probes: Record<string, Probe> = {
     path: "wbs[5].path[0]",
   },
   "code type twice": {
-    code: "B0510",
+    code: "C0510",
     passes: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "phase", value: "B" }]),
     fails: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "Phase", value: "B" }]),
     path: "activities[1].codes[1].type",
   },
   "unknown predecessor": {
-    code: "B0601",
+    code: "C0601",
     passes: (s) => void activity(s, "A3").predecessors?.push({ id: "M1", type: "FS" }),
     fails: (s) => void activity(s, "A3").predecessors?.push({ id: "X9", type: "FS" }),
     path: "activities[3].predecessors[1]",
   },
   "own predecessor": {
-    code: "B0602",
+    code: "C0602",
     passes: (s) => void activity(s, "A3").predecessors?.push({ id: "A2", type: "SS" }),
     fails: (s) => void activity(s, "A3").predecessors?.push({ id: "A3", type: "FS" }),
     path: "activities[3].predecessors[1]",
   },
   "same predecessor and type twice": {
-    code: "B0603",
+    code: "C0603",
     passes: (s) => void activity(s, "A3").predecessors?.push({ id: "A1", type: "FF" }),
     fails: (s) => void activity(s, "A3").predecessors?.push({ id: "A1", type: "FS", lag: 960 }),
     path: "activities[3].predecessors[1]",
   },
   "logic loop": {
-    code: "B0604",
+    code: "C0604",
     passes: (s) => void activity(s, "A3").predecessors?.push({ id: "M1", type: "SS" }),
     fails: (s) => void activity(s, "A1").predecessors?.push({ id: "M2", type: "FS" }),
     path: "activities[1]",
   },
   "actual finish before actual start": {
-    code: "B0702",
+    code: "C0702",
     passes: (s) => void (activity(s, "A3").progress = { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-09T16:00" }),
     fails: (s) => void (activity(s, "A3").progress = { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-07T16:00" }),
     path: "activities[3].progress.actualFinish",
@@ -200,7 +200,7 @@ test("a loop names every activity in it", () => {
     );
   });
   assert.equal(diagnostics.length, 1);
-  assert.equal(diagnostics[0]?.code, "B0604");
+  assert.equal(diagnostics[0]?.code, "C0604");
   assert.deepEqual(diagnostics[0]?.where, { path: "activities[5]" });
   assert.match(diagnostics[0]?.message ?? "", /L1, L2, L3/);
 });
@@ -216,8 +216,8 @@ test("two separate loops give two diagnostics", () => {
   assert.deepEqual(
     diagnostics.map((d) => [d.code, d.where]),
     [
-      ["B0604", { path: "activities[1]" }],
-      ["B0604", { path: "activities[5]" }],
+      ["C0604", { path: "activities[1]" }],
+      ["C0604", { path: "activities[5]" }],
     ],
   );
 });
@@ -228,7 +228,7 @@ test("a WBS code holding the key delimiter can't stand in for a two-level path",
   });
   assert.deepEqual(
     diagnostics.map((d) => [d.code, d.where]),
-    [["B0503", { path: "activities[2].wbs" }]],
+    [["C0503", { path: "activities[2].wbs" }]],
   );
 });
 

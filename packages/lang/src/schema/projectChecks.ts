@@ -15,9 +15,9 @@ function periodProblems(periods: readonly Period[], path: string, source: Source
     const start = clockMinutes(period.start);
     const end = clockMinutes(period.end);
     if (end <= start) {
-      problems.push({ code: "B0403", where: at(source, `${path}[${i}]`), message: `Period ${period.start}-${period.end} ends before it starts` });
+      problems.push({ code: "C0403", where: at(source, `${path}[${i}]`), message: `Period ${period.start}-${period.end} ends before it starts` });
     } else if (start < previousEnd) {
-      problems.push({ code: "B0403", where: at(source, `${path}[${i}]`), message: `Period ${period.start}-${period.end} overlaps or comes before the one ahead of it` });
+      problems.push({ code: "C0403", where: at(source, `${path}[${i}]`), message: `Period ${period.start}-${period.end} overlaps or comes before the one ahead of it` });
     }
     previousEnd = Math.max(previousEnd, end);
   });
@@ -28,13 +28,13 @@ function calendarChecks(calendar: Calendar, i: number): ErrorDiagnostic[] {
   const path = `calendars[${i}]`;
   const problems = WEEKDAYS.flatMap((day) => periodProblems(calendar.week[day], `${path}.week.${day}`, calendar.source));
   if (WEEKDAYS.every((day) => calendar.week[day].length === 0)) {
-    problems.push({ code: "B0404", where: at(calendar.source, `${path}.week`), message: `Calendar ${calendar.id} has no work in its week` });
+    problems.push({ code: "C0404", where: at(calendar.source, `${path}.week`), message: `Calendar ${calendar.id} has no work in its week` });
   }
   const seenDates = new Set<string>();
   calendar.exceptions.forEach((exception, k) => {
     const exceptionPath = `${path}.exceptions[${k}]`;
     if (seenDates.has(exception.date)) {
-      problems.push({ code: "B0405", where: at(calendar.source, `${exceptionPath}.date`), message: `${exception.date} has more than one exception` });
+      problems.push({ code: "C0405", where: at(calendar.source, `${exceptionPath}.date`), message: `${exception.date} has more than one exception` });
     }
     seenDates.add(exception.date);
     if (exception.kind === "work") problems.push(...periodProblems(exception.periods, `${exceptionPath}.periods`, calendar.source));
@@ -52,16 +52,16 @@ function activityChecks(
   const problems: ErrorDiagnostic[] = [];
 
   if (activity.wbs.length > 0 && !known.wbsPaths.has(pathKey(activity.wbs))) {
-    problems.push({ code: "B0503", where: where(".wbs"), message: `WBS ${activity.wbs.join(".")} is never named` });
+    problems.push({ code: "C0503", where: where(".wbs"), message: `WBS ${activity.wbs.join(".")} is never named` });
   }
   if (activity.calendar !== undefined && !known.calendars.has(activity.calendar)) {
-    problems.push({ code: "B0507", where: where(".calendar"), message: `Unknown calendar ${activity.calendar}` });
+    problems.push({ code: "C0507", where: where(".calendar"), message: `Unknown calendar ${activity.calendar}` });
   }
 
   const codeTypes = new Set<string>();
   activity.codes.forEach((code, k) => {
     if (codeTypes.has(code.type)) {
-      problems.push({ code: "B0510", where: where(`.codes[${k}].type`), message: `Code type ${code.type} is given twice` });
+      problems.push({ code: "C0510", where: where(`.codes[${k}].type`), message: `Code type ${code.type} is given twice` });
     }
     codeTypes.add(code.type);
   });
@@ -70,20 +70,20 @@ function activityChecks(
   activity.predecessors.forEach((predecessor, j) => {
     const linkWhere = where(`.predecessors[${j}]`);
     if (predecessor.id === activity.id) {
-      problems.push({ code: "B0602", where: linkWhere, message: `${activity.id} is its own predecessor` });
+      problems.push({ code: "C0602", where: linkWhere, message: `${activity.id} is its own predecessor` });
     } else if (!known.activities.has(predecessor.id)) {
-      problems.push({ code: "B0601", where: linkWhere, message: `Unknown predecessor ${predecessor.id}` });
+      problems.push({ code: "C0601", where: linkWhere, message: `Unknown predecessor ${predecessor.id}` });
     }
     const link = `${predecessor.id} ${predecessor.type}`;
     if (links.has(link)) {
-      problems.push({ code: "B0603", where: linkWhere, message: `${link} is given twice` });
+      problems.push({ code: "C0603", where: linkWhere, message: `${link} is given twice` });
     }
     links.add(link);
   });
 
   if (activity.progress.status === "complete" && "actualFinish" in activity.progress && activity.progress.actualFinish < activity.progress.actualStart) {
     problems.push({
-      code: "B0702",
+      code: "C0702",
       where: where(".progress.actualFinish"),
       message: `Actual finish ${activity.progress.actualFinish} is before actual start ${activity.progress.actualStart}`,
     });
@@ -154,12 +154,12 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   schedule.calendars.forEach((calendar, i) => {
     const where = at(calendar.source, `calendars[${i}].id`);
     const first = calendarAt.get(calendar.id);
-    if (first) report("B0401", where, `Calendar ${calendar.id} is also defined at ${describeWhere(first)}`);
+    if (first) report("C0401", where, `Calendar ${calendar.id} is also defined at ${describeWhere(first)}`);
     else calendarAt.set(calendar.id, where);
     problems.push(...calendarChecks(calendar, i));
   });
   if (!calendarAt.has(schedule.project.calendar)) {
-    report("B0301", at(schedule.project.source, "project.calendar"), `Unknown calendar ${schedule.project.calendar}`);
+    report("C0301", at(schedule.project.source, "project.calendar"), `Unknown calendar ${schedule.project.calendar}`);
   }
 
   const wbsAt = new Map<string, Where>();
@@ -167,18 +167,18 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
     const where = at(node.source, `wbs[${i}].path`);
     const key = pathKey(node.path);
     const first = wbsAt.get(key);
-    if (first) report("B0502", where, `WBS ${node.path.join(".")} is also named at ${describeWhere(first)}`);
+    if (first) report("C0502", where, `WBS ${node.path.join(".")} is also named at ${describeWhere(first)}`);
     else wbsAt.set(key, where);
     node.path.forEach((code, j) => {
       if (code.includes(".") || code.includes(schedule.project.wbsSeparator)) {
-        report("B0509", at(node.source, `wbs[${i}].path[${j}]`), `WBS code "${code}" contains "." or the WBS separator "${schedule.project.wbsSeparator}"`);
+        report("C0509", at(node.source, `wbs[${i}].path[${j}]`), `WBS code "${code}" contains "." or the WBS separator "${schedule.project.wbsSeparator}"`);
       }
     });
   });
   schedule.wbs.forEach((node, i) => {
     const parent = node.path.slice(0, -1);
     if (parent.length > 0 && !wbsAt.has(pathKey(parent))) {
-      report("B0504", at(node.source, `wbs[${i}].path`), `Parent WBS ${parent.join(".")} of ${node.path.join(".")} is never named`);
+      report("C0504", at(node.source, `wbs[${i}].path`), `Parent WBS ${parent.join(".")} of ${node.path.join(".")} is never named`);
     }
   });
 
@@ -187,7 +187,7 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   schedule.activities.forEach((activity, i) => {
     const where = at(activity.source, `activities[${i}].id`);
     const first = activityAt.get(activity.id);
-    if (first) report("B0501", where, `Activity ID ${activity.id} is also used at ${describeWhere(first)}`);
+    if (first) report("C0501", where, `Activity ID ${activity.id} is also used at ${describeWhere(first)}`);
     else {
       activityAt.set(activity.id, where);
       indexOf.set(activity.id, i);
@@ -200,7 +200,7 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   for (const loop of logicLoops(schedule.activities, indexOf)) {
     const first = loop[0]!;
     const ids = loop.map((i) => schedule.activities[i]!.id).sort();
-    report("B0604", at(schedule.activities[first]!.source, `activities[${first}]`), `Logic loop through ${ids.join(", ")}`);
+    report("C0604", at(schedule.activities[first]!.source, `activities[${first}]`), `Logic loop through ${ids.join(", ")}`);
   }
 
   return sortDiagnostics(problems);

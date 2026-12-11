@@ -21,15 +21,15 @@ describe("identifiers", () => {
     for (const reserved of ["project", "calendar", "wbs"]) {
       const { failures, fail } = collect();
       assert.equal(readActivityId(reserved, fail), undefined);
-      assert.deepEqual(failures, [{ code: "B0204" }]);
+      assert.deepEqual(failures, [{ code: "C0204" }]);
     }
   });
 
-  test("an Activity ID with a space, or longer than 40 characters, gives B0204", () => {
+  test("an Activity ID with a space, or longer than 40 characters, gives C0204", () => {
     for (const bad of ["A 1", `"A 1"`, "A".repeat(41)]) {
       const { failures, fail } = collect();
       assert.equal(readActivityId(bad, fail), undefined);
-      assert.deepEqual(failures, [{ code: "B0204" }]);
+      assert.deepEqual(failures, [{ code: "C0204" }]);
     }
   });
 
@@ -44,7 +44,7 @@ describe("identifiers", () => {
     const { failures, fail } = collect();
     assert.equal(readCalendarId("5.day", fail), undefined);
     assert.equal(readCalendarId("5day", fail), "5day");
-    assert.deepEqual(failures, [{ code: "B0204" }]);
+    assert.deepEqual(failures, [{ code: "C0204" }]);
   });
 });
 
@@ -64,39 +64,39 @@ describe("work time", () => {
     assert.deepEqual(failures, []);
   });
 
-  test("2.5d gives B0203 suggesting 2d4h on an 8h calendar", () => {
+  test("2.5d gives C0203 suggesting 2d4h on an 8h calendar", () => {
     const { failures, fail } = collect();
     assert.equal(readWorkTime("2.5d", fail, 8), undefined);
-    assert.deepEqual(failures, [{ code: "B0203", suggestion: "2d4h" }]);
+    assert.deepEqual(failures, [{ code: "C0203", suggestion: "2d4h" }]);
   });
 
   test("2.5d suggests 2d5h on a 10h calendar, and nothing when the calendar isn't known", () => {
     const { failures, fail } = collect();
     readWorkTime("2.5d", fail, 10);
     readWorkTime("2.5d", fail);
-    assert.deepEqual(failures, [{ code: "B0203", suggestion: "2d5h" }, { code: "B0203" }]);
+    assert.deepEqual(failures, [{ code: "C0203", suggestion: "2d5h" }, { code: "C0203" }]);
   });
 
-  test("units out of order give B0203", () => {
+  test("units out of order give C0203", () => {
     const { failures, fail } = collect();
     assert.equal(readWorkTime("4h1d", fail, 8), undefined);
     assert.equal(readWorkTime("5", fail, 8), undefined);
     assert.equal(readWorkTime("", fail, 8), undefined);
-    assert.deepEqual(failures, [{ code: "B0203" }, { code: "B0203" }, { code: "B0203" }]);
+    assert.deepEqual(failures, [{ code: "C0203" }, { code: "C0203" }, { code: "C0203" }]);
   });
 });
 
 describe("dates and times", () => {
-  test("2027-02-30 gives B0201", () => {
+  test("2027-02-30 gives C0201", () => {
     const { failures, fail } = collect();
     assert.equal(readMoment(wordsOf("start 2027-02-30"), 1, fail), undefined);
-    assert.deepEqual(failures, [{ code: "B0201" }]);
+    assert.deepEqual(failures, [{ code: "C0201" }]);
   });
 
-  test("2027-02-08 25:00 gives B0202", () => {
+  test("2027-02-08 25:00 gives C0202", () => {
     const { failures, fail } = collect();
     assert.equal(readMoment(wordsOf("start 2027-02-08 25:00"), 1, fail), undefined);
-    assert.deepEqual(failures, [{ code: "B0202" }]);
+    assert.deepEqual(failures, [{ code: "C0202" }]);
   });
 
   test("a date reads with or without its time, and 24:00 is a time", () => {
@@ -169,7 +169,7 @@ describe("work time in minutes", () => {
       "calendars/10h.cpm": TEN_HOUR,
       "a.cpm": 'A1 "x" 2.5d\n    calendar 10h',
     });
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0203", "2d5h"]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["C0203", "2d5h"]]);
   });
 });
 

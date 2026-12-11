@@ -23,11 +23,11 @@ function firstById<T extends { id: string }>(items: readonly T[]): Map<string, T
 
 function checkProjectFiles(lexed: readonly LexedFile[], errors: ErrorDiagnostic[]): LexedFile | undefined {
   const [first, ...extra] = lexed.filter((file) => file.kind === "project");
-  if (!first) errors.push({ code: "B0102", where: { path: "project" }, message: "No project file: one file must start with a project line" });
+  if (!first) errors.push({ code: "C0102", where: { path: "project" }, message: "No project file: one file must start with a project line" });
   for (const file of extra) {
     const line = file.blocks[0]?.header;
     errors.push({
-      code: "B0103",
+      code: "C0103",
       where: { file: file.path, line: line?.line ?? 1 },
       ...(line && { text: line.text }),
       message: `${file.path} is a second project file; ${first?.path} is the first`,
@@ -163,7 +163,7 @@ export function parseProject(files: readonly SourceFile[]): { schedule?: Schedul
   const neverNamed = activityFiles
     .flatMap((file) => file.emptyReferences)
     .filter((reference) => !named.has(JSON.stringify(reference.path)))
-    .map(({ path, source }): ErrorDiagnostic => ({ code: "B0503", where: source, message: `WBS ${path.join(".")} is never named` }));
+    .map(({ path, source }): ErrorDiagnostic => ({ code: "C0503", where: source, message: `WBS ${path.join(".")} is never named` }));
   const problems = sortDiagnostics([...projectChecks(read.schedule), ...neverNamed]);
   return problems.length > 0 ? { diagnostics: problems } : { schedule: read.schedule, diagnostics: [] };
 }

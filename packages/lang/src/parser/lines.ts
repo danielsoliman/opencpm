@@ -56,7 +56,7 @@ function lex(raw: string, from: number, at: Line, report: Report): { words: Word
     }
     if (parts.length === 0) wordStart = i;
     if (c === "#") {
-      report("B0904", at, `Comments can't be written yet (${diagnosticCodes.B0904.issue})`);
+      report("C0904", at, `Comments can't be written yet (${diagnosticCodes.C0904.issue})`);
       endWord(i);
       return { words, broken: false };
     }
@@ -65,13 +65,13 @@ function lex(raw: string, from: number, at: Line, report: Report): { words: Word
       let j = i + 1;
       while (raw.charAt(j) !== '"') {
         if (j >= raw.length) {
-          report("B0108", at, "The string isn't closed before the end of the line");
+          report("C0108", at, "The string isn't closed before the end of the line");
           return { words, broken: true };
         }
         if (raw.charAt(j) === "\\") {
           const escaped = ESCAPES[raw.charAt(j + 1)];
           if (escaped === undefined) {
-            report("B0108", at, `\\${raw.charAt(j + 1)} isn't an escape: write \\", \\\\, \\n or \\t`);
+            report("C0108", at, `\\${raw.charAt(j + 1)} isn't an escape: write \\", \\\\, \\n or \\t`);
             return { words, broken: true };
           }
           value += escaped;
@@ -110,7 +110,7 @@ export function readLines(file: SourceFile, report: Report): LexedFile {
     const indent = raw.length - raw.trimStart().length;
     const at: Line = { line: index + 1, text: raw.trim(), words: [] };
     if (indent !== 0 && (indent !== INDENT.length || !raw.startsWith(INDENT))) {
-      report("B0107", at, `Indent property lines by exactly ${INDENT.length} spaces`);
+      report("C0107", at, `Indent property lines by exactly ${INDENT.length} spaces`);
       return;
     }
     const { words, broken } = lex(raw, indent, at, report);
@@ -127,7 +127,7 @@ export function readLines(file: SourceFile, report: Report): LexedFile {
     kind ??= "activities";
     if (broken) return;
     if (current) current.properties.push(line);
-    else if (!afterBrokenHeader) report("B0110", line, "This property line has no header line above it");
+    else if (!afterBrokenHeader) report("C0110", line, "This property line has no header line above it");
   });
 
   return { path: file.path, kind: kind ?? "activities", blocks };
@@ -148,9 +148,9 @@ export function propertyLines<const K extends string>(
     if (known === undefined) {
       const replaced = Object.hasOwn(retired, keyword) ? retired[keyword] : undefined;
       if (replaced) report(replaced.code, line, replaced.message, replaced.suggestion);
-      else report("B0105", line, `Unknown property ${keyword}`, didYouMean(keyword, allowed));
+      else report("C0105", line, `Unknown property ${keyword}`, didYouMean(keyword, allowed));
     } else if (found.has(known)) {
-      report("B0106", line, `${known} is written twice`);
+      report("C0106", line, `${known} is written twice`);
     } else {
       found.set(known, line);
     }

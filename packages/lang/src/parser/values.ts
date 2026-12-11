@@ -27,27 +27,27 @@ function identifierProblem(text: string, what: "Activity ID" | "calendar ID"): s
 }
 
 export function readActivityId(text: string | undefined, fail: Fail): ActivityId | undefined {
-  if (text === undefined) return fail("B0204", "An Activity ID is missing");
+  if (text === undefined) return fail("C0204", "An Activity ID is missing");
   const parsed = activityIdSchema.safeParse(text);
-  return parsed.success ? parsed.data : fail("B0204", identifierProblem(text, "Activity ID"));
+  return parsed.success ? parsed.data : fail("C0204", identifierProblem(text, "Activity ID"));
 }
 
 export function readCalendarId(text: string | undefined, fail: Fail): CalendarId | undefined {
-  if (text === undefined) return fail("B0204", "A calendar ID is missing");
+  if (text === undefined) return fail("C0204", "A calendar ID is missing");
   const parsed = calendarIdSchema.safeParse(text);
-  return parsed.success ? parsed.data : fail("B0204", identifierProblem(text, "calendar ID"));
+  return parsed.success ? parsed.data : fail("C0204", identifierProblem(text, "calendar ID"));
 }
 
 export function readDate(text: string | undefined, fail: Fail): LocalDate | undefined {
-  if (text === undefined) return fail("B0201", "A date is missing: write YYYY-MM-DD");
+  if (text === undefined) return fail("C0201", "A date is missing: write YYYY-MM-DD");
   const parsed = localDateSchema.safeParse(text);
-  return parsed.success ? parsed.data : fail("B0201", `${text} isn't a date: write YYYY-MM-DD`);
+  return parsed.success ? parsed.data : fail("C0201", `${text} isn't a date: write YYYY-MM-DD`);
 }
 
 export function readClock(text: string | undefined, fail: Fail, { canBe24 }: { canBe24: boolean }): string | undefined {
   if (text !== undefined && (CLOCK.test(text) || (canBe24 && text === "24:00"))) return text;
-  if (text === "24:00") return fail("B0202", "24:00 can only end a period");
-  return fail("B0202", `${text ?? "A time"} isn't a time: write HH:MM, from 00:00 to 23:59`);
+  if (text === "24:00") return fail("C0202", "24:00 can only end a period");
+  return fail("C0202", `${text ?? "A time"} isn't a time: write HH:MM, from 00:00 to 23:59`);
 }
 
 export function readMoment(words: readonly Word[], at: number, fail: Fail): { moment: TextMoment; next: number } | undefined {
@@ -72,12 +72,12 @@ export function readWorkTime(text: string | undefined, fail: Fail, hoursPerDay?:
   const parts = text === undefined ? undefined : parseWorkTime(text);
   if (parts) return parts;
   const message = `${text ?? "A work time"} isn't a work time: write whole days, hours and minutes in that order, like 1d4h30m`;
-  return fail("B0203", message, text === undefined ? undefined : decimalSuggestion(text, hoursPerDay));
+  return fail("C0203", message, text === undefined ? undefined : decimalSuggestion(text, hoursPerDay));
 }
 
 export function readChoice<const T extends readonly string[]>(text: string | undefined, choices: T, what: string, fail: Fail): T[number] | undefined {
   const found = choices.find((choice) => choice === text);
-  return found ?? fail("B0302", `${text ?? "Nothing"} isn't a ${what}: write one of ${choices.join(", ")}`);
+  return found ?? fail("C0302", `${text ?? "Nothing"} isn't a ${what}: write one of ${choices.join(", ")}`);
 }
 
 type Workday = Partial<Record<Weekday, readonly Period[]>>;

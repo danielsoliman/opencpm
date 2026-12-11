@@ -38,14 +38,14 @@ describe("project file", () => {
     });
   });
 
-  test("each missing required line gives B0109", () => {
+  test("each missing required line gives C0109", () => {
     for (const missing of REQUIRED) {
       const source = ['project "Clinic"', ...REQUIRED.filter((line) => line !== missing)].join("\n");
       const { parsed, diagnostics } = project(source);
       assert.equal(parsed, undefined);
       assert.deepEqual(
         diagnostics.map((d) => [d.code, d.where]),
-        [["B0109", { file: "project.cpm", line: 1 }]],
+        [["C0109", { file: "project.cpm", line: 1 }]],
         missing,
       );
     }
@@ -71,7 +71,7 @@ describe("project file", () => {
         assert.deepEqual(project(['project "Clinic"', ...others, `    ${keyword} ${value}`].join("\n")).codes, [], value);
       }
       const { diagnostics } = project(['project "Clinic"', ...others, `    ${keyword} sometimes`].join("\n"));
-      assert.deepEqual(diagnostics.map((d) => d.code), ["B0302"]);
+      assert.deepEqual(diagnostics.map((d) => d.code), ["C0302"]);
       for (const value of values) assert.match(diagnostics[0]!.message, new RegExp(`\\b${value}\\b`));
     });
   }
@@ -80,10 +80,10 @@ describe("project file", () => {
     assert.deepEqual(project(projectWith("    critical float-at-most 10d")).parsed?.options.critical, { kind: "float-at-most", threshold: { days: 10, hours: 0, minutes: 0 } });
     assert.deepEqual(project(projectWith("    critical longest-path")).parsed?.options.critical, { kind: "longest-path" });
     const { diagnostics } = project(projectWith("    critical sometimes"));
-    assert.deepEqual(diagnostics.map((d) => d.code), ["B0302"]);
+    assert.deepEqual(diagnostics.map((d) => d.code), ["C0302"]);
     assert.match(diagnostics[0]!.message, /float-at-most, longest-path/);
-    assert.deepEqual(project(projectWith("    critical float-at-most")).codes, ["B0203"]);
-    assert.deepEqual(project(projectWith("    critical longest-path 10d")).codes, ["B0302"]);
+    assert.deepEqual(project(projectWith("    critical float-at-most")).codes, ["C0203"]);
+    assert.deepEqual(project(projectWith("    critical longest-path 10d")).codes, ["C0302"]);
   });
 
   test("open-ends-critical reads as a yes or no", () => {
@@ -95,7 +95,7 @@ describe("project file", () => {
     assert.equal(project(projectWith("    wbs-separator -")).parsed?.wbsSeparator, "-");
     assert.equal(project(projectWith('    wbs-separator "/"')).parsed?.wbsSeparator, "/");
     for (const bad of ["a", "1", "--", '" "']) {
-      assert.deepEqual(project(projectWith(`    wbs-separator ${bad}`)).codes, ["B0302"], bad);
+      assert.deepEqual(project(projectWith(`    wbs-separator ${bad}`)).codes, ["C0302"], bad);
     }
   });
 
@@ -107,13 +107,13 @@ describe("project file", () => {
     }
   });
 
-  test("an unknown property gives B0105 with a suggestion", () => {
+  test("an unknown property gives C0105 with a suggestion", () => {
     const { diagnostics } = project(projectWith("    data-dat 2027-03-01"));
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0105", "data-date"]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["C0105", "data-date"]]);
   });
 
-  test("a property written twice gives B0106", () => {
-    assert.deepEqual(project(projectWith("    start 2027-01-05")).codes, ["B0106"]);
+  test("a property written twice gives C0106", () => {
+    assert.deepEqual(project(projectWith("    start 2027-01-05")).codes, ["C0106"]);
   });
 });
 
@@ -149,49 +149,49 @@ describe("calendar file", () => {
     ]);
   });
 
-  test("missing hours-per-day gives B0402", () => {
-    assert.deepEqual(calendar('calendar 5day "Standard"\n    mon-fri 08:00-16:00').codes, ["B0402"]);
+  test("missing hours-per-day gives C0402", () => {
+    assert.deepEqual(calendar('calendar 5day "Standard"\n    mon-fri 08:00-16:00').codes, ["C0402"]);
   });
 
-  test("hours-per-day of 0, 25 and 7.3 give B0407; 0.5, 7.5 and 24 are accepted", () => {
+  test("hours-per-day of 0, 25 and 7.3 give C0407; 0.5, 7.5 and 24 are accepted", () => {
     for (const bad of ["0", "25", "7.3", "eight"]) {
-      assert.deepEqual(calendar(`calendar 5day "Standard"\n    hours-per-day ${bad}\n    mon 08:00-16:00`).codes, ["B0407"], bad);
+      assert.deepEqual(calendar(`calendar 5day "Standard"\n    hours-per-day ${bad}\n    mon 08:00-16:00`).codes, ["C0407"], bad);
     }
     for (const good of ["0.5", "7.5", "24"]) {
       assert.equal(calendar(`calendar 5day "Standard"\n    hours-per-day ${good}\n    mon 08:00-16:00`).parsed?.hoursPerDay, Number(good));
     }
   });
 
-  test("fri-mon and mnd give B0408", () => {
-    assert.deepEqual(calendar(calendarWith("    fri-mon 08:00-16:00")).codes, ["B0408"]);
-    assert.deepEqual(calendar(calendarWith("    mnd 08:00-16:00")).codes, ["B0408"]);
-    assert.deepEqual(calendar(calendarWith("    mon,mon 08:00-16:00")).codes, ["B0408"]);
+  test("fri-mon and mnd give C0408", () => {
+    assert.deepEqual(calendar(calendarWith("    fri-mon 08:00-16:00")).codes, ["C0408"]);
+    assert.deepEqual(calendar(calendarWith("    mnd 08:00-16:00")).codes, ["C0408"]);
+    assert.deepEqual(calendar(calendarWith("    mon,mon 08:00-16:00")).codes, ["C0408"]);
   });
 
-  test("a misspelled property gives B0105, not B0408", () => {
+  test("a misspelled property gives C0105, not C0408", () => {
     const { diagnostics } = calendar(calendarWith("    holliday 2027-05-31"));
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0105", "holiday"]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["C0105", "holiday"]]);
   });
 
-  test("mon on two lines gives B0406", () => {
-    assert.deepEqual(calendar(calendarWith("    mon-fri 08:00-16:00", "    mon 09:00-12:00")).codes, ["B0406"]);
+  test("mon on two lines gives C0406", () => {
+    assert.deepEqual(calendar(calendarWith("    mon-fri 08:00-16:00", "    mon 09:00-12:00")).codes, ["C0406"]);
   });
 
   test("24:00 is accepted as a period's end and rejected as a start", () => {
     const { parsed, codes } = calendar(calendarWith("    mon-sun 00:00-24:00"));
     assert.deepEqual(codes, []);
     assert.deepEqual(parsed?.week.sun, [{ start: "00:00", end: "24:00" }]);
-    assert.deepEqual(calendar(calendarWith("    mon 24:00-24:00")).codes, ["B0202"]);
+    assert.deepEqual(calendar(calendarWith("    mon 24:00-24:00")).codes, ["C0202"]);
   });
 
-  test("a bad period gives B0202", () => {
+  test("a bad period gives C0202", () => {
     for (const bad of ["8:00-16:00", "08:00", "08:00-16:60", "08:00-12:00-13:00"]) {
-      assert.deepEqual(calendar(calendarWith(`    mon ${bad}`)).codes, ["B0202"], bad);
+      assert.deepEqual(calendar(calendarWith(`    mon ${bad}`)).codes, ["C0202"], bad);
     }
   });
 
-  test("a calendar file holding a second block gives B0104", () => {
-    assert.deepEqual(calendar(calendarWith("    mon 08:00-16:00", 'A1 "x" 1d')).codes, ["B0104"]);
+  test("a calendar file holding a second block gives C0104", () => {
+    assert.deepEqual(calendar(calendarWith("    mon 08:00-16:00", 'A1 "x" 1d')).codes, ["C0104"]);
   });
 });
 
@@ -199,36 +199,36 @@ describe("project checks on text", () => {
   const codesFor = (files: Record<string, string>) => parse(files).diagnostics.map((d) => d.code);
   const withCalendar = (calendar: string, ...more: [string, string][]) => codesFor({ "project.cpm": PROJECT, "calendars/5day.cpm": calendar, ...Object.fromEntries(more) });
 
-  test("an unknown project calendar gives B0301", () => {
-    assert.deepEqual(codesFor({ "project.cpm": PROJECT.replace("calendar 5day", "calendar 7day"), "calendars/5day.cpm": FIVE_DAY }), ["B0301"]);
+  test("an unknown project calendar gives C0301", () => {
+    assert.deepEqual(codesFor({ "project.cpm": PROJECT.replace("calendar 5day", "calendar 7day"), "calendars/5day.cpm": FIVE_DAY }), ["C0301"]);
   });
 
-  test("a duplicate calendar ID gives B0401", () => {
-    assert.deepEqual(withCalendar(FIVE_DAY, ["calendars/again.cpm", FIVE_DAY]), ["B0401"]);
+  test("a duplicate calendar ID gives C0401", () => {
+    assert.deepEqual(withCalendar(FIVE_DAY, ["calendars/again.cpm", FIVE_DAY]), ["C0401"]);
   });
 
-  test("08:00-07:00 and overlapping periods give B0403", () => {
-    assert.deepEqual(withCalendar(`${FIVE_DAY}    sat 08:00-07:00\n`), ["B0403"]);
-    assert.deepEqual(withCalendar(`${FIVE_DAY}    sat 08:00-12:00 11:00-16:00\n`), ["B0403"]);
+  test("08:00-07:00 and overlapping periods give C0403", () => {
+    assert.deepEqual(withCalendar(`${FIVE_DAY}    sat 08:00-07:00\n`), ["C0403"]);
+    assert.deepEqual(withCalendar(`${FIVE_DAY}    sat 08:00-12:00 11:00-16:00\n`), ["C0403"]);
   });
 
-  test("a week with no work gives B0404", () => {
-    assert.deepEqual(withCalendar('calendar 5day "Standard"\n    hours-per-day 8\n    work 2027-03-06 08:00-16:00\n'), ["B0404"]);
+  test("a week with no work gives C0404", () => {
+    assert.deepEqual(withCalendar('calendar 5day "Standard"\n    hours-per-day 8\n    work 2027-03-06 08:00-16:00\n'), ["C0404"]);
   });
 
-  test("two exception lines for one date give B0405", () => {
-    assert.deepEqual(withCalendar(`${FIVE_DAY}    holiday 2027-05-31\n    work 2027-05-31 08:00-12:00\n`), ["B0405"]);
+  test("two exception lines for one date give C0405", () => {
+    assert.deepEqual(withCalendar(`${FIVE_DAY}    holiday 2027-05-31\n    work 2027-05-31 08:00-12:00\n`), ["C0405"]);
   });
 });
 
 describe("AC 16: the data date before the start", () => {
-  test("gives warning B0303, and the schedule still compiles", () => {
+  test("gives warning C0303, and the schedule still compiles", () => {
     const early = `project "Clinic"\n    start 2027-03-15\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n`;
     const compiled = compiledOf(withBasics({ "project.cpm": early }));
     assert.equal(compiled.calculated, true);
     assert.deepEqual(
       compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
-      [["B0303", "warning", { file: "project.cpm", line: 1 }]],
+      [["C0303", "warning", { file: "project.cpm", line: 1 }]],
     );
   });
 });

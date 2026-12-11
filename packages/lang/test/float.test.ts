@@ -78,13 +78,13 @@ describe("AC 57 and AC 58: critical", () => {
     assert.equal(isCritical(0, schedule.project.options.critical), undefined);
   });
 
-  test("longest-path compiles with dates, without critical or the critical path, and with limitation B0913", () => {
+  test("longest-path compiles with dates, without critical or the critical path, and with limitation C0913", () => {
     const compiled = compiledOf(withBasics({ "project.cpm": projectWith("    critical longest-path\n"), "activities.cpm": ACTIVITIES }));
     assert.ok(compiled.activities.every((a) => a.result === "scheduled" && !("critical" in a)));
     assert.equal("criticalPath" in compiled, false);
     assert.deepEqual(
       compiled.diagnostics.filter((d) => d.severity === "limitation").map((d) => d.code),
-      ["B0913"],
+      ["C0913"],
     );
   });
 });

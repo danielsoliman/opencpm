@@ -15,13 +15,19 @@ const shownFiles = [...README.matchAll(/^`([^`\n]+\.cpm)`\n\n```cpm\n([\s\S]*?)^
 const [, shownFolder = "", shownOutput = ""] = README.match(/^pnpm opencpm check (\S+)\n```\n\n```text\n([\s\S]*?)^```$/m) ?? [];
 const exampleFolder = join(ROOT, shownFolder);
 
+test("every cpm block in README is labeled with its file name", () => {
+  assert.ok(shownFiles.length > 0);
+  assert.equal(shownFiles.length, [...README.matchAll(/^```cpm$/gm)].length);
+});
+
 test("README's schedule files are the example folder, file for file", () => {
   assert.notEqual(shownFolder, "");
   assert.deepEqual(shownFiles, readFolder(exampleFolder));
 });
 
 test("README's check output is what opencpm check prints for the example folder", () => {
-  const { status, stdout } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "check", exampleFolder], { encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "check", exampleFolder], { encoding: "utf8" });
+  assert.equal(stderr, "");
   assert.equal(status, 0);
   assert.equal(stdout, shownOutput);
 });

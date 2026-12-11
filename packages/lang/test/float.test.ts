@@ -47,6 +47,12 @@ describe("AC 56: free float", () => {
     assert.equal(freeFloat(graph, indexOf("P"), early, finish), 480);
   });
 
+  test("measured on the predecessor's calendar, so its Sunday counts before a Monday successor on five days", () => {
+    const sevenDay = `calendar 7day "Seven"\n    hours-per-day 8\n    mon-sun 08:00-16:00\n`;
+    const { graph, early, finish, indexOf } = run(`P "Six days" 6d\n    calendar 7day\n\nS "Monday" 1d\n    preds P FS\n`, { "calendars/7day.batten": sevenDay });
+    assert.equal(freeFloat(graph, indexOf("P"), early, finish), 480);
+  });
+
   test("with no counted successor, the gap from its early finish to the project finish", () => {
     const { graph, early, finish, indexOf } = run(`A "Short" 1d\n\nB "Long" 5d\n`);
     assert.equal(freeFloat(graph, indexOf("A"), early, finish), 4 * 480);

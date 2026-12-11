@@ -208,3 +208,10 @@ describe("pins", () => {
     assert.equal(graph.nodes[0]!.role.kind, "complete");
   });
 });
+
+describe("SS lag from a predecessor that started after the data date", () => {
+  test("no lag has expired, so the lag is used as written", () => {
+    const graph = graphOf(`P "Started late" 5d\n    progress started 2027-03-03 remaining 3d\n\nS "After" 1d\n    preds P SS+1d\n`);
+    assert.equal(lagInUse(graph, onlyLinkInto(graph, "S")), 480);
+  });
+});

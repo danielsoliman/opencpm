@@ -20,6 +20,7 @@ export const diagnosticSchema = z.union([
 ]);
 
 export type Diagnostic = z.infer<typeof diagnosticSchema>;
+export type ErrorDiagnostic = Extract<Diagnostic, { severity?: never }>;
 export type Where = z.infer<typeof whereSchema>;
 
 const pathSegments = (path: string) => path.split(/[.[\]]+/).filter((segment) => segment !== "");

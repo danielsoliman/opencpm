@@ -1,10 +1,8 @@
-import type { Diagnostic, Where } from "./diagnostic.ts";
+import type { Diagnostic, ErrorDiagnostic, Where } from "./diagnostic.ts";
 import { sortDiagnostics } from "./diagnostic.ts";
 import { WEEKDAYS } from "./keywords.ts";
 import type { Activity, Calendar, Period, Schedule, Source } from "./schedule.ts";
 import { clockMinutes } from "./time.ts";
-
-type ErrorDiagnostic = Extract<Diagnostic, { severity?: never }>;
 
 const at = (source: Source | undefined, path: string): Where =>
   source ? { file: source.file, line: source.line } : { path };

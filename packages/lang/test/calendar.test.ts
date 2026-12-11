@@ -105,6 +105,11 @@ describe("walks", () => {
     assert.equal(calendar.workBetween(at("2027-03-05T16:00"), at("2027-03-08T09:00")), 120);
     assert.equal(calendar.workBetween(at("2027-03-08T09:00"), at("2027-03-05T16:00")), -120);
   });
+
+  test("no work between two moments is zero both ways, never minus zero", () => {
+    assert.equal(calendar.workBetween(at("2027-03-08T08:00"), at("2027-03-05T17:00")), 0);
+    assert.equal(calendar.workBetween(at("2027-03-05T17:00"), at("2027-03-08T08:00")), 0);
+  });
 });
 
 describe("the four snaps", () => {
@@ -179,6 +184,22 @@ describe("a period ending at 24:00 runs straight into one starting at 00:00", ()
   test("a walk crosses midnight without a gap", () => {
     assert.equal(shown(calendar.walk(at("2027-03-06T22:00"), 240)), "2027-03-07T02:00");
     assert.equal(shown(calendar.walk(at("2027-03-07T02:00"), -240)), "2027-03-06T22:00");
+  });
+});
+
+describe("a period ending at 24:00 with no work after it", () => {
+  const calendar = engine(`calendar test "Saturday night"
+    hours-per-day 8
+    mon-fri 08:00-16:00
+    sat 20:00-24:00
+`);
+  const midnight = at("2027-03-07T00:00");
+
+  test("midnight is that period's end: finish snaps stay, start snaps move", () => {
+    assert.equal(shown(calendar.nextFinish(midnight)), "2027-03-07T00:00");
+    assert.equal(shown(calendar.prevStart(midnight)), "2027-03-07T00:00");
+    assert.equal(shown(calendar.prevFinish(midnight)), "2027-03-07T00:00");
+    assert.equal(shown(calendar.nextStart(midnight)), "2027-03-08T08:00");
   });
 });
 

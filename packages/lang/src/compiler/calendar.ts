@@ -154,7 +154,7 @@ export function workCalendar(pattern: WorkPattern): WorkCalendar {
       return (workMinutes > 0 ? walkForward(t, workMinutes) : walkBack(t, -workMinutes)) as Moment;
     },
     workBetween(from, to) {
-      return to >= from ? workFrom(from, to) : -workFrom(to, from);
+      return to >= from ? workFrom(from, to) : 0 - workFrom(to, from);
     },
   };
 }

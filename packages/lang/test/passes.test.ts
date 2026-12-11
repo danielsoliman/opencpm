@@ -1,8 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { passesWithPins } from "../src/testing.ts";
 import { toBatten } from "../src/toBatten/toBatten.ts";
-import { scheduleOf, withBasics, type Files } from "./helpers/project.ts";
+import { compiledOf, datesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const TWO_SHIFTS = `calendar shifts "Two shifts"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n`;
 const SEVEN_DAY = `calendar 7day "Seven"\n    hours-per-day 8\n    mon-sun 08:00-16:00\n`;
@@ -11,16 +10,7 @@ const projectWith = (lines: string) =>
   `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
 const OPEN_ENDS_CRITICAL = { "project.batten": projectWith("    open-ends-critical yes\n") };
 
-function passes(activities: string, extra: Files = {}): Record<string, string> {
-  const schedule = scheduleOf(withBasics({ ...extra, "activities.batten": activities }));
-  const { activities: dates } = passesWithPins(schedule, new Map());
-  return Object.fromEntries(
-    schedule.activities.map((activity) => {
-      const d = dates.get(activity.id);
-      return [activity.id, d ? `${d.earlyStart} ${d.earlyFinish} / ${d.lateStart} ${d.lateFinish}` : "none"];
-    }),
-  );
-}
+const passes = (activities: string, extra: Files = {}) => datesOf(compiledOf(withBasics({ ...extra, "activities.batten": activities })));
 
 describe("AC 41 to AC 44 as schedules", () => {
   test("AC 41: a 1d activity from Monday 08:00 finishes Monday 16:00, and its FS successor starts Tuesday 08:00", () => {

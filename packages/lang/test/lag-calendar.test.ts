@@ -1,7 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { passesWithPins } from "../src/testing.ts";
-import { activityOf, scheduleOf, withBasics } from "./helpers/project.ts";
+import { activityOf, compiledOf, datesOf, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const projectWith = (lagCalendarLine: string) => `project "Clinic"
     start 2027-01-04
@@ -16,14 +15,9 @@ const FILES = {
   "activities.batten": `P "On four tens" 1d\n    calendar 4x10\n\nS "On six days" 1d\n    preds P FS+2d\n    calendar 6day\n`,
 };
 
-function scheduleWith(lagCalendarLine: string) {
-  return scheduleOf(withBasics({ ...FILES, "project.batten": projectWith(lagCalendarLine) }));
-}
-
-function datesOf(lagCalendarLine: string): Record<string, string> {
-  const { activities } = passesWithPins(scheduleWith(lagCalendarLine), new Map());
-  return Object.fromEntries([...activities].map(([id, d]) => [id, `${d.earlyStart} ${d.earlyFinish} / ${d.lateStart} ${d.lateFinish}`]));
-}
+const filesWith = (lagCalendarLine: string) => withBasics({ ...FILES, "project.batten": projectWith(lagCalendarLine) });
+const scheduleWith = (lagCalendarLine: string) => scheduleOf(filesWith(lagCalendarLine));
+const datesWith = (lagCalendarLine: string) => datesOf(compiledOf(filesWith(lagCalendarLine)));
 
 const P_EARLY = "2027-03-01T07:00 2027-03-01T17:00";
 
@@ -49,12 +43,12 @@ const EXPECTED = {
 describe("AC 47: lag calendars, from a predecessor on four tens finishing Monday 17:00 to a successor on six days", () => {
   for (const [option, expected] of Object.entries(EXPECTED)) {
     test(`lag-calendar ${option}`, () => {
-      assert.deepEqual(datesOf(`    lag-calendar ${option}\n`), expected);
+      assert.deepEqual(datesWith(`    lag-calendar ${option}\n`), expected);
     });
   }
 
   test("with no lag-calendar line, the successor's calendar walks the lag", () => {
-    assert.deepEqual(datesOf(""), EXPECTED.successor);
+    assert.deepEqual(datesWith(""), EXPECTED.successor);
   });
 
   test("a 2d lag converts on the predecessor's hours-per-day under all four", () => {

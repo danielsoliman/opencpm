@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { compile } from "../src/compiler/compile.ts";
 import { canonical } from "../src/schema/canonical.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
+import { sameCompiled } from "../src/testing.ts";
 import { FIVE_DAY, PROJECT, scheduleOf } from "./helpers/project.ts";
 
 const day = [{ start: "08:00", end: "16:00" }];
@@ -116,4 +118,12 @@ test("renaming or moving any file leaves canonical(schedule) identical", () => {
   const moved = scheduleOf({ "z/b.batten": BUILDING, "settings.batten": PROJECT, "deep/er/a.batten": SITE, "5day.batten": FIVE_DAY });
   assert.deepEqual(canonical(moved), canonical(original));
   assert.notDeepEqual(moved.activities[0]?.source, original.activities[0]?.source);
+});
+
+test("renaming or moving any file leaves the compiled JSON identical, apart from diagnostic locations and order", () => {
+  const original = compile(scheduleOf({ "project.batten": PROJECT, "calendars/5day.batten": FIVE_DAY, "site.batten": SITE, "building.batten": BUILDING }));
+  const moved = compile(scheduleOf({ "z/b.batten": BUILDING, "settings.batten": PROJECT, "deep/er/a.batten": SITE, "5day.batten": FIVE_DAY }));
+  assert.equal(original.calculated, true);
+  assert.notDeepEqual(moved.diagnostics, original.diagnostics);
+  assert.ok(sameCompiled(moved, original));
 });

@@ -1,5 +1,17 @@
-import { RELATIONSHIP_TYPES, diagnosticCodes, parseProject, toBatten, type Activity, type ActivityId, type LocalDateTime, type RelationshipType, type Schedule } from "@batten/lang";
-import { calendarFor, momentFrom, passesWithPins, type ActivityDates, type Pin, type WorkCalendar } from "@batten/lang/testing";
+import {
+  RELATIONSHIP_TYPES,
+  diagnosticCodes,
+  parseProject,
+  toBatten,
+  type Activity,
+  type ActivityId,
+  type ActivityResult,
+  type Compiled,
+  type LocalDateTime,
+  type RelationshipType,
+  type Schedule,
+} from "@batten/lang";
+import { calendarFor, compile, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@batten/lang/testing";
 import type { P6Read, RecordedLimitation, StoredDates } from "./read.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
@@ -15,6 +27,7 @@ export type CheckCounts = {
 };
 
 export type CheckResult = {
+  compiled: Compiled;
   counts: CheckCounts;
   pins: ReadonlyMap<ActivityId, PinCause>;
   dropped: Relationship[];
@@ -160,6 +173,18 @@ export function droppedByHandFrom(json: unknown): ReadonlyMap<string, DroppedByH
   );
 }
 
+function dateIn(result: ActivityResult, field: DateField): LocalDateTime | undefined {
+  switch (result.result) {
+    case "scheduled":
+      return result[field];
+    case "late-only":
+      return field === "lateStart" || field === "lateFinish" ? result[field] : undefined;
+    case "complete":
+    case "not-calculated":
+      return undefined;
+  }
+}
+
 export function checkFixture(read: P6Read, droppedByHand: readonly DroppedByHand[]): CheckResult {
   const schedule = printedAndParsed(read.schedule);
   const calendarOf = calendars(schedule);
@@ -180,25 +205,27 @@ export function checkFixture(read: P6Read, droppedByHand: readonly DroppedByHand
   }
 
   const dropped = [...byStaleRule, ...droppedByHand.map((entry) => listedRelationship(schedule, entry))];
-  const { activities: dates } = passesWithPins(withoutRelationships(schedule, dropped), pinDates);
+  const compiled = compile(withoutRelationships(schedule, dropped), { pins: pinDates });
+  const results = new Map(compiled.activities.map((result) => [result.id, result]));
 
   const compared: Record<DateField, number> = { earlyStart: 0, earlyFinish: 0, lateStart: 0, lateFinish: 0 };
   const differences: Difference[] = [];
   for (const activity of schedule.activities) {
     if (activity.progress.status === "complete" || pins.has(activity.id)) continue;
     const stored = storedOf(read, activity.id).stored;
-    const batten = dates.get(activity.id);
+    const result = results.get(activity.id);
     for (const field of DATE_FIELDS) {
       const p6 = stored[field];
       if (p6 === undefined) continue;
       compared[field]++;
-      if (batten?.[field] !== p6) differences.push({ id: activity.id, field, p6, ...(batten ? { batten: batten[field] } : {}) });
+      const batten = result && dateIn(result, field);
+      if (batten !== p6) differences.push({ id: activity.id, field, p6, ...(batten ? { batten } : {}) });
     }
   }
 
   const pinCounts: Partial<Record<PinCause, number>> = {};
   for (const cause of pins.values()) pinCounts[cause] = (pinCounts[cause] ?? 0) + 1;
-  return { counts: { compared, pins: pinCounts, dropped: dropped.length }, pins, dropped, differences };
+  return { compiled, counts: { compared, pins: pinCounts, dropped: dropped.length }, pins, dropped, differences };
 }
 
 export function summary(name: string, result: CheckResult): string {

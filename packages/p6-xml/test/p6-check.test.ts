@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { compiledSchema } from "@batten/lang";
 import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
 import { FIXTURES, readFixture } from "./fixtures.ts";
 
@@ -11,13 +12,14 @@ const DROPPED = droppedByHandFrom(JSON.parse(fixtureFile("dropped.json")));
 
 const committedCounts = (name: string) => (typeof COUNTS === "object" && COUNTS !== null ? Object.entries(COUNTS).find(([key]) => key === name)?.[1] : undefined);
 
-describe("AC 68: the P6 check", () => {
+describe("AC 68 and AC 35: the P6 check", () => {
   for (const name of FIXTURES) {
     test(`${name}: with pins and dropped relationships, every other early and late date matches P6 to the minute, with the committed counts`, (t) => {
       const result = checkFixture(readFixture(name), DROPPED.get(name) ?? []);
       t.diagnostic(summary(name, result));
       assert.deepEqual(result.differences, []);
       assert.deepEqual(result.counts, committedCounts(name));
+      assert.ok(compiledSchema.safeParse(result.compiled).success, "AC 35: the compiled JSON matches compiledSchema");
     });
   }
 

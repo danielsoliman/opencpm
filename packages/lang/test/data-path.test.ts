@@ -1,7 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { compile } from "../src/compiler/compile.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
+import { sameCompiled } from "../src/testing.ts";
+import { scheduleOf, withBasics } from "./helpers/project.ts";
 
 const fiveDay = {
   id: "5day",
@@ -178,4 +181,54 @@ test("an object literal typed as ScheduleInput needs no defaults", () => {
     activities: [{ id: "A1", name: "Pour", kind: "activity", duration: 480 }],
   };
   accepts(input);
+});
+
+describe("AC 33 and AC 34: compiling data", () => {
+  test("a Schedule written as an object literal compiles to the same JSON as its .batten text, apart from diagnostic locations and order", () => {
+    const text = scheduleOf(
+      withBasics({
+        "activities.batten": `M1 "NTP" milestone start\n\nA1 "Mobilize" 5d\n    preds M1 FS\n\nA2 "Pipe" 2d\n    preds A1 FS, M1 SS+1d\n    constraint finish-on-or-before 2027-03-12\n`,
+      }),
+    );
+    const day = [{ start: "08:00", end: "16:00" }];
+    const data: ScheduleInput = {
+      project: { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
+      calendars: [{ id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } }],
+      activities: [
+        { id: "M1", name: "NTP", kind: "milestone", edge: "start" },
+        { id: "A1", name: "Mobilize", kind: "activity", duration: 2400, predecessors: [{ id: "M1", type: "FS" }] },
+        {
+          id: "A2",
+          name: "Pipe",
+          kind: "activity",
+          duration: 960,
+          predecessors: [{ id: "A1", type: "FS" }, { id: "M1", type: "SS", lag: 480 }],
+          constraint: { kind: "finish-on-or-before", at: "2027-03-12T16:00" },
+        },
+      ],
+    };
+    const fromText = compile(text);
+    const fromData = compile(read(data));
+    assert.equal(fromText.calculated, true);
+    assert.ok(fromText.diagnostics.length > 0);
+    assert.ok(sameCompiled(fromText, fromData));
+  });
+
+  test("an unknown predecessor ID gives B0601 with its data path", () => {
+    const compiled = compile(read(schedule([milestone(), activity({ predecessors: [{ id: "NOPE", type: "FS" }] })])));
+    assert.equal(compiled.calculated, false);
+    assert.deepEqual(
+      compiled.diagnostics.map((d) => [d.code, d.where]),
+      [["B0601", { path: "activities[1].predecessors[0]" }]],
+    );
+  });
+
+  test("overlapping work periods give B0403", () => {
+    const overlapping = { ...fiveDay, week: { ...fiveDay.week, tue: [{ start: "08:00", end: "12:00" }, { start: "11:00", end: "16:00" }] } };
+    const compiled = compile(read(schedule([activity()], { calendars: [overlapping] })));
+    assert.deepEqual(
+      compiled.diagnostics.map((d) => [d.code, d.where]),
+      [["B0403", { path: "calendars[0].week.tue[1]" }]],
+    );
+  });
 });

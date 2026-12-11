@@ -23,6 +23,9 @@ export type Diagnostic = z.infer<typeof diagnosticSchema>;
 export type ErrorDiagnostic = Extract<Diagnostic, { severity?: never }>;
 export type Where = z.infer<typeof whereSchema>;
 
+export const whereOf = (source: { file: string; line: number } | undefined, path: string): Where =>
+  source ? { file: source.file, line: source.line } : { path };
+
 const pathSegments = (path: string) => path.split(/[.[\]]+/).filter((segment) => segment !== "");
 
 function comparePaths(a: string, b: string): number {

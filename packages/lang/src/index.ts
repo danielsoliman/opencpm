@@ -26,3 +26,4 @@ export type { ActivityResult, Compiled, Driver, WbsRollup } from "./schema/compi
 export { parseProject } from "./parser/parseProject.ts";
 export type { SourceFile } from "./parser/lines.ts";
 export { toBatten } from "./toBatten/toBatten.ts";
+export { compile } from "./compiler/compile.ts";

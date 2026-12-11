@@ -1,0 +1,139 @@
+import type { ActivityResult, Compiled } from "../schema/compiled.ts";
+import { sortDiagnostics, whereOf, type Diagnostic } from "../schema/diagnostic.ts";
+import type { ActivityId } from "../schema/ids.ts";
+import { projectChecks } from "../schema/projectChecks.ts";
+import type { Activity, Schedule } from "../schema/schedule.ts";
+import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
+import { backwardPass } from "./backward.ts";
+import { drivenBy } from "./driving.ts";
+import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
+import { forwardPass } from "./forward.ts";
+import { buildGraph, type Pins } from "./graph.ts";
+import { rollups } from "./rollups.ts";
+
+const FORMAT = "batten-compiled/0";
+const shown = localDateTimeFromMinutes;
+
+function actualDates(activity: Activity): LocalDateTime[] {
+  const progress = activity.progress;
+  if (progress.status === "not-started") return [];
+  if ("at" in progress) return [progress.at];
+  return "actualFinish" in progress ? [progress.actualStart, progress.actualFinish] : [progress.actualStart];
+}
+
+function warnings(schedule: Schedule): Diagnostic[] {
+  const { project } = schedule;
+  const found: Diagnostic[] = [];
+  if (project.dataDate < project.start) {
+    found.push({ code: "B0303", severity: "warning", where: whereOf(project.source, "project.dataDate"), message: `Data date ${project.dataDate} is before the start ${project.start}` });
+  }
+  const withSuccessors = new Set(schedule.activities.flatMap((activity) => activity.predecessors.map((p) => p.id)));
+  schedule.activities.forEach((activity, i) => {
+    const where = whereOf(activity.source, `activities[${i}]`);
+    if (activity.kind === "activity" && activity.duration === 0) {
+      found.push({ code: "B0508", severity: "warning", where, message: `${activity.id} has a zero duration`, suggestion: "milestone start or milestone finish" });
+    }
+    if (activity.predecessors.length === 0) found.push({ code: "B0605", severity: "warning", where, message: `${activity.id} has no predecessors` });
+    if (!withSuccessors.has(activity.id)) found.push({ code: "B0606", severity: "warning", where, message: `${activity.id} has no successors` });
+    const late = actualDates(activity).find((date) => date > project.dataDate);
+    if (late) {
+      found.push({ code: "B0703", severity: "warning", where, message: `${activity.id} has an actual date ${late} after the data date; its successors use the data date` });
+    }
+  });
+  return found;
+}
+
+function limitations(schedule: Schedule): Diagnostic[] {
+  const { options, source } = schedule.project;
+  const found: Diagnostic[] = [];
+  schedule.activities.forEach((activity, i) => {
+    if (activity.progress.status === "complete") return;
+    const where = whereOf(activity.source, `activities[${i}]`);
+    if (activity.kind === "level-of-effort") found.push({ code: "B0910", severity: "limitation", where, message: `${activity.id} is a level of effort; it gets no dates yet` });
+    if (activity.constraint?.kind === "as-late-as-possible") {
+      found.push({ code: "B0911", severity: "limitation", where, message: `${activity.id} is As Late As Possible; it shows late dates only` });
+    }
+  });
+  if (options.critical.kind === "longest-path") {
+    found.push({ code: "B0913", severity: "limitation", where: whereOf(source, "project.options.critical"), message: "Longest Path critical activities aren't calculated yet" });
+  }
+  if (options.outOfSequence === "retained-logic") {
+    found.push({ code: "B0914", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Retained Logic isn't calculated yet; no dates are calculated" });
+  }
+  if (options.outOfSequence === "actual-dates") {
+    found.push({ code: "B0915", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Actual Dates isn't calculated yet; no dates are calculated" });
+  }
+  if (options.ssLagFrom === "actual-start") {
+    found.push({ code: "B0916", severity: "limitation", where: whereOf(source, "project.options.ssLagFrom"), message: "SS lag from the actual start isn't calculated yet; no dates are calculated" });
+  }
+  return found;
+}
+
+const SCHEDULE_WIDE = new Set<Diagnostic["code"]>(["B0914", "B0915", "B0916"]);
+
+function completeResult(activity: Activity): ActivityResult | undefined {
+  const progress = activity.progress;
+  if (progress.status !== "complete") return undefined;
+  return "at" in progress
+    ? { id: activity.id, result: "complete", actualStart: progress.at, actualFinish: progress.at }
+    : { id: activity.id, result: "complete", actualStart: progress.actualStart, actualFinish: progress.actualFinish };
+}
+
+const byId = (a: { id: ActivityId }, b: { id: ActivityId }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compiled {
+  const { name, dataDate, finishBy } = schedule.project;
+  const project = { name, dataDate, ...(finishBy === undefined ? {} : { finishBy }) };
+  const problems = projectChecks(schedule);
+  if (problems.length > 0) return { format: FORMAT, calculated: false, project, activities: [], wbs: [], criticalPath: [], diagnostics: problems };
+
+  const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule)]);
+  if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
+    const activities = schedule.activities.map((activity): ActivityResult => completeResult(activity) ?? { id: activity.id, result: "not-calculated" });
+    return { format: FORMAT, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), diagnostics };
+  }
+
+  const graph = buildGraph(schedule, pins);
+  const early = forwardPass(graph);
+  const { late, finish } = backwardPass(graph, early);
+  const { totalFloat: floatKind, critical } = schedule.project.options;
+  const onPath: { id: ActivityId; early: NonNullable<(typeof early)[number]> }[] = [];
+
+  const activities = graph.nodes.map((node, i): ActivityResult => {
+    const { activity, role } = node;
+    const id = activity.id;
+    const complete = completeResult(activity);
+    if (complete) return complete;
+    const e = early[i];
+    const l = late[i];
+    if (activity.kind === "level-of-effort" || !e || !l || finish === undefined) return { id, result: "not-calculated" };
+    if (activity.constraint?.kind === "as-late-as-possible") return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish) };
+    const totalFloatMinutes = totalFloat(node.calendar, e, l, floatKind);
+    const isOnPath = isCritical(totalFloatMinutes, critical);
+    if (isOnPath) onPath.push({ id, early: e });
+    return {
+      id,
+      result: "scheduled",
+      earlyStart: shown(e.start),
+      earlyFinish: shown(e.finish),
+      lateStart: shown(l.start),
+      lateFinish: shown(l.finish),
+      totalFloatMinutes,
+      freeFloatMinutes: freeFloat(graph, i, early, finish),
+      ...(isOnPath === undefined ? {} : { critical: isOnPath }),
+      drivenBy: role.kind === "scheduled" ? drivenBy(graph, i, role.shape, early) : [],
+    };
+  });
+
+  return {
+    format: FORMAT,
+    calculated: true,
+    project: { ...project, ...(finish === undefined ? {} : { finish: shown(finish) }) },
+    activities: [...activities].sort(byId),
+    wbs: rollups(schedule, new Map(activities.map((result) => [result.id, result]))),
+    ...(critical.kind === "float-at-most" ? { criticalPath: criticalPath(onPath) } : {}),
+    diagnostics,
+  };
+}
+
+export const compile = (schedule: Schedule): Compiled => compileWith(schedule, { pins: new Map() });

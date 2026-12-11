@@ -1,9 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { rollups } from "../src/compiler/rollups.ts";
-import type { ActivityResult } from "../src/schema/compiled.ts";
-import type { ActivityId } from "../src/schema/ids.ts";
-import { passesWithPins } from "../src/testing.ts";
+import { compile } from "../src/compiler/compile.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
 const ACTIVITIES = `R1 "At the root" 1d
@@ -33,25 +31,11 @@ D1 "Survey" 2d
 wbs SITE.EMPTY "Empty"
 `;
 
-function resultsOf(schedule: ReturnType<typeof scheduleOf>): Map<ActivityId, ActivityResult> {
-  const { activities } = passesWithPins(schedule, new Map());
-  return new Map(
-    schedule.activities.map((activity): [ActivityId, ActivityResult] => {
-      const dates = activities.get(activity.id);
-      if (activity.progress.status === "complete" && "actualFinish" in activity.progress) {
-        return [activity.id, { id: activity.id, result: "complete", actualStart: activity.progress.actualStart, actualFinish: activity.progress.actualFinish }];
-      }
-      assert.ok(dates, activity.id);
-      return [activity.id, { id: activity.id, result: "scheduled", ...dates, totalFloatMinutes: 0, freeFloatMinutes: 0, drivenBy: [] }];
-    }),
-  );
-}
-
 describe("AC 60: WBS rollups on a three-level tree with a complete-only node and an empty node", () => {
   const schedule = scheduleOf(withBasics({ "activities.batten": ACTIVITIES }));
 
   test("each node rolls up every activity below it; a field with nothing to roll up is left out", () => {
-    assert.deepEqual(rollups(schedule, resultsOf(schedule)), [
+    assert.deepEqual(rollups(schedule, new Map(compile(schedule).activities.map((result) => [result.id, result]))), [
       { path: ["SITE"], start: "2027-02-15T08:00", finish: "2027-03-08T16:00", lateStart: "2027-03-01T08:00", lateFinish: "2027-03-08T16:00", activities: 5 },
       { path: ["SITE", "DONE"], start: "2027-02-15T08:00", finish: "2027-02-16T16:00", activities: 1 },
       { path: ["SITE", "EMPTY"], activities: 0 },

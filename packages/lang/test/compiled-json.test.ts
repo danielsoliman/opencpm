@@ -1,0 +1,52 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { compile } from "../src/compiler/compile.ts";
+import { compiledSchema } from "../src/schema/compiled.ts";
+import { sameCompiled } from "../src/testing.ts";
+import { generate } from "./helpers/generate.ts";
+import { compiledOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
+
+const ACTIVITIES = `M1 "Start" milestone start\n    progress complete 2027-02-01\n\nA "Pour" 2d\n    preds M1 FS\n\nB "Strip" 1d\n    preds A FS+1d\n\nL "Supervision" level-of-effort\n    preds A SS\n\nX "Late as possible" 1d\n    preds A FS\n    constraint as-late-as-possible\n\nM2 "Finish" milestone finish\n    preds B FS, X FS\n`;
+
+describe("AC 18: defaults", () => {
+  test("leaving out every option that has a default compiles the same as writing every default", () => {
+    const allDefaults = `project "Clinic"
+    start 2027-01-04
+    data-date 2027-03-01
+    calendar 5day
+    out-of-sequence progress-override
+    lag-calendar successor
+    ss-lag-from early-start
+    total-float finish
+    critical float-at-most 0d
+    open-ends-critical no
+    wbs-separator .
+`;
+    const left = compiledOf(withBasics({ "activities.batten": ACTIVITIES }));
+    const written = compiledOf(withBasics({ "project.batten": allDefaults, "activities.batten": ACTIVITIES }));
+    assert.ok(sameCompiled(left, written));
+  });
+});
+
+describe("AC 61: determinism", () => {
+  test("compiling the same files twice gives byte-identical JSON", () => {
+    const files = generate(500);
+    const once = JSON.stringify(compile(scheduleOf(files)));
+    const twice = JSON.stringify(compile(scheduleOf(files)));
+    assert.equal(once, twice);
+  });
+});
+
+describe("every kind of hand-built result passes compiledSchema", () => {
+  test("scheduled, complete, late-only and not-calculated, with warnings and limitations", () => {
+    const compiled = compiledOf(withBasics({ "activities.batten": ACTIVITIES }));
+    assert.deepEqual(new Set(compiled.activities.map((a) => a.result)), new Set(["scheduled", "complete", "late-only", "not-calculated"]));
+    assert.deepEqual(new Set(compiled.diagnostics.map((d) => d.severity ?? "error")), new Set(["warning", "limitation"]));
+  });
+
+  test("a parsed schedule with no errors always compiles to a result the schema accepts", () => {
+    const { schedule } = parse(generate(300));
+    assert.ok(schedule);
+    assert.ok(compiledSchema.safeParse(compile(schedule)).success);
+  });
+});

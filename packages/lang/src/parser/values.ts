@@ -89,10 +89,13 @@ export function periodsOn(calendar: { week: Workday; exceptions?: readonly Dated
   return (date) => exceptions.get(date) ?? calendar.week[weekday(date)] ?? [];
 }
 
-export type DateEdge = "start" | "finish";
+export type DateEdge = "start" | "finish" | "midnight";
 
-export const defaultClock = (edge: DateEdge, periods: readonly Period[]): string =>
-  edge === "start" ? (periods[0]?.start ?? "00:00") : (periods[periods.length - 1]?.end ?? "24:00");
+export function defaultClock(edge: DateEdge, periods: readonly Period[]): string {
+  if (edge === "start") return periods[0]?.start ?? "00:00";
+  if (edge === "finish") return periods[periods.length - 1]?.end ?? "24:00";
+  return "00:00";
+}
 
 export const momentOf = (moment: TextMoment, edge: DateEdge, periods: PeriodsOn): LocalDateTime =>
   atClock(moment.date, moment.clock ?? defaultClock(edge, periods(moment.date)));

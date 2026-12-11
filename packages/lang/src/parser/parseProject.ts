@@ -114,7 +114,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
 
   const { critical, ...options } = project.options;
   const projectPeriods = periodsOf(project.calendar);
-  const atMidnight = (moment: TextMoment) => momentOf({ ...moment, clock: moment.clock ?? "00:00" }, "start", projectPeriods);
+  const atMidnight = (moment: TextMoment) => momentOf(moment, "midnight", projectPeriods);
 
   return {
     project: {

@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { anonymize, forbiddenWords } from "../src/anonymize.ts";
+import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
 import { readP6Xml } from "../src/read.ts";
 import { checkFixture, describeProblem, readForbiddenList, wordProblems } from "../src/safety.ts";
 
@@ -236,6 +236,32 @@ describe("finding the forbidden list", () => {
     const [problem] = wordProblems("north harbor wing", FORBIDDEN, []);
     assert.ok(problem);
     assert.equal(describeProblem(problem, FORBIDDEN), "list entry 2 at character 6");
+  });
+});
+
+describe("choosing the originals", () => {
+  test("every .xml file in the folder and its subfolders that uses Progress Override and has early dates, sorted by path", () => {
+    const folder = join(repoRoot, ".scratch", "p6-xml-test", "originals");
+    const qualifies = "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>";
+    const files: Record<string, string> = {
+      "b.xml": qualifies,
+      "a.xml": qualifies,
+      "retained.xml": "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01</EarlyStartDate>",
+      "never-scheduled.xml": "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType>",
+      ".hidden.xml": qualifies,
+      "notes.txt": qualifies,
+      "Site B/c.xml": qualifies,
+      "Site B/deeper/d.xml": qualifies,
+      ".cache/e.xml": qualifies,
+    };
+    for (const [path, text] of Object.entries(files)) {
+      mkdirSync(join(folder, path, ".."), { recursive: true });
+      writeFileSync(join(folder, path), text);
+    }
+    assert.deepEqual(
+      selectOriginals(folder).map((path) => path.slice(folder.length + 1)),
+      ["Site B/c.xml", "a.xml", "b.xml"],
+    );
   });
 });
 

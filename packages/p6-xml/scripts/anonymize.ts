@@ -1,8 +1,8 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { anonymize, forbiddenWords, projectIdentity } from "../src/anonymize.ts";
+import { anonymize, forbiddenWords, projectIdentity, selectOriginals } from "../src/anonymize.ts";
 import { parseXml } from "../src/read.ts";
 import { mainCheckoutScratch } from "../src/safety.ts";
 
@@ -24,20 +24,7 @@ if (forbidden.length === 0) {
   process.exit(1);
 }
 
-const xmlIn = (folder: string) =>
-  readdirSync(folder).filter((name) => name.endsWith(".xml") && !name.startsWith(".")).map((name) => join(folder, name));
-
-const subfolders = readdirSync(originals, { withFileTypes: true })
-  .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
-  .map((entry) => join(originals, entry.name));
-
-const selected = [originals, ...subfolders]
-  .flatMap(xmlIn)
-  .sort()
-  .filter((path) => {
-    const text = readFileSync(path, "utf8");
-    return text.includes("<OutOfSequenceScheduleType>Progress Override") && text.includes("<EarlyStartDate>2");
-  });
+const selected = selectOriginals(originals);
 
 const fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url));
 mkdirSync(fixtures, { recursive: true });

@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { keepRead, notRead, type NotRead } from "./fields.ts";
 import { parseXml, type XmlElement } from "./read.ts";
 
@@ -86,4 +88,22 @@ export function anonymize(xml: string, fixture: number, forbidden: readonly stri
   const original = parseXml(xml);
   const replace = replacer(fixture, { ...projectIdentity(original), forbidden });
   return { xml: serialize(rewrite(keepRead(original), "", fixture, replace)), notRead: notRead(original) };
+}
+
+const xmlIn = (folder: string) =>
+  readdirSync(folder)
+    .filter((name) => name.endsWith(".xml") && !name.startsWith("."))
+    .map((name) => join(folder, name));
+
+export function selectOriginals(folder: string): string[] {
+  const subfolders = readdirSync(folder, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+    .map((entry) => join(folder, entry.name));
+  return [folder, ...subfolders]
+    .flatMap(xmlIn)
+    .sort()
+    .filter((path) => {
+      const text = readFileSync(path, "utf8");
+      return text.includes("<OutOfSequenceScheduleType>Progress Override") && text.includes("<EarlyStartDate>2");
+    });
 }

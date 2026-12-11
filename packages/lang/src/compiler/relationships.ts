@@ -36,7 +36,7 @@ export function lagInUse(graph: Graph, link: Link): number {
   const predecessor = graph.nodes[link.predecessor]!;
   const progress = predecessor.activity.progress;
   if (link.type !== "SS" || progress.status !== "in-progress" || link.lag <= 0) return link.lag;
-  const expired = predecessor.calendar.workBetween(momentFrom(progress.actualStart), graph.dataDate);
+  const expired = Math.max(0, predecessor.calendar.workBetween(momentFrom(progress.actualStart), graph.dataDate));
   return Math.max(0, link.lag - expired);
 }
 

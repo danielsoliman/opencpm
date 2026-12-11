@@ -37,7 +37,7 @@ export type Graph = {
   twentyFourHour: WorkCalendar;
 };
 
-export function shapeOf(activity: Extract<Activity, { kind: "activity" | "milestone" }>): Shape {
+function shapeOf(activity: Extract<Activity, { kind: "activity" | "milestone" }>): Shape {
   if (activity.kind === "milestone") return { kind: "point", edge: activity.edge };
   const minutes = activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
   return minutes === 0 ? { kind: "point", edge: "zero" } : { kind: "span", minutes };

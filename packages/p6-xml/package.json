@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsc -p . && node --test \"test/**/*.test.ts\""
+    "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
+    "anonymize": "node scripts/anonymize.ts"
   },
   "dependencies": {
     "@batten/lang": "workspace:*",

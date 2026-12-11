@@ -106,6 +106,8 @@ Pre-release. The language, the compiler, the command line and P6 XML import work
 | `@opencpm/cli` | `opencpm check` and `opencpm compile` |
 | `@opencpm/p6-xml` | P6 XML import |
 
+Run the tests with `pnpm test`.
+
 ## Author
 
 Made by Daniel Soliman, a construction scheduler. Sister project of [Loft](https://loft.build), text-first building design.

@@ -49,8 +49,8 @@ const PIN_CAUSES = [
 type CpmIssue = `CPM-${number}`;
 
 export const PIN_CAUSE_ISSUES: Record<PinCause, CpmIssue | undefined> = {
-  "level-of-effort": diagnosticCodes.B0910.issue,
-  "as-late-as-possible": diagnosticCodes.B0911.issue,
+  "level-of-effort": diagnosticCodes.C0910.issue,
+  "as-late-as-possible": diagnosticCodes.C0911.issue,
   "resource-dependent": "CPM-26",
   "expected-finish": "CPM-25",
   "suspend-resume": "CPM-27",

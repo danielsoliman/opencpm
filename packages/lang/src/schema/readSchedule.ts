@@ -12,12 +12,12 @@ export function dataPath(path: readonly PropertyKey[]): string {
 function issueDiagnostics(issue: z.core.$ZodIssue): Diagnostic[] {
   if (issue.code === "unrecognized_keys") {
     return issue.keys.map((key) => ({
-      code: "B0801",
+      code: "C0801",
       where: { path: dataPath([...issue.path, key]) },
       message: `Unknown field "${key}"`,
     }));
   }
-  return [{ code: "B0801", where: { path: dataPath(issue.path) }, message: issue.message }];
+  return [{ code: "C0801", where: { path: dataPath(issue.path) }, message: issue.message }];
 }
 
 export function readSchedule(data: unknown): { schedule?: Schedule; diagnostics: Diagnostic[] } {

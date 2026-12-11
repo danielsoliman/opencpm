@@ -67,8 +67,8 @@ pnpm opencpm check examples/clinic
 ```
 
 ```text
-foundations.cpm:1 B0605 M1000 has no predecessors
-foundations.cpm:17 B0606 M1090 has no successors
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:17 C0606 M1090 has no successors
 Finish: 2027-01-20 16:00
 Activities: 6
 Critical path:

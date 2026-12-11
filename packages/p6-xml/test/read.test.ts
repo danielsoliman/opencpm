@@ -241,9 +241,9 @@ describe("WBS", () => {
     roundTrips(schedule);
   });
 
-  test("a code holding . or the separator stops the load with B0509", () => {
-    assert.deepEqual(codesOf(p6({ inside: `${wbs("100", "PH.1", "Phase 1")}${activity("A1")}` })), ["B0509"]);
-    assert.deepEqual(codesOf(p6({ project: { WBSCodeSeparator: "-" }, inside: `${wbs("100", "PH-1", "Phase 1")}${activity("A1")}` })), ["B0509"]);
+  test("a code holding . or the separator stops the load with C0509", () => {
+    assert.deepEqual(codesOf(p6({ inside: `${wbs("100", "PH.1", "Phase 1")}${activity("A1")}` })), ["C0509"]);
+    assert.deepEqual(codesOf(p6({ project: { WBSCodeSeparator: "-" }, inside: `${wbs("100", "PH-1", "Phase 1")}${activity("A1")}` })), ["C0509"]);
   });
 
   test("a missing WBSCodeSeparator means . and a given one is kept", () => {
@@ -297,13 +297,13 @@ describe("activity types and constraints", () => {
     roundTrips(schedule);
   });
 
-  test("a mandatory constraint stops the load with B0902, a secondary one with B0901", () => {
+  test("a mandatory constraint stops the load with C0902, a secondary one with C0901", () => {
     const inside = (fields: Fields) => `${wbs("100", "SITE", "Sitework")}${activity("A1", fields)}`;
-    assert.deepEqual(codesOf(p6({ inside: inside({ PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" }) })), ["B0902"]);
-    assert.deepEqual(codesOf(p6({ inside: inside({ PrimaryConstraintType: "Mandatory Finish", PrimaryConstraintDate: "2027-04-05T16:00:00" }) })), ["B0902"]);
+    assert.deepEqual(codesOf(p6({ inside: inside({ PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" }) })), ["C0902"]);
+    assert.deepEqual(codesOf(p6({ inside: inside({ PrimaryConstraintType: "Mandatory Finish", PrimaryConstraintDate: "2027-04-05T16:00:00" }) })), ["C0902"]);
     assert.deepEqual(
       codesOf(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) })),
-      ["B0901"],
+      ["C0901"],
     );
     const result = readP6Xml(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) }));
     assert.equal(result.read, undefined);

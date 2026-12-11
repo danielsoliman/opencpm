@@ -26,49 +26,49 @@ type HoursPerDay = (calendar: CalendarId) => number | undefined;
 function readName(header: Line, report: Report): string | undefined {
   const fail = failAt(report, header);
   const name = quotedText(header.words[1]);
-  if (name === undefined) return fail("B0108", `Write the project's name in quotes: project "Clinic Addition"`);
-  return expectEnd(header.words, 2, fail, "B0108") ? name : undefined;
+  if (name === undefined) return fail("C0108", `Write the project's name in quotes: project "Clinic Addition"`);
+  return expectEnd(header.words, 2, fail, "C0108") ? name : undefined;
 }
 
 function readOption<const T extends readonly string[]>(keyword: string, choices: T, line: Line, report: Report): T[number] | undefined {
   const fail = failAt(report, line);
   const value = readChoice(written(line.words[1]), choices, `${keyword} value`, fail);
-  return value !== undefined && expectEnd(line.words, 2, fail, "B0302") ? value : undefined;
+  return value !== undefined && expectEnd(line.words, 2, fail, "C0302") ? value : undefined;
 }
 
 function readMomentLine(line: Line, report: Report): TextMoment | undefined {
   const fail = failAt(report, line);
   const read = readMoment(line.words, 1, fail);
-  return read && expectEnd(line.words, read.next, fail, "B0202") ? read.moment : undefined;
+  return read && expectEnd(line.words, read.next, fail, "C0202") ? read.moment : undefined;
 }
 
 function readCritical(line: Line, report: Report, hoursPerDay: number | undefined): Critical | undefined {
   const fail = failAt(report, line);
   const kind = readChoice(written(line.words[1]), CRITICAL_KINDS, "critical value", fail);
-  if (kind === "longest-path") return expectEnd(line.words, 2, fail, "B0302") ? { kind } : undefined;
+  if (kind === "longest-path") return expectEnd(line.words, 2, fail, "C0302") ? { kind } : undefined;
   if (kind === undefined) return undefined;
   const threshold = readWorkTime(written(line.words[2]), fail, hoursPerDay);
-  return threshold && expectEnd(line.words, 3, fail, "B0203") ? { kind, threshold } : undefined;
+  return threshold && expectEnd(line.words, 3, fail, "C0203") ? { kind, threshold } : undefined;
 }
 
 function readWbsSeparator(line: Line, report: Report): string | undefined {
   const fail = failAt(report, line);
   const value = quotedText(line.words[1]) ?? written(line.words[1]);
   if (value === undefined || !WBS_SEPARATOR.test(value)) {
-    return fail("B0302", `The WBS separator is one character other than a letter, digit, space or "`);
+    return fail("C0302", `The WBS separator is one character other than a letter, digit, space or "`);
   }
-  return expectEnd(line.words, 2, fail, "B0302") ? value : undefined;
+  return expectEnd(line.words, 2, fail, "C0302") ? value : undefined;
 }
 
 export function parseProjectFile(file: LexedFile, report: Report, hoursPerDay: HoursPerDay): ParsedProject | undefined {
   const [block, ...extra] = file.blocks;
-  for (const other of extra) report("B0104", other.header, "A project file holds only the project block");
+  for (const other of extra) report("C0104", other.header, "A project file holds only the project block");
   if (!block) return undefined;
 
   const name = readName(block.header, report);
   const lines = propertyLines(block.properties, PROJECT_PROPERTIES, report);
   for (const keyword of REQUIRED) {
-    if (!lines.has(keyword)) report("B0109", block.header, `The project needs a ${keyword} line`);
+    if (!lines.has(keyword)) report("C0109", block.header, `The project needs a ${keyword} line`);
   }
 
   const optional = <T>(keyword: (typeof PROJECT_PROPERTIES)[number], read: (line: Line) => T | undefined): T | undefined => {
@@ -81,7 +81,7 @@ export function parseProjectFile(file: LexedFile, report: Report, hoursPerDay: H
   const calendar = optional("calendar", (found) => {
     const fail = failAt(report, found);
     const id = readCalendarId(written(found.words[1]), fail);
-    return id && expectEnd(found.words, 2, fail, "B0204") ? id : undefined;
+    return id && expectEnd(found.words, 2, fail, "C0204") ? id : undefined;
   });
   const projectHours = calendar === undefined ? undefined : hoursPerDay(calendar);
   const start = optional("start", (found) => readMomentLine(found, report));

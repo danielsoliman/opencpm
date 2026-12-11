@@ -54,11 +54,11 @@ function rejects(data: unknown, path: string) {
   assert.equal(result.schedule, undefined);
   assert.deepEqual(
     result.diagnostics.map((d) => [d.code, d.where]),
-    [["B0801", { path }]],
+    [["C0801", { path }]],
   );
 }
 
-describe("each bad value gives B0801 with its data path and no schedule", () => {
+describe("each bad value gives C0801 with its data path and no schedule", () => {
   test("a negative duration", () => rejects(schedule([activity({ duration: -480 })]), "activities[0].duration"));
   test("a lag of 1.5", () =>
     rejects(schedule([milestone(), activity({ predecessors: [{ id: "M1", type: "FS", lag: 1.5 }] })]), "activities[1].predecessors[0].lag"));
@@ -214,21 +214,21 @@ describe("AC 33 and AC 34: compiling data", () => {
     assert.ok(sameCompiled(fromText, fromData));
   });
 
-  test("an unknown predecessor ID gives B0601 with its data path", () => {
+  test("an unknown predecessor ID gives C0601 with its data path", () => {
     const compiled = compile(read(schedule([milestone(), activity({ predecessors: [{ id: "NOPE", type: "FS" }] })])));
     assert.equal(compiled.calculated, false);
     assert.deepEqual(
       compiled.diagnostics.map((d) => [d.code, d.where]),
-      [["B0601", { path: "activities[1].predecessors[0]" }]],
+      [["C0601", { path: "activities[1].predecessors[0]" }]],
     );
   });
 
-  test("overlapping work periods give B0403", () => {
+  test("overlapping work periods give C0403", () => {
     const overlapping = { ...fiveDay, week: { ...fiveDay.week, tue: [{ start: "08:00", end: "12:00" }, { start: "11:00", end: "16:00" }] } };
     const compiled = compile(read(schedule([activity()], { calendars: [overlapping] })));
     assert.deepEqual(
       compiled.diagnostics.map((d) => [d.code, d.where]),
-      [["B0403", { path: "calendars[0].week.tue[1]" }]],
+      [["C0403", { path: "calendars[0].week.tue[1]" }]],
     );
   });
 });

@@ -6,7 +6,7 @@ import { committedReports, limitationsMarkdown, LIMITATIONS_FILE } from "../src/
 import { NOT_READ_GROUPS } from "../src/notReadIssues.ts";
 
 describe("AC 73: LIMITATIONS.md", () => {
-  test("matches what the B09 rows and the not-read reports generate", () => {
+  test("matches what the C09 rows and the not-read reports generate", () => {
     assert.equal(readFileSync(LIMITATIONS_FILE, "utf8"), limitationsMarkdown(committedReports()), "run pnpm --filter @opencpm/p6-xml limitations");
   });
 

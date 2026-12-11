@@ -11,7 +11,7 @@ const HOURS_PER_DAY = /^\d+(?:\.\d+)?$/;
 const PERIOD_SHAPE = /^[^-]+-[^-]+$/;
 
 function readPeriod(text: string | undefined, fail: Fail): Period | undefined {
-  if (text === undefined || !PERIOD_SHAPE.test(text)) return fail("B0202", `${text ?? "A period"} isn't a period: write HH:MM-HH:MM`);
+  if (text === undefined || !PERIOD_SHAPE.test(text)) return fail("C0202", `${text ?? "A period"} isn't a period: write HH:MM-HH:MM`);
   const [startText, endText] = text.split("-");
   const start = readClock(startText, fail, { canBe24: false });
   const end = start === undefined ? undefined : readClock(endText, fail, { canBe24: true });
@@ -52,9 +52,9 @@ function readHoursPerDay(line: Line, report: Report): number | undefined {
   const text = written(line.words[1]) ?? "";
   const hours = Number(text);
   if (!HOURS_PER_DAY.test(text) || hours < 0.5 || hours > 24 || !Number.isInteger(hours * 2)) {
-    return fail("B0407", `hours-per-day is from 0.5 to 24, in steps of 0.5`);
+    return fail("C0407", `hours-per-day is from 0.5 to 24, in steps of 0.5`);
   }
-  return expectEnd(line.words, 2, fail, "B0407") ? hours : undefined;
+  return expectEnd(line.words, 2, fail, "C0407") ? hours : undefined;
 }
 
 function splitName(words: readonly Word[]): { values: readonly Word[]; name?: string } {
@@ -68,24 +68,24 @@ function readException(kind: "holiday" | "work", line: Line, report: Report): Pa
   const date = readDate(written(values[0]), fail);
   if (date === undefined) return undefined;
   const named = name === undefined ? {} : { name };
-  if (kind === "holiday") return expectEnd(values, 1, fail, "B0201") ? { date, kind, ...named } : undefined;
+  if (kind === "holiday") return expectEnd(values, 1, fail, "C0201") ? { date, kind, ...named } : undefined;
   const periods = readPeriods(values.slice(1), fail);
   if (periods === undefined) return undefined;
   const [first, ...rest] = periods;
-  if (first === undefined) return fail("B0202", "A work day needs at least one period, like 07:00-15:00");
+  if (first === undefined) return fail("C0202", "A work day needs at least one period, like 07:00-15:00");
   return { date, kind, periods: [first, ...rest], ...named };
 }
 
 export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalendar | undefined {
   const [block, ...extra] = file.blocks;
-  for (const other of extra) report("B0104", other.header, "A calendar file holds only one calendar");
+  for (const other of extra) report("C0104", other.header, "A calendar file holds only one calendar");
   if (!block) return undefined;
 
   const headerFail = failAt(report, block.header);
   const id = readCalendarId(written(block.header.words[1]), headerFail);
   const name = quotedText(block.header.words[2]);
-  if (id !== undefined && name === undefined) headerFail("B0108", `Write the calendar's name in quotes: calendar ${id} "Standard 5-Day"`);
-  else if (id !== undefined) expectEnd(block.header.words, 3, headerFail, "B0108");
+  if (id !== undefined && name === undefined) headerFail("C0108", `Write the calendar's name in quotes: calendar ${id} "Standard 5-Day"`);
+  else if (id !== undefined) expectEnd(block.header.words, 3, headerFail, "C0108");
 
   let hoursPerDay: number | undefined;
   let hoursLine: Line | undefined;
@@ -96,7 +96,7 @@ export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalend
     const fail = failAt(report, line);
     const keyword = written(line.words[0]) ?? "";
     if (keyword === "hours-per-day") {
-      if (hoursLine) fail("B0106", "hours-per-day is written twice");
+      if (hoursLine) fail("C0106", "hours-per-day is written twice");
       else {
         hoursLine = line;
         hoursPerDay = readHoursPerDay(line, report);
@@ -112,23 +112,23 @@ export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalend
     if (days === undefined) {
       const suggestion = didYouMean(keyword, CALENDAR_PROPERTIES);
       const meantAsWeekday = suggestion === undefined && line.words.length > 1 && line.words.slice(1).every(looksLikePeriod);
-      if (meantAsWeekday) fail("B0408", `${keyword} isn't a weekday, a range like mon-fri, or a list like mon,wed,fri`);
-      else fail("B0105", `Unknown property ${keyword}`, suggestion);
+      if (meantAsWeekday) fail("C0408", `${keyword} isn't a weekday, a range like mon-fri, or a list like mon,wed,fri`);
+      else fail("C0105", `Unknown property ${keyword}`, suggestion);
       continue;
     }
     const periods = readPeriods(line.words.slice(1), fail);
     if (periods === undefined) continue;
     if (periods.length === 0) {
-      fail("B0202", `${keyword} needs at least one period, like 08:00-16:00`);
+      fail("C0202", `${keyword} needs at least one period, like 08:00-16:00`);
       continue;
     }
     for (const day of days) {
-      if (week[day]) fail("B0406", `${day} is on two lines`);
+      if (week[day]) fail("C0406", `${day} is on two lines`);
       else week[day] = periods;
     }
   }
 
-  if (!hoursLine) report("B0402", block.header, "The calendar needs an hours-per-day line");
+  if (!hoursLine) report("C0402", block.header, "The calendar needs an hours-per-day line");
   if (id === undefined || name === undefined || hoursPerDay === undefined) return undefined;
   return { id, name, hoursPerDay, week, exceptions, source: { file: file.path, line: block.header.line } };
 }

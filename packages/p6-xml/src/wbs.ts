@@ -34,7 +34,7 @@ export function wbsPaths(nodes: readonly P6Wbs[], separator: string): { paths: M
     node.code !== undefined && (node.code.includes(".") || node.code.includes(separator))
       ? [
           {
-            code: "B0509",
+            code: "C0509",
             where: { path: node.where },
             message: `WBS code "${node.code}" contains "." or the WBS separator "${separator}"`,
           } satisfies Diagnostic,

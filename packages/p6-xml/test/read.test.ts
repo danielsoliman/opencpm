@@ -466,3 +466,50 @@ describe("fields", () => {
     for (const path of Object.keys(notRead)) assert.equal(isKept(path), false, path);
   });
 });
+
+describe("ObjectIds", () => {
+  const renumbered = (xml: string) => {
+    const fresh = new Map<string, string>();
+    return xml.replace(/<(\w*ObjectId)>(\d+)<\/\1>/g, (_, name: string, id: string) => {
+      if (!fresh.has(id)) fresh.set(id, String(7_000_000 - fresh.size * 13));
+      return `<${name}>${fresh.get(id)}</${name}>`;
+    });
+  };
+
+  test("a re-export with every ObjectId renumbered reads to the same schedule", () => {
+    const first = nextObjectId;
+    const codes =
+      element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) +
+      element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" });
+    const xml = p6({
+      codes,
+      calendars: calendar("5", "Standard") + calendar("6", "Six day"),
+      project: { ActivityDefaultCalendarObjectId: "6" },
+      inside:
+        wbs("100", "BLDG", "Building") +
+        wbs("101", "FDN", "Foundations", "100") +
+        wbs("102", undefined, "No code", "100") +
+        activity("A1", { WBSObjectId: "101", EarlyStartDate: "2027-03-01T08:00:00" }).replace(
+          "</Activity>",
+          "<Code><TypeObjectId>71</TypeObjectId><ValueObjectId>710</ValueObjectId></Code></Activity>",
+        ) +
+        activity("A2", { WBSObjectId: "102", CalendarObjectId: "6", Type: "Resource Dependent" }) +
+        activity("A3", { WBSObjectId: "99" }) +
+        relationship(first, first + 1, "Finish to Start", "8.0") +
+        relationship(first + 1, first + 2, "Start to Start"),
+    });
+    const again = renumbered(xml);
+    assert.notEqual(again, xml);
+
+    const before = read(xml);
+    const after = read(again);
+    assert.deepEqual(after.schedule, before.schedule);
+    assert.deepEqual(after.notRead, before.notRead);
+    for (const [id, record] of before.activities) {
+      const other = after.activities.get(id);
+      assert.ok(other, id);
+      assert.notEqual(other.objectId, record.objectId);
+      assert.deepEqual({ ...other, objectId: record.objectId }, record);
+    }
+  });
+});

@@ -58,7 +58,7 @@ export const PIN_CAUSE_ISSUES: Record<PinCause, CpmIssue | undefined> = {
   stale: undefined,
 };
 
-function printedAndParsed(schedule: Schedule): Schedule {
+function writtenAndParsed(schedule: Schedule): Schedule {
   const { schedule: parsed, diagnostics } = parseProject(writeProject(schedule));
   if (!parsed) throw new Error(`The written fixture doesn't parse: ${diagnostics.map((d) => `${d.code} ${d.message}`).join("; ")}`);
   return parsed;
@@ -186,7 +186,7 @@ function dateIn(result: ActivityResult, field: DateField): LocalDateTime | undef
 }
 
 export function checkFixture(read: P6Read, droppedByHand: readonly DroppedByHand[]): CheckResult {
-  const schedule = printedAndParsed(read.schedule);
+  const schedule = writtenAndParsed(read.schedule);
   const calendarOf = calendars(schedule);
   const byStaleRule = addedAfterCalculation(schedule, read, calendarOf);
   const staleIds = new Set<ActivityId>(byStaleRule.map((r) => r.successor));

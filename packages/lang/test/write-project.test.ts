@@ -53,7 +53,7 @@ describe("files", () => {
     assert.equal(out["a.cpm"], 'wbs SITE\n\nA1 "x" 1d\n');
   });
 
-  test("a schedule with no sources prints to the default layout, one file per WBS node", () => {
+  test("a schedule with no sources is written in the default layout, one file per WBS node", () => {
     const schedule = fromData({
       project: dataProject,
       calendars: [dataCalendar],
@@ -179,7 +179,7 @@ describe("spellings", () => {
     assert.equal(activityFile(before, { "calendars/early.cpm": early }), after);
   });
 
-  test("a finish at 00:00 prints as the day before when that day's default finish is 24:00", () => {
+  test("a finish at 00:00 is written as the day before when that day's default finish is 24:00", () => {
     const sundayOff = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-sat 08:00-16:00\n';
     const always = 'calendar 5day "Always"\n    hours-per-day 24\n    mon-sun 00:00-24:00\n';
     const line = 'A1 "x" 1d\n    constraint finish-on-or-before 2027-03-07\n';
@@ -190,7 +190,7 @@ describe("spellings", () => {
     assert.equal(writtenFrom({ ...basics, "a.cpm": tuesday })["a.cpm"], tuesday);
   });
 
-  test("a 00:00 data date prints with no time, and 17:00 prints back unchanged", () => {
+  test("a 00:00 data date is written with no time, and 17:00 comes back unchanged", () => {
     assert.match(writtenFrom(basics)["project.cpm"] ?? "", /\n {4}data-date 2027-03-01\n/);
     const timed = PROJECT.replace("data-date 2027-03-01", "data-date 2027-03-01 17:00");
     assert.equal(writtenFrom({ ...basics, "project.cpm": timed })["project.cpm"], timed);
@@ -211,7 +211,7 @@ describe("spellings", () => {
     assert.equal(activityFile(before), after);
   });
 
-  test("everything quoted is escaped, and a name with a line break prints as \\n and reads back", () => {
+  test("everything quoted is escaped, and a name with a line break is written as \\n and reads back", () => {
     const before = 'A1 "say \\"hi\\" \\\\ there\\nnext\\tline" 1d\n';
     assert.equal(activityFile(before), before);
     const schedule = scheduleOf({ ...basics, "a.cpm": before });

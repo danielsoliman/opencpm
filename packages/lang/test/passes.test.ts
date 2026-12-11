@@ -218,7 +218,7 @@ describe("AC 50: the data date", () => {
 });
 
 describe("AC 51: Progress Override", () => {
-  test("FS into an in-progress activity from an unfinished predecessor is moot in both passes, and still prints", () => {
+  test("FS into an in-progress activity from an unfinished predecessor is moot in both passes, and is still written", () => {
     const activities = `P "Unfinished" 3d\n\nS "Started" 4d\n    preds P FS\n    progress started 2027-02-22 remaining 2d\n`;
     assert.deepEqual(passes(activities), {
       P: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",

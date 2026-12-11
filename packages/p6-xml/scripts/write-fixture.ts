@@ -6,7 +6,7 @@ import { readP6Xml } from "../src/read.ts";
 
 const [number, folder] = process.argv.slice(2);
 if (!number || !folder) {
-  console.error("Usage: print-fixture <fixture number> <folder>");
+  console.error("Usage: write-fixture <fixture number> <folder>");
   process.exit(1);
 }
 const name = `p${number.padStart(2, "0")}`;

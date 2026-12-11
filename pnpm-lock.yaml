@@ -15,6 +15,12 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  packages/cli:
+    dependencies:
+      '@batten/lang':
+        specifier: workspace:*
+        version: link:../lang
+
   packages/lang:
     dependencies:
       zod:

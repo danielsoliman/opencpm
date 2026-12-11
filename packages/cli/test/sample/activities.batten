@@ -1,0 +1,28 @@
+M1000 "Notice to Proceed" milestone start
+
+A1010 "Mobilize" 5d
+    preds M1000 FS
+
+A1020 "Excavate Footings" 4d
+    preds A1010 FS
+
+A1030 "Form and Pour Footings" 6d
+    preds A1020 SS+2d
+
+A1040 "Install Underground Plumbing" 5d
+    preds A1020 FS
+
+A1050 "Pour Slab on Grade" 3d
+    preds A1030 FS, A1040 FS
+
+A1060 "Erect Structural Steel" 10d
+    preds A1050 FS
+
+A1070 "Install Metal Deck" 5d
+    preds A1060 FS
+
+A1080 "Install Roofing" 8d
+    preds A1070 FS
+
+M1090 "Building Dry-In" milestone finish
+    preds A1080 FS

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { compile, parseProject } from "@batten/lang";
@@ -14,7 +13,8 @@ const batten = (...args: string[]) => {
   return { status, stdout, stderr };
 };
 
-const scratch = mkdtempSync(join(tmpdir(), "batten-cli-"));
+const scratch = join(import.meta.dirname, "../../../.scratch/cli-test");
+rmSync(scratch, { recursive: true, force: true });
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
 function sampleCopy(name: string): string {

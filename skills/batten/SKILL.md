@@ -5,7 +5,7 @@ description: Author, edit, or review batten (.batten) CPM schedule text. Use whe
 
 # Writing batten schedules
 
-batten is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6 (XER and P6 XML). Schedule files use the `.batten` extension. The format is data, never a program.
+batten is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6. Schedule files use the `.batten` extension. The format is data, never a program.
 
 ## The one rule
 
@@ -15,69 +15,150 @@ You write only `.batten` text. The compiler does the CPM math. Never work out a 
 
 Every `.batten` file under the project folder belongs to the project, and they compile as one schedule. Folders and file names carry no meaning: organize them however reads best. Each file is one of three kinds, told apart by its first word.
 
-**The project file:** exactly one, holding only the project block.
+Header lines start at the left margin. The lines under a header are indented exactly 4 spaces. Blank lines are fine anywhere. Names are always in double quotes; inside them write `\"`, `\\`, `\n` or `\t`. There are no comments: a `#` outside quotes is an error.
+
+### The project file
+
+Exactly one, holding only the project block.
 
 ```batten
 project "Clinic Addition"
     start 2027-01-04
-    data-date 2027-01-04
+    data-date 2027-03-01
     calendar 5day
+    out-of-sequence progress-override
 ```
 
-**Calendar files:** one calendar each, nothing else.
+`start`, `data-date`, `calendar` and `out-of-sequence` are required. The rest are optional; leave a line out to take its default.
+
+| Line | Values | Default |
+|---|---|---|
+| `start` | the planned start date | required |
+| `data-date` | the data date | required |
+| `calendar` | the project calendar's ID | required |
+| `out-of-sequence` | `progress-override`, `retained-logic`, `actual-dates` | required |
+| `finish-by` | a date: P6's Must Finish By | none |
+| `lag-calendar` | `predecessor`, `successor`, `24-hour`, `project-default` | `successor` |
+| `ss-lag-from` | `early-start`, `actual-start` | `early-start` |
+| `total-float` | `start`, `finish`, `smallest` | `finish` |
+| `critical` | `float-at-most 10d`, `longest-path` | `float-at-most 0d` |
+| `open-ends-critical` | `yes`, `no` | `no` |
+| `wbs-separator` | one character, like `-`; used only when writing P6 WBS codes back out | `.` |
+
+### Calendar files
+
+One calendar each, nothing else.
 
 ```batten
 calendar 5day "Standard 5-Day"
-    workweek mon tue wed thu fri
+    hours-per-day 8
+    mon-fri 07:00-11:00 12:00-16:00
     holiday 2027-05-31 "Memorial Day"
     holiday 2027-07-05 "Independence Day (observed)"
 ```
 
-**Activity files:** `wbs` lines and activities. A `wbs` line puts the activities after it into that WBS. A WBS name is given once in the whole project; other files write the code alone to add activities to it. `CODE.SUB` nests.
+```batten
+calendar 6day "Six-Day Sitework"
+    hours-per-day 10
+    mon-sat 07:00-12:00 12:30-17:30
+    work 2027-03-07 07:00-15:00 "Weekend pour"
+```
+
+- `hours-per-day` is required: from 0.5 to 24, in steps of 0.5. It's how many hours a `d` means for every activity on this calendar.
+- A work-hours line names a day (`mon`), a range (`mon-fri`) or a list (`mon,wed,fri`), then the work periods, `HH:MM-HH:MM`, in order and not overlapping. `24:00` can end a period. Each day appears on one line at most; a day not listed has no work.
+- `holiday <date> "name"` makes a day non-work. `work <date> <periods> "name"` replaces that day's hours. The name is optional. One exception line per date.
+
+### Activity files
+
+`wbs` lines and activities, as many files as you like.
 
 ```batten
 M1000 "Notice to Proceed" milestone start
+    progress complete 2027-01-04
+
+L0100 "Project Management" level-of-effort
+    preds M1000 SS
 
 wbs SITE "Sitework"
 
 A2000 "Mobilize and Set Up Jobsite" 5d
-    predecessors M1000 FS
+    preds M1000 FS
+    progress complete 2027-01-05 2027-01-11
 
 A2010 "Clear and Grade Building Pad" 10d
-    predecessors A2000 FS
+    preds A2000 FS
     constraint start-on-or-after 2027-02-01
-    note "Site permit expected February 1, 2027"
+    calendar 6day
+    codes Phase=Site Area="North Lot"
 
 wbs SITE.UTIL "Site Utilities"
 
 A2100 "Install Underground Utilities" 15d
-    predecessors A2010 SS+5d
+    preds A2010 SS+5d
+    progress started 2027-02-22 remaining 6d
+
+wbs "BLDG A" "Building A"
+wbs "BLDG A".FDN "Foundations"
+
+A3000 "Excavate Footings" 4d
+    preds A2010 FS
+
+A3010 "Form, Reinforce and Pour Footings" 1d4h
+    preds A3000 FS, A2100 FF+2d
+
+M9000 "Foundations Complete" milestone finish
+    preds A3010 FS, L0100 FF
 ```
+
+## WBS
+
+- `wbs <path> "name"` puts the activities after it, in that file, into that WBS node. Activities before the first `wbs` line in a file sit at the project's root.
+- A path is codes joined by `.`: `SITE.UTIL` is `UTIL` under `SITE`. A code that isn't letters, digits, `_` and `-` goes in quotes: `"BLDG A".FDN`. A code can't contain `.`.
+- Name each node exactly once in the whole project, parents included. Other lines, in any file, write the path alone to add activities to it: `wbs SITE.UTIL`.
 
 ## Activities
 
+The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 40 characters. `project`, `calendar` and `wbs` are reserved.
+
 | Type | Written as | Notes |
 |---|---|---|
-| Activity | `A2000 "Name" 5d` | The default. P6's Task Dependent. |
+| Activity | `A2000 "Name" 5d` | P6's Task Dependent. The duration is work time. |
 | Milestone | `M1000 "Name" milestone start` or `milestone finish` | Start or finish is required. No duration. |
-| Level of effort | `L0100 "Name" level-of-effort` | Dates come from its links; it has no duration and drives nothing. |
+| Level of effort | `L0100 "Name" level-of-effort` | No duration. |
 
-Indented property lines, each at most once per activity:
+A zero duration is not a milestone: write `milestone start` or `milestone finish`.
 
-- `predecessors A1050 FS, A1040 SS+2d, A1030 FF-1d`: the type is always written; lags are work time with no spaces.
-- `constraint <kind> <date>` and `secondary-constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, `mandatory-start`, `mandatory-finish`, `as-late-as-possible` (no date).
+Property lines, each at most once per activity, in this order:
+
+- `preds A1050 FS, A1040 SS+2d, A1030 FF-4h`: the predecessors. The type (`FS`, `SS`, `FF`, `SF`) is always written; a lag follows it with its sign and no spaces.
+- `constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, and `as-late-as-possible` with no date.
 - `calendar <id>` when the activity doesn't use the project's calendar.
-- `progress started <date> remaining <N>d` or `progress complete <started> <finished>`.
-- `codes phase="Phase 1" area=East`
-- `note "..."`
+- `progress`, by type:
 
-Durations and lags are work time in days, hours or minutes (`5d`, `4h`, `30m`). A zero duration is not a milestone: write `milestone start` or `milestone finish`.
+| Type | In progress | Complete |
+|---|---|---|
+| Activity | `progress started <date> remaining 6d` | `progress complete <start> <finish>` |
+| Milestone | not allowed | `progress complete <date>` |
+| Level of effort | `progress started <date>` | `progress complete <start> <finish>` |
+
+- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`.
+
+Not in batten yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, and comments.
+
+## Work time and dates
+
+- Work time is whole days, hours and minutes, in that order: `5d`, `4h`, `30m`, `1d4h30m`, `0d`. Never a decimal: write `2d4h`, not `2.5d`.
+- A day is the calendar's `hours-per-day`. A duration and a remaining duration use the activity's calendar. A lag uses the predecessor's calendar.
+- Dates are `YYYY-MM-DD`, with an optional time after a space: `2027-02-08 12:00`. Leave the time out unless it matters:
+  - `start` and `data-date` mean 00:00.
+  - A start (an actual start, a `start-*` constraint) means the start of that day's first work period.
+  - A finish (an actual finish, a `finish-*` constraint, `finish-by`) means the end of that day's last work period.
 
 ## Writing a good schedule
 
 - Every activity needs a predecessor that drives its start (FS or SS) and a successor driven by its finish (FS or FF). Only the first and last milestones are exempt.
 - Prefer FS. Use SS or FF with a lag for real overlap. Avoid negative lags.
-- Use constraints only for real outside dates (a permit, an owner date, a delivery the user gave you), always with a `note` saying where the date came from. Never use a constraint to force logic that should be a relationship. Mandatory constraints override logic and can produce negative float; use them only when asked.
+- Use constraints only for real outside dates (a permit, an owner date, a delivery the user gave you), and tell the user where each date came from. Never use a constraint to force logic that should be a relationship.
 - Model long-lead items as chains: submit, review, fabricate and deliver, with the delivery driving the installation. Put the lead time in the fabrication duration, never in a lag.
 - Names are short verb-object phrases in title case ("Erect Structural Steel"). Milestones are named for the event ("Building Dry-In").
 - When editing, change only what was asked. Keep every Activity ID; never renumber or reuse one.

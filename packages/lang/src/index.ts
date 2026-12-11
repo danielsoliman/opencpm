@@ -23,3 +23,5 @@ export type {
 export { readSchedule } from "./schema/readSchedule.ts";
 export { compiledSchema } from "./schema/compiled.ts";
 export type { ActivityResult, Compiled, Driver, WbsRollup } from "./schema/compiled.ts";
+export { parseProject } from "./parser/parseProject.ts";
+export type { SourceFile } from "./parser/lines.ts";

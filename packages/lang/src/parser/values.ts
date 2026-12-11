@@ -1,6 +1,7 @@
 import { activityIdSchema, calendarIdSchema, type ActivityId, type CalendarId } from "../schema/ids.ts";
-import { RESERVED_WORDS } from "../schema/keywords.ts";
-import { localDateSchema, type LocalDate } from "../schema/time.ts";
+import { RESERVED_WORDS, type Weekday } from "../schema/keywords.ts";
+import type { Period } from "../schema/schedule.ts";
+import { atClock, localDateSchema, weekday, type LocalDate, type LocalDateTime } from "../schema/time.ts";
 import { formatWorkTime, parseWorkTime, type WorkTimeParts } from "../schema/workTime.ts";
 import { bareText, type Fail, type Word } from "./lines.ts";
 
@@ -78,3 +79,20 @@ export function readChoice<const T extends readonly string[]>(text: string | und
   const found = choices.find((choice) => choice === text);
   return found ?? fail("B0302", `${text ?? "Nothing"} isn't a ${what}: write one of ${choices.join(", ")}`);
 }
+
+type Workday = Partial<Record<Weekday, readonly Period[]>>;
+type DatedPeriods = { date: string } & ({ kind: "holiday" } | { kind: "work"; periods: readonly Period[] });
+export type PeriodsOn = (date: LocalDate) => readonly Period[];
+
+export function periodsOn(calendar: { week: Workday; exceptions?: readonly DatedPeriods[] | undefined }): PeriodsOn {
+  const exceptions = new Map((calendar.exceptions ?? []).map((exception) => [exception.date, exception.kind === "work" ? exception.periods : []]));
+  return (date) => exceptions.get(date) ?? calendar.week[weekday(date)] ?? [];
+}
+
+export type DateEdge = "start" | "finish";
+
+export const defaultClock = (edge: DateEdge, periods: readonly Period[]): string =>
+  edge === "start" ? (periods[0]?.start ?? "00:00") : (periods[periods.length - 1]?.end ?? "24:00");
+
+export const momentOf = (moment: TextMoment, edge: DateEdge, periods: PeriodsOn): LocalDateTime =>
+  atClock(moment.date, moment.clock ?? defaultClock(edge, periods(moment.date)));

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { ErrorDiagnostic } from "../src/schema/diagnostic.ts";
 import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
+import { PROJECT, codesOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 
 function parsed(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
@@ -266,4 +267,94 @@ describe("not in v0", () => {
       assert.match(diagnostics[0]!.message, new RegExp(issue));
     });
   }
+});
+
+const diagnosticsOf = (files: Record<string, string>) => parse(withBasics(files)).diagnostics;
+
+describe("across files", () => {
+  test("duplicate Activity IDs in two files give B0501, naming both places", () => {
+    const diagnostics = diagnosticsOf({ "a.batten": 'A1 "x" 1d', "b.batten": '\nA1 "y" 2d' });
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["B0501", { file: "b.batten", line: 2 }]]);
+    assert.match(diagnostics[0]!.message, /a\.batten:1/);
+  });
+
+  test("an unknown activity calendar gives B0507", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    calendar 7day' }), ["B0507"]);
+  });
+
+  test("a predecessor in another file resolves", () => {
+    const schedule = scheduleOf(withBasics({ "a.batten": 'A1 "x" 1d', "b.batten": 'A2 "y" 1d\n    preds A1 FS+1d' }));
+    assert.deepEqual(schedule.activities[1]?.predecessors, [{ id: "A1", type: "FS", lag: 480 }]);
+  });
+});
+
+describe("WBS", () => {
+  test("a name given twice gives B0502", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE "Sitework"', "b.batten": 'wbs SITE "Site"' }), ["B0502"]);
+  });
+
+  test("a path never named gives B0503", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE\n\nA1 "x" 1d' }), ["B0503"]);
+  });
+
+  test("SITE.UTIL without SITE named gives B0504", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE.UTIL "Utilities"\n\nA1 "x" 1d' }), ["B0504"]);
+  });
+
+  test('wbs "BLDG A".FDN is two levels, and FDN under two parents is accepted', () => {
+    const schedule = scheduleOf(
+      withBasics({
+        "a.batten": 'wbs "BLDG A" "Building A"\nwbs "BLDG A".FDN "Foundations"\n\nA1 "x" 1d',
+        "b.batten": 'wbs SITE "Sitework"\nwbs SITE.FDN "Site foundations"\n\nA2 "y" 1d',
+      }),
+    );
+    assert.deepEqual(schedule.activities.map((a) => a.wbs), [["BLDG A", "FDN"], ["SITE", "FDN"]]);
+  });
+
+  test('a code "A.1" gives B0509, and so does "A-1" with wbs-separator -', () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs "A.1" "x"' }), ["B0509"]);
+    assert.deepEqual(codesOf({ "project.batten": `${PROJECT}    wbs-separator -\n`, "a.batten": 'wbs "A-1" "x"' }), ["B0509"]);
+  });
+
+  test("a later file writes the path alone to add activities to a node", () => {
+    const schedule = scheduleOf(withBasics({ "a.batten": 'wbs SITE "Sitework"', "b.batten": 'wbs SITE\n\nA1 "x" 1d' }));
+    assert.deepEqual(schedule.wbs.map((node) => [node.path, node.name]), [[["SITE"], "Sitework"]]);
+    assert.deepEqual(schedule.activities[0]?.wbs, ["SITE"]);
+  });
+
+  test("activities before the first wbs line in a file sit at the root, whatever the file before it did", () => {
+    const schedule = scheduleOf(withBasics({ "a.batten": 'wbs SITE "Sitework"\n\nA1 "x" 1d', "b.batten": 'A2 "y" 1d\n\nwbs SITE\n\nA3 "z" 1d' }));
+    assert.deepEqual(schedule.activities.map((a) => [a.id, a.wbs]), [["A1", ["SITE"]], ["A2", []], ["A3", ["SITE"]]]);
+  });
+});
+
+describe("logic", () => {
+  test("an unknown predecessor gives B0601", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A2 "x" 1d\n    preds A1 FS' }), ["B0601"]);
+  });
+
+  test("a self-link gives B0602", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    preds A1 FS' }), ["B0602"]);
+  });
+
+  test("A1 FS, A1 FS+2d gives B0603, while A1 FS, A1 SS is accepted", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 FS+2d' }), ["B0603"]);
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 SS' }), []);
+  });
+
+  test("a three-activity loop gives B0604 listing all three IDs", () => {
+    const diagnostics = diagnosticsOf({ "a.batten": 'A1 "x" 1d\n    preds A3 FS\n\nA2 "y" 1d\n    preds A1 FS', "b.batten": 'A3 "z" 1d\n    preds A2 SS' });
+    assert.deepEqual(diagnostics.map((d) => d.code), ["B0604"]);
+    assert.match(diagnostics[0]!.message, /A1, A2, A3/);
+  });
+});
+
+describe("progress order", () => {
+  test("an actual finish before the actual start gives B0702", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 5d\n    progress complete 2027-02-12 2027-02-08' }), ["B0702"]);
+  });
+
+  test("a finish on the same day as the start is accepted", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    progress complete 2027-02-08 2027-02-08' }), []);
+  });
 });

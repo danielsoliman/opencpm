@@ -5,6 +5,7 @@ import { CRITICAL_KINDS, LAG_CALENDARS, OUT_OF_SEQUENCE, SS_LAG_FROM, TOTAL_FLOA
 import { parseCalendarFile } from "../src/parser/calendarFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
 import { parseProjectFile } from "../src/parser/projectFile.ts";
+import { FIVE_DAY, PROJECT, parse } from "./helpers/project.ts";
 
 function project(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
@@ -183,5 +184,31 @@ describe("calendar file", () => {
 
   test("a calendar file holding a second block gives B0104", () => {
     assert.deepEqual(calendar(calendarWith("    mon 08:00-16:00", 'A1 "x" 1d')).codes, ["B0104"]);
+  });
+});
+
+describe("project checks on text", () => {
+  const codesFor = (files: Record<string, string>) => parse(files).diagnostics.map((d) => d.code);
+  const withCalendar = (calendar: string, ...more: [string, string][]) => codesFor({ "project.batten": PROJECT, "calendars/5day.batten": calendar, ...Object.fromEntries(more) });
+
+  test("an unknown project calendar gives B0301", () => {
+    assert.deepEqual(codesFor({ "project.batten": PROJECT.replace("calendar 5day", "calendar 7day"), "calendars/5day.batten": FIVE_DAY }), ["B0301"]);
+  });
+
+  test("a duplicate calendar ID gives B0401", () => {
+    assert.deepEqual(withCalendar(FIVE_DAY, ["calendars/again.batten", FIVE_DAY]), ["B0401"]);
+  });
+
+  test("08:00-07:00 and overlapping periods give B0403", () => {
+    assert.deepEqual(withCalendar(`${FIVE_DAY}    sat 08:00-07:00\n`), ["B0403"]);
+    assert.deepEqual(withCalendar(`${FIVE_DAY}    sat 08:00-12:00 11:00-16:00\n`), ["B0403"]);
+  });
+
+  test("a week with no work gives B0404", () => {
+    assert.deepEqual(withCalendar('calendar 5day "Standard"\n    hours-per-day 8\n    work 2027-03-06 08:00-16:00\n'), ["B0404"]);
+  });
+
+  test("two exception lines for one date give B0405", () => {
+    assert.deepEqual(withCalendar(`${FIVE_DAY}    holiday 2027-05-31\n    work 2027-05-31 08:00-12:00\n`), ["B0405"]);
   });
 });

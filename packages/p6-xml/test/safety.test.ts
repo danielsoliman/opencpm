@@ -1,12 +1,12 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { anonymize, forbiddenWords } from "../src/anonymize.ts";
 import { readP6Xml } from "../src/read.ts";
-import { checkFixture, forbiddenListPath, wordProblems } from "../src/safety.ts";
+import { checkFixture, describeProblem, readForbiddenList, wordProblems } from "../src/safety.ts";
 
 const FORBIDDEN = ["HVMC", "Harbor", "Okafor"];
 const PROJECT_ID = "4471";
@@ -197,25 +197,64 @@ describe("the safety check", () => {
   });
 });
 
+const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const repoRoot = git("rev-parse", "--show-toplevel");
+
+function withListPath<T>(path: string | undefined, run: () => T): T {
+  const before = process.env.BATTEN_FORBIDDEN_WORDS;
+  if (path === undefined) delete process.env.BATTEN_FORBIDDEN_WORDS;
+  else process.env.BATTEN_FORBIDDEN_WORDS = path;
+  try {
+    return run();
+  } finally {
+    if (before === undefined) delete process.env.BATTEN_FORBIDDEN_WORDS;
+    else process.env.BATTEN_FORBIDDEN_WORDS = before;
+  }
+}
+
+describe("finding the forbidden list", () => {
+  const scratch = join(repoRoot, ".scratch", "p6-xml-test");
+  mkdirSync(scratch, { recursive: true });
+
+  test("BATTEN_FORBIDDEN_WORDS names the list's path", () => {
+    const path = join(scratch, "list.txt");
+    writeFileSync(path, "# people\nOkafor\n\nHVMC\n");
+    assert.deepEqual(
+      withListPath(path, readForbiddenList),
+      { kind: "found", words: ["Okafor", "HVMC"] },
+    );
+  });
+
+  test("a set path with no file, or a file with no words, fails rather than skips", () => {
+    assert.throws(() => withListPath(join(scratch, "missing.txt"), readForbiddenList), /doesn't exist/);
+    const empty = join(scratch, "empty.txt");
+    writeFileSync(empty, "# nothing yet\n\n");
+    assert.throws(() => withListPath(empty, readForbiddenList), /holds no words/);
+  });
+
+  test("a problem is described by its list entry, never by the word", () => {
+    const [problem] = wordProblems("north harbor wing", FORBIDDEN, []);
+    assert.ok(problem);
+    assert.equal(describeProblem(problem, FORBIDDEN), "list entry 2 at character 6");
+  });
+});
+
 describe("the repo", () => {
   test("no file holds a word from the forbidden list", (t) => {
-    const listPath = forbiddenListPath();
-    if (!existsSync(listPath)) {
-      t.skip(`no forbidden-words list at ${listPath}; it lives only in the main checkout's .scratch/`);
+    const list = readForbiddenList();
+    if (list.kind === "absent") {
+      t.skip(list.reason);
       return;
     }
-    const words = forbiddenWords(readFileSync(listPath, "utf8"));
-    assert.ok(words.length > 0);
-    const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" });
-    const root = git("rev-parse", "--show-toplevel").trim();
-    const files = git("-C", root, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
+    const files = git("-C", repoRoot, "ls-files", "--cached", "--others", "--exclude-standard", "-z")
       .split("\0")
-      .filter((path) => path !== "" && existsSync(join(root, path)));
+      .filter((path) => path !== "" && existsSync(join(repoRoot, path)));
     const offenders = files.flatMap((path) => {
-      const bytes = readFileSync(join(root, path));
+      const bytes = readFileSync(join(repoRoot, path));
       const text = path.endsWith(".gz") ? gunzipSync(bytes).toString("utf8") : bytes.toString("utf8");
-      const found = [...wordProblems(path, words, []), ...wordProblems(text, words, [])];
-      return found.map((problem) => `${path}: ${problem.kind === "forbidden-word" ? problem.word : problem.kind}`);
+      const inName = wordProblems(path, list.words, []).map((problem) => `${path} (its name): ${describeProblem(problem, list.words)}`);
+      const inText = wordProblems(text, list.words, []).map((problem) => `${path}: ${describeProblem(problem, list.words)}`);
+      return [...inName, ...inText];
     });
     assert.deepEqual(offenders, []);
   });

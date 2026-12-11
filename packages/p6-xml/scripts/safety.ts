@@ -2,20 +2,21 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { REWRITTEN_FIELDS, forbiddenWords } from "../src/anonymize.ts";
+import { REWRITTEN_FIELDS } from "../src/anonymize.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
-import { checkFixture, forbiddenListPath, mainCheckoutScratch, ownerNames } from "../src/safety.ts";
+import { checkFixture, describeProblem, mainCheckoutScratch, ownerNames, readForbiddenList } from "../src/safety.ts";
 
-const scratch = mainCheckoutScratch();
-const forbiddenPath = forbiddenListPath();
-const mapPath = join(scratch, "fixture-map.txt");
-for (const path of [forbiddenPath, mapPath]) {
-  if (!existsSync(path)) {
-    console.error(`Missing ${path}. Run the anonymizer first.`);
-    process.exit(1);
-  }
+const list = readForbiddenList();
+if (list.kind === "absent") {
+  console.error(list.reason);
+  process.exit(1);
 }
-const forbidden = forbiddenWords(readFileSync(forbiddenPath, "utf8"));
+const forbidden = list.words;
+const mapPath = join(mainCheckoutScratch(), "fixture-map.txt");
+if (!existsSync(mapPath)) {
+  console.error(`Missing ${mapPath}. Run the anonymizer first.`);
+  process.exit(1);
+}
 const map = readFileSync(mapPath, "utf8")
   .trim()
   .split("\n")
@@ -58,11 +59,7 @@ const owner = ownerNames();
 for (const { name, xml } of fixtures) {
   const problems = checkFixture(xml, forbidden, owner);
   console.log(`${name}: ${problems.length === 0 ? "pass" : `${problems.length} problem(s)`}`);
-  for (const problem of problems.slice(0, 20)) {
-    if (problem.kind === "forbidden-word") console.log(`  forbidden word "${problem.word}" at byte ${problem.at}`);
-    else if (problem.kind === "owner-name") console.log(`  owner's name at byte ${problem.at}`);
-    else console.log(`  element not read: ${problem.path}`);
-  }
+  for (const problem of problems.slice(0, 20)) console.log(`  ${describeProblem(problem, forbidden)}`);
 }
 
 heading("Every hit for any original's project-name words or project ID, in the text fields");

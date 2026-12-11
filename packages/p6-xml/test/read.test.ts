@@ -443,6 +443,25 @@ describe("codes", () => {
     ]);
     roundTrips(schedule);
   });
+
+  test("a code type or value with no ObjectId stops the load, even when an activity code is missing its link too", () => {
+    const cases = [
+      {
+        codes: element("ActivityCodeType", { Name: "Phase", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" }),
+        code: "<Code><ValueObjectId>710</ValueObjectId></Code>",
+        error: /ActivityCodeType\[0\]: missing <ObjectId>/,
+      },
+      {
+        codes: element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site" }),
+        code: "<Code><TypeObjectId>71</TypeObjectId></Code>",
+        error: /ActivityCode\[0\]: missing <ObjectId>/,
+      },
+    ];
+    for (const { codes, code, error } of cases) {
+      const inside = `${wbs("100", "SITE", "Sitework")}${activity("A1").replace("</Activity>", `${code}</Activity>`)}`;
+      assert.throws(() => readP6Xml(p6({ codes, inside })), error);
+    }
+  });
 });
 
 describe("fields", () => {

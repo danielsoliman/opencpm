@@ -381,11 +381,13 @@ export function readP6Xml(xml: string): ReadResult {
     return path;
   };
 
-  const codeTypes = new Map(children(root, "ActivityCodeType").map((type, i) => [text(type, "ObjectId"), required(type, "Name", `ActivityCodeType[${i}]`)]));
-  const codeValues = new Map(children(root, "ActivityCode").map((value, i) => [text(value, "ObjectId"), required(value, "CodeValue", `ActivityCode[${i}]`)]));
+  const codeTypes = new Map(children(root, "ActivityCodeType").map((type, i) => [objectIdOf(type, `ActivityCodeType[${i}]`), required(type, "Name", `ActivityCodeType[${i}]`)]));
+  const codeValues = new Map(children(root, "ActivityCode").map((value, i) => [objectIdOf(value, `ActivityCode[${i}]`), required(value, "CodeValue", `ActivityCode[${i}]`)]));
   const codeOf = (code: XmlElement, where: string) => {
-    const type = codeTypes.get(text(code, "TypeObjectId"));
-    const value = codeValues.get(text(code, "ValueObjectId"));
+    const typeObjectId = objectIdAt(code, "TypeObjectId");
+    const valueObjectId = objectIdAt(code, "ValueObjectId");
+    const type = typeObjectId === undefined ? undefined : codeTypes.get(typeObjectId);
+    const value = valueObjectId === undefined ? undefined : codeValues.get(valueObjectId);
     if (type === undefined || value === undefined) throw new Error(`${where}: activity code points at an unknown code type or value`);
     return { type, value };
   };

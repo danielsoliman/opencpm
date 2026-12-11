@@ -19,7 +19,7 @@ export type ParsedProject = {
 };
 
 const REQUIRED = ["start", "data-date", "calendar", "out-of-sequence"] as const;
-const WBS_SEPARATOR = /^[^A-Za-z0-9\s".]$/;
+const WBS_SEPARATOR = /^[^A-Za-z0-9\s"]$/;
 
 type HoursPerDay = (calendar: CalendarId) => number | undefined;
 
@@ -55,7 +55,7 @@ function readWbsSeparator(line: Line, report: Report): string | undefined {
   const fail = failAt(report, line);
   const value = quotedText(line.words[1]) ?? written(line.words[1]);
   if (value === undefined || !WBS_SEPARATOR.test(value)) {
-    return fail("B0302", `The WBS separator is one character other than a letter, digit, space, " or .`);
+    return fail("B0302", `The WBS separator is one character other than a letter, digit, space or "`);
   }
   return expectEnd(line.words, 2, fail, "B0302") ? value : undefined;
 }

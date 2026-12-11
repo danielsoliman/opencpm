@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { canonical } from "../src/schema/canonical.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
+import { FIVE_DAY, PROJECT, scheduleOf } from "./helpers/project.ts";
 
 const day = [{ start: "08:00", end: "16:00" }];
 
@@ -92,4 +93,27 @@ test("canonical still tells different schedules apart", () => {
     activities: reordered.activities.map((a) => (a.id === "A1" ? { ...a, predecessors: [{ id: "M1", type: "FS", lag: 480 }] } : a)),
   };
   assert.notDeepEqual(canonical(read(written)), canonical(read(changed)));
+});
+
+const SITE = `M1 "NTP" milestone start
+
+wbs SITE "Sitework"
+
+A1 "Mobilize" 5d
+    preds M1 FS
+`;
+
+const BUILDING = `wbs "BLDG A" "Building A"
+wbs "BLDG A".FDN "Foundations"
+
+A2 "Footings" 1d4h
+    preds A1 FS, M1 SS+2d
+    codes Phase=Fdn
+`;
+
+test("renaming or moving any file leaves canonical(schedule) identical", () => {
+  const original = scheduleOf({ "project.batten": PROJECT, "calendars/5day.batten": FIVE_DAY, "site.batten": SITE, "building.batten": BUILDING });
+  const moved = scheduleOf({ "z/b.batten": BUILDING, "settings.batten": PROJECT, "deep/er/a.batten": SITE, "5day.batten": FIVE_DAY });
+  assert.deepEqual(canonical(moved), canonical(original));
+  assert.notDeepEqual(moved.activities[0]?.source, original.activities[0]?.source);
 });

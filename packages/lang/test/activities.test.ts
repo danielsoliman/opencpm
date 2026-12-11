@@ -1,0 +1,370 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import type { ErrorDiagnostic } from "../src/schema/diagnostic.ts";
+import { parseActivityFile } from "../src/parser/activityFile.ts";
+import { readLines, reportInto } from "../src/parser/lines.ts";
+import { PROJECT, codesOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
+
+function parsed(source: string) {
+  const diagnostics: ErrorDiagnostic[] = [];
+  const report = reportInto(diagnostics, "a.batten");
+  const file = parseActivityFile(readLines({ path: "a.batten", source }, report), report, () => 8);
+  return { ...file, codes: diagnostics.map((d) => d.code), diagnostics };
+}
+
+const one = (header: string, ...properties: string[]) => parsed([header, ...properties.map((p) => `    ${p}`)].join("\n"));
+
+const SPEC_EXAMPLE = `M1000 "Notice to Proceed" milestone start
+
+wbs SITE "Sitework"
+
+A2000 "Mobilize and Set Up Jobsite" 5d
+    preds M1000 FS
+
+A2010 "Clear and Grade Building Pad" 10d
+    preds A2000 FS
+    constraint start-on-or-after 2027-02-01
+    codes Phase=Site Area="North Lot"
+
+wbs SITE.UTIL "Site Utilities"
+
+wbs "BLDG A".FDN "Foundations"
+
+A2100 "Install Underground Utilities" 1d4h
+    preds A2010 SS+5d, A2000 FS
+    calendar 6day
+    progress started 2027-02-08 remaining 4h
+`;
+
+describe("the spec's activity file", () => {
+  const { wbs, activities, codes } = parsed(SPEC_EXAMPLE);
+
+  test("parses with no errors", () => assert.deepEqual(codes, []));
+
+  test("names three WBS nodes, one of them two levels under a quoted code", () => {
+    assert.deepEqual(
+      wbs.map((node) => [node.path, node.name, node.source.line]),
+      [
+        [["SITE"], "Sitework", 3],
+        [["SITE", "UTIL"], "Site Utilities", 13],
+        [["BLDG A", "FDN"], "Foundations", 15],
+      ],
+    );
+  });
+
+  test("activities sit in the WBS in effect, the first at the root", () => {
+    assert.deepEqual(
+      activities.map((a) => [a.id, a.wbs]),
+      [
+        ["M1000", []],
+        ["A2000", ["SITE"]],
+        ["A2010", ["SITE"]],
+        ["A2100", ["BLDG A", "FDN"]],
+      ],
+    );
+  });
+
+  test("every property reads", () => {
+    assert.deepEqual(activities[3], {
+      kind: "activity",
+      duration: { days: 1, hours: 4, minutes: 0 },
+      progress: { status: "in-progress", actualStart: { date: "2027-02-08" }, remaining: { days: 0, hours: 4, minutes: 0 } },
+      id: "A2100",
+      name: "Install Underground Utilities",
+      wbs: ["BLDG A", "FDN"],
+      calendar: "6day",
+      predecessors: [
+        { id: "A2010", type: "SS", lag: { negative: false, time: { days: 5, hours: 0, minutes: 0 } } },
+        { id: "A2000", type: "FS" },
+      ],
+      codes: [],
+      source: { file: "a.batten", line: 17 },
+    });
+    assert.deepEqual(activities[2]?.constraint, { kind: "start-on-or-after", at: { date: "2027-02-01" } });
+    assert.deepEqual(activities[2]?.codes, [{ type: "Phase", value: "Site" }, { type: "Area", value: "North Lot" }]);
+    assert.deepEqual(activities[0]?.kind === "milestone" && activities[0].edge, "start");
+  });
+});
+
+describe("structure", () => {
+  test("an unindented line that isn't wbs or an Activity ID gives B0101", () => {
+    assert.deepEqual(parsed('-A1 "x" 1d').codes, ["B0101"]);
+    assert.deepEqual(parsed('A1 "x" 1d\npreds A0 FS').codes, ["B0101"]);
+  });
+
+  test("pred and predecessors give B0105 suggesting preds", () => {
+    for (const keyword of ["pred", "predecessors"]) {
+      const { diagnostics } = one('A1 "x" 1d', `${keyword} A0 FS`);
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0105", "preds"]], keyword);
+    }
+  });
+
+  test("a property written twice gives B0106", () => {
+    assert.deepEqual(one('A1 "x" 1d', "calendar 6day", "calendar 5day").codes, ["B0106"]);
+  });
+
+  test("an activity's name is quoted", () => {
+    assert.deepEqual(parsed("A1 Pour 1d").codes, ["B0108"]);
+  });
+
+  test("project and calendar in an activity file are reserved words, not headers", () => {
+    assert.deepEqual(parsed('A1 "x" 1d\ncalendar "x" 1d').codes, ["B0204"]);
+  });
+
+  test("a wbs line takes no property lines", () => {
+    assert.deepEqual(parsed('wbs SITE "Sitework"\n    preds A0 FS').codes, ["B0110"]);
+  });
+
+  test("bad WBS paths give B0204", () => {
+    for (const path of ["SITE..UTIL", ".SITE", "SITE.", '""', '"A""B"', "SITE/UTIL"]) {
+      assert.deepEqual(parsed(`wbs ${path} "x"`).codes, ["B0204"], path);
+    }
+  });
+
+  test("a quoted WBS code may hold any character; a dot in it is a project check", () => {
+    const { wbs, codes } = parsed('wbs "A/B"."A.1" "x"');
+    assert.deepEqual(codes, []);
+    assert.deepEqual(wbs[0]?.path, ["A/B", "A.1"]);
+  });
+});
+
+describe("activity types", () => {
+  test("milestone without start or finish, or with a duration, gives B0505", () => {
+    for (const header of ['M1 "x" milestone', 'M1 "x" milestone 5d', 'M1 "x" 5d milestone start', 'M1 "x" milestone start 1d']) {
+      assert.deepEqual(parsed(header).codes, ["B0505"], header);
+    }
+  });
+
+  test("level of effort and milestone finish", () => {
+    const { activities, codes } = parsed('L1 "Supervision" level-of-effort\nM2 "Done" milestone finish');
+    assert.deepEqual(codes, []);
+    assert.deepEqual(activities.map((a) => a.kind), ["level-of-effort", "milestone"]);
+  });
+
+  test("a missing type gives B0203", () => {
+    assert.deepEqual(parsed('A1 "x"').codes, ["B0203"]);
+  });
+
+  test("2.5d suggests 2d4h on the activity's 8h calendar", () => {
+    const { diagnostics } = parsed('A1 "x" 2.5d');
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.suggestion]), [["B0203", "2d4h"]]);
+  });
+});
+
+describe("codes", () => {
+  test("a code type given twice on one line gives B0510", () => {
+    assert.deepEqual(one('A1 "x" 1d', "codes Phase=A Phase=B").codes, ["B0510"]);
+  });
+
+  test("quoted types and values, and an empty value", () => {
+    const { activities, codes } = one('A1 "x" 1d', 'codes "Work Area"="North Lot" Phase=""');
+    assert.deepEqual(codes, []);
+    assert.deepEqual(activities[0]?.codes, [{ type: "Work Area", value: "North Lot" }, { type: "Phase", value: "" }]);
+  });
+
+  test("a code that isn't type=value, or isn't a bare word, gives B0204", () => {
+    for (const code of ["", "Phase", "Phase=North Lot", "Phase=a/b", '=x', '""=x']) {
+      assert.deepEqual(one('A1 "x" 1d', `codes ${code}`).codes, ["B0204"], code);
+    }
+  });
+});
+
+describe("constraints", () => {
+  test("start-on-or-after without a date, or as-late-as-possible with one, gives B0506", () => {
+    assert.deepEqual(one('A1 "x" 1d', "constraint start-on-or-after").codes, ["B0506"]);
+    assert.deepEqual(one('A1 "x" 1d', "constraint as-late-as-possible 2027-01-01").codes, ["B0506"]);
+  });
+
+  test("as-late-as-possible and a dated finish constraint with a time", () => {
+    assert.deepEqual(one('A1 "x" 1d', "constraint as-late-as-possible").activities[0]?.constraint, { kind: "as-late-as-possible" });
+    assert.deepEqual(one('A1 "x" 1d', "constraint finish-on 2027-03-05 12:00").activities[0]?.constraint, {
+      kind: "finish-on",
+      at: { date: "2027-03-05", clock: "12:00" },
+    });
+  });
+
+  test("an unknown constraint kind gives B0302 listing the kinds", () => {
+    const { diagnostics } = one('A1 "x" 1d', "constraint start-no-later-than 2027-01-01");
+    assert.deepEqual(diagnostics.map((d) => d.code), ["B0302"]);
+    assert.match(diagnostics[0]!.message, /start-on-or-before/);
+  });
+});
+
+describe("relationships", () => {
+  test("preds A1 with no type gives B0607", () => {
+    assert.deepEqual(one('A2 "x" 1d', "preds A1").codes, ["B0607"]);
+  });
+
+  test("a bad type, a lag after a space, or an empty item gives B0607", () => {
+    for (const preds of ["", "A1 XX", "A1 fs", "A1 SS +5d", "A1 FS,", "A1 FS5d"]) {
+      assert.deepEqual(one('A2 "x" 1d', `preds ${preds}`).codes, ["B0607"], preds);
+    }
+  });
+
+  test("a bad lag gives B0203", () => {
+    assert.deepEqual(one('A2 "x" 1d', "preds A1 SS+5x").codes, ["B0203"]);
+  });
+
+  test("lags carry a sign; commas need no space", () => {
+    const { activities, codes } = one('A2 "x" 1d', "preds A1 FF-4h,A0 SF+0d");
+    assert.deepEqual(codes, []);
+    assert.deepEqual(activities[0]?.predecessors, [
+      { id: "A1", type: "FF", lag: { negative: true, time: { days: 0, hours: 4, minutes: 0 } } },
+      { id: "A0", type: "SF", lag: { negative: false, time: { days: 0, hours: 0, minutes: 0 } } },
+    ]);
+  });
+});
+
+describe("progress", () => {
+  const allowed: [string, string][] = [
+    ['A1 "x" 5d', "progress started 2027-02-08 remaining 2d"],
+    ['A1 "x" 5d', "progress complete 2027-02-08 2027-02-12 15:00"],
+    ['M1 "x" milestone start', "progress complete 2027-02-08"],
+    ['M1 "x" milestone finish', "progress complete 2027-02-08 16:00"],
+    ['L1 "x" level-of-effort', "progress started 2027-02-08"],
+    ['L1 "x" level-of-effort', "progress complete 2027-02-08 2027-02-12"],
+  ];
+  for (const [header, line] of allowed) {
+    test(`${header.split('"x" ')[1]}: ${line}`, () => assert.deepEqual(one(header, line).codes, []));
+  }
+
+  const refused: [string, string][] = [
+    ['A1 "x" 5d', "progress started 2027-02-08"],
+    ['A1 "x" 5d', "progress complete 2027-02-08"],
+    ['A1 "x" 5d', "progress complete 2027-02-08 2027-02-10 2027-02-12"],
+    ['A1 "x" 5d', "progress started 2027-02-08 remaining 2d 1d"],
+    ['M1 "x" milestone start', "progress started 2027-02-08"],
+    ['M1 "x" milestone finish', "progress complete 2027-02-08 2027-02-09"],
+    ['L1 "x" level-of-effort', "progress started 2027-02-08 remaining 2d"],
+    ['L1 "x" level-of-effort', "progress complete 2027-02-08"],
+    ['A1 "x" 5d', "progress done 2027-02-08"],
+    ['A1 "x" 5d', "progress"],
+    ['A1 "x" 5d', "progress complete 2027-02-08 remaining 2d"],
+    ['A1 "x" 5d', "progress started 2027-02-08 2d"],
+    ['M1 "x" milestone start', "progress started 2027-02-08 remaining bad"],
+    ['L1 "x" level-of-effort', "progress started 2027-02-08 remaining bad"],
+  ];
+  for (const [header, line] of refused) {
+    test(`B0701: ${header.split('"x" ')[1]}: ${line}`, () => assert.deepEqual(one(header, line).codes, ["B0701"]));
+  }
+
+  test("the in-progress activity's parts", () => {
+    assert.deepEqual(one('A1 "x" 5d', "progress started 2027-02-08 07:30 remaining 2d").activities[0]?.progress, {
+      status: "in-progress",
+      actualStart: { date: "2027-02-08", clock: "07:30" },
+      remaining: { days: 2, hours: 0, minutes: 0 },
+    });
+  });
+});
+
+describe("not in v0", () => {
+  const cases: [string, string, string][] = [
+    ['note "Permit expected"', "B0903", "BAT-30"],
+    ["secondary-constraint finish-on-or-before 2027-06-01", "B0901", "BAT-22"],
+    ["constraint mandatory-start 2027-06-01", "B0902", "BAT-22"],
+    ["constraint mandatory-finish 2027-06-01", "B0902", "BAT-22"],
+  ];
+  for (const [line, code, issue] of cases) {
+    test(`${line.split(" ").slice(0, 2).join(" ")} gives ${code}, naming ${issue}`, () => {
+      const { diagnostics } = one('A1 "x" 1d', line);
+      assert.deepEqual(diagnostics.map((d) => d.code), [code]);
+      assert.match(diagnostics[0]!.message, new RegExp(issue));
+    });
+  }
+});
+
+const diagnosticsOf = (files: Record<string, string>) => parse(withBasics(files)).diagnostics;
+
+describe("across files", () => {
+  test("duplicate Activity IDs in two files give B0501, naming both places", () => {
+    const diagnostics = diagnosticsOf({ "a.batten": 'A1 "x" 1d', "b.batten": '\nA1 "y" 2d' });
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["B0501", { file: "b.batten", line: 2 }]]);
+    assert.match(diagnostics[0]!.message, /a\.batten:1/);
+  });
+
+  test("an unknown activity calendar gives B0507", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    calendar 7day' }), ["B0507"]);
+  });
+
+  test("a predecessor in another file resolves", () => {
+    const schedule = scheduleOf(withBasics({ "a.batten": 'A1 "x" 1d', "b.batten": 'A2 "y" 1d\n    preds A1 FS+1d' }));
+    assert.deepEqual(schedule.activities[1]?.predecessors, [{ id: "A1", type: "FS", lag: 480 }]);
+  });
+});
+
+describe("WBS", () => {
+  test("a name given twice gives B0502", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE "Sitework"', "b.batten": 'wbs SITE "Site"' }), ["B0502"]);
+  });
+
+  test("a path never named gives B0503", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE\n\nA1 "x" 1d' }), ["B0503"]);
+  });
+
+  test("a wbs line with nothing after it still has to name a node that exists", () => {
+    assert.deepEqual(diagnosticsOf({ "a.batten": 'A1 "x" 1d\n\nwbs UNNAMED' }).map((d) => [d.code, d.where]), [["B0503", { file: "a.batten", line: 3 }]]);
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE.UTL\nwbs SITE "Sitework"' }), ["B0503"]);
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE "Sitework"', "b.batten": "wbs SITE" }), []);
+  });
+
+  test("SITE.UTIL without SITE named gives B0504", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs SITE.UTIL "Utilities"\n\nA1 "x" 1d' }), ["B0504"]);
+  });
+
+  test('wbs "BLDG A".FDN is two levels, and FDN under two parents is accepted', () => {
+    const schedule = scheduleOf(
+      withBasics({
+        "a.batten": 'wbs "BLDG A" "Building A"\nwbs "BLDG A".FDN "Foundations"\n\nA1 "x" 1d',
+        "b.batten": 'wbs SITE "Sitework"\nwbs SITE.FDN "Site foundations"\n\nA2 "y" 1d',
+      }),
+    );
+    assert.deepEqual(schedule.activities.map((a) => a.wbs), [["BLDG A", "FDN"], ["SITE", "FDN"]]);
+  });
+
+  test('a code "A.1" gives B0509, and so does "A-1" with wbs-separator -', () => {
+    assert.deepEqual(codesOf({ "a.batten": 'wbs "A.1" "x"' }), ["B0509"]);
+    assert.deepEqual(codesOf({ "project.batten": `${PROJECT}    wbs-separator -\n`, "a.batten": 'wbs "A-1" "x"' }), ["B0509"]);
+  });
+
+  test("a later file writes the path alone to add activities to a node", () => {
+    const schedule = scheduleOf(withBasics({ "a.batten": 'wbs SITE "Sitework"', "b.batten": 'wbs SITE\n\nA1 "x" 1d' }));
+    assert.deepEqual(schedule.wbs.map((node) => [node.path, node.name]), [[["SITE"], "Sitework"]]);
+    assert.deepEqual(schedule.activities[0]?.wbs, ["SITE"]);
+  });
+
+  test("activities before the first wbs line in a file sit at the root, whatever the file before it did", () => {
+    const schedule = scheduleOf(withBasics({ "a.batten": 'wbs SITE "Sitework"\n\nA1 "x" 1d', "b.batten": 'A2 "y" 1d\n\nwbs SITE\n\nA3 "z" 1d' }));
+    assert.deepEqual(schedule.activities.map((a) => [a.id, a.wbs]), [["A1", ["SITE"]], ["A2", []], ["A3", ["SITE"]]]);
+  });
+});
+
+describe("logic", () => {
+  test("an unknown predecessor gives B0601", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A2 "x" 1d\n    preds A1 FS' }), ["B0601"]);
+  });
+
+  test("a self-link gives B0602", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    preds A1 FS' }), ["B0602"]);
+  });
+
+  test("A1 FS, A1 FS+2d gives B0603, while A1 FS, A1 SS is accepted", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 FS+2d' }), ["B0603"]);
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n\nA2 "y" 1d\n    preds A1 FS, A1 SS' }), []);
+  });
+
+  test("a three-activity loop gives B0604 listing all three IDs", () => {
+    const diagnostics = diagnosticsOf({ "a.batten": 'A1 "x" 1d\n    preds A3 FS\n\nA2 "y" 1d\n    preds A1 FS', "b.batten": 'A3 "z" 1d\n    preds A2 SS' });
+    assert.deepEqual(diagnostics.map((d) => d.code), ["B0604"]);
+    assert.match(diagnostics[0]!.message, /A1, A2, A3/);
+  });
+});
+
+describe("progress order", () => {
+  test("an actual finish before the actual start gives B0702", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 5d\n    progress complete 2027-02-12 2027-02-08' }), ["B0702"]);
+  });
+
+  test("a finish on the same day as the start is accepted", () => {
+    assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    progress complete 2027-02-08 2027-02-08' }), []);
+  });
+});

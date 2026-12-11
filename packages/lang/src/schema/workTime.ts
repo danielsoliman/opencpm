@@ -27,3 +27,9 @@ export function minutesToParts(minutes: number, hoursPerDay: number): WorkTimePa
   const rest = minutes - days * minutesPerDay;
   return { days, hours: Math.floor(rest / 60), minutes: rest % 60 };
 }
+
+export function formatWorkTime(minutes: number, hoursPerDay: number): string {
+  const { days, hours, minutes: rest } = minutesToParts(minutes, hoursPerDay);
+  const spelled = `${days > 0 ? `${days}d` : ""}${hours > 0 ? `${hours}h` : ""}${rest > 0 ? `${rest}m` : ""}`;
+  return spelled === "" ? "0d" : spelled;
+}

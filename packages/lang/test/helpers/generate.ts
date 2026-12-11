@@ -1,0 +1,35 @@
+import type { Files } from "./project.ts";
+
+const ACTIVITIES_PER_FILE = 100;
+const FILES_PER_AREA = 10;
+const SECOND_LINK = ["SS+2d", "FF", "SF-4h"] as const;
+
+const id = (n: number) => `A${String(n).padStart(6, "0")}`;
+
+function activity(n: number): string {
+  const preds = [n > 0 ? `${id(n - 1)} FS` : undefined, n >= 37 ? `${id(n - 37)} ${SECOND_LINK[n % SECOND_LINK.length]}` : undefined].filter(Boolean);
+  return [
+    `${id(n)} "Activity ${n}" ${1 + (n % 9)}d${n % 4}h`,
+    preds.length > 0 ? `    preds ${preds.join(", ")}` : undefined,
+    n % 5 === 0 ? "    calendar 6day" : undefined,
+    n % 11 === 0 ? `    codes Phase=P${n % 7} Area="Area ${n % 3}"` : undefined,
+  ]
+    .filter((line) => line !== undefined)
+    .join("\n");
+}
+
+export function generate(count: number): Files {
+  const files: Files = {
+    "project.batten": `project "Generated"\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar 5day\n    out-of-sequence progress-override\n`,
+    "calendars/5day.batten": `calendar 5day "Five"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n    holiday 2027-05-31\n`,
+    "calendars/6day.batten": `calendar 6day "Six"\n    hours-per-day 10\n    mon-sat 07:00-17:00\n`,
+  };
+  for (let file = 0; file * ACTIVITIES_PER_FILE < count; file++) {
+    const area = `AREA${Math.floor(file / FILES_PER_AREA)}`;
+    const areaLine = file % FILES_PER_AREA === 0 ? `wbs ${area} "Area ${area}"\n` : "";
+    const first = file * ACTIVITIES_PER_FILE;
+    const activities = Array.from({ length: Math.min(ACTIVITIES_PER_FILE, count - first) }, (_, i) => activity(first + i));
+    files[`areas/${area}/part-${file}.batten`] = `${areaLine}wbs ${area}.P${file} "Part ${file}"\n\n${activities.join("\n\n")}\n`;
+  }
+  return files;
+}

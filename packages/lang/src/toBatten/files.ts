@@ -1,0 +1,171 @@
+import type { WbsPath } from "../schema/ids.ts";
+import type { Activity, Calendar, Schedule, Source, WbsNode } from "../schema/schedule.ts";
+
+export type Entry = { kind: "wbs"; path: WbsPath; name?: string } | { kind: "activity"; activity: Activity };
+
+export type PlannedFile = { path: string } & ({ kind: "project" } | { kind: "calendar"; calendar: Calendar } | { kind: "activities"; entries: Entry[] });
+
+type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; firstNode: number };
+
+const EXTENSION = ".batten";
+const UNSAFE = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
+
+export const safeName = (code: string) => code.replace(UNSAFE, "-").replace(/^[ .]/, "-").replace(/[ .]$/, "-");
+
+const keyOf = (path: readonly string[]) => JSON.stringify(path);
+const samePath = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((code, i) => code === b[i]);
+const byId = (a: Activity, b: Activity) => (a.id === b.id ? 0 : a.id < b.id ? -1 : 1);
+const compareTuples = (a: readonly number[], b: readonly number[]) => {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]! ? -1 : 1;
+  return 0;
+};
+const lowest = (values: Iterable<number>) => {
+  let min = Infinity;
+  for (const value of values) if (value < min) min = value;
+  return min;
+};
+
+function grouped<T>(map: Map<string, T[]>, key: string, item: T) {
+  const group = map.get(key);
+  if (group) group.push(item);
+  else map.set(key, [item]);
+}
+
+function caseInsensitiveNames() {
+  const taken = new Set<string>();
+  const has = (name: string) => taken.has(name.toLowerCase());
+  return {
+    has,
+    take(name: string) {
+      taken.add(name.toLowerCase());
+      return name;
+    },
+    claim(name: string, suffixed: (n: number) => string) {
+      let candidate = name;
+      for (let n = 2; has(candidate); n++) candidate = suffixed(n);
+      taken.add(candidate.toLowerCase());
+      return candidate;
+    },
+  };
+}
+
+function siblingNames(paths: readonly WbsPath[]): (path: WbsPath) => string {
+  const namesByFolder = new Map<string, { names: ReturnType<typeof caseInsensitiveNames>; byCode: Map<string, string> }>();
+  for (const path of paths) {
+    path.forEach((code, level) => {
+      const folderKey = keyOf(path.slice(0, level));
+      let folder = namesByFolder.get(folderKey);
+      if (!folder) namesByFolder.set(folderKey, (folder = { names: caseInsensitiveNames(), byCode: new Map() }));
+      if (folder.byCode.has(code)) return;
+      const name = safeName(code);
+      folder.byCode.set(code, folder.names.claim(name, (n) => `${name}-${n}`));
+    });
+  }
+  return (path) => path.map((code, level) => namesByFolder.get(keyOf(path.slice(0, level)))?.byCode.get(code) ?? safeName(code)).join("/");
+}
+
+function sourcedEntries(nodes: readonly WbsNode[], activities: readonly Activity[]): Entry[] {
+  type Item = { line: number; rank: number } & ({ node: WbsNode } | { activity: Activity });
+  const items: Item[] = [
+    ...nodes.map((node) => ({ line: node.source?.line ?? 0, rank: 1, node })),
+    ...activities.map((activity) => ({ line: activity.source?.line ?? 0, rank: activity.wbs.length === 0 ? 0 : 2, activity })),
+  ];
+  const order = (item: Item) => [item.rank === 0 ? 0 : 1, item.line, item.rank];
+  items.sort((a, b) => compareTuples(order(a), order(b)));
+
+  const entries: Entry[] = [];
+  let current: WbsPath = [];
+  for (const item of items) {
+    if ("node" in item) {
+      entries.push({ kind: "wbs", path: item.node.path, name: item.node.name });
+      current = item.node.path;
+      continue;
+    }
+    if (!samePath(item.activity.wbs, current)) {
+      entries.push({ kind: "wbs", path: item.activity.wbs });
+      current = item.activity.wbs;
+    }
+    entries.push({ kind: "activity", activity: item.activity });
+  }
+  return entries;
+}
+
+export function planFiles(schedule: Schedule): PlannedFile[] {
+  const paths = caseInsensitiveNames();
+  const claim = (path: string) => paths.claim(path, (n) => `${path.slice(0, -EXTENSION.length)}-${n}${EXTENSION}`);
+
+  const projectSource = schedule.project.source?.file;
+  if (projectSource !== undefined) paths.take(projectSource);
+  const calendarSources = schedule.calendars.map((calendar) => {
+    const file = calendar.source?.file;
+    return file !== undefined && !paths.has(file) ? paths.take(file) : undefined;
+  });
+  const blocked = new Set([projectSource, ...calendarSources].filter((file) => file !== undefined).map((file) => file.toLowerCase()));
+  const activityFileOf = (source: Source | undefined) => (source && !blocked.has(source.file.toLowerCase()) ? paths.take(source.file) : undefined);
+
+  const activityIndex = new Map(schedule.activities.map((activity, i) => [activity, i]));
+  const nodeIndex = new Map(schedule.wbs.map((node, i) => [node, i]));
+  const sourced = new Map<string, { nodes: WbsNode[]; activities: Activity[] }>();
+  const sourcedFile = (path: string) => {
+    let file = sourced.get(path);
+    if (!file) sourced.set(path, (file = { nodes: [], activities: [] }));
+    return file;
+  };
+
+  const unsourcedNodes = new Map<string, WbsNode[]>();
+  for (const node of schedule.wbs) {
+    const file = activityFileOf(node.source);
+    if (file === undefined) grouped(unsourcedNodes, keyOf(node.path), node);
+    else sourcedFile(file).nodes.push(node);
+  }
+  const rootActivities: Activity[] = [];
+  const activitiesByPath = new Map<string, Activity[]>();
+  for (const activity of schedule.activities) {
+    const file = activityFileOf(activity.source);
+    if (file !== undefined) sourcedFile(file).activities.push(activity);
+    else if (activity.wbs.length === 0) rootActivities.push(activity);
+    else grouped(activitiesByPath, keyOf(activity.wbs), activity);
+  }
+
+  const project: PlannedFile = { path: projectSource ?? claim("project.batten"), kind: "project" };
+  const calendars: PlannedFile[] = schedule.calendars.map((calendar, i) => ({
+    path: calendarSources[i] ?? claim(`calendars/${calendar.id}${EXTENSION}`),
+    kind: "calendar",
+    calendar,
+  }));
+
+  const first = (activities: readonly Activity[], nodes: readonly WbsNode[]) => ({
+    firstActivity: lowest(activities.map((activity) => activityIndex.get(activity) ?? Infinity)),
+    firstNode: lowest(nodes.map((node) => nodeIndex.get(node) ?? Infinity)),
+  });
+  const files: ActivityFile[] = [...sourced].map(([path, { nodes, activities }]) => ({ path, entries: sourcedEntries(nodes, activities), ...first(activities, nodes) }));
+
+  if (rootActivities.length > 0) {
+    files.push({ path: claim(`activities${EXTENSION}`), entries: [...rootActivities].sort(byId).map((activity) => ({ kind: "activity", activity })), ...first(rootActivities, []) });
+  }
+
+  const defaultPaths: WbsPath[] = [];
+  const seen = new Set<string>();
+  for (const path of [...schedule.wbs.map((node) => node.path), ...schedule.activities.map((activity) => activity.wbs)]) {
+    const key = keyOf(path);
+    if (path.length > 0 && !seen.has(key) && (activitiesByPath.has(key) || unsourcedNodes.has(key))) {
+      seen.add(key);
+      defaultPaths.push(path);
+    }
+  }
+  const folderPath = siblingNames([...schedule.wbs.map((node) => node.path), ...defaultPaths]);
+  for (const path of defaultPaths) {
+    const key = keyOf(path);
+    const nodes = unsourcedNodes.get(key) ?? [];
+    const activities = [...(activitiesByPath.get(key) ?? [])].sort(byId);
+    const named = nodes[0];
+    files.push({
+      path: claim(`wbs/${folderPath(path)}${EXTENSION}`),
+      entries: [{ kind: "wbs", path, ...(named && { name: named.name }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
+      ...first(activities, nodes),
+    });
+  }
+
+  files.sort((a, b) => compareTuples([a.firstActivity, a.firstNode], [b.firstActivity, b.firstNode]));
+  return [project, ...calendars, ...files.map(({ path, entries }): PlannedFile => ({ path, kind: "activities", entries }))];
+}

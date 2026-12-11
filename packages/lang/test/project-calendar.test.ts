@@ -91,11 +91,19 @@ describe("project file", () => {
     assert.equal(project(projectWith("    open-ends-critical no")).parsed?.options.openEndsCritical, false);
   });
 
-  test("the WBS separator is one character, never a letter, digit, quote or dot", () => {
+  test("the WBS separator is one character, never a letter, digit, space or quote", () => {
     assert.equal(project(projectWith("    wbs-separator -")).parsed?.wbsSeparator, "-");
     assert.equal(project(projectWith('    wbs-separator "/"')).parsed?.wbsSeparator, "/");
-    for (const bad of ["a", "1", "--", ".", '"."', '" "']) {
+    for (const bad of ["a", "1", "--", '" "']) {
       assert.deepEqual(project(projectWith(`    wbs-separator ${bad}`)).codes, ["B0302"], bad);
+    }
+  });
+
+  test("wbs-separator . restates the default and is accepted", () => {
+    for (const dot of [".", '"."']) {
+      const { parsed, codes } = project(projectWith(`    wbs-separator ${dot}`));
+      assert.deepEqual(codes, [], dot);
+      assert.equal(parsed?.wbsSeparator, ".");
     }
   });
 

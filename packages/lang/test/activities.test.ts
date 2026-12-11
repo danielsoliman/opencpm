@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import type { ErrorDiagnostic } from "../src/schema/diagnostic.ts";
 import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
-import { PROJECT, codesOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
+import { compile } from "../src/compiler/compile.ts";
+import { compiledSchema } from "../src/schema/compiled.ts";
+import { readSchedule } from "../src/schema/readSchedule.ts";
+import { PROJECT, codesOf, compiledOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 
 function parsed(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
@@ -366,5 +369,50 @@ describe("progress order", () => {
 
   test("a finish on the same day as the start is accepted", () => {
     assert.deepEqual(codesOf({ "a.batten": 'A1 "x" 1d\n    progress complete 2027-02-08 2027-02-08' }), []);
+  });
+});
+
+describe("AC 28: a logic loop stops the compile", () => {
+  test("compile returns calculated: false with empty activities, wbs and critical path", () => {
+    const base = scheduleOf(withBasics({}));
+    const { schedule } = readSchedule({
+      ...base,
+      activities: [
+        { id: "A1", name: "x", kind: "activity", duration: 480, predecessors: [{ id: "A3", type: "FS" }] },
+        { id: "A2", name: "y", kind: "activity", duration: 480, predecessors: [{ id: "A1", type: "FS" }] },
+        { id: "A3", name: "z", kind: "activity", duration: 480, predecessors: [{ id: "A2", type: "SS" }] },
+      ],
+    });
+    assert.ok(schedule);
+    const compiled = compile(schedule);
+    assert.ok(compiledSchema.safeParse(compiled).success);
+    assert.deepEqual(
+      { calculated: compiled.calculated, activities: compiled.activities, wbs: compiled.wbs, criticalPath: compiled.criticalPath, codes: compiled.diagnostics.map((d) => d.code) },
+      { calculated: false, activities: [], wbs: [], criticalPath: [], codes: ["B0604"] },
+    );
+  });
+});
+
+describe("AC 29 and AC 30: warnings still compile", () => {
+  test("no predecessors gives B0605, no successors B0606, and a zero duration B0508", () => {
+    const compiled = compiledOf(withBasics({ "a.batten": 'A1 "x" 1d\n\nA2 "y" 0d\n    preds A1 FS' }));
+    assert.equal(compiled.calculated, true);
+    assert.deepEqual(
+      compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
+      [
+        ["B0508", "warning", { file: "a.batten", line: 3 }],
+        ["B0605", "warning", { file: "a.batten", line: 1 }],
+        ["B0606", "warning", { file: "a.batten", line: 3 }],
+      ],
+    );
+  });
+
+  test("an actual date after the data date gives B0703", () => {
+    const compiled = compiledOf(withBasics({ "a.batten": 'A0 "x" 1d\n\nA1 "y" 5d\n    preds A0 FS\n    progress started 2027-03-03 remaining 2d\n\nA2 "z" 1d\n    preds A1 FS' }));
+    assert.equal(compiled.calculated, true);
+    assert.deepEqual(
+      compiled.diagnostics.filter((d) => d.code !== "B0605" && d.code !== "B0606").map((d) => [d.code, d.severity, d.where]),
+      [["B0703", "warning", { file: "a.batten", line: 3 }]],
+    );
   });
 });

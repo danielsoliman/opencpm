@@ -1,11 +1,8 @@
 import type { Diagnostic, ErrorDiagnostic, Where } from "./diagnostic.ts";
-import { sortDiagnostics } from "./diagnostic.ts";
+import { sortDiagnostics, whereOf as at } from "./diagnostic.ts";
 import { WEEKDAYS } from "./keywords.ts";
 import type { Activity, Calendar, Period, Schedule, Source } from "./schedule.ts";
 import { clockMinutes } from "./time.ts";
-
-const at = (source: Source | undefined, path: string): Where =>
-  source ? { file: source.file, line: source.line } : { path };
 
 const describeWhere = (where: Where) => ("file" in where ? `${where.file}:${where.line}` : where.path);
 

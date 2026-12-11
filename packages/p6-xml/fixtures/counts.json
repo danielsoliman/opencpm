@@ -1,0 +1,159 @@
+{
+  "p01": {
+    "compared": {
+      "earlyStart": 959,
+      "earlyFinish": 959,
+      "lateStart": 959,
+      "lateFinish": 959
+    },
+    "pins": {
+      "expected-finish": 9,
+      "level-of-effort": 5,
+      "resource-dependent": 118
+    },
+    "dropped": 0
+  },
+  "p02": {
+    "compared": {
+      "earlyStart": 957,
+      "earlyFinish": 957,
+      "lateStart": 957,
+      "lateFinish": 957
+    },
+    "pins": {
+      "expected-finish": 10,
+      "level-of-effort": 5,
+      "resource-dependent": 118
+    },
+    "dropped": 0
+  },
+  "p03": {
+    "compared": {
+      "earlyStart": 941,
+      "earlyFinish": 941,
+      "lateStart": 941,
+      "lateFinish": 941
+    },
+    "pins": {
+      "expected-finish": 13,
+      "level-of-effort": 5,
+      "resource-dependent": 113
+    },
+    "dropped": 0
+  },
+  "p04": {
+    "compared": {
+      "earlyStart": 585,
+      "earlyFinish": 585,
+      "lateStart": 585,
+      "lateFinish": 585
+    },
+    "pins": {
+      "as-late-as-possible": 5,
+      "expected-finish": 6,
+      "level-of-effort": 9
+    },
+    "dropped": 0
+  },
+  "p05": {
+    "compared": {
+      "earlyStart": 584,
+      "earlyFinish": 584,
+      "lateStart": 584,
+      "lateFinish": 584
+    },
+    "pins": {
+      "as-late-as-possible": 5,
+      "expected-finish": 4,
+      "level-of-effort": 9
+    },
+    "dropped": 0
+  },
+  "p06": {
+    "compared": {
+      "earlyStart": 539,
+      "earlyFinish": 546,
+      "lateStart": 539,
+      "lateFinish": 546
+    },
+    "pins": {
+      "as-late-as-possible": 5,
+      "expected-finish": 6,
+      "level-of-effort": 9
+    },
+    "dropped": 0
+  },
+  "p07": {
+    "compared": {
+      "earlyStart": 529,
+      "earlyFinish": 536,
+      "lateStart": 529,
+      "lateFinish": 536
+    },
+    "pins": {
+      "as-late-as-possible": 1,
+      "expected-finish": 8,
+      "level-of-effort": 12,
+      "suspend-resume": 1
+    },
+    "dropped": 0
+  },
+  "p08": {
+    "compared": {
+      "earlyStart": 509,
+      "earlyFinish": 513,
+      "lateStart": 509,
+      "lateFinish": 513
+    },
+    "pins": {
+      "as-late-as-possible": 5,
+      "no-dates": 1,
+      "stale": 5
+    },
+    "dropped": 0
+  },
+  "p09": {
+    "compared": {
+      "earlyStart": 585,
+      "earlyFinish": 585,
+      "lateStart": 585,
+      "lateFinish": 585
+    },
+    "pins": {
+      "as-late-as-possible": 4,
+      "no-dates": 5
+    },
+    "dropped": 0
+  },
+  "p10": {
+    "compared": {
+      "earlyStart": 587,
+      "earlyFinish": 587,
+      "lateStart": 587,
+      "lateFinish": 587
+    },
+    "pins": {
+      "as-late-as-possible": 5,
+      "expected-finish": 1,
+      "level-of-effort": 4,
+      "stale": 2
+    },
+    "dropped": 1
+  },
+  "p11": {
+    "compared": {
+      "earlyStart": 558,
+      "earlyFinish": 561,
+      "lateStart": 558,
+      "lateFinish": 561
+    },
+    "pins": {
+      "as-late-as-possible": 5,
+      "expected-finish": 1,
+      "level-of-effort": 5,
+      "no-dates": 1,
+      "stale": 2
+    },
+    "dropped": 1
+  }
+}

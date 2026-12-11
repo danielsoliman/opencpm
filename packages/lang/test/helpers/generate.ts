@@ -5,11 +5,12 @@ const FILES_PER_AREA = 10;
 const SECOND_LINK = ["SS+2d", "FF", "SF-4h"] as const;
 
 const id = (n: number) => `A${String(n).padStart(6, "0")}`;
+const duration = (n: number) => (n % 1000 === 501 ? "2000d" : `${1 + (n % 9)}d${n % 4}h`);
 
 function activity(n: number): string {
   const preds = [n > 0 ? `${id(n - 1)} FS` : undefined, n >= 37 ? `${id(n - 37)} ${SECOND_LINK[n % SECOND_LINK.length]}` : undefined].filter(Boolean);
   return [
-    `${id(n)} "Activity ${n}" ${1 + (n % 9)}d${n % 4}h`,
+    `${id(n)} "Activity ${n}" ${duration(n)}`,
     preds.length > 0 ? `    preds ${preds.join(", ")}` : undefined,
     n % 5 === 0 ? "    calendar 6day" : undefined,
     n % 11 === 0 ? `    codes Phase=P${n % 7} Area="Area ${n % 3}"` : undefined,

@@ -5,7 +5,7 @@ import { CRITICAL_KINDS, LAG_CALENDARS, OUT_OF_SEQUENCE, SS_LAG_FROM, TOTAL_FLOA
 import { parseCalendarFile } from "../src/parser/calendarFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
 import { parseProjectFile } from "../src/parser/projectFile.ts";
-import { FIVE_DAY, PROJECT, parse } from "./helpers/project.ts";
+import { FIVE_DAY, PROJECT, compiledOf, parse, withBasics } from "./helpers/project.ts";
 
 function project(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
@@ -218,5 +218,17 @@ describe("project checks on text", () => {
 
   test("two exception lines for one date give B0405", () => {
     assert.deepEqual(withCalendar(`${FIVE_DAY}    holiday 2027-05-31\n    work 2027-05-31 08:00-12:00\n`), ["B0405"]);
+  });
+});
+
+describe("AC 16: the data date before the start", () => {
+  test("gives warning B0303, and the schedule still compiles", () => {
+    const early = `project "Clinic"\n    start 2027-03-15\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n`;
+    const compiled = compiledOf(withBasics({ "project.batten": early }));
+    assert.equal(compiled.calculated, true);
+    assert.deepEqual(
+      compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
+      [["B0303", "warning", { file: "project.batten", line: 1 }]],
+    );
   });
 });

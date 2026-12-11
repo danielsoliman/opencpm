@@ -1,0 +1,10 @@
+{
+  "p11": [
+    {
+      "predecessor": "PH13-190",
+      "successor": "STD100",
+      "type": "FS",
+      "reason": "P6 stores PH13-190 as a critical open end, late finish equal to early finish, while it has this successor: the relationship was added after P6 last calculated."
+    }
+  ]
+}

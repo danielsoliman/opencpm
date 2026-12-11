@@ -85,6 +85,8 @@ test("severity is tied to the code at runtime", () => {
   assert.equal(diagnosticSchema.safeParse({ code: "B0303", where, message: "" }).success, false);
   assert.equal(diagnosticSchema.safeParse({ code: "B0601", severity: "warning", where, message: "" }).success, false);
   assert.equal(diagnosticSchema.safeParse({ code: "B0910", severity: "warning", where, message: "" }).success, false);
+  assert.equal(diagnosticSchema.safeParse({ code: "B0601", where: { ...where, path: "activities[0]" }, message: "" }).success, false);
+  assert.equal(diagnosticSchema.safeParse({ code: "B0601", where, message: "", extra: true }).success, false);
 });
 
 type Accepts<T> = [T] extends [Diagnostic] ? true : false;

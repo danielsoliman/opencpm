@@ -49,10 +49,9 @@ function accepts(data: unknown): void {
 function rejects(data: unknown, path: string) {
   const result = readSchedule(data);
   assert.equal(result.schedule, undefined);
-  assert.ok(result.diagnostics.length > 0);
   assert.deepEqual(
     result.diagnostics.map((d) => [d.code, d.where]),
-    result.diagnostics.map(() => ["B0801", { path }]),
+    [["B0801", { path }]],
   );
 }
 
@@ -62,6 +61,8 @@ describe("each bad value gives B0801 with its data path and no schedule", () => 
     rejects(schedule([milestone(), activity({ predecessors: [{ id: "M1", type: "FS", lag: 1.5 }] })]), "activities[1].predecessors[0].lag"));
   test("a date without a time", () =>
     rejects(schedule([activity({ constraint: { kind: "start-on-or-after", at: "2027-02-01" } })]), "activities[0].constraint.at"));
+  test("a date that isn't a date at all gives one diagnostic", () =>
+    rejects(schedule([activity({ constraint: { kind: "start-on-or-after", at: "soon" } })]), "activities[0].constraint.at"));
   test("an unknown constraint kind", () =>
     rejects(schedule([activity({ constraint: { kind: "mandatory-start", at: "2027-02-01T08:00" } })]), "activities[0].constraint.kind"));
   test("an Activity ID with a space", () => rejects(schedule([activity({ id: "A 1" })]), "activities[0].id"));
@@ -162,6 +163,12 @@ test("readSchedule fills in every default", () => {
   assert.deepEqual(filled.activities[1]?.progress, { status: "not-started" });
   assert.deepEqual(filled.activities[1]?.codes, []);
   assert.deepEqual(filled.activities[1]?.wbs, []);
+});
+
+test("readSchedule reads back its own output, default separator included", () => {
+  const filled = read(schedule([milestone(), activity({ predecessors: [{ id: "M1", type: "FS" }] })]));
+  assert.deepEqual(read(filled), filled);
+  assert.equal(read(schedule([], { project: { ...filled.project, wbsSeparator: "." } })).project.wbsSeparator, ".");
 });
 
 test("an object literal typed as ScheduleInput needs no defaults", () => {

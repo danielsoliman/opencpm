@@ -79,8 +79,8 @@ const projectSchema = z.strictObject({
   options: optionsSchema,
   wbsSeparator: z
     .string()
-    .regex(/^[^A-Za-z0-9\s".]$/)
-    .default(DEFAULTS.wbsSeparator),
+    .regex(/^[^A-Za-z0-9\s"]$/)
+    .prefault(DEFAULTS.wbsSeparator),
   source: sourceSchema.optional(),
 });
 

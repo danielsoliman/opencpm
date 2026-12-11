@@ -2,8 +2,8 @@ import { z } from "zod";
 import { ERROR_CODES, LIMITATION_CODES, WARNING_CODES } from "./codes.ts";
 
 const whereSchema = z.union([
-  z.object({ file: z.string(), line: z.number().int().positive() }),
-  z.object({ path: z.string() }),
+  z.strictObject({ file: z.string(), line: z.number().int().positive() }),
+  z.strictObject({ path: z.string() }),
 ]);
 
 const base = {
@@ -14,9 +14,9 @@ const base = {
 };
 
 export const diagnosticSchema = z.union([
-  z.object({ code: z.enum(ERROR_CODES), severity: z.never().optional(), ...base }),
-  z.object({ code: z.enum(WARNING_CODES), severity: z.literal("warning"), ...base }),
-  z.object({ code: z.enum(LIMITATION_CODES), severity: z.literal("limitation"), ...base }),
+  z.strictObject({ code: z.enum(ERROR_CODES), severity: z.never().optional(), ...base }),
+  z.strictObject({ code: z.enum(WARNING_CODES), severity: z.literal("warning"), ...base }),
+  z.strictObject({ code: z.enum(LIMITATION_CODES), severity: z.literal("limitation"), ...base }),
 ]);
 
 export type Diagnostic = z.infer<typeof diagnosticSchema>;

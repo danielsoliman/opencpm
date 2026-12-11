@@ -5,7 +5,7 @@ import { readLines, reportInto } from "../src/parser/lines.ts";
 
 function lexed(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
-  const file = readLines({ path: "a.batten", source }, reportInto(diagnostics, "a.batten"));
+  const file = readLines({ path: "a.cpm", source }, reportInto(diagnostics, "a.cpm"));
   return { file, diagnostics };
 }
 
@@ -116,6 +116,6 @@ describe("file kind", () => {
 test("each line keeps its number and its trimmed text for diagnostics", () => {
   const { diagnostics } = lexed('\n\nA1 "x" 1d\n  preds M1 FS   ');
   assert.deepEqual(diagnostics, [
-    { code: "B0107", where: { file: "a.batten", line: 4 }, text: "preds M1 FS", message: "Indent property lines by exactly 4 spaces" },
+    { code: "B0107", where: { file: "a.cpm", line: 4 }, text: "preds M1 FS", message: "Indent property lines by exactly 4 spaces" },
   ]);
 });

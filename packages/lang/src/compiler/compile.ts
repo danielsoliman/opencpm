@@ -11,7 +11,7 @@ import { forwardPass } from "./forward.ts";
 import { buildGraph, type Pins } from "./graph.ts";
 import { rollups } from "./rollups.ts";
 
-const FORMAT = "batten-compiled/0";
+const FORMAT = "opencpm-compiled/0";
 const shown = localDateTimeFromMinutes;
 
 function actualDates(activity: Activity): LocalDateTime[] {

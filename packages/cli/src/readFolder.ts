@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
-import type { SourceFile } from "@batten/lang";
+import type { SourceFile } from "@opencpm/lang";
 
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
 
@@ -10,7 +10,7 @@ export function readFolder(folder: string): SourceFile[] {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory() && !SKIPPED_FOLDERS.has(entry.name)) visit(full);
-      if (entry.isFile() && entry.name.endsWith(".batten")) {
+      if (entry.isFile() && entry.name.endsWith(".cpm")) {
         files.push({ path: relative(folder, full).split(sep).join("/"), source: readFileSync(full, "utf8") });
       }
     }

@@ -1,16 +1,16 @@
 {
-  "name": "@batten/p6-xml",
+  "name": "@opencpm/p6-xml",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
     "anonymize": "node scripts/anonymize.ts",
-    "print-fixture": "node scripts/print-fixture.ts",
+    "write-fixture": "node scripts/write-fixture.ts",
     "limitations": "node scripts/limitations.ts"
   },
   "dependencies": {
-    "@batten/lang": "workspace:*",
+    "@opencpm/lang": "workspace:*",
     "fast-xml-parser": "5.12.1"
   }
 }

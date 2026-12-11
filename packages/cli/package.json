@@ -1,11 +1,11 @@
 {
-  "name": "@batten/cli",
+  "name": "@opencpm/cli",
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "test": "tsc -p . && node --test \"test/**/*.test.ts\""
   },
   "dependencies": {
-    "@batten/lang": "workspace:*"
+    "@opencpm/lang": "workspace:*"
   }
 }

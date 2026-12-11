@@ -21,16 +21,16 @@ function activity(n: number): string {
 
 export function generate(count: number): Files {
   const files: Files = {
-    "project.batten": `project "Generated"\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar 5day\n    out-of-sequence progress-override\n`,
-    "calendars/5day.batten": `calendar 5day "Five"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n    holiday 2027-05-31\n`,
-    "calendars/6day.batten": `calendar 6day "Six"\n    hours-per-day 10\n    mon-sat 07:00-17:00\n`,
+    "project.cpm": `project "Generated"\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar 5day\n    out-of-sequence progress-override\n`,
+    "calendars/5day.cpm": `calendar 5day "Five"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n    holiday 2027-05-31\n`,
+    "calendars/6day.cpm": `calendar 6day "Six"\n    hours-per-day 10\n    mon-sat 07:00-17:00\n`,
   };
   for (let file = 0; file * ACTIVITIES_PER_FILE < count; file++) {
     const area = `AREA${Math.floor(file / FILES_PER_AREA)}`;
     const areaLine = file % FILES_PER_AREA === 0 ? `wbs ${area} "Area ${area}"\n` : "";
     const first = file * ACTIVITIES_PER_FILE;
     const activities = Array.from({ length: Math.min(ACTIVITIES_PER_FILE, count - first) }, (_, i) => activity(first + i));
-    files[`areas/${area}/part-${file}.batten`] = `${areaLine}wbs ${area}.P${file} "Part ${file}"\n\n${activities.join("\n\n")}\n`;
+    files[`areas/${area}/part-${file}.cpm`] = `${areaLine}wbs ${area}.P${file} "Part ${file}"\n\n${activities.join("\n\n")}\n`;
   }
   return files;
 }

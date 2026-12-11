@@ -6,7 +6,7 @@ import { canonical } from "../src/schema/canonical.ts";
 import { projectChecks } from "../src/schema/projectChecks.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
-import { toBatten } from "../src/toBatten/toBatten.ts";
+import { writeProject } from "../src/writer/writeProject.ts";
 import { FIVE_DAY, PROJECT, parse, scheduleOf } from "./helpers/project.ts";
 
 function fromData(input: ScheduleInput): Schedule {
@@ -18,7 +18,7 @@ function fromData(input: ScheduleInput): Schedule {
 }
 
 function reparsed(schedule: Schedule): Schedule {
-  const { schedule: again, diagnostics } = parse(Object.fromEntries(toBatten(schedule).map((file) => [file.path, file.source])));
+  const { schedule: again, diagnostics } = parse(Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source])));
   assert.deepEqual(diagnostics, []);
   assert.ok(again);
   return again;
@@ -47,8 +47,8 @@ A2100 "Install Underground Utilities" 1d4h
     progress started 2027-02-08 remaining 4h
 `;
 
-const skill = readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "batten", "SKILL.md"), "utf8");
-const skillSamples = [...skill.matchAll(/^```batten\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
+const skill = readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "opencpm", "SKILL.md"), "utf8");
+const skillSamples = [...skill.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
 
 const day = [{ start: "08:00", end: "16:00" }];
 const shifts = [{ start: "07:00", end: "11:00" }, { start: "11:30", end: "15:00" }];
@@ -118,25 +118,25 @@ const edgeCases: ScheduleInput = {
 };
 
 const mixedSources: ScheduleInput = {
-  project: { ...project, source: { file: "settings.batten", line: 1 } },
-  calendars: [{ ...fiveDay, source: { file: "settings.batten", line: 1 } }],
+  project: { ...project, source: { file: "settings.cpm", line: 1 } },
+  calendars: [{ ...fiveDay, source: { file: "settings.cpm", line: 1 } }],
   wbs: [
-    { path: ["SITE"], name: "Sitework", source: { file: "site.batten", line: 1 } },
+    { path: ["SITE"], name: "Sitework", source: { file: "site.cpm", line: 1 } },
     { path: ["BLDG"], name: "Building" },
   ],
   activities: [
-    { id: "S1", name: "Site", kind: "activity", duration: 480, wbs: ["SITE"], source: { file: "site.batten", line: 3 } },
-    { id: "R1", name: "Root, written after a wbs line", kind: "activity", duration: 480, source: { file: "site.batten", line: 5 } },
-    { id: "B1", name: "In an unsourced node", kind: "activity", duration: 480, wbs: ["BLDG"], source: { file: "site.batten", line: 7 } },
+    { id: "S1", name: "Site", kind: "activity", duration: 480, wbs: ["SITE"], source: { file: "site.cpm", line: 3 } },
+    { id: "R1", name: "Root, written after a wbs line", kind: "activity", duration: 480, source: { file: "site.cpm", line: 5 } },
+    { id: "B1", name: "In an unsourced node", kind: "activity", duration: 480, wbs: ["BLDG"], source: { file: "site.cpm", line: 7 } },
     { id: "B2", name: "Unsourced", kind: "activity", duration: 480, wbs: ["BLDG"] },
-    { id: "P1", name: "Pointed at the project's file", kind: "activity", duration: 480, source: { file: "settings.batten", line: 9 } },
+    { id: "P1", name: "Pointed at the project's file", kind: "activity", duration: 480, source: { file: "settings.cpm", line: 9 } },
   ],
 };
 
 const textBuilt: Record<string, () => Schedule> = {
   "the spec's activity file": () =>
-    scheduleOf({ "project.batten": PROJECT, "calendars/5day.batten": FIVE_DAY, "calendars/6day.batten": FIVE_DAY.replaceAll("5day", "6day"), "site.batten": SPEC_ACTIVITIES }),
-  "SKILL.md's samples": () => scheduleOf(Object.fromEntries(skillSamples.map((sample, i) => [`skill-${i}.batten`, sample]))),
+    scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"), "site.cpm": SPEC_ACTIVITIES }),
+  "SKILL.md's samples": () => scheduleOf(Object.fromEntries(skillSamples.map((sample, i) => [`skill-${i}.cpm`, sample]))),
 };
 
 const dataBuilt: Record<string, () => Schedule> = {
@@ -157,7 +157,7 @@ const dataBuilt: Record<string, () => Schedule> = {
 
 const everySchedule = { ...textBuilt, ...dataBuilt };
 
-describe("canonical(parse(toBatten(s))) equals canonical(s)", () => {
+describe("canonical(parse(writeProject(s))) equals canonical(s)", () => {
   for (const [name, build] of Object.entries(everySchedule)) {
     test(name, () => {
       const schedule = build();
@@ -166,19 +166,19 @@ describe("canonical(parse(toBatten(s))) equals canonical(s)", () => {
   }
 });
 
-describe("toBatten is idempotent", () => {
+describe("writeProject is idempotent", () => {
   for (const [name, build] of Object.entries(everySchedule)) {
     test(name, () => {
-      const once = toBatten(build());
-      assert.deepEqual(toBatten(reparsed(build())), once);
+      const once = writeProject(build());
+      assert.deepEqual(writeProject(reparsed(build())), once);
     });
   }
 });
 
 test("the mixed schedule puts each item where it can go", () => {
-  const files = Object.fromEntries(toBatten(fromData(mixedSources)).map((file) => [file.path, file.source]));
-  assert.deepEqual(Object.keys(files), ["settings.batten", "calendars/5day.batten", "site.batten", "wbs/BLDG.batten", "activities.batten"]);
-  assert.equal(files["site.batten"], 'R1 "Root, written after a wbs line" 1d\n\nwbs SITE "Sitework"\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "In an unsourced node" 1d\n');
-  assert.equal(files["wbs/BLDG.batten"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');
-  assert.equal(files["activities.batten"], 'P1 "Pointed at the project\'s file" 1d\n');
+  const files = Object.fromEntries(writeProject(fromData(mixedSources)).map((file) => [file.path, file.source]));
+  assert.deepEqual(Object.keys(files), ["settings.cpm", "calendars/5day.cpm", "site.cpm", "wbs/BLDG.cpm", "activities.cpm"]);
+  assert.equal(files["site.cpm"], 'R1 "Root, written after a wbs line" 1d\n\nwbs SITE "Sitework"\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "In an unsourced node" 1d\n');
+  assert.equal(files["wbs/BLDG.cpm"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');
+  assert.equal(files["activities.cpm"], 'P1 "Pointed at the project\'s file" 1d\n');
 });

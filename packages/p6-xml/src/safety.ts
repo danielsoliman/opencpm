@@ -14,11 +14,11 @@ export function mainCheckoutScratch(): string {
 export type ForbiddenList = { kind: "found"; words: string[] } | { kind: "absent"; reason: string };
 
 export function readForbiddenList(): ForbiddenList {
-  const fromEnv = process.env.BATTEN_FORBIDDEN_WORDS;
+  const fromEnv = process.env.OPENCPM_FORBIDDEN_WORDS;
   const path = fromEnv || join(mainCheckoutScratch(), "forbidden-words.txt");
   if (!existsSync(path)) {
-    if (fromEnv) throw new Error(`BATTEN_FORBIDDEN_WORDS points at ${path}, which doesn't exist`);
-    return { kind: "absent", reason: `no forbidden-words list at ${path}; set BATTEN_FORBIDDEN_WORDS to its path` };
+    if (fromEnv) throw new Error(`OPENCPM_FORBIDDEN_WORDS points at ${path}, which doesn't exist`);
+    return { kind: "absent", reason: `no forbidden-words list at ${path}; set OPENCPM_FORBIDDEN_WORDS to its path` };
   }
   const words = forbiddenWords(readFileSync(path, "utf8"));
   if (words.length === 0) throw new Error(`The forbidden-words list at ${path} holds no words`);

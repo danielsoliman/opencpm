@@ -1,11 +1,11 @@
 import { statSync } from "node:fs";
-import { compile, parseProject, type Diagnostic } from "@batten/lang";
+import { compile, parseProject, type Diagnostic } from "@opencpm/lang";
 import { readFolder } from "./readFolder.ts";
 import { checkReport, diagnosticLine } from "./report.ts";
 
 const USAGE = `Usage:
-  batten check <folder>     check the schedule: diagnostics, finish, activity count and critical path
-  batten compile <folder>   Batten's F9: the compiled JSON to standard output, diagnostics to standard error
+  opencpm check <folder>     check the schedule: diagnostics, finish, activity count and critical path
+  opencpm compile <folder>   OpenCPM's F9: the compiled JSON to standard output, diagnostics to standard error
 `;
 
 const COMMANDS = ["check", "compile"] as const;
@@ -40,7 +40,7 @@ function main([command, folder, ...rest]: string[]): number {
     return 2;
   }
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    process.stderr.write(`batten: ${folder} is not a folder\n`);
+    process.stderr.write(`opencpm: ${folder} is not a folder\n`);
     return 2;
   }
   return run(command, folder);

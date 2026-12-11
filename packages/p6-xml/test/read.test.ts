@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProject, toBatten, type Activity, type Schedule } from "@batten/lang";
-import { canonical } from "@batten/lang/testing";
+import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
+import { canonical } from "@opencpm/lang/testing";
 import { readP6Xml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
 
@@ -106,7 +106,7 @@ function activityOf(schedule: Schedule, id: string): Activity {
 }
 
 function roundTrips(schedule: Schedule) {
-  const { schedule: again, diagnostics } = parseProject(toBatten(schedule));
+  const { schedule: again, diagnostics } = parseProject(writeProject(schedule));
   assert.deepEqual(diagnostics, []);
   assert.ok(again);
   assert.deepEqual(canonical(again), canonical(schedule));
@@ -255,7 +255,7 @@ describe("WBS", () => {
 });
 
 describe("activity types and constraints", () => {
-  test("each P6 type maps to Batten's; Resource Dependent is read as an activity and recorded", () => {
+  test("each P6 type maps to OpenCPM's; Resource Dependent is read as an activity and recorded", () => {
     const result = read(
       p6({
         inside:
@@ -278,7 +278,7 @@ describe("activity types and constraints", () => {
     assert.throws(() => readP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })), /WS1.*WBS Summary/);
   });
 
-  test("primary constraints map to Batten's names", () => {
+  test("primary constraints map to OpenCPM's names", () => {
     const kinds: [string, string][] = [
       ["Start On", "start-on"],
       ["Start On or Before", "start-on-or-before"],

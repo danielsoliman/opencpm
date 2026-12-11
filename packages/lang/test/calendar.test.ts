@@ -11,7 +11,7 @@ const at = (text: string) => momentFrom(localDateTimeSchema.parse(text));
 const shown = (moment: Moment) => localDateTimeFromMinutes(moment);
 
 function scheduleWith(calendarText: string) {
-  return scheduleOf(withBasics({ "calendars/test.batten": calendarText }));
+  return scheduleOf(withBasics({ "calendars/test.cpm": calendarText }));
 }
 
 function engine(calendarText: string): WorkCalendar {

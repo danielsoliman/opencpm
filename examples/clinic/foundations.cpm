@@ -1,0 +1,18 @@
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS

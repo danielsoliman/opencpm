@@ -17,7 +17,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@batten/lang':
+      '@opencpm/lang':
         specifier: workspace:*
         version: link:../lang
 
@@ -29,7 +29,7 @@ importers:
 
   packages/p6-xml:
     dependencies:
-      '@batten/lang':
+      '@opencpm/lang':
         specifier: workspace:*
         version: link:../lang
       fast-xml-parser:

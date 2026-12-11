@@ -48,13 +48,13 @@ Wait for explicit approval before Gate 4.
 ## Gate 4 — Record (planned features)
 
 - Check this PR off in the plan document's **PR decomposition** (a `patch` edit). Don't move the feature's issue here; the PR's `Fixes` line closes it on merge.
-- Turn each **Departure** into one **Lessons** line in the plan document: what the plan got wrong and why. A lesson that would have saved the build becomes a test in this PR, or a BAT issue to write one. Never a CLAUDE.md line on its own.
+- Turn each **Departure** into one **Lessons** line in the plan document: what the plan got wrong and why. A lesson that would have saved the build becomes a test in this PR, or a CPM issue to write one. Never a CLAUDE.md line on its own.
 - File a Backlog issue for anything this PR found and deferred.
 
 ## Gate 5 — Push, PR
 
 - Push with `--force-with-lease` if Gate 1 rewrote history; plain push otherwise.
-- Open the PR. Body: the Linear link lines first (`PIPELINE.md`, "Tracking"): `Fixes BAT-<n>` for this PR's own issue, and for a feature `Part of BAT-<m>`, or `Fixes BAT-<m>` when this is the decomposition's last PR. Then the Gate 3 walkthrough, the test output, departures and what was deferred, and the neon-loop line. End with the `🤖 Generated with Claude Code` line and the link to the session that produced the work, on its own line beneath it. If the session link is unavailable, say so in the body.
+- Open the PR. Body: the Linear link lines first (`PIPELINE.md`, "Tracking"): `Fixes CPM-<n>` for this PR's own issue, and for a feature `Part of CPM-<m>`, or `Fixes CPM-<m>` when this is the decomposition's last PR. Then the Gate 3 walkthrough, the test output, departures and what was deferred, and the neon-loop line. End with the `🤖 Generated with Claude Code` line and the link to the session that produced the work, on its own line beneath it. If the session link is unavailable, say so in the body.
 
 ## Hard rules
 

@@ -1,6 +1,6 @@
 # How a feature moves from idea to merged
 
-Adapted from Loft's `work/README.md`. One difference runs through all of it: **Batten's documents live in Linear, and stay there.** Loft drafts in Linear and copies the approved file into the repo; Batten never does. The approved Linear document is the record.
+Adapted from Loft's `work/README.md`. One difference runs through all of it: **OpenCPM's documents live in Linear, and stay there.** Loft drafts in Linear and copies the approved file into the repo; OpenCPM never does. The approved Linear document is the record.
 
 | Stage | Skill | Artifact | What it settles |
 |---|---|---|---|
@@ -20,14 +20,14 @@ Adapted from Loft's `work/README.md`. One difference runs through all of it: **B
 
 ## The feature's issue and its documents
 
-Every feature has one issue in the Linear team **batten** (key `BAT`), labeled `Feature`. Its intent, spec and plan are Linear documents attached to that issue (`save_document` with `issue: BAT-<n>`), so they show on the card. Every feature also has a **slug**: short kebab-case, used for the branch (`feat/<slug>`) and the scratch folder (`.scratch/<slug>/`).
+Every feature has one issue in the Linear team **OpenCPM** (key `CPM`), labeled `Feature`. Its intent, spec and plan are Linear documents attached to that issue (`save_document` with `issue: CPM-<n>`), so they show on the card. Every feature also has a **slug**: short kebab-case, used for the branch (`feat/<slug>`) and the scratch folder (`.scratch/<slug>/`).
 
 A feature built in phases keeps one intent; each later phase has its own issue and its own `Spec <n>: <title>` and `Plan <n>: <title>` documents. A later phase starts at `/spec`.
 
 ## Document layout
 
 - **Title:** `<Stage>: <title>`, as the document's own title, not a line in it.
-- **First line:** `Status: draft · Feature: BAT-<n> · Slug: <slug>`. On approval the status becomes `approved <date>`.
+- **First line:** `Status: draft · Feature: CPM-<n> · Slug: <slug>`. On approval the status becomes `approved <date>`.
 - **Banner, second line:** while a draft, `Draft: comment or edit here.` On approval, `Approved <date>. Read-only: changes go through a new revision of this stage.`
 - Then the stage's sections.
 - Every code-style name goes in a Markdown code span: Linear reads a bare `__name__` as bold and a bare `<Name>` as a tag.
@@ -71,8 +71,8 @@ Linear holds status and the documents; git holds code. An issue never carries a 
   | Done | merged | Linear, when the PR carrying `Fixes` merges |
 
 - **One issue per feature, one sub-issue per PR.** On `approve plan`, `/plan` creates a sub-issue for each PR in the plan's **PR decomposition** and writes its key on that checklist line.
-- **PRs link by their description.** `Fixes BAT-<n>` for the PR's own sub-issue (or the bug or chore), `Part of BAT-<m>` for the feature. The last PR of the decomposition says `Fixes` for the feature too.
-- **Order between issues is a relation, never prose.** "Waits on BAT-12" is set as BAT-12 *blocks* this issue.
+- **PRs link by their description.** `Fixes CPM-<n>` for the PR's own sub-issue (or the bug or chore), `Part of CPM-<m>` for the feature. The last PR of the decomposition says `Fixes` for the feature too.
+- **Order between issues is a relation, never prose.** "Waits on CPM-12" is set as CPM-12 *blocks* this issue.
 - **The parking lot is the Backlog.** An idea or a "while I'm in here" change found mid-work becomes a Backlog issue, never a note in a file.
 - **Linear never blocks the pipeline.** A session without the Linear connector says so, drafts in `.scratch/<slug>/<stage>.md`, and tells the owner what to move by hand.
 
@@ -82,4 +82,4 @@ A plan is a promise about which files change and in what order. When the build h
 
 ## Lessons become tests
 
-At closeout, each departure becomes a lesson. A lesson that would have saved the build becomes a test, or a BAT issue to write one (CLAUDE.md, "Rules live in tests").
+At closeout, each departure becomes a lesson. A lesson that would have saved the build becomes a test, or a CPM issue to write one (CLAUDE.md, "Rules live in tests").

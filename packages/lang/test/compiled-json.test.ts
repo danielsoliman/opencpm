@@ -22,8 +22,8 @@ describe("AC 18: defaults", () => {
     open-ends-critical no
     wbs-separator .
 `;
-    const left = compiledOf(withBasics({ "activities.batten": ACTIVITIES }));
-    const written = compiledOf(withBasics({ "project.batten": allDefaults, "activities.batten": ACTIVITIES }));
+    const left = compiledOf(withBasics({ "activities.cpm": ACTIVITIES }));
+    const written = compiledOf(withBasics({ "project.cpm": allDefaults, "activities.cpm": ACTIVITIES }));
     assert.ok(sameCompiled(left, written));
   });
 });
@@ -39,7 +39,7 @@ describe("AC 61: determinism", () => {
 
 describe("every kind of hand-built result passes compiledSchema", () => {
   test("scheduled, complete, late-only and not-calculated, with warnings and limitations", () => {
-    const compiled = compiledOf(withBasics({ "activities.batten": ACTIVITIES }));
+    const compiled = compiledOf(withBasics({ "activities.cpm": ACTIVITIES }));
     assert.deepEqual(new Set(compiled.activities.map((a) => a.result)), new Set(["scheduled", "complete", "late-only", "not-calculated"]));
     assert.deepEqual(new Set(compiled.diagnostics.map((d) => d.severity ?? "error")), new Set(["warning", "limitation"]));
   });

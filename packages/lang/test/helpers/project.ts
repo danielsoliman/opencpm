@@ -26,7 +26,7 @@ export const sourceFiles = (files: Files): SourceFile[] => Object.entries(files)
 
 export const parse = (files: Files) => parseProject(sourceFiles(files));
 
-export const withBasics = (files: Files): Files => ({ "project.batten": PROJECT, "calendars/5day.batten": FIVE_DAY, ...files });
+export const withBasics = (files: Files): Files => ({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, ...files });
 
 export const codesOf = (files: Files) => parse(withBasics(files)).diagnostics.map((d) => d.code);
 

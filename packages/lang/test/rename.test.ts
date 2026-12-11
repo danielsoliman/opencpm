@@ -23,17 +23,17 @@ const memorial = { date: "2027-05-31", kind: "holiday" } as const;
 const july = { date: "2027-07-05", kind: "holiday" } as const;
 
 const written: ScheduleInput = {
-  project: { ...project, source: { file: "project.batten", line: 1 } },
+  project: { ...project, source: { file: "project.cpm", line: 1 } },
   calendars: [
-    { ...fiveDay, exceptions: [memorial, july], source: { file: "calendars/5day.batten", line: 1 } },
-    { ...sixDay, source: { file: "calendars/6day.batten", line: 1 } },
+    { ...fiveDay, exceptions: [memorial, july], source: { file: "calendars/5day.cpm", line: 1 } },
+    { ...sixDay, source: { file: "calendars/6day.cpm", line: 1 } },
   ],
   wbs: [
-    { path: ["SITE"], name: "Sitework", source: { file: "site.batten", line: 1 } },
-    { path: ["SITE", "UTIL"], name: "Utilities", source: { file: "site.batten", line: 9 } },
+    { path: ["SITE"], name: "Sitework", source: { file: "site.cpm", line: 1 } },
+    { path: ["SITE", "UTIL"], name: "Utilities", source: { file: "site.cpm", line: 9 } },
   ],
   activities: [
-    { id: "M1", name: "NTP", kind: "milestone", edge: "start", calendar: "5day", source: { file: "site.batten", line: 3 } },
+    { id: "M1", name: "NTP", kind: "milestone", edge: "start", calendar: "5day", source: { file: "site.cpm", line: 3 } },
     {
       id: "A2",
       name: "Pipe",
@@ -43,9 +43,9 @@ const written: ScheduleInput = {
       calendar: "6day",
       predecessors: [{ id: "M1", type: "SS" }, { id: "A1", type: "FS" }, { id: "M1", type: "FS", lag: 480 }],
       codes: [{ type: "Phase", value: "Site" }, { type: "Area", value: "North" }],
-      source: { file: "site.batten", line: 11 },
+      source: { file: "site.cpm", line: 11 },
     },
-    { id: "A1", name: "Mobilize", kind: "activity", duration: 2400, wbs: ["SITE"], predecessors: [{ id: "M1", type: "FS" }], source: { file: "site.batten", line: 5 } },
+    { id: "A1", name: "Mobilize", kind: "activity", duration: 2400, wbs: ["SITE"], predecessors: [{ id: "M1", type: "FS" }], source: { file: "site.cpm", line: 5 } },
   ],
 };
 
@@ -114,15 +114,15 @@ A2 "Footings" 1d4h
 `;
 
 test("renaming or moving any file leaves canonical(schedule) identical", () => {
-  const original = scheduleOf({ "project.batten": PROJECT, "calendars/5day.batten": FIVE_DAY, "site.batten": SITE, "building.batten": BUILDING });
-  const moved = scheduleOf({ "z/b.batten": BUILDING, "settings.batten": PROJECT, "deep/er/a.batten": SITE, "5day.batten": FIVE_DAY });
+  const original = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "site.cpm": SITE, "building.cpm": BUILDING });
+  const moved = scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "5day.cpm": FIVE_DAY });
   assert.deepEqual(canonical(moved), canonical(original));
   assert.notDeepEqual(moved.activities[0]?.source, original.activities[0]?.source);
 });
 
 test("renaming or moving any file leaves the compiled JSON identical, apart from diagnostic locations and order", () => {
-  const original = compile(scheduleOf({ "project.batten": PROJECT, "calendars/5day.batten": FIVE_DAY, "site.batten": SITE, "building.batten": BUILDING }));
-  const moved = compile(scheduleOf({ "z/b.batten": BUILDING, "settings.batten": PROJECT, "deep/er/a.batten": SITE, "5day.batten": FIVE_DAY }));
+  const original = compile(scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "site.cpm": SITE, "building.cpm": BUILDING }));
+  const moved = compile(scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "5day.cpm": FIVE_DAY }));
   assert.equal(original.calculated, true);
   assert.notDeepEqual(moved.diagnostics, original.diagnostics);
   assert.ok(sameCompiled(moved, original));

@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compiledSchema } from "@batten/lang";
+import { compiledSchema } from "@opencpm/lang";
 import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
 import { FIXTURES, readFixture } from "./fixtures.ts";
 
@@ -34,15 +34,15 @@ describe("AC 68 and AC 35: the P6 check", () => {
 });
 
 describe("AC 69: the summary", () => {
-  test("prints per file the matched dates, the pinned counts by cause with BAT keys, and the dropped relationships", () => {
+  test("prints per file the matched dates, the pinned counts by cause with CPM keys, and the dropped relationships", () => {
     assert.equal(
       summary("p07", checkFixture(readFixture("p07"), [])),
       [
         "p07: 2130 of 2130 P6 dates match (earlyStart 529, earlyFinish 536, lateStart 529, lateFinish 536)",
-        "  pinned level-of-effort: 12 (BAT-20)",
-        "  pinned as-late-as-possible: 1 (BAT-21)",
-        "  pinned expected-finish: 8 (BAT-25)",
-        "  pinned suspend-resume: 1 (BAT-27)",
+        "  pinned level-of-effort: 12 (CPM-20)",
+        "  pinned as-late-as-possible: 1 (CPM-21)",
+        "  pinned expected-finish: 8 (CPM-25)",
+        "  pinned suspend-resume: 1 (CPM-27)",
       ].join("\n"),
     );
     assert.match(summary("p10", checkFixture(readFixture("p10"), [])), /\n {2}pinned stale: 2\n {2}dropped A17549 FS A17559$/);

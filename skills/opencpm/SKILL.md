@@ -1,19 +1,19 @@
 ---
-name: batten
-description: Author, edit, or review batten (.batten) CPM schedule text. Use whenever writing or modifying .batten files, building a construction schedule in batten, or turning a schedule request into batten source.
+name: opencpm
+description: Author, edit, or review OpenCPM schedule text (.cpm files). Use whenever writing or modifying .cpm files, building a construction schedule in OpenCPM, or turning a schedule request into OpenCPM source.
 ---
 
-# Writing batten schedules
+# Writing OpenCPM schedules
 
-batten is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6. Schedule files use the `.batten` extension. The format is data, never a program.
+OpenCPM is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6. Schedule files use the `.cpm` extension. The format is data, never a program.
 
 ## The one rule
 
-You write only `.batten` text. The compiler does the CPM math. Never work out a date, float or duration yourself, and never write computed dates into the text.
+You write only `.cpm` text. The compiler does the CPM math. Never work out a date, float or duration yourself, and never write computed dates into the text.
 
 ## A project is a set of files
 
-Every `.batten` file under the project folder belongs to the project, and they compile as one schedule. Folders and file names carry no meaning: organize them however reads best. Each file is one of three kinds, told apart by its first word.
+Every `.cpm` file under the project folder belongs to the project, and they compile as one schedule. Folders and file names carry no meaning: organize them however reads best. Each file is one of three kinds, told apart by its first word.
 
 Header lines start at the left margin. The lines under a header are indented exactly 4 spaces. Blank lines are fine anywhere. Names are always in double quotes; inside them write `\"`, `\\`, `\n` or `\t`. There are no comments: a `#` outside quotes is an error.
 
@@ -21,7 +21,7 @@ Header lines start at the left margin. The lines under a header are indented exa
 
 Exactly one, holding only the project block.
 
-```batten
+```cpm
 project "Clinic Addition"
     start 2027-01-04
     data-date 2027-03-01
@@ -49,7 +49,7 @@ project "Clinic Addition"
 
 One calendar each, nothing else.
 
-```batten
+```cpm
 calendar 5day "Standard 5-Day"
     hours-per-day 8
     mon-fri 07:00-11:00 12:00-16:00
@@ -57,7 +57,7 @@ calendar 5day "Standard 5-Day"
     holiday 2027-07-05 "Independence Day (observed)"
 ```
 
-```batten
+```cpm
 calendar 6day "Six-Day Sitework"
     hours-per-day 10
     mon-sat 07:00-12:00 12:30-17:30
@@ -72,7 +72,7 @@ calendar 6day "Six-Day Sitework"
 
 `wbs` lines and activities, as many files as you like.
 
-```batten
+```cpm
 M1000 "Notice to Proceed" milestone start
     progress complete 2027-01-04
 
@@ -143,7 +143,7 @@ Property lines, each at most once per activity, in this order:
 
 - `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`.
 
-Not in batten yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, and comments.
+Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, and comments.
 
 ## Work time and dates
 

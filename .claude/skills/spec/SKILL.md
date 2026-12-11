@@ -68,13 +68,13 @@ While reading, build:
 - **Prior art, verified (mandatory).** The intent's three answers (P6, MS Project, TaskJuggler) checked against their documentation or file formats, not memory, and cited; a claim that could not be checked is marked unverified. For each: what the design takes, what it avoids, and where it departs from all three and why.
 - **Do Not Touch.** What works today and must not change.
 - **What this lets us delete (mandatory).** List every existing spelling, schema field, code path, error code or special case the new design makes redundant, including ones the feature was not asked to touch. For each: what deletes, what it costs, and whether the spelling can survive as sugar while the representation underneath collapses to one. Ask the owner item by item. The default is "retire it."
-- **The layout, word by word.** For every keyword, punctuation mark or block form the spec adds, say what `print` does with it, checked against the printer. Each answer becomes an acceptance criterion with a hand-written before and after. A spec that adds none says so in one line.
+- **The layout, word by word.** For every keyword, punctuation mark or block form the spec adds, say what `writeProject` does with it, checked against the writer. Each answer becomes an acceptance criterion with a hand-written before and after. A spec that adds none says so in one line.
 - **The shape, before the logic (mandatory).** Before drafting the Design, write what the feature adds to the `Schedule` and the schema, checked against `packages/lang/src/schema/`. A spec that adds no shape says so in one line.
   - **Can a wrong schedule be written?** Two fields that must agree become one field or a union by kind. A rule the type can't hold is a diagnostic code in the parser, never a check deep in the compiler.
   - **One source.** A new keyword, kind or property is one row in the schema. Every type, page and error that reads it derives from that row.
   - **Values that can be swapped by mistake.** Two values of the same plain type that mean different things (an Activity ID and a WBS code, a duration and a lag) get branded types.
   - **Branches.** A design that adds one more arm to an `if` or `switch` in more than one file gets a lookup or a union instead; name the files.
-- **P6 parity.** What P6 does with the same input, and how a test will compare Batten's result to P6's stored result on a real export.
+- **P6 parity.** What P6 does with the same input, and how a test will compare OpenCPM's result to P6's stored result on a real export.
 
 ## Phase 4 — Draft and review
 
@@ -84,7 +84,7 @@ Write the draft as a Linear document on the feature's issue, titled `Spec: <titl
 - **Numbers, not adjectives.** "47 files across 12 folders," not "several files." No number: say so and how to get it.
 - **Audit the whole family.** Fixing one member of a family: show the whole landscape in a table.
 - **Pass/fail acceptance criteria.** Numbered, testable, no subjective language. "Works correctly" is banned.
-- **Every decision becomes a test.** Each rule or decision the spec makes appears as an acceptance criterion that a test will check (CLAUDE.md, "Rules live in tests"). One that can't be tested in this feature becomes a BAT issue, named in the spec.
+- **Every decision becomes a test.** Each rule or decision the spec makes appears as an acceptance criterion that a test will check (CLAUDE.md, "Rules live in tests"). One that can't be tested in this feature becomes a CPM issue, named in the spec.
 - **Sequencing with rationale.** The *logical* order. The PR cut, file list and proof per step belong to `/plan`.
 - **Sections:** Plain-language summary · Why · NOT in scope · What already exists · Prior art (P6, MS Project, TaskJuggler) · Do Not Touch · Retired (each item owner-approved) · Design (with evidence citations) · Failure modes & rollback · Task sequence · Acceptance criteria · Open questions.
 

@@ -234,10 +234,10 @@ test("a WBS code holding the key delimiter can't stand in for a two-level path",
 
 test("a duplicate ID names both places", () => {
   const diagnostics = checked((s) => {
-    activity(s, "A1").source = { file: "site.batten", line: 4 };
-    s.activities.push({ id: "A1", name: "Again", kind: "activity", duration: 480, source: { file: "building.batten", line: 9 } });
+    activity(s, "A1").source = { file: "site.cpm", line: 4 };
+    s.activities.push({ id: "A1", name: "Again", kind: "activity", duration: 480, source: { file: "building.cpm", line: 9 } });
   });
   assert.equal(diagnostics.length, 1);
-  assert.deepEqual(diagnostics[0]?.where, { file: "building.batten", line: 9 });
-  assert.match(diagnostics[0]?.message ?? "", /site\.batten:4/);
+  assert.deepEqual(diagnostics[0]?.where, { file: "building.cpm", line: 9 });
+  assert.match(diagnostics[0]?.message ?? "", /site\.cpm:4/);
 });

@@ -7,10 +7,10 @@ import { NOT_READ_GROUPS } from "../src/notReadIssues.ts";
 
 describe("AC 73: LIMITATIONS.md", () => {
   test("matches what the B09 rows and the not-read reports generate", () => {
-    assert.equal(readFileSync(LIMITATIONS_FILE, "utf8"), limitationsMarkdown(committedReports()), "run pnpm --filter @batten/p6-xml limitations");
+    assert.equal(readFileSync(LIMITATIONS_FILE, "utf8"), limitationsMarkdown(committedReports()), "run pnpm --filter @opencpm/p6-xml limitations");
   });
 
-  test("a not-read element with no BAT issue stops the generator, naming it", () => {
+  test("a not-read element with no CPM issue stops the generator, naming it", () => {
     assert.throws(() => limitationsMarkdown([{ "Project/Activity/Feedback": 3 }]), /Project\/Activity\/Feedback/);
   });
 

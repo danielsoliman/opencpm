@@ -1,0 +1,113 @@
+<p align="center"><img src="brand/mark.svg" width="72" alt="OpenCPM"></p>
+
+<h1 align="center">OpenCPM</h1>
+
+<p align="center"><strong>Schedule as code.</strong></p>
+
+OpenCPM is a text format for CPM schedules. You write activities, logic and calendars in plain text files. The compiler works out early and late dates, float and the critical path, the way P6 does when you press F9.
+
+- **Every change is a diff.** A schedule update reads line by line in git, and you can see who moved what and when.
+- **P6 is the answer key.** The compiler is tested against the dates P6 itself calculated in real project exports.
+- **Agents can write it.** [`skills/opencpm/SKILL.md`](skills/opencpm/SKILL.md) teaches the syntax to an AI agent.
+- **It runs anywhere.** `@opencpm/lang` never touches the disk and has no UI, so it can be the engine inside a browser app, a server or a desktop app.
+
+## A schedule
+
+A project is a folder of `.cpm` files. Folders and file names are yours to organize; the first word of each file says what it holds.
+
+`project.cpm`
+
+```cpm
+project "Clinic Addition"
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence progress-override
+```
+
+`calendars/5day.cpm`
+
+```cpm
+calendar 5day "Standard 5-Day"
+    hours-per-day 8
+    mon-fri 07:00-11:00 12:00-16:00
+    holiday 2027-01-18 "MLK Day"
+```
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+## Run it
+
+You need Node 24 and pnpm.
+
+```sh
+pnpm install
+pnpm opencpm check examples/clinic
+```
+
+```text
+foundations.cpm:1 B0605 M1000 has no predecessors
+foundations.cpm:17 B0606 M1090 has no successors
+Finish: 2027-01-20 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Float
+  M1000  2027-01-04 07:00  2027-01-04 07:00  0d
+  A1010  2027-01-04 07:00  2027-01-07 16:00  0d
+  A1030  2027-01-08 07:00  2027-01-14 16:00  0d
+  A1040  2027-01-15 07:00  2027-01-20 16:00  0d
+  M1090  2027-01-20 16:00  2027-01-20 16:00  0d
+```
+
+The open ends are warnings, the same ones P6 lists in its schedule log. A logic loop is an error, and the schedule doesn't calculate until it's fixed.
+
+`pnpm opencpm compile examples/clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it.
+
+## How it works
+
+```text
+.cpm text  →  parse  →  Schedule  →  compile  →  dates, float, critical path (JSON)
+```
+
+The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers, reports and exports read the compiled JSON and never change the schedule.
+
+## Checked against P6
+
+The tests load 11 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 29,374 compared dates match P6 to the minute. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. [`LIMITATIONS.md`](LIMITATIONS.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
+
+## Status
+
+Pre-release. The language, the compiler, the command line and P6 XML import work. P6 XML export and XER are planned.
+
+| Package | Job |
+|---|---|
+| `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
+| `@opencpm/cli` | `opencpm check` and `opencpm compile` |
+| `@opencpm/p6-xml` | P6 XML import |
+
+Run the tests with `pnpm test`.
+
+## Author
+
+Made by Daniel Soliman, a construction scheduler. Sister project of [Loft](https://loft.build), text-first building design.

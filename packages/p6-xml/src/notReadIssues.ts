@@ -1,4 +1,4 @@
-type NotReadGroup = { issue: `BAT-${number}`; what: string; elements: readonly string[] };
+type NotReadGroup = { issue: `CPM-${number}`; what: string; elements: readonly string[] };
 
 const amounts = (prefix: string) =>
   ["Actual", "AtCompletion", "Planned", "Remaining"].flatMap((stage) =>
@@ -7,7 +7,7 @@ const amounts = (prefix: string) =>
 
 export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
   {
-    issue: "BAT-8",
+    issue: "CPM-8",
     what: "Dates and durations P6 calculates, and P6's internal IDs",
     elements: [
       "ActivityCode/CodeTypeObjectId",
@@ -37,12 +37,12 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     ],
   },
   {
-    issue: "BAT-49",
+    issue: "CPM-49",
     what: "Costs and units",
     elements: [...amounts("Project/Activity/"), "Currency", "Project/ActivityDefaultPricePerUnit", "Project/AnnualDiscountRate"],
   },
   {
-    issue: "BAT-50",
+    issue: "CPM-50",
     what: "Resources and resource assignments",
     elements: [
       "Project/Activity/LevelingPriority",
@@ -56,12 +56,12 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     ],
   },
   {
-    issue: "BAT-51",
+    issue: "CPM-51",
     what: "User-defined fields",
     elements: ["Project/Activity/UDF", "Project/UDF", "UDFType"],
   },
   {
-    issue: "BAT-52",
+    issue: "CPM-52",
     what: "Percent complete and duration types",
     elements: [
       "Project/Activity/DurationPercentComplete",
@@ -81,7 +81,7 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     ],
   },
   {
-    issue: "BAT-53",
+    issue: "CPM-53",
     what: "Activity code and WBS details: descriptions, order and scope",
     elements: [
       "ActivityCode/Description",
@@ -94,13 +94,13 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     ],
   },
   {
-    issue: "BAT-54",
+    issue: "CPM-54",
     what: "Calendar types and hours per week, month and year",
     elements: ["Calendar/HoursPerMonth", "Calendar/HoursPerWeek", "Calendar/HoursPerYear", "Calendar/IsDefault", "Calendar/IsPersonal", "Calendar/Type"],
   },
   {
-    issue: "BAT-55",
-    what: "Project settings Batten doesn't model",
+    issue: "CPM-55",
+    what: "Project settings OpenCPM doesn't model",
     elements: [
       "Project/Activity/IsStarred",
       "Project/ActivityDefaultActivityType",

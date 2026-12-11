@@ -6,7 +6,7 @@ import { SCHEMAS_FOLDER, publishedSchemas } from "../scripts/generate-schemas.ts
 import { compiledSchema } from "../src/schema/compiled.ts";
 
 for (const [name, generated] of Object.entries(publishedSchemas())) {
-  test(`the committed ${name} is what the zod schema generates (run pnpm --filter @batten/lang generate)`, () => {
+  test(`the committed ${name} is what the zod schema generates (run pnpm --filter @opencpm/lang generate)`, () => {
     assert.equal(readFileSync(join(SCHEMAS_FOLDER, name), "utf8"), generated);
   });
 }
@@ -25,7 +25,7 @@ const scheduled = {
 };
 
 const compiled = (activities: unknown[], changes: Record<string, unknown> = {}) => ({
-  format: "batten-compiled/0",
+  format: "opencpm-compiled/0",
   calculated: true,
   project: { name: "Clinic", dataDate: "2027-03-01T00:00", finish: "2027-03-08T16:00" },
   activities,
@@ -58,7 +58,7 @@ test("compiledSchema rejects early dates on a late-only result, and a scheduled 
 });
 
 test("compiledSchema rejects another format and a mislabeled warning", () => {
-  assert.equal(compiledSchema.safeParse(compiled([], { format: "batten-compiled/1" })).success, false);
+  assert.equal(compiledSchema.safeParse(compiled([], { format: "opencpm-compiled/1" })).success, false);
   assert.equal(
     compiledSchema.safeParse(compiled([], { diagnostics: [{ code: "B0605", where: { path: "activities[0]" }, message: "No predecessors" }] })).success,
     false,

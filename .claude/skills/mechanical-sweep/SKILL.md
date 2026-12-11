@@ -26,7 +26,7 @@ If the route is unclear, settle it before dispatching anyone.
 
 - **Confirm the route.** For a build step: the plan is approved and this step's files are the plan's.
 - **Prove it is mechanical.** The rule states in one paragraph with before and after for every shape, *including the shapes that must not change*. If the answer needs "it depends on the file", it isn't a sweep.
-- **Take the baseline first.** Before any edit, capture an **independent oracle** of what the code *means* now: for Batten, every fixture's parsed `Schedule` and compiled JSON. A re-spelling must move no date, and only a before-picture can prove that.
+- **Take the baseline first.** Before any edit, capture an **independent oracle** of what the code *means* now: for OpenCPM, every fixture's parsed `Schedule` and compiled JSON. A re-spelling must move no date, and only a before-picture can prove that.
   - The oracle must not be written by the code under test alone. Pair it with positive probes for every shape the rule transforms and negative probes for every shape it leaves alone.
   - Prove the oracle bites: perturb one value, watch it fail, restore it.
   - **The baseline is the sweep's own first commit,** landed before any edit.

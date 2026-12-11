@@ -8,7 +8,7 @@ import { mainCheckoutScratch } from "../src/safety.ts";
 
 const [originalsArg, forbiddenArg] = process.argv.slice(2);
 if (!originalsArg || !forbiddenArg) {
-  console.error("Usage: pnpm --filter @batten/p6-xml anonymize <originals folder> <forbidden-words list>");
+  console.error("Usage: pnpm --filter @opencpm/p6-xml anonymize <originals folder> <forbidden-words list>");
   process.exit(1);
 }
 const callerDir = process.env.INIT_CWD ?? process.cwd();

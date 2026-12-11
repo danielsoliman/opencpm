@@ -1,0 +1,4 @@
+calendar 5day "Standard 5-Day"
+    hours-per-day 8
+    mon-fri 07:00-11:00 12:00-16:00
+    holiday 2027-01-18 "MLK Day"

@@ -3,12 +3,12 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { compile, parseProject } from "@batten/lang";
+import { compile, parseProject } from "@opencpm/lang";
 
 const MAIN = join(import.meta.dirname, "../src/main.ts");
 const SAMPLE = join(import.meta.dirname, "sample");
 
-const batten = (...args: string[]) => {
+const opencpm = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [MAIN, ...args], { encoding: "utf8" });
   return { status, stdout, stderr };
 };
@@ -23,8 +23,8 @@ function sampleCopy(name: string): string {
   return folder;
 }
 
-const SAMPLE_CHECK = `activities.batten:1 B0605 M1000 has no predecessors
-activities.batten:27 B0606 M1090 has no successors
+const SAMPLE_CHECK = `activities.cpm:1 B0605 M1000 has no predecessors
+activities.cpm:27 B0606 M1090 has no successors
 Finish: 2027-02-26 16:00
 Activities: 10
 Critical path:
@@ -45,9 +45,9 @@ A1100 "Punch List" 5d
     preds A9999 FS
 `;
 
-describe("batten check", () => {
+describe("opencpm check", () => {
   test("on the ten-activity sample prints diagnostics, finish, count and critical path, and exits 0", () => {
-    const { status, stdout, stderr } = batten("check", SAMPLE);
+    const { status, stdout, stderr } = opencpm("check", SAMPLE);
     assert.equal(stdout, SAMPLE_CHECK);
     assert.equal(stderr, "");
     assert.equal(status, 0);
@@ -55,45 +55,45 @@ describe("batten check", () => {
 
   test("with an error prints it as file:line code message and exits 1", () => {
     const folder = sampleCopy("check-error");
-    writeFileSync(join(folder, "activities.batten"), readFileSync(join(SAMPLE, "activities.batten"), "utf8") + UNKNOWN_PREDECESSOR);
-    const { status, stdout } = batten("check", folder);
-    assert.equal(stdout, "activities.batten:30 B0601 Unknown predecessor A9999\n");
+    writeFileSync(join(folder, "activities.cpm"), readFileSync(join(SAMPLE, "activities.cpm"), "utf8") + UNKNOWN_PREDECESSOR);
+    const { status, stdout } = opencpm("check", folder);
+    assert.equal(stdout, "activities.cpm:30 B0601 Unknown predecessor A9999\n");
     assert.equal(status, 1);
   });
 
-  test("skips node_modules and .git, and files that aren't .batten", () => {
+  test("skips node_modules and .git, and files that aren't .cpm", () => {
     const folder = sampleCopy("skipped");
     for (const skipped of ["node_modules/pkg", ".git"]) {
       mkdirSync(join(folder, skipped), { recursive: true });
-      writeFileSync(join(folder, skipped, "broken.batten"), "not batten at all\n");
+      writeFileSync(join(folder, skipped, "broken.cpm"), "not OpenCPM at all\n");
     }
-    writeFileSync(join(folder, "notes.txt"), "not batten at all\n");
-    const { status, stdout } = batten("check", folder);
+    writeFileSync(join(folder, "notes.txt"), "not OpenCPM at all\n");
+    const { status, stdout } = opencpm("check", folder);
     assert.equal(stdout, SAMPLE_CHECK);
     assert.equal(status, 0);
   });
 });
 
-describe("batten compile", () => {
+describe("opencpm compile", () => {
   test("writes exactly what compile() returns for the same files, and the warnings to standard error", () => {
-    const files = ["project.batten", "calendars/5day.batten", "activities.batten"].map((path) => ({
+    const files = ["project.cpm", "calendars/5day.cpm", "activities.cpm"].map((path) => ({
       path,
       source: readFileSync(join(SAMPLE, path), "utf8"),
     }));
     const { schedule } = parseProject(files);
     assert.ok(schedule);
-    const { status, stdout, stderr } = batten("compile", SAMPLE);
+    const { status, stdout, stderr } = opencpm("compile", SAMPLE);
     assert.equal(stdout, `${JSON.stringify(compile(schedule), null, 2)}\n`);
-    assert.equal(stderr, "activities.batten:1 B0605 M1000 has no predecessors\nactivities.batten:27 B0606 M1090 has no successors\n");
+    assert.equal(stderr, "activities.cpm:1 B0605 M1000 has no predecessors\nactivities.cpm:27 B0606 M1090 has no successors\n");
     assert.equal(status, 0);
   });
 
   test("with an error writes nothing to standard output, the diagnostics to standard error, and exits 1", () => {
     const folder = sampleCopy("compile-error");
-    writeFileSync(join(folder, "activities.batten"), readFileSync(join(SAMPLE, "activities.batten"), "utf8") + UNKNOWN_PREDECESSOR);
-    const { status, stdout, stderr } = batten("compile", folder);
+    writeFileSync(join(folder, "activities.cpm"), readFileSync(join(SAMPLE, "activities.cpm"), "utf8") + UNKNOWN_PREDECESSOR);
+    const { status, stdout, stderr } = opencpm("compile", folder);
     assert.equal(stdout, "");
-    assert.equal(stderr, "activities.batten:30 B0601 Unknown predecessor A9999\n");
+    assert.equal(stderr, "activities.cpm:30 B0601 Unknown predecessor A9999\n");
     assert.equal(status, 1);
   });
 });

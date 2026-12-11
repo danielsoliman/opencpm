@@ -1,0 +1,16 @@
+{
+  "name": "@batten/lang",
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "test": "tsc -p . && tsc -p test && node --test \"test/**/*.test.ts\"",
+    "generate": "node scripts/generate-schemas.ts"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  }
+}

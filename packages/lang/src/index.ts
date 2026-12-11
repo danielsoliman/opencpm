@@ -5,3 +5,19 @@ export type { DurationMinutes, LagMinutes, WorkTimeParts } from "./schema/workTi
 export { diagnosticCodes } from "./schema/codes.ts";
 export type { DiagnosticCode, ErrorCode, LimitationCode, WarningCode } from "./schema/codes.ts";
 export type { Diagnostic, Where } from "./schema/diagnostic.ts";
+export { DEFAULTS, scheduleSchema } from "./schema/schedule.ts";
+export type {
+  Activity,
+  Calendar,
+  CalendarException,
+  Constraint,
+  Options,
+  Period,
+  Predecessor,
+  Project,
+  Schedule,
+  ScheduleInput,
+  Source,
+  WbsNode,
+} from "./schema/schedule.ts";
+export { readSchedule } from "./schema/readSchedule.ts";

@@ -222,6 +222,16 @@ test("two separate loops give two diagnostics", () => {
   );
 });
 
+test("a WBS code holding the key delimiter can't stand in for a two-level path", () => {
+  const diagnostics = checked((s) => {
+    s.wbs = [...(s.wbs ?? []).filter((n) => n.path.join(".") !== "SITE.UTIL"), { path: ["SITE\u0000UTIL"], name: "One code" }];
+  });
+  assert.deepEqual(
+    diagnostics.map((d) => [d.code, d.where]),
+    [["B0503", { path: "activities[2].wbs" }]],
+  );
+});
+
 test("a duplicate ID names both places", () => {
   const diagnostics = checked((s) => {
     activity(s, "A1").source = { file: "site.batten", line: 4 };

@@ -11,7 +11,7 @@ const at = (source: Source | undefined, path: string): Where =>
 
 const describeWhere = (where: Where) => ("file" in where ? `${where.file}:${where.line}` : where.path);
 
-const pathKey = (path: readonly string[]) => path.join("\u0000");
+const pathKey = (path: readonly string[]) => JSON.stringify(path);
 
 function periodProblems(periods: readonly Period[], path: string, source: Source | undefined): ErrorDiagnostic[] {
   const problems: ErrorDiagnostic[] = [];

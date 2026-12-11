@@ -48,6 +48,7 @@ Branded types for values of the same plain type that mean different things (Acti
 - **The agent skill:** `skills/batten/SKILL.md`. Any change to the syntax updates the skill in the same commit. → BAT-13
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → BAT-14
+- **The P6 originals, the Python simulator and the forbidden-words list:** the owner's private `batten-private` repo, whose README says how to use them. `BATTEN_FORBIDDEN_WORDS` holds the list's path, and CI reads the list from the `FORBIDDEN_WORDS` secret. → `packages/p6-xml/test/safety.test.ts`
 
 ## Commands
 

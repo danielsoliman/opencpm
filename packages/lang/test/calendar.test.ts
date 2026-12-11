@@ -195,7 +195,7 @@ describe("a period ending at 24:00 with no work after it", () => {
 `);
   const midnight = at("2027-03-07T00:00");
 
-  test("midnight is that period's end: finish snaps stay, start snaps move", () => {
+  test("midnight is that period's end: only nextStart moves", () => {
     assert.equal(shown(calendar.nextFinish(midnight)), "2027-03-07T00:00");
     assert.equal(shown(calendar.prevStart(midnight)), "2027-03-07T00:00");
     assert.equal(shown(calendar.prevFinish(midnight)), "2027-03-07T00:00");

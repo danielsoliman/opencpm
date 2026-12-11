@@ -32,7 +32,7 @@ wbs SITE.EMPTY "Empty"
 `;
 
 describe("AC 60: WBS rollups on a three-level tree with a complete-only node and an empty node", () => {
-  const schedule = scheduleOf(withBasics({ "activities.batten": ACTIVITIES }));
+  const schedule = scheduleOf(withBasics({ "activities.cpm": ACTIVITIES }));
 
   test("each node rolls up every activity below it; a field with nothing to roll up is left out", () => {
     assert.deepEqual(rollups(schedule, new Map(compile(schedule).activities.map((result) => [result.id, result]))), [

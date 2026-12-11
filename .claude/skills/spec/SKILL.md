@@ -74,7 +74,7 @@ While reading, build:
   - **One source.** A new keyword, kind or property is one row in the schema. Every type, page and error that reads it derives from that row.
   - **Values that can be swapped by mistake.** Two values of the same plain type that mean different things (an Activity ID and a WBS code, a duration and a lag) get branded types.
   - **Branches.** A design that adds one more arm to an `if` or `switch` in more than one file gets a lookup or a union instead; name the files.
-- **P6 parity.** What P6 does with the same input, and how a test will compare Batten's result to P6's stored result on a real export.
+- **P6 parity.** What P6 does with the same input, and how a test will compare OpenCPM's result to P6's stored result on a real export.
 
 ## Phase 4 — Draft and review
 
@@ -84,7 +84,7 @@ Write the draft as a Linear document on the feature's issue, titled `Spec: <titl
 - **Numbers, not adjectives.** "47 files across 12 folders," not "several files." No number: say so and how to get it.
 - **Audit the whole family.** Fixing one member of a family: show the whole landscape in a table.
 - **Pass/fail acceptance criteria.** Numbered, testable, no subjective language. "Works correctly" is banned.
-- **Every decision becomes a test.** Each rule or decision the spec makes appears as an acceptance criterion that a test will check (CLAUDE.md, "Rules live in tests"). One that can't be tested in this feature becomes a BAT issue, named in the spec.
+- **Every decision becomes a test.** Each rule or decision the spec makes appears as an acceptance criterion that a test will check (CLAUDE.md, "Rules live in tests"). One that can't be tested in this feature becomes a CPM issue, named in the spec.
 - **Sequencing with rationale.** The *logical* order. The PR cut, file list and proof per step belong to `/plan`.
 - **Sections:** Plain-language summary · Why · NOT in scope · What already exists · Prior art (P6, MS Project, TaskJuggler) · Do Not Touch · Retired (each item owner-approved) · Design (with evidence citations) · Failure modes & rollback · Task sequence · Acceptance criteria · Open questions.
 

@@ -4,7 +4,7 @@ import { drivenBy } from "../src/compiler/driving.ts";
 import { passesOf, withBasics } from "./helpers/project.ts";
 
 function drivers(activities: string, id: string) {
-  const { graph, early, indexOf } = passesOf(withBasics({ "activities.batten": activities }));
+  const { graph, early, indexOf } = passesOf(withBasics({ "activities.cpm": activities }));
   const index = indexOf(id);
   const role = graph.nodes[index]!.role;
   assert.equal(role.kind, "scheduled");

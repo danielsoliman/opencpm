@@ -6,7 +6,7 @@ import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
 import { calendarFor } from "../src/testing.ts";
-import { toBatten } from "../src/toBatten/toBatten.ts";
+import { toCpm } from "../src/toCpm/toCpm.ts";
 import { generate } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
 import { medianMilliseconds } from "./helpers/scale.ts";
@@ -25,13 +25,13 @@ test("the generated schedule parses, across many files, with every relationship 
   assert.deepEqual(new Set(schedule?.activities.map((a) => a.calendar ?? "5day")), new Set(["5day", "6day"]));
 });
 
-test(`parseProject then toBatten on 20,000 activities take at most ${MAX_RATIO} times as long as on 2,000`, () => {
+test(`parseProject then toCpm on 20,000 activities take at most ${MAX_RATIO} times as long as on 2,000`, () => {
   const textAndBack = (count: number) => {
     const files = sourceFiles(generate(count));
     return () => {
       const { schedule } = parseProject(files);
       assert.ok(schedule);
-      toBatten(schedule);
+      toCpm(schedule);
     };
   };
   const small = medianMilliseconds(textAndBack(2000));
@@ -51,7 +51,7 @@ const FIVE_YEARS_OF_WORK = 5 * 52 * 5 * 16 * 60;
 test(
   `20,000 walks of up to five years on a two-shift calendar with holidays finish in under ${WALK_BUDGET_MS} ms, at most ${MAX_RATIO} times as long as 2,000`,
   () => {
-    const calendar = calendarFor(scheduleOf(withBasics({ "calendars/test.batten": `${TWO_SHIFTS_WITH_HOLIDAYS}\n` })), calendarIdSchema.parse("test"));
+    const calendar = calendarFor(scheduleOf(withBasics({ "calendars/test.cpm": `${TWO_SHIFTS_WITH_HOLIDAYS}\n` })), calendarIdSchema.parse("test"));
     const from = momentFrom(localDateTimeSchema.parse("2029-01-01T00:00"));
     const walks = (count: number) => () => {
       for (let i = 0; i < count; i++) {

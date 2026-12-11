@@ -2,7 +2,7 @@ import {
   RELATIONSHIP_TYPES,
   diagnosticCodes,
   parseProject,
-  toBatten,
+  toCpm,
   type Activity,
   type ActivityId,
   type ActivityResult,
@@ -10,15 +10,15 @@ import {
   type LocalDateTime,
   type RelationshipType,
   type Schedule,
-} from "@batten/lang";
-import { calendarFor, compile, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@batten/lang/testing";
+} from "@opencpm/lang";
+import { calendarFor, compile, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testing";
 import type { P6Read, RecordedLimitation, StoredDates } from "./read.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
 export type DateField = keyof ActivityDates;
 export type Relationship = { predecessor: ActivityId; successor: ActivityId; type: RelationshipType };
 export type DroppedByHand = { predecessor: string; successor: string; type: RelationshipType; reason: string };
-export type Difference = { id: ActivityId; field: DateField; p6: LocalDateTime; batten?: LocalDateTime };
+export type Difference = { id: ActivityId; field: DateField; p6: LocalDateTime; computed?: LocalDateTime };
 
 export type CheckCounts = {
   compared: Record<DateField, number>;
@@ -46,20 +46,20 @@ const PIN_CAUSES = [
   "stale",
 ] as const satisfies readonly PinCause[];
 
-type BatIssue = `BAT-${number}`;
+type CpmIssue = `CPM-${number}`;
 
-export const PIN_CAUSE_ISSUES: Record<PinCause, BatIssue | undefined> = {
+export const PIN_CAUSE_ISSUES: Record<PinCause, CpmIssue | undefined> = {
   "level-of-effort": diagnosticCodes.B0910.issue,
   "as-late-as-possible": diagnosticCodes.B0911.issue,
-  "resource-dependent": "BAT-26",
-  "expected-finish": "BAT-25",
-  "suspend-resume": "BAT-27",
+  "resource-dependent": "CPM-26",
+  "expected-finish": "CPM-25",
+  "suspend-resume": "CPM-27",
   "no-dates": undefined,
   stale: undefined,
 };
 
 function printedAndParsed(schedule: Schedule): Schedule {
-  const { schedule: parsed, diagnostics } = parseProject(toBatten(schedule));
+  const { schedule: parsed, diagnostics } = parseProject(toCpm(schedule));
   if (!parsed) throw new Error(`The printed fixture doesn't parse: ${diagnostics.map((d) => `${d.code} ${d.message}`).join("; ")}`);
   return parsed;
 }
@@ -218,8 +218,8 @@ export function checkFixture(read: P6Read, droppedByHand: readonly DroppedByHand
       const p6 = stored[field];
       if (p6 === undefined) continue;
       compared[field]++;
-      const batten = result && dateIn(result, field);
-      if (batten !== p6) differences.push({ id: activity.id, field, p6, ...(batten ? { batten } : {}) });
+      const computed = result && dateIn(result, field);
+      if (computed !== p6) differences.push({ id: activity.id, field, p6, ...(computed ? { computed } : {}) });
     }
   }
 

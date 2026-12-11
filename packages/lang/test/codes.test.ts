@@ -42,12 +42,12 @@ test("every code is exactly one of error, warning or limitation", () => {
   assert.equal(ERROR_CODES.length + WARNING_CODES.length + LIMITATION_CODES.length, DIAGNOSTIC_CODES.length);
 });
 
-test("every B09 row names its BAT issue and what you see", () => {
+test("every B09 row names its CPM issue and what you see", () => {
   const b09 = DIAGNOSTIC_CODES.filter((code) => code.startsWith("B09"));
   assert.equal(b09.length, 10);
   for (const code of b09) {
     const entry = diagnosticCodes[code];
-    assert.ok("issue" in entry && /^BAT-\d+$/.test(entry.issue), code);
+    assert.ok("issue" in entry && /^CPM-\d+$/.test(entry.issue), code);
     assert.ok("whatYouSee" in entry && entry.whatYouSee.length > 0, code);
   }
 });
@@ -56,20 +56,20 @@ test("diagnostics sort by code, then file and line, then data path", () => {
   const at = (code: "B0601" | "B0501", where: Diagnostic["where"]): Diagnostic => ({ code, where, message: "" });
   const sorted = sortDiagnostics([
     at("B0601", { path: "activities[10].predecessors[0]" }),
-    at("B0601", { file: "b.batten", line: 1 }),
+    at("B0601", { file: "b.cpm", line: 1 }),
     at("B0601", { path: "activities[2].predecessors[1]" }),
-    at("B0501", { file: "a.batten", line: 9 }),
-    at("B0601", { file: "a.batten", line: 12 }),
+    at("B0501", { file: "a.cpm", line: 9 }),
+    at("B0601", { file: "a.cpm", line: 12 }),
     at("B0601", { path: "activities[2].predecessors[0]" }),
-    at("B0601", { file: "a.batten", line: 3 }),
+    at("B0601", { file: "a.cpm", line: 3 }),
   ]);
   assert.deepEqual(
     sorted.map((d) => [d.code, d.where]),
     [
-      ["B0501", { file: "a.batten", line: 9 }],
-      ["B0601", { file: "a.batten", line: 3 }],
-      ["B0601", { file: "a.batten", line: 12 }],
-      ["B0601", { file: "b.batten", line: 1 }],
+      ["B0501", { file: "a.cpm", line: 9 }],
+      ["B0601", { file: "a.cpm", line: 3 }],
+      ["B0601", { file: "a.cpm", line: 12 }],
+      ["B0601", { file: "b.cpm", line: 1 }],
       ["B0601", { path: "activities[2].predecessors[0]" }],
       ["B0601", { path: "activities[2].predecessors[1]" }],
       ["B0601", { path: "activities[10].predecessors[0]" }],
@@ -78,7 +78,7 @@ test("diagnostics sort by code, then file and line, then data path", () => {
 });
 
 test("severity is tied to the code at runtime", () => {
-  const where = { file: "a.batten", line: 1 };
+  const where = { file: "a.cpm", line: 1 };
   assert.ok(diagnosticSchema.safeParse({ code: "B0601", where, message: "" }).success);
   assert.ok(diagnosticSchema.safeParse({ code: "B0303", severity: "warning", where, message: "" }).success);
   assert.ok(diagnosticSchema.safeParse({ code: "B0910", severity: "limitation", where, message: "" }).success);

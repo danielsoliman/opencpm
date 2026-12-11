@@ -9,7 +9,7 @@ import {
   type Schedule,
   type ScheduleInput,
   type Weekday,
-} from "@batten/lang";
+} from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead } from "./fields.ts";
 import { wbsPaths, type P6Wbs } from "./wbs.ts";
@@ -314,7 +314,7 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
       return { ...common, kind: "level-of-effort", progress };
     }
     case "WBS Summary":
-      throw new Error(`${at} is a WBS Summary activity. Batten rolls up every WBS node and has no such type.`);
+      throw new Error(`${at} is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type.`);
     default:
       return unknownValue("activity Type", type);
   }

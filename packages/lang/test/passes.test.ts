@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { toBatten } from "../src/toBatten/toBatten.ts";
+import { toCpm } from "../src/toCpm/toCpm.ts";
 import { compiledOf, datesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const TWO_SHIFTS = `calendar shifts "Two shifts"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n`;
@@ -8,9 +8,9 @@ const SEVEN_DAY = `calendar 7day "Seven"\n    hours-per-day 8\n    mon-sun 08:00
 
 const projectWith = (lines: string) =>
   `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
-const OPEN_ENDS_CRITICAL = { "project.batten": projectWith("    open-ends-critical yes\n") };
+const OPEN_ENDS_CRITICAL = { "project.cpm": projectWith("    open-ends-critical yes\n") };
 
-const compiled = (activities: string, extra: Files = {}) => compiledOf(withBasics({ ...extra, "activities.batten": activities }));
+const compiled = (activities: string, extra: Files = {}) => compiledOf(withBasics({ ...extra, "activities.cpm": activities }));
 const passes = (activities: string, extra: Files = {}) => datesOf(compiled(activities, extra));
 
 function floatOf(activities: string, extra: Files = {}): Record<string, string> {
@@ -29,7 +29,7 @@ describe("AC 41 to AC 44 as schedules", () => {
 
   test("AC 42: on two shifts, 4h finishes 12:00, 5h finishes 14:00, and the 4h activity's FS successor starts 13:00", () => {
     const activities = `A "Four hours" 4h\n    calendar shifts\n\nC "Five hours" 5h\n    calendar shifts\n\nB "After" 1h\n    preds A FS\n    calendar shifts\n`;
-    assert.deepEqual(passes(activities, { "calendars/shifts.batten": TWO_SHIFTS }), {
+    assert.deepEqual(passes(activities, { "calendars/shifts.cpm": TWO_SHIFTS }), {
       A: "2027-03-01T08:00 2027-03-01T12:00 / 2027-03-01T08:00 2027-03-01T12:00",
       C: "2027-03-01T08:00 2027-03-01T14:00 / 2027-03-01T08:00 2027-03-01T14:00",
       B: "2027-03-01T13:00 2027-03-01T14:00 / 2027-03-01T13:00 2027-03-01T14:00",
@@ -38,7 +38,7 @@ describe("AC 41 to AC 44 as schedules", () => {
 
   test("AC 43: a holiday moves a 5-day finish one workday later", () => {
     const calendar = `calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n    holiday 2027-03-03\n`;
-    assert.deepEqual(passes(`A "Five days" 5d\n`, { "calendars/5day.batten": calendar }), {
+    assert.deepEqual(passes(`A "Five days" 5d\n`, { "calendars/5day.cpm": calendar }), {
       A: "2027-03-01T08:00 2027-03-08T16:00 / 2027-03-01T08:00 2027-03-08T16:00",
     });
   });
@@ -47,7 +47,7 @@ describe("AC 41 to AC 44 as schedules", () => {
     const calendar = `calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n    work 2027-03-06 08:00-16:00\n`;
     const activities = `A "Five days" 5d\n    constraint start-on-or-after 2027-03-04\n`;
     assert.deepEqual(passes(activities), { A: "2027-03-04T08:00 2027-03-10T16:00 / 2027-03-04T08:00 2027-03-10T16:00" });
-    assert.deepEqual(passes(activities, { "calendars/5day.batten": calendar }), {
+    assert.deepEqual(passes(activities, { "calendars/5day.cpm": calendar }), {
       A: "2027-03-04T08:00 2027-03-09T16:00 / 2027-03-04T08:00 2027-03-09T16:00",
     });
   });
@@ -63,7 +63,7 @@ describe("AC 41 to AC 44 as schedules", () => {
 
   test("AC 44: a finish milestone FF-linked to a 7-day predecessor finishing Sunday 16:00 sits at Monday 08:00", () => {
     const activities = `P "Seven days" 7d\n    calendar 7day\n\nMF "Finish" milestone finish\n    preds P FF\n`;
-    assert.deepEqual(passes(activities, { "calendars/7day.batten": SEVEN_DAY }), {
+    assert.deepEqual(passes(activities, { "calendars/7day.cpm": SEVEN_DAY }), {
       P: "2027-03-01T08:00 2027-03-07T16:00 / 2027-02-27T08:00 2027-03-05T16:00",
       MF: "2027-03-08T08:00 2027-03-08T08:00 / 2027-03-05T16:00 2027-03-05T16:00",
     });
@@ -80,7 +80,7 @@ describe("AC 41 to AC 44 as schedules", () => {
 
   test("AC 44: a start milestone whose late bound falls in non-work time sits at the previous period's end", () => {
     const activities = `MS "Start" milestone start\n\nB "Sunday" 1d\n    preds MS FS\n    calendar 7day\n    constraint start-on-or-after 2027-03-07\n`;
-    assert.equal(passes(activities, { "calendars/7day.batten": SEVEN_DAY }).MS, "2027-03-01T08:00 2027-03-01T08:00 / 2027-03-05T16:00 2027-03-05T16:00");
+    assert.equal(passes(activities, { "calendars/7day.cpm": SEVEN_DAY }).MS, "2027-03-01T08:00 2027-03-01T08:00 / 2027-03-05T16:00 2027-03-05T16:00");
   });
 
   test("AC 44: an SF bound at Tuesday 08:00 sets the early finish at Tuesday 08:00", () => {
@@ -176,7 +176,7 @@ describe("AC 49: open ends and the anchor", () => {
 
   test("with finish-by, every late finish is at most that date, and float goes negative", () => {
     const activities = `A "First" 1d\n\nB "Second" 2d\n    preds A FS\n`;
-    const finishBy = { "project.batten": projectWith("    finish-by 2027-03-02\n") };
+    const finishBy = { "project.cpm": projectWith("    finish-by 2027-03-02\n") };
     assert.deepEqual(passes(activities, finishBy), {
       A: "2027-03-01T08:00 2027-03-01T16:00 / 2027-02-26T08:00 2027-02-26T16:00",
       B: "2027-03-02T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-02T16:00",
@@ -224,8 +224,8 @@ describe("AC 51: Progress Override", () => {
       P: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
       S: "2027-03-01T08:00 2027-03-02T16:00 / 2027-03-02T08:00 2027-03-03T16:00",
     });
-    const schedule = scheduleOf(withBasics({ "activities.batten": activities }));
-    assert.match(toBatten(schedule).find((file) => file.path === "activities.batten")?.source ?? "", /preds P FS\n/);
+    const schedule = scheduleOf(withBasics({ "activities.cpm": activities }));
+    assert.match(toCpm(schedule).find((file) => file.path === "activities.cpm")?.source ?? "", /preds P FS\n/);
   });
 
   test("FF in the same position pushes the early finish, and early start is early finish minus remaining", () => {

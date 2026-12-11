@@ -36,5 +36,5 @@ jobs:
             exit 1
           fi
           printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
-          echo "BATTEN_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
+          echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
       - run: pnpm test

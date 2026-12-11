@@ -13,11 +13,11 @@ The owner cannot verify code by reading it, so a symptom patch looks identical t
 
 ## Phase 1 — Gather evidence
 
-1. **Collect symptoms.** Error messages, what the owner saw, the exact steps or schedule that trigger it. For wrong dates: which activity, what Batten says, what P6 says. Ask one question at a time. If the bug has an issue in the batten team, move it to **Build**; if not, create one labeled `Bug`.
+1. **Collect symptoms.** Error messages, what the owner saw, the exact steps or schedule that trigger it. For wrong dates: which activity, what OpenCPM says, what P6 says. Ask one question at a time. If the bug has an issue in the OpenCPM team, move it to **Build**; if not, create one labeled `Bug`.
 2. **Read the code path.** Trace from the symptom back to candidate causes. Cite files and line numbers.
 3. **Check recent history.** `git log` on the affected files. Was this working before? If yes, find the commit.
 4. **Reproduce it.** Trigger the bug deterministically before proceeding, ideally with the smallest schedule that shows it. Can't reproduce: say so and gather more evidence.
-5. **Check for repeat offenders.** Search past BAT issues and fixes in the same area. A bug that keeps coming back in the same place is a structural problem: say so.
+5. **Check for repeat offenders.** Search past CPM issues and fixes in the same area. A bug that keeps coming back in the same place is a structural problem: say so.
 
 ## Phase 2 — Hypothesis and proof
 

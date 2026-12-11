@@ -9,15 +9,15 @@ import { FIVE_DAY, PROJECT, compiledOf, parse, withBasics } from "./helpers/proj
 
 function project(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
-  const report = reportInto(diagnostics, "project.batten");
-  const parsed = parseProjectFile(readLines({ path: "project.batten", source }, report), report, () => 8);
+  const report = reportInto(diagnostics, "project.cpm");
+  const parsed = parseProjectFile(readLines({ path: "project.cpm", source }, report), report, () => 8);
   return { parsed, codes: diagnostics.map((d) => d.code), diagnostics };
 }
 
 function calendar(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
-  const report = reportInto(diagnostics, "cal.batten");
-  const parsed = parseCalendarFile(readLines({ path: "cal.batten", source }, report), report);
+  const report = reportInto(diagnostics, "cal.cpm");
+  const parsed = parseCalendarFile(readLines({ path: "cal.cpm", source }, report), report);
   return { parsed, codes: diagnostics.map((d) => d.code), diagnostics };
 }
 
@@ -45,7 +45,7 @@ describe("project file", () => {
       assert.equal(parsed, undefined);
       assert.deepEqual(
         diagnostics.map((d) => [d.code, d.where]),
-        [["B0109", { file: "project.batten", line: 1 }]],
+        [["B0109", { file: "project.cpm", line: 1 }]],
         missing,
       );
     }
@@ -135,7 +135,7 @@ describe("calendar file", () => {
         { date: "2027-05-31", kind: "holiday", name: "Memorial Day" },
         { date: "2027-03-06", kind: "work", periods: [{ start: "07:00", end: "15:00" }], name: "Concrete pour" },
       ],
-      source: { file: "cal.batten", line: 1 },
+      source: { file: "cal.cpm", line: 1 },
     });
   });
 
@@ -197,14 +197,14 @@ describe("calendar file", () => {
 
 describe("project checks on text", () => {
   const codesFor = (files: Record<string, string>) => parse(files).diagnostics.map((d) => d.code);
-  const withCalendar = (calendar: string, ...more: [string, string][]) => codesFor({ "project.batten": PROJECT, "calendars/5day.batten": calendar, ...Object.fromEntries(more) });
+  const withCalendar = (calendar: string, ...more: [string, string][]) => codesFor({ "project.cpm": PROJECT, "calendars/5day.cpm": calendar, ...Object.fromEntries(more) });
 
   test("an unknown project calendar gives B0301", () => {
-    assert.deepEqual(codesFor({ "project.batten": PROJECT.replace("calendar 5day", "calendar 7day"), "calendars/5day.batten": FIVE_DAY }), ["B0301"]);
+    assert.deepEqual(codesFor({ "project.cpm": PROJECT.replace("calendar 5day", "calendar 7day"), "calendars/5day.cpm": FIVE_DAY }), ["B0301"]);
   });
 
   test("a duplicate calendar ID gives B0401", () => {
-    assert.deepEqual(withCalendar(FIVE_DAY, ["calendars/again.batten", FIVE_DAY]), ["B0401"]);
+    assert.deepEqual(withCalendar(FIVE_DAY, ["calendars/again.cpm", FIVE_DAY]), ["B0401"]);
   });
 
   test("08:00-07:00 and overlapping periods give B0403", () => {
@@ -224,11 +224,11 @@ describe("project checks on text", () => {
 describe("AC 16: the data date before the start", () => {
   test("gives warning B0303, and the schedule still compiles", () => {
     const early = `project "Clinic"\n    start 2027-03-15\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n`;
-    const compiled = compiledOf(withBasics({ "project.batten": early }));
+    const compiled = compiledOf(withBasics({ "project.cpm": early }));
     assert.equal(compiled.calculated, true);
     assert.deepEqual(
       compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
-      [["B0303", "warning", { file: "project.batten", line: 1 }]],
+      [["B0303", "warning", { file: "project.cpm", line: 1 }]],
     );
   });
 });

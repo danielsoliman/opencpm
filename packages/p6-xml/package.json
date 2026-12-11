@@ -1,5 +1,5 @@
 {
-  "name": "@batten/p6-xml",
+  "name": "@opencpm/p6-xml",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
     "limitations": "node scripts/limitations.ts"
   },
   "dependencies": {
-    "@batten/lang": "workspace:*",
+    "@opencpm/lang": "workspace:*",
     "fast-xml-parser": "5.12.1"
   }
 }

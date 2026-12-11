@@ -1,4 +1,4 @@
-import { RESERVED_WORDS } from "@batten/lang";
+import { RESERVED_WORDS } from "@opencpm/lang";
 
 const MAX_BASE_LENGTH = 37;
 

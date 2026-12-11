@@ -201,14 +201,14 @@ const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" 
 const repoRoot = git("rev-parse", "--show-toplevel");
 
 function withListPath<T>(path: string | undefined, run: () => T): T {
-  const before = process.env.BATTEN_FORBIDDEN_WORDS;
-  if (path === undefined) delete process.env.BATTEN_FORBIDDEN_WORDS;
-  else process.env.BATTEN_FORBIDDEN_WORDS = path;
+  const before = process.env.OPENCPM_FORBIDDEN_WORDS;
+  if (path === undefined) delete process.env.OPENCPM_FORBIDDEN_WORDS;
+  else process.env.OPENCPM_FORBIDDEN_WORDS = path;
   try {
     return run();
   } finally {
-    if (before === undefined) delete process.env.BATTEN_FORBIDDEN_WORDS;
-    else process.env.BATTEN_FORBIDDEN_WORDS = before;
+    if (before === undefined) delete process.env.OPENCPM_FORBIDDEN_WORDS;
+    else process.env.OPENCPM_FORBIDDEN_WORDS = before;
   }
 }
 
@@ -216,7 +216,7 @@ describe("finding the forbidden list", () => {
   const scratch = join(repoRoot, ".scratch", "p6-xml-test");
   mkdirSync(scratch, { recursive: true });
 
-  test("BATTEN_FORBIDDEN_WORDS names the list's path", () => {
+  test("OPENCPM_FORBIDDEN_WORDS names the list's path", () => {
     const path = join(scratch, "list.txt");
     writeFileSync(path, "# people\nOkafor\n\nHVMC\n");
     assert.deepEqual(

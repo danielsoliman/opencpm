@@ -184,10 +184,10 @@ test("an object literal typed as ScheduleInput needs no defaults", () => {
 });
 
 describe("AC 33 and AC 34: compiling data", () => {
-  test("a Schedule written as an object literal compiles to the same JSON as its .batten text, apart from diagnostic locations and order", () => {
+  test("a Schedule written as an object literal compiles to the same JSON as its .cpm text, apart from diagnostic locations and order", () => {
     const text = scheduleOf(
       withBasics({
-        "activities.batten": `M1 "NTP" milestone start\n\nA1 "Mobilize" 5d\n    preds M1 FS\n\nA2 "Pipe" 2d\n    preds A1 FS, M1 SS+1d\n    constraint finish-on-or-before 2027-03-12\n`,
+        "activities.cpm": `M1 "NTP" milestone start\n\nA1 "Mobilize" 5d\n    preds M1 FS\n\nA2 "Pipe" 2d\n    preds A1 FS, M1 SS+1d\n    constraint finish-on-or-before 2027-03-12\n`,
       }),
     );
     const day = [{ start: "08:00", end: "16:00" }];

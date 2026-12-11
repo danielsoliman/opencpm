@@ -4,7 +4,7 @@
   "properties": {
     "format": {
       "type": "string",
-      "const": "batten-compiled/0"
+      "const": "opencpm-compiled/0"
     },
     "calculated": {
       "type": "boolean"

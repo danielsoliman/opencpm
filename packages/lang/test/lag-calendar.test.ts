@@ -10,12 +10,12 @@ const projectWith = (lagCalendarLine: string) => `project "Clinic"
 ${lagCalendarLine}`;
 
 const FILES = {
-  "calendars/4x10.batten": `calendar 4x10 "Four tens"\n    hours-per-day 10\n    mon-thu 07:00-17:00\n`,
-  "calendars/6day.batten": `calendar 6day "Six days"\n    hours-per-day 8\n    mon-sat 09:00-17:00\n`,
-  "activities.batten": `P "On four tens" 1d\n    calendar 4x10\n\nS "On six days" 1d\n    preds P FS+2d\n    calendar 6day\n`,
+  "calendars/4x10.cpm": `calendar 4x10 "Four tens"\n    hours-per-day 10\n    mon-thu 07:00-17:00\n`,
+  "calendars/6day.cpm": `calendar 6day "Six days"\n    hours-per-day 8\n    mon-sat 09:00-17:00\n`,
+  "activities.cpm": `P "On four tens" 1d\n    calendar 4x10\n\nS "On six days" 1d\n    preds P FS+2d\n    calendar 6day\n`,
 };
 
-const filesWith = (lagCalendarLine: string) => withBasics({ ...FILES, "project.batten": projectWith(lagCalendarLine) });
+const filesWith = (lagCalendarLine: string) => withBasics({ ...FILES, "project.cpm": projectWith(lagCalendarLine) });
 const scheduleWith = (lagCalendarLine: string) => scheduleOf(filesWith(lagCalendarLine));
 const datesWith = (lagCalendarLine: string) => datesOf(compiledOf(filesWith(lagCalendarLine)));
 

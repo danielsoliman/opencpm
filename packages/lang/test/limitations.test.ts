@@ -4,7 +4,7 @@ import type { Compiled } from "../src/schema/compiled.ts";
 import { compiledOf, withBasics } from "./helpers/project.ts";
 
 const compiled = (activities: string, project?: string) =>
-  compiledOf(withBasics({ ...(project ? { "project.batten": project } : {}), "activities.batten": activities }));
+  compiledOf(withBasics({ ...(project ? { "project.cpm": project } : {}), "activities.cpm": activities }));
 const resultOf = (c: Compiled, id: string) => c.activities.find((a) => a.id === id);
 const codes = (c: Compiled) => c.diagnostics.map((d) => d.code);
 

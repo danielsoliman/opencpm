@@ -40,7 +40,7 @@ const wbsRollupSchema = z.strictObject({
 });
 
 export const compiledSchema = z.strictObject({
-  format: z.literal("batten-compiled/0"),
+  format: z.literal("opencpm-compiled/0"),
   calculated: z.boolean(),
   project: z.strictObject({
     name: z.string(),

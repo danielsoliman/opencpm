@@ -1,5 +1,5 @@
 {
-  "name": "@batten/lang",
+  "name": "@opencpm/lang",
   "version": "0.0.0",
   "type": "module",
   "exports": {

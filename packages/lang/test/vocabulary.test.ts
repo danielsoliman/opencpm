@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as keywords from "../src/schema/keywords.ts";
 
-test("activity types are P6's four, spelled the Batten way", () => {
+test("activity types are P6's four, spelled the OpenCPM way", () => {
   assert.deepEqual([...keywords.ACTIVITY_TYPES], ["activity", "milestone start", "milestone finish", "level-of-effort"]);
 });
 

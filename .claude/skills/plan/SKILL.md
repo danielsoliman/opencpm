@@ -56,7 +56,7 @@ and the proof: the exact command or artifact. A proof of `pnpm test` is the feed
 
 ## Test plan
 New tests, regression tests, the critical paths that must never break. Every rule the spec
-makes has its test named here, or its BAT issue.
+makes has its test named here, or its CPM issue.
 
 ## Council review
 (only when Phase 5 ran)
@@ -81,7 +81,7 @@ Mechanics: write the plan to `.scratch/<slug>/plan.md` (never committed) and sen
 
 Walk the owner through the plan section by section in plain language, give the document's link again, then **stop**. Approval is the literal phrase `approve plan <slug>`; on it:
 
-1. Under the feature's issue, create one sub-issue per PR in **PR decomposition** (label `Feature`, status Todo), set each as blocked by the one before it when the sequence requires it, and write each key on its checklist line (`- [ ] PR 1 (BAT-21) — …`).
+1. Under the feature's issue, create one sub-issue per PR in **PR decomposition** (label `Feature`, status Todo), set each as blocked by the one before it when the sequence requires it, and write each key on its checklist line (`- [ ] PR 1 (CPM-21) — …`).
 2. Run the approval steps in `PIPELINE.md` and move the feature's issue to **Build**.
 
 ## Hard rules
@@ -98,9 +98,9 @@ Every plan meets these. Most were learned in Loft's builds (`~/dev/loft/.claude/
 - **The file list also names the lists that enumerate what a step adds:** `tsconfig.json` includes and paths, package export maps, any allow list.
 - **A plan that relies on what a tool does confirms it on the pinned version first.** Read the pinned version's source or run it before the plan names it as the mechanism.
 - **A generated fixture is never the only oracle.** A fixture written by the code under test pins that code's bugs. Pair it with direct tests of the rules, a positive probe of every case, and a specific expected diagnostic code for every negative probe. A stand-in for an outside program sends exactly what the real program sends.
-- **P6 is the oracle for dates.** A step that changes what the compiler computes is proven against the dates and float P6 stored in the anonymized real fixtures, not only against a golden Batten wrote.
+- **P6 is the oracle for dates.** A step that changes what the compiler computes is proven against the dates and float P6 stored in the anonymized real fixtures, not only against a golden OpenCPM wrote.
 - **Tests that share a comparison get one file for it,** named in the plan.
-- **Before a plan names the test file that holds a check, it confirms that file's package can import everything the check reads.** `@batten/lang` never imports a format package, so a check that needs an importer lives in the format package.
+- **Before a plan names the test file that holds a check, it confirms that file's package can import everything the check reads.** `@opencpm/lang` never imports a format package, so a check that needs an importer lives in the format package.
 - **A default is proven read by moving it,** never by grepping for its value: change it and watch every reader follow.
 - **Size and speed are proven at schedule scale.** Every step that adds a compiled output or a lookup names one test at 20,000 activities against 2,000 (linear, never quadratic), split across many files, not one. A timer counts only once it has failed on the slow version.
 - **A reading only the owner can take** (a P6 import on his machine, a scheduler's eyes on output) gets its own checkpoint in the plan, never folded into a PR that otherwise ships on its own proofs.

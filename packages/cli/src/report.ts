@@ -1,4 +1,4 @@
-import { formatWorkTime, type ActivityId, type Compiled, type Diagnostic, type Schedule } from "@batten/lang";
+import { formatWorkTime, type ActivityId, type Compiled, type Diagnostic, type Schedule } from "@opencpm/lang";
 
 export const diagnosticLine = ({ where, code, message }: Diagnostic) =>
   `${"file" in where ? `${where.file}:${where.line}` : where.path} ${code} ${message}`;

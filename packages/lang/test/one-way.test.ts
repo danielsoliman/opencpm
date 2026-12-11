@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { compile } from "../src/compiler/compile.ts";
 import type { Schedule } from "../src/schema/schedule.ts";
-import { toBatten } from "../src/toBatten/toBatten.ts";
+import { toCpm } from "../src/toCpm/toCpm.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
 type DeepKeys<T> = T extends string | number | boolean | null | undefined
@@ -40,16 +40,16 @@ function deepFreeze<T>(value: T): T {
   return value;
 }
 
-test("compile given a deep-frozen Schedule succeeds and leaves it unchanged, and toBatten is the same before and after", () => {
+test("compile given a deep-frozen Schedule succeeds and leaves it unchanged, and toCpm is the same before and after", () => {
   const schedule = scheduleOf(
     withBasics({
-      "activities.batten": `M1 "Start" milestone start\n    progress complete 2027-02-01\n\nA "Pour" 2d\n    preds M1 FS\n    progress started 2027-02-24 remaining 1d\n\nB "Strip" 1d\n    preds A FS+1d\n    constraint finish-on-or-before 2027-03-12\n`,
+      "activities.cpm": `M1 "Start" milestone start\n    progress complete 2027-02-01\n\nA "Pour" 2d\n    preds M1 FS\n    progress started 2027-02-24 remaining 1d\n\nB "Strip" 1d\n    preds A FS+1d\n    constraint finish-on-or-before 2027-03-12\n`,
     }),
   );
   const before = structuredClone(schedule);
-  const printed = toBatten(schedule);
+  const printed = toCpm(schedule);
   const compiled = compile(deepFreeze(schedule));
   assert.equal(compiled.calculated, true);
   assert.deepEqual(schedule, before);
-  assert.deepEqual(toBatten(schedule), printed);
+  assert.deepEqual(toCpm(schedule), printed);
 });

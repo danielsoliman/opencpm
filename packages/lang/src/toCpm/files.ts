@@ -7,7 +7,7 @@ export type PlannedFile = { path: string } & ({ kind: "project" } | { kind: "cal
 
 type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; firstNode: number };
 
-const EXTENSION = ".batten";
+const EXTENSION = ".cpm";
 const UNSAFE = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
 
 export const safeName = (code: string) => code.replace(UNSAFE, "-").replace(/^[ .]/, "-").replace(/[ .]$/, "-");
@@ -127,7 +127,7 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     else grouped(activitiesByPath, keyOf(activity.wbs), activity);
   }
 
-  const project: PlannedFile = { path: projectSource ?? claim("project.batten"), kind: "project" };
+  const project: PlannedFile = { path: projectSource ?? claim("project.cpm"), kind: "project" };
   const calendars: PlannedFile[] = schedule.calendars.map((calendar, i) => ({
     path: calendarSources[i] ?? claim(`calendars/${calendar.id}${EXTENSION}`),
     kind: "calendar",

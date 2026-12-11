@@ -22,7 +22,7 @@ const PROGRESS: Record<Status, string> = {
 };
 
 function graphOf(activities: string, pins: Pins = new Map()): Graph {
-  return buildGraph(scheduleOf(withBasics({ "activities.batten": activities })), pins);
+  return buildGraph(scheduleOf(withBasics({ "activities.cpm": activities })), pins);
 }
 
 const indexOf = (graph: Graph, id: string) => graph.nodes.findIndex((node) => node.activity.id === id);
@@ -152,9 +152,9 @@ describe("the lag calendar", () => {
     buildGraph(
       scheduleOf(
         withBasics({
-          "project.batten": `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n    lag-calendar ${option}\n`,
-          "calendars/6day.batten": SIX_DAY,
-          "activities.batten": ACTIVITIES,
+          "project.cpm": `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n    lag-calendar ${option}\n`,
+          "calendars/6day.cpm": SIX_DAY,
+          "activities.cpm": ACTIVITIES,
         }),
       ),
       new Map(),

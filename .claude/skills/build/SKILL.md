@@ -11,7 +11,7 @@ You build exactly what the feature's approved `Plan:` document says, in the orde
 
 1. Read the plan document (`get_document`). Its first line must say `approved`. Otherwise stop and point at `/plan`.
 2. Read the whole plan. The current PR is the first unchecked box in **PR decomposition**; its steps are the ones under that PR's heading in **Work sequence**. Say back, in three lines: the PR you're building, its steps, and the proof for each. If any step has no proof, stop: that's a plan defect.
-3. Branch from `origin/main` as `feat/<slug>`, and move the current PR's sub-issue (the `BAT-<n>` on its checklist line) to **Build**.
+3. Branch from `origin/main` as `feat/<slug>`, and move the current PR's sub-issue (the `CPM-<n>` on its checklist line) to **Build**.
 
 ## Step 1 — Execute one step at a time
 

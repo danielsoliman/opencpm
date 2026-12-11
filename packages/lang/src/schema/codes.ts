@@ -1,9 +1,9 @@
-type BatIssue = `BAT-${number}`;
+type CpmIssue = `CPM-${number}`;
 
 type CodeEntry =
   | { summary: string; severity?: "warning" }
-  | { summary: string; severity?: never; issue: BatIssue; whatYouSee: string }
-  | { summary: string; severity: "limitation"; issue: BatIssue; whatYouSee: string };
+  | { summary: string; severity?: never; issue: CpmIssue; whatYouSee: string }
+  | { summary: string; severity: "limitation"; issue: CpmIssue; whatYouSee: string };
 
 const DOES_NOT_LOAD = "The schedule doesn't load until the line is removed.";
 const NOTHING_CALCULATED = "No dates are calculated (`calculated: false`). Complete activities still show their actual dates.";
@@ -55,31 +55,31 @@ export const diagnosticCodes = {
   B0702: { summary: "Actual finish before actual start" },
   B0703: { summary: "Actual date after the data date", severity: "warning" },
   B0801: { summary: "Data doesn't match the input schema" },
-  B0901: { summary: "Secondary constraints", issue: "BAT-22", whatYouSee: DOES_NOT_LOAD },
-  B0902: { summary: "Mandatory constraints", issue: "BAT-22", whatYouSee: DOES_NOT_LOAD },
-  B0903: { summary: "Activity notes", issue: "BAT-30", whatYouSee: DOES_NOT_LOAD },
-  B0904: { summary: "Comments in `.batten` files", issue: "BAT-31", whatYouSee: DOES_NOT_LOAD },
+  B0901: { summary: "Secondary constraints", issue: "CPM-22", whatYouSee: DOES_NOT_LOAD },
+  B0902: { summary: "Mandatory constraints", issue: "CPM-22", whatYouSee: DOES_NOT_LOAD },
+  B0903: { summary: "Activity notes", issue: "CPM-30", whatYouSee: DOES_NOT_LOAD },
+  B0904: { summary: "Comments in `.cpm` files", issue: "CPM-31", whatYouSee: DOES_NOT_LOAD },
   B0910: {
     summary: "Level of effort dates",
     severity: "limitation",
-    issue: "BAT-20",
+    issue: "CPM-20",
     whatYouSee: "The activity gets no dates (`not-calculated`), and its relationships are ignored.",
   },
   B0911: {
     summary: "As Late As Possible early dates",
     severity: "limitation",
-    issue: "BAT-21",
+    issue: "CPM-21",
     whatYouSee: "The activity shows late dates only (`late-only`). Its early dates still drive its successors.",
   },
   B0913: {
     summary: "Longest Path critical activities",
     severity: "limitation",
-    issue: "BAT-24",
+    issue: "CPM-24",
     whatYouSee: "Dates and float are calculated, but `critical` and the critical path are left out.",
   },
-  B0914: { summary: "Retained Logic scheduling", severity: "limitation", issue: "BAT-18", whatYouSee: NOTHING_CALCULATED },
-  B0915: { summary: "Actual Dates scheduling", severity: "limitation", issue: "BAT-28", whatYouSee: NOTHING_CALCULATED },
-  B0916: { summary: "SS lag from the actual start", severity: "limitation", issue: "BAT-29", whatYouSee: NOTHING_CALCULATED },
+  B0914: { summary: "Retained Logic scheduling", severity: "limitation", issue: "CPM-18", whatYouSee: NOTHING_CALCULATED },
+  B0915: { summary: "Actual Dates scheduling", severity: "limitation", issue: "CPM-28", whatYouSee: NOTHING_CALCULATED },
+  B0916: { summary: "SS lag from the actual start", severity: "limitation", issue: "CPM-29", whatYouSee: NOTHING_CALCULATED },
 } as const satisfies Record<`B${number}`, CodeEntry>;
 
 type Codes = typeof diagnosticCodes;

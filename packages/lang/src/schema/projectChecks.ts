@@ -1,0 +1,212 @@
+import type { Diagnostic, Where } from "./diagnostic.ts";
+import { sortDiagnostics } from "./diagnostic.ts";
+import { WEEKDAYS } from "./keywords.ts";
+import type { Activity, Calendar, Period, Schedule, Source } from "./schedule.ts";
+import { clockMinutes } from "./time.ts";
+
+type ErrorDiagnostic = Extract<Diagnostic, { severity?: never }>;
+
+const at = (source: Source | undefined, path: string): Where =>
+  source ? { file: source.file, line: source.line } : { path };
+
+const describeWhere = (where: Where) => ("file" in where ? `${where.file}:${where.line}` : where.path);
+
+const pathKey = (path: readonly string[]) => JSON.stringify(path);
+
+function periodProblems(periods: readonly Period[], path: string, source: Source | undefined): ErrorDiagnostic[] {
+  const problems: ErrorDiagnostic[] = [];
+  let previousEnd = -1;
+  periods.forEach((period, i) => {
+    const start = clockMinutes(period.start);
+    const end = clockMinutes(period.end);
+    if (end <= start) {
+      problems.push({ code: "B0403", where: at(source, `${path}[${i}]`), message: `Period ${period.start}-${period.end} ends before it starts` });
+    } else if (start < previousEnd) {
+      problems.push({ code: "B0403", where: at(source, `${path}[${i}]`), message: `Period ${period.start}-${period.end} overlaps or comes before the one ahead of it` });
+    }
+    previousEnd = Math.max(previousEnd, end);
+  });
+  return problems;
+}
+
+function calendarChecks(calendar: Calendar, i: number): ErrorDiagnostic[] {
+  const path = `calendars[${i}]`;
+  const problems = WEEKDAYS.flatMap((day) => periodProblems(calendar.week[day], `${path}.week.${day}`, calendar.source));
+  if (WEEKDAYS.every((day) => calendar.week[day].length === 0)) {
+    problems.push({ code: "B0404", where: at(calendar.source, `${path}.week`), message: `Calendar ${calendar.id} has no work in its week` });
+  }
+  const seenDates = new Set<string>();
+  calendar.exceptions.forEach((exception, k) => {
+    const exceptionPath = `${path}.exceptions[${k}]`;
+    if (seenDates.has(exception.date)) {
+      problems.push({ code: "B0405", where: at(calendar.source, `${exceptionPath}.date`), message: `${exception.date} has more than one exception` });
+    }
+    seenDates.add(exception.date);
+    if (exception.kind === "work") problems.push(...periodProblems(exception.periods, `${exceptionPath}.periods`, calendar.source));
+  });
+  return problems;
+}
+
+function activityChecks(
+  activity: Activity,
+  i: number,
+  known: { calendars: ReadonlySet<string>; activities: ReadonlyMap<string, number>; wbsPaths: ReadonlySet<string> },
+): ErrorDiagnostic[] {
+  const path = `activities[${i}]`;
+  const where = (field: string) => at(activity.source, `${path}${field}`);
+  const problems: ErrorDiagnostic[] = [];
+
+  if (activity.wbs.length > 0 && !known.wbsPaths.has(pathKey(activity.wbs))) {
+    problems.push({ code: "B0503", where: where(".wbs"), message: `WBS ${activity.wbs.join(".")} is never named` });
+  }
+  if (activity.calendar !== undefined && !known.calendars.has(activity.calendar)) {
+    problems.push({ code: "B0507", where: where(".calendar"), message: `Unknown calendar ${activity.calendar}` });
+  }
+
+  const codeTypes = new Set<string>();
+  activity.codes.forEach((code, k) => {
+    if (codeTypes.has(code.type)) {
+      problems.push({ code: "B0510", where: where(`.codes[${k}].type`), message: `Code type ${code.type} is given twice` });
+    }
+    codeTypes.add(code.type);
+  });
+
+  const links = new Set<string>();
+  activity.predecessors.forEach((predecessor, j) => {
+    const linkWhere = where(`.predecessors[${j}]`);
+    if (predecessor.id === activity.id) {
+      problems.push({ code: "B0602", where: linkWhere, message: `${activity.id} is its own predecessor` });
+    } else if (!known.activities.has(predecessor.id)) {
+      problems.push({ code: "B0601", where: linkWhere, message: `Unknown predecessor ${predecessor.id}` });
+    }
+    const link = `${predecessor.id} ${predecessor.type}`;
+    if (links.has(link)) {
+      problems.push({ code: "B0603", where: linkWhere, message: `${link} is given twice` });
+    }
+    links.add(link);
+  });
+
+  if (activity.progress.status === "complete" && "actualFinish" in activity.progress && activity.progress.actualFinish < activity.progress.actualStart) {
+    problems.push({
+      code: "B0702",
+      where: where(".progress.actualFinish"),
+      message: `Actual finish ${activity.progress.actualFinish} is before actual start ${activity.progress.actualStart}`,
+    });
+  }
+  return problems;
+}
+
+function logicLoops(activities: readonly Activity[], indexOf: ReadonlyMap<string, number>): number[][] {
+  const successors: number[][] = activities.map(() => []);
+  activities.forEach((activity, i) => {
+    for (const predecessor of activity.predecessors) {
+      const from = indexOf.get(predecessor.id);
+      if (from !== undefined && from !== i) successors[from]!.push(i);
+    }
+  });
+
+  const order = new Array<number>(activities.length).fill(-1);
+  const low = new Array<number>(activities.length).fill(0);
+  const onStack = new Array<boolean>(activities.length).fill(false);
+  const stack: number[] = [];
+  const loops: number[][] = [];
+  let counter = 0;
+
+  for (let root = 0; root < activities.length; root++) {
+    if (order[root] !== -1) continue;
+    const work: { node: number; next: number }[] = [{ node: root, next: 0 }];
+    order[root] = low[root] = counter++;
+    stack.push(root);
+    onStack[root] = true;
+    while (work.length > 0) {
+      const frame = work[work.length - 1]!;
+      const edges = successors[frame.node]!;
+      if (frame.next < edges.length) {
+        const to = edges[frame.next++]!;
+        if (order[to] === -1) {
+          order[to] = low[to] = counter++;
+          stack.push(to);
+          onStack[to] = true;
+          work.push({ node: to, next: 0 });
+        } else if (onStack[to]) {
+          low[frame.node] = Math.min(low[frame.node]!, order[to]!);
+        }
+        continue;
+      }
+      work.pop();
+      const parent = work[work.length - 1];
+      if (parent) low[parent.node] = Math.min(low[parent.node]!, low[frame.node]!);
+      if (low[frame.node] === order[frame.node]) {
+        const component: number[] = [];
+        let member: number;
+        do {
+          member = stack.pop()!;
+          onStack[member] = false;
+          component.push(member);
+        } while (member !== frame.node);
+        if (component.length > 1) loops.push(component.sort((a, b) => a - b));
+      }
+    }
+  }
+  return loops;
+}
+
+export function projectChecks(schedule: Schedule): Diagnostic[] {
+  const problems: ErrorDiagnostic[] = [];
+  const report = (code: ErrorDiagnostic["code"], where: Where, message: string) => problems.push({ code, where, message });
+
+  const calendarAt = new Map<string, Where>();
+  schedule.calendars.forEach((calendar, i) => {
+    const where = at(calendar.source, `calendars[${i}].id`);
+    const first = calendarAt.get(calendar.id);
+    if (first) report("B0401", where, `Calendar ${calendar.id} is also defined at ${describeWhere(first)}`);
+    else calendarAt.set(calendar.id, where);
+    problems.push(...calendarChecks(calendar, i));
+  });
+  if (!calendarAt.has(schedule.project.calendar)) {
+    report("B0301", at(schedule.project.source, "project.calendar"), `Unknown calendar ${schedule.project.calendar}`);
+  }
+
+  const wbsAt = new Map<string, Where>();
+  schedule.wbs.forEach((node, i) => {
+    const where = at(node.source, `wbs[${i}].path`);
+    const key = pathKey(node.path);
+    const first = wbsAt.get(key);
+    if (first) report("B0502", where, `WBS ${node.path.join(".")} is also named at ${describeWhere(first)}`);
+    else wbsAt.set(key, where);
+    node.path.forEach((code, j) => {
+      if (code.includes(".") || code.includes(schedule.project.wbsSeparator)) {
+        report("B0509", at(node.source, `wbs[${i}].path[${j}]`), `WBS code "${code}" contains "." or the WBS separator "${schedule.project.wbsSeparator}"`);
+      }
+    });
+  });
+  schedule.wbs.forEach((node, i) => {
+    const parent = node.path.slice(0, -1);
+    if (parent.length > 0 && !wbsAt.has(pathKey(parent))) {
+      report("B0504", at(node.source, `wbs[${i}].path`), `Parent WBS ${parent.join(".")} of ${node.path.join(".")} is never named`);
+    }
+  });
+
+  const activityAt = new Map<string, Where>();
+  const indexOf = new Map<string, number>();
+  schedule.activities.forEach((activity, i) => {
+    const where = at(activity.source, `activities[${i}].id`);
+    const first = activityAt.get(activity.id);
+    if (first) report("B0501", where, `Activity ID ${activity.id} is also used at ${describeWhere(first)}`);
+    else {
+      activityAt.set(activity.id, where);
+      indexOf.set(activity.id, i);
+    }
+  });
+
+  const known = { calendars: new Set(calendarAt.keys()), activities: indexOf, wbsPaths: new Set(wbsAt.keys()) };
+  schedule.activities.forEach((activity, i) => problems.push(...activityChecks(activity, i, known)));
+
+  for (const loop of logicLoops(schedule.activities, indexOf)) {
+    const first = loop[0]!;
+    const ids = loop.map((i) => schedule.activities[i]!.id).sort();
+    report("B0604", at(schedule.activities[first]!.source, `activities[${first}]`), `Logic loop through ${ids.join(", ")}`);
+  }
+
+  return sortDiagnostics(problems);
+}

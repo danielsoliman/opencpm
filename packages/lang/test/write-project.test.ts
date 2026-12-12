@@ -28,7 +28,7 @@ const dataCalendar = { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon
 type DataNode = NonNullable<ScheduleInput["wbs"]>[number];
 
 const wbsFiles = (wbs: DataNode[]) =>
-  Object.keys(written(fromData({ project: dataProject, calendars: [dataCalendar], wbs, activities: [] }))).filter((path) => path.startsWith("wbs/"));
+  Object.keys(written(fromData({ project: dataProject, calendars: [dataCalendar], wbs, activities: [] }))).filter((path) => path.startsWith("activities/"));
 
 const defaultNodes = (): DataNode[] => [
   { path: ["SITE"], name: "Sitework" },
@@ -89,17 +89,17 @@ describe("files", () => {
     assert.deepEqual(written(defaultLayout()), {
       "project.cpm": 'project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n',
       "calendars/5day.cpm": 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n',
-      "activities.cpm": 'R1 "Root one" 1d\n\nR2 "Root two" 1d\n',
-      "wbs/BLDG A/Fdn/Footings.cpm": 'wbs "BLDG A".Fdn "Footings"\n\nF1 "Fdn one" 1d\n\nF2 "Fdn two" 1d\n',
-      "wbs/BLDG A/FDN-2/Foundations.cpm": 'wbs "BLDG A".FDN "Foundations"\n\nU1 "Upper" 1d\n',
-      "wbs/A-B/Slashed.cpm": 'wbs "A/B" "Slashed"\n\nS1 "Slash" milestone finish\n',
-      "wbs/BLDG A/Building A.cpm": 'wbs "BLDG A" "Building A"\n',
-      "wbs/EMPTY/Nothing here.cpm": 'wbs EMPTY "Nothing here"\n',
+      "activities/activities.cpm": 'R1 "Root one" 1d\n\nR2 "Root two" 1d\n',
+      "activities/BLDG A/Fdn/Footings.cpm": 'wbs "BLDG A".Fdn "Footings"\n\nF1 "Fdn one" 1d\n\nF2 "Fdn two" 1d\n',
+      "activities/BLDG A/FDN-2/Foundations.cpm": 'wbs "BLDG A".FDN "Foundations"\n\nU1 "Upper" 1d\n',
+      "activities/A-B/Slashed.cpm": 'wbs "A/B" "Slashed"\n\nS1 "Slash" milestone finish\n',
+      "activities/BLDG A/Building A.cpm": 'wbs "BLDG A" "Building A"\n',
+      "activities/EMPTY/Nothing here.cpm": 'wbs EMPTY "Nothing here"\n',
     });
   });
 
   test("a WBS node with no children still gets its own folder", () => {
-    assert.deepEqual(wbsFiles(defaultNodes()), ["wbs/SITE/Sitework.cpm", "wbs/SITE/UTIL/Site Utilities.cpm", "wbs/SITE/UTIL/STM/Storm.cpm"]);
+    assert.deepEqual(wbsFiles(defaultNodes()), ["activities/SITE/Sitework.cpm", "activities/SITE/UTIL/Site Utilities.cpm", "activities/SITE/UTIL/STM/Storm.cpm"]);
   });
 
   test("the default layout's paths come back unchanged through parseProject and writeProject", () => {
@@ -116,17 +116,17 @@ describe("files", () => {
       { path: ["C"], name: " lead" },
       { path: ["D"], name: "trail." },
     ];
-    assert.deepEqual(wbsFiles(nodes), ["wbs/A/Final Inspections - Turnover.cpm", "wbs/B/Relocate --- to PBX.cpm", "wbs/C/-lead.cpm", "wbs/D/trail-.cpm"]);
+    assert.deepEqual(wbsFiles(nodes), ["activities/A/Final Inspections - Turnover.cpm", "activities/B/Relocate --- to PBX.cpm", "activities/C/-lead.cpm", "activities/D/trail-.cpm"]);
   });
 
   test("characters a folder name can't hold in a WBS code, and a leading or trailing space or dot, become -", () => {
     const nodes = [{ path: ['a\\b:c*d?e"f<g>h|i'], name: "x" }, { path: [" lead"], name: "y" }, { path: ["trail."], name: "z" }, { path: ["tab\there"], name: "t" }];
-    assert.deepEqual(wbsFiles(nodes), ["wbs/a-b-c-d-e-f-g-h-i/x.cpm", "wbs/-lead/y.cpm", "wbs/trail-/z.cpm", "wbs/tab-here/t.cpm"]);
+    assert.deepEqual(wbsFiles(nodes), ["activities/a-b-c-d-e-f-g-h-i/x.cpm", "activities/-lead/y.cpm", "activities/trail-/z.cpm", "activities/tab-here/t.cpm"]);
   });
 
   test("folder names that collide ignoring case get -2, -3 in schedule order", () => {
     const nodes = [{ path: ["Fdn"], name: "a" }, { path: ["FDN"], name: "b" }, { path: ["fdn-2"], name: "c" }];
-    assert.deepEqual(wbsFiles(nodes), ["wbs/Fdn/a.cpm", "wbs/FDN-2/b.cpm", "wbs/fdn-2-2/c.cpm"]);
+    assert.deepEqual(wbsFiles(nodes), ["activities/Fdn/a.cpm", "activities/FDN-2/b.cpm", "activities/fdn-2-2/c.cpm"]);
   });
 
   test("a WBS name is cut to its first 100 code points before characters are replaced", () => {
@@ -136,7 +136,7 @@ describe("files", () => {
       { path: ["L2"], name: `${x(99)} y` },
       { path: ["L3"], name: `${x(99)}😀z` },
     ];
-    assert.deepEqual(wbsFiles(nodes), [`wbs/L1/${x(100)}.cpm`, `wbs/L2/${x(99)}-.cpm`, `wbs/L3/${x(99)}😀.cpm`]);
+    assert.deepEqual(wbsFiles(nodes), [`activities/L1/${x(100)}.cpm`, `activities/L2/${x(99)}-.cpm`, `activities/L3/${x(99)}😀.cpm`]);
   });
 
   test("a WBS node with no usable name names its file by its last code", () => {
@@ -146,11 +146,11 @@ describe("files", () => {
       { path: ["S"], name: `${" ".repeat(100)}Pour` },
       { path: ["Q"], name: "???" },
     ];
-    assert.deepEqual(wbsFiles(nodes), ["wbs/E/E.cpm", "wbs/W/W.cpm", "wbs/S/S.cpm", "wbs/Q/---.cpm"]);
+    assert.deepEqual(wbsFiles(nodes), ["activities/E/E.cpm", "activities/W/W.cpm", "activities/S/S.cpm", "activities/Q/---.cpm"]);
     const unnamed = fromData({ project: dataProject, calendars: [dataCalendar], activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, wbs: ["X", "Y"] }] });
     assert.deepEqual(
-      Object.keys(written(unnamed)).filter((path) => path.startsWith("wbs/")),
-      ["wbs/X/Y/Y.cpm"],
+      Object.keys(written(unnamed)).filter((path) => path.startsWith("activities/")),
+      ["activities/X/Y/Y.cpm"],
     );
   });
 
@@ -163,7 +163,7 @@ describe("files", () => {
     });
     const out = written(schedule);
     assert.equal(out["names.cpm"], 'wbs SITE "Sitework"\n');
-    assert.equal(out["wbs/SITE/Sitework.cpm"], 'wbs SITE\n\nA1 "x" 1d\n');
+    assert.equal(out["activities/SITE/Sitework.cpm"], 'wbs SITE\n\nA1 "x" 1d\n');
   });
 
   test("a default WBS file never takes a written file's path", () => {
@@ -171,21 +171,21 @@ describe("files", () => {
       project: dataProject,
       calendars: [dataCalendar],
       wbs: [{ path: ["SITE"], name: "Sitework" }],
-      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, source: { file: "wbs/SITE/Sitework.cpm", line: 1 } }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, source: { file: "activities/SITE/Sitework.cpm", line: 1 } }],
     });
     assert.deepEqual(
-      Object.keys(written(schedule)).filter((path) => path.startsWith("wbs/")),
-      ["wbs/SITE/Sitework.cpm", "wbs/SITE/Sitework-2.cpm"],
+      Object.keys(written(schedule)).filter((path) => path.startsWith("activities/")),
+      ["activities/SITE/Sitework.cpm", "activities/SITE/Sitework-2.cpm"],
     );
   });
 
   test("a default file never takes a written file's name", () => {
     const schedule = fromData({
-      project: { ...dataProject, source: { file: "activities.cpm", line: 1 } },
+      project: { ...dataProject, source: { file: "activities/activities.cpm", line: 1 } },
       calendars: [dataCalendar],
       activities: [{ id: "A1", name: "x", kind: "activity", duration: 480 }],
     });
-    assert.deepEqual(Object.keys(written(schedule)), ["activities.cpm", "calendars/5day.cpm", "activities-2.cpm"]);
+    assert.deepEqual(Object.keys(written(schedule)), ["activities/activities.cpm", "calendars/5day.cpm", "activities/activities-2.cpm"]);
   });
 
   test("names are always quoted", () => {

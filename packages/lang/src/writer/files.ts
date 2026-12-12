@@ -8,6 +8,7 @@ export type PlannedFile = { path: string } & ({ kind: "project" } | { kind: "cal
 type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; firstNode: number };
 
 const EXTENSION = ".cpm";
+const ROOT = "activities";
 const NAME_LIMIT = 100;
 const UNSAFE = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
 
@@ -147,7 +148,7 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
   const files: ActivityFile[] = [...sourced].map(([path, { nodes, activities }]) => ({ path, entries: sourcedEntries(nodes, activities), ...first(activities, nodes) }));
 
   if (rootActivities.length > 0) {
-    files.push({ path: claim(`activities${EXTENSION}`), entries: [...rootActivities].sort(byId).map((activity) => ({ kind: "activity", activity })), ...first(rootActivities, []) });
+    files.push({ path: claim(`${ROOT}/activities${EXTENSION}`), entries: [...rootActivities].sort(byId).map((activity) => ({ kind: "activity", activity })), ...first(rootActivities, []) });
   }
 
   const defaultPaths: WbsPath[] = [];
@@ -168,7 +169,7 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     const activities = [...(activitiesByPath.get(key) ?? [])].sort(byId);
     const named = nodes[0];
     files.push({
-      path: claim(`wbs/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}${EXTENSION}`),
+      path: claim(`${ROOT}/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}${EXTENSION}`),
       entries: [{ kind: "wbs", path, ...(named && { name: named.name }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
       ...first(activities, nodes),
     });

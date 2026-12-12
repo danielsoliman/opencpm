@@ -177,8 +177,8 @@ describe("writeProject is idempotent", () => {
 
 test("the mixed schedule puts each item where it can go", () => {
   const files = Object.fromEntries(writeProject(fromData(mixedSources)).map((file) => [file.path, file.source]));
-  assert.deepEqual(Object.keys(files), ["settings.cpm", "calendars/5day.cpm", "site.cpm", "wbs/BLDG/Building.cpm", "activities.cpm"]);
+  assert.deepEqual(Object.keys(files), ["settings.cpm", "calendars/5day.cpm", "site.cpm", "activities/BLDG/Building.cpm", "activities/activities.cpm"]);
   assert.equal(files["site.cpm"], 'R1 "Root, written after a wbs line" 1d\n\nwbs SITE "Sitework"\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "In an unsourced node" 1d\n');
-  assert.equal(files["wbs/BLDG/Building.cpm"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');
-  assert.equal(files["activities.cpm"], 'P1 "Pointed at the project\'s file" 1d\n');
+  assert.equal(files["activities/BLDG/Building.cpm"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');
+  assert.equal(files["activities/activities.cpm"], 'P1 "Pointed at the project\'s file" 1d\n');
 });

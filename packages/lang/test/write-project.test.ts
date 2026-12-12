@@ -25,6 +25,38 @@ const day = [{ start: "08:00", end: "16:00" }];
 const dataProject = { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
 const dataCalendar = { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } };
 
+type DataNode = NonNullable<ScheduleInput["wbs"]>[number];
+
+const wbsFiles = (wbs: DataNode[]) =>
+  Object.keys(written(fromData({ project: dataProject, calendars: [dataCalendar], wbs, activities: [] }))).filter((path) => path.startsWith("activities/"));
+
+const defaultNodes = (): DataNode[] => [
+  { path: ["SITE"], name: "Sitework" },
+  { path: ["SITE", "UTIL"], name: "Site Utilities" },
+  { path: ["SITE", "UTIL", "STM"], name: "Storm" },
+];
+
+const defaultLayout = () =>
+  fromData({
+    project: dataProject,
+    calendars: [dataCalendar],
+    wbs: [
+      { path: ["BLDG A"], name: "Building A" },
+      { path: ["BLDG A", "Fdn"], name: "Footings" },
+      { path: ["BLDG A", "FDN"], name: "Foundations" },
+      { path: ["A/B"], name: "Slashed" },
+      { path: ["EMPTY"], name: "Nothing here" },
+    ],
+    activities: [
+      { id: "R2", name: "Root two", kind: "activity", duration: 480 },
+      { id: "R1", name: "Root one", kind: "activity", duration: 480 },
+      { id: "F2", name: "Fdn two", kind: "activity", duration: 480, wbs: ["BLDG A", "Fdn"] },
+      { id: "F1", name: "Fdn one", kind: "activity", duration: 480, wbs: ["BLDG A", "Fdn"] },
+      { id: "U1", name: "Upper", kind: "activity", duration: 480, wbs: ["BLDG A", "FDN"] },
+      { id: "S1", name: "Slash", kind: "milestone", edge: "finish", wbs: ["A/B"] },
+    ],
+  });
+
 describe("files", () => {
   test("each item goes back to its own file, in line order, and the project to its own file", () => {
     const files = {
@@ -53,71 +85,107 @@ describe("files", () => {
     assert.equal(out["a.cpm"], 'wbs SITE\n\nA1 "x" 1d\n');
   });
 
-  test("a schedule with no sources is written in the default layout, one file per WBS node", () => {
-    const schedule = fromData({
-      project: dataProject,
-      calendars: [dataCalendar],
-      wbs: [
-        { path: ["BLDG A"], name: "Building A" },
-        { path: ["BLDG A", "Fdn"], name: "Footings" },
-        { path: ["BLDG A", "FDN"], name: "Foundations" },
-        { path: ["A/B"], name: "Slashed" },
-        { path: ["EMPTY"], name: "Nothing here" },
-      ],
-      activities: [
-        { id: "R2", name: "Root two", kind: "activity", duration: 480 },
-        { id: "R1", name: "Root one", kind: "activity", duration: 480 },
-        { id: "F2", name: "Fdn two", kind: "activity", duration: 480, wbs: ["BLDG A", "Fdn"] },
-        { id: "F1", name: "Fdn one", kind: "activity", duration: 480, wbs: ["BLDG A", "Fdn"] },
-        { id: "U1", name: "Upper", kind: "activity", duration: 480, wbs: ["BLDG A", "FDN"] },
-        { id: "S1", name: "Slash", kind: "milestone", edge: "finish", wbs: ["A/B"] },
-      ],
-    });
-    assert.deepEqual(written(schedule), {
+  test("a schedule with no sources is written in the default layout: a folder per WBS node named by its code, its file inside named by its name", () => {
+    assert.deepEqual(written(defaultLayout()), {
       "project.cpm": 'project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n',
       "calendars/5day.cpm": 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n',
-      "activities.cpm": 'R1 "Root one" 1d\n\nR2 "Root two" 1d\n',
-      "wbs/BLDG A/Fdn.cpm": 'wbs "BLDG A".Fdn "Footings"\n\nF1 "Fdn one" 1d\n\nF2 "Fdn two" 1d\n',
-      "wbs/BLDG A/FDN-2.cpm": 'wbs "BLDG A".FDN "Foundations"\n\nU1 "Upper" 1d\n',
-      "wbs/A-B.cpm": 'wbs "A/B" "Slashed"\n\nS1 "Slash" milestone finish\n',
-      "wbs/BLDG A.cpm": 'wbs "BLDG A" "Building A"\n',
-      "wbs/EMPTY.cpm": 'wbs EMPTY "Nothing here"\n',
+      "activities/activities.cpm": 'R1 "Root one" 1d\n\nR2 "Root two" 1d\n',
+      "activities/BLDG A/Fdn/Footings.cpm": 'wbs "BLDG A".Fdn "Footings"\n\nF1 "Fdn one" 1d\n\nF2 "Fdn two" 1d\n',
+      "activities/BLDG A/FDN-2/Foundations.cpm": 'wbs "BLDG A".FDN "Foundations"\n\nU1 "Upper" 1d\n',
+      "activities/A-B/Slashed.cpm": 'wbs "A/B" "Slashed"\n\nS1 "Slash" milestone finish\n',
+      "activities/BLDG A/Building A.cpm": 'wbs "BLDG A" "Building A"\n',
+      "activities/EMPTY/Nothing here.cpm": 'wbs EMPTY "Nothing here"\n',
     });
   });
 
-  test("characters a file name can't hold, and a leading or trailing space or dot, become -", () => {
-    const schedule = fromData({
-      project: dataProject,
-      calendars: [dataCalendar],
-      wbs: [{ path: ['a\\b:c*d?e"f<g>h|i'], name: "x" }, { path: [" lead"], name: "y" }, { path: ["trail."], name: "z" }, { path: ["tab\there"], name: "t" }],
-      activities: [],
-    });
+  test("a WBS node with no children still gets its own folder", () => {
+    assert.deepEqual(wbsFiles(defaultNodes()), ["activities/SITE/Sitework.cpm", "activities/SITE/UTIL/Site Utilities.cpm", "activities/SITE/UTIL/STM/Storm.cpm"]);
+  });
+
+  test("the default layout's paths come back unchanged through parseProject and writeProject", () => {
+    for (const schedule of [defaultLayout(), fromData({ project: dataProject, calendars: [dataCalendar], wbs: defaultNodes(), activities: [] })]) {
+      const once = written(schedule);
+      assert.deepEqual(Object.entries(written(scheduleOf(once))), Object.entries(once));
+    }
+  });
+
+  test("characters a file name can't hold in a WBS name, and a leading or trailing space or dot, become -", () => {
+    const nodes = [
+      { path: ["A"], name: "Final Inspections / Turnover" },
+      { path: ["B"], name: "Relocate ??? to PBX" },
+      { path: ["C"], name: " lead" },
+      { path: ["D"], name: "trail." },
+    ];
+    assert.deepEqual(wbsFiles(nodes), ["activities/A/Final Inspections - Turnover.cpm", "activities/B/Relocate --- to PBX.cpm", "activities/C/-lead.cpm", "activities/D/trail-.cpm"]);
+  });
+
+  test("characters a folder name can't hold in a WBS code, and a leading or trailing space or dot, become -", () => {
+    const nodes = [{ path: ['a\\b:c*d?e"f<g>h|i'], name: "x" }, { path: [" lead"], name: "y" }, { path: ["trail."], name: "z" }, { path: ["tab\there"], name: "t" }];
+    assert.deepEqual(wbsFiles(nodes), ["activities/a-b-c-d-e-f-g-h-i/x.cpm", "activities/-lead/y.cpm", "activities/trail-/z.cpm", "activities/tab-here/t.cpm"]);
+  });
+
+  test("folder names that collide ignoring case get -2, -3 in schedule order", () => {
+    const nodes = [{ path: ["Fdn"], name: "a" }, { path: ["FDN"], name: "b" }, { path: ["fdn-2"], name: "c" }];
+    assert.deepEqual(wbsFiles(nodes), ["activities/Fdn/a.cpm", "activities/FDN-2/b.cpm", "activities/fdn-2-2/c.cpm"]);
+  });
+
+  test("a WBS name is cut to its first 100 code points before characters are replaced", () => {
+    const x = (n: number) => "x".repeat(n);
+    const nodes = [
+      { path: ["L1"], name: x(150) },
+      { path: ["L2"], name: `${x(99)} y` },
+      { path: ["L3"], name: `${x(99)}😀z` },
+    ];
+    assert.deepEqual(wbsFiles(nodes), [`activities/L1/${x(100)}.cpm`, `activities/L2/${x(99)}-.cpm`, `activities/L3/${x(99)}😀.cpm`]);
+  });
+
+  test("a WBS node with no usable name names its file by its last code", () => {
+    const nodes = [
+      { path: ["E"], name: "" },
+      { path: ["W"], name: "   " },
+      { path: ["S"], name: `${" ".repeat(100)}Pour` },
+      { path: ["Q"], name: "???" },
+    ];
+    assert.deepEqual(wbsFiles(nodes), ["activities/E/E.cpm", "activities/W/W.cpm", "activities/S/S.cpm", "activities/Q/---.cpm"]);
+    const unnamed = fromData({ project: dataProject, calendars: [dataCalendar], activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, wbs: ["X", "Y"] }] });
     assert.deepEqual(
-      Object.keys(written(schedule)).filter((path) => path.startsWith("wbs/")),
-      ["wbs/a-b-c-d-e-f-g-h-i.cpm", "wbs/-lead.cpm", "wbs/trail-.cpm", "wbs/tab-here.cpm"],
+      Object.keys(written(unnamed)).filter((path) => path.startsWith("activities/")),
+      ["activities/X/Y/Y.cpm"],
     );
   });
 
-  test("names that collide ignoring case get -2, -3 in schedule order", () => {
+  test("a node named in a written file names the default file that holds its new activities", () => {
     const schedule = fromData({
       project: dataProject,
       calendars: [dataCalendar],
-      wbs: [{ path: ["Fdn"], name: "a" }, { path: ["FDN"], name: "b" }, { path: ["fdn-2"], name: "c" }],
-      activities: [],
+      wbs: [{ path: ["SITE"], name: "Sitework", source: { file: "names.cpm", line: 1 } }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, wbs: ["SITE"] }],
+    });
+    const out = written(schedule);
+    assert.equal(out["names.cpm"], 'wbs SITE "Sitework"\n');
+    assert.equal(out["activities/SITE/Sitework.cpm"], 'wbs SITE\n\nA1 "x" 1d\n');
+  });
+
+  test("a default WBS file never takes a written file's path", () => {
+    const schedule = fromData({
+      project: dataProject,
+      calendars: [dataCalendar],
+      wbs: [{ path: ["SITE"], name: "Sitework" }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, source: { file: "activities/SITE/Sitework.cpm", line: 1 } }],
     });
     assert.deepEqual(
-      Object.keys(written(schedule)).filter((path) => path.startsWith("wbs/")),
-      ["wbs/Fdn.cpm", "wbs/FDN-2.cpm", "wbs/fdn-2-2.cpm"],
+      Object.keys(written(schedule)).filter((path) => path.startsWith("activities/")),
+      ["activities/SITE/Sitework.cpm", "activities/SITE/Sitework-2.cpm"],
     );
   });
 
   test("a default file never takes a written file's name", () => {
     const schedule = fromData({
-      project: { ...dataProject, source: { file: "activities.cpm", line: 1 } },
+      project: { ...dataProject, source: { file: "activities/activities.cpm", line: 1 } },
       calendars: [dataCalendar],
       activities: [{ id: "A1", name: "x", kind: "activity", duration: 480 }],
     });
-    assert.deepEqual(Object.keys(written(schedule)), ["activities.cpm", "calendars/5day.cpm", "activities-2.cpm"]);
+    assert.deepEqual(Object.keys(written(schedule)), ["activities/activities.cpm", "calendars/5day.cpm", "activities/activities-2.cpm"]);
   });
 
   test("names are always quoted", () => {

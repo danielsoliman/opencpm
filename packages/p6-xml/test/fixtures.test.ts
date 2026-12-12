@@ -15,6 +15,12 @@ test("there are 11 fixtures, with the spec's activity counts", () => {
   assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 7_848);
 });
 
+test("p05's Level 8 pour E is written to wbs/C1/T/SS/8/E/Level 8 Pour E.cpm", () => {
+  const { schedule } = parseProject(writeProject(readFixture("p05").schedule));
+  const node = schedule?.wbs.find((candidate) => candidate.path.join(".") === "C1.T.SS.8.E");
+  assert.equal(node?.source?.file, "wbs/C1/T/SS/8/E/Level 8 Pour E.cpm");
+});
+
 describe("each fixture", () => {
   for (const name of FIXTURES) {
     test(`${name} reads, turns into OpenCPM text and parses back to the same schedule`, () => {
@@ -24,6 +30,17 @@ describe("each fixture", () => {
       assert.deepEqual(diagnostics, []);
       assert.ok(again);
       assert.deepEqual(canonical(again), canonical(schedule));
+    });
+
+    test(`${name} writes one file per WBS node, inside the node's own folder, every path at most 100 characters`, () => {
+      const files = writeProject(readFixture(name).schedule);
+      const { schedule } = parseProject(files);
+      assert.ok(schedule);
+      const nodeFiles = schedule.wbs.map((node) => node.source?.file ?? "");
+      assert.equal(new Set(nodeFiles).size, schedule.wbs.length);
+      assert.deepEqual(files.filter((file) => file.path.startsWith("wbs/")).map((file) => file.path).sort(), [...nodeFiles].sort());
+      schedule.wbs.forEach((node, i) => assert.equal(nodeFiles[i]!.split("/").length, node.path.length + 2, nodeFiles[i]));
+      for (const { path } of files) assert.ok(path.length <= 100, path);
     });
 
     test(`${name} holds no owner's name and no element the reader doesn't read`, () => {

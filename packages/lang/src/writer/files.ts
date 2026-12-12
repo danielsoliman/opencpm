@@ -8,6 +8,7 @@ export type PlannedFile = { path: string } & ({ kind: "project" } | { kind: "cal
 type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; firstNode: number };
 
 const EXTENSION = ".cpm";
+const NAME_LIMIT = 100;
 const UNSAFE = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
 
 export const safeName = (code: string) => code.replace(UNSAFE, "-").replace(/^[ .]/, "-").replace(/[ .]$/, "-");
@@ -24,6 +25,11 @@ const lowest = (values: Iterable<number>) => {
   for (const value of values) if (value < min) min = value;
   return min;
 };
+
+function fileNameOf(name: string | undefined, path: WbsPath): string {
+  const cut = [...(name ?? "")].slice(0, NAME_LIMIT).join("");
+  return safeName(cut.trim() === "" ? path[path.length - 1]! : cut);
+}
 
 function grouped<T>(map: Map<string, T[]>, key: string, item: T) {
   const group = map.get(key);
@@ -154,13 +160,15 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     }
   }
   const folderPath = siblingNames([...schedule.wbs.map((node) => node.path), ...defaultPaths]);
+  const nameByPath = new Map<string, string>();
+  for (const node of schedule.wbs) if (!nameByPath.has(keyOf(node.path))) nameByPath.set(keyOf(node.path), node.name);
   for (const path of defaultPaths) {
     const key = keyOf(path);
     const nodes = unsourcedNodes.get(key) ?? [];
     const activities = [...(activitiesByPath.get(key) ?? [])].sort(byId);
     const named = nodes[0];
     files.push({
-      path: claim(`wbs/${folderPath(path)}${EXTENSION}`),
+      path: claim(`wbs/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}${EXTENSION}`),
       entries: [{ kind: "wbs", path, ...(named && { name: named.name }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
       ...first(activities, nodes),
     });

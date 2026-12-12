@@ -4,6 +4,7 @@ import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
 import { compile } from "../src/compiler/compile.ts";
 import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
+import { readSchedule } from "../src/schema/readSchedule.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
 import { calendarFor } from "../src/testing.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
@@ -37,6 +38,27 @@ test(`parseProject then writeProject on 20,000 activities take at most ${MAX_RAT
   const small = medianMilliseconds(textAndBack(2000));
   const big = medianMilliseconds(textAndBack(20000));
   assert.ok(big <= small * MAX_RATIO, `2,000 activities took ${small.toFixed(0)} ms and 20,000 took ${big.toFixed(0)} ms: ${(big / small).toFixed(1)} times`);
+});
+
+test(`writeProject's default layout on 20,000 activities under 2,000 WBS nodes takes at most ${MAX_RATIO} times as long as 2,000 under 200`, () => {
+  const day = [{ start: "08:00", end: "16:00" }];
+  const pathOf = (node: number) => [`G${node % 10}`, `N${node}`];
+  const fromData = (nodes: number) => {
+    const { schedule, diagnostics } = readSchedule({
+      project: { name: "Scale", start: "2027-01-04T00:00", dataDate: "2027-01-04T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
+      calendars: [{ id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } }],
+      wbs: Array.from({ length: nodes }, (_, i) => ({ path: pathOf(i), name: `Node ${i}` })),
+      activities: Array.from({ length: nodes * 10 }, (_, i) => ({ id: `A${i}`, name: `Activity ${i}`, kind: "activity" as const, duration: 480, wbs: pathOf(Math.floor(i / 10)) })),
+    });
+    assert.deepEqual(diagnostics, []);
+    assert.ok(schedule);
+    return schedule;
+  };
+  const small = fromData(200);
+  const big = fromData(2000);
+  const smallMs = medianMilliseconds(() => writeProject(small));
+  const bigMs = medianMilliseconds(() => writeProject(big));
+  assert.ok(bigMs <= smallMs * MAX_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${(bigMs / smallMs).toFixed(1)} times`);
 });
 
 const HOLIDAYS = ["01-01", "01-18", "02-15", "05-31", "07-05", "09-06", "10-11", "11-11", "11-25", "12-24", "12-31"];

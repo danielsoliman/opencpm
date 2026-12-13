@@ -19,6 +19,7 @@ A project is a folder of `.cpm` files. Folders and file names are yours to organ
 
 ```cpm
 project "Clinic Addition"
+    id CLINIC
     start 2027-01-04
     data-date 2027-01-04
     calendar 5day

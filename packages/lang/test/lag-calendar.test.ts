@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { activityOf, compiledOf, datesOf, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const projectWith = (lagCalendarLine: string) => `project "Clinic"
+    id CLINIC
     start 2027-01-04
     data-date 2027-03-01
     calendar 5day

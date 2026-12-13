@@ -1,15 +1,16 @@
-import type { CalendarId } from "../schema/ids.ts";
+import { projectIdSchema, type CalendarId, type ProjectId } from "../schema/ids.ts";
 import { CRITICAL_KINDS, LAG_CALENDARS, OUT_OF_SEQUENCE, PROJECT_PROPERTIES, SS_LAG_FROM, TOTAL_FLOAT, YES_NO } from "../schema/keywords.ts";
 import type { Options } from "../schema/schedule.ts";
 import type { WorkTimeParts } from "../schema/workTime.ts";
-import { expectEnd, failAt, propertyLines, quotedText, type LexedFile, type Line, type Report } from "./lines.ts";
+import { bareText, expectEnd, failAt, propertyLines, quotedText, type LexedFile, type Line, type Report } from "./lines.ts";
 import { MAX_LENGTH } from "../schema/limits.ts";
-import { readCalendarId, readChoice, readMoment, readWorkTime, checkLength, written, type TextMoment } from "./values.ts";
+import { checkLength, isBareWord, readCalendarId, readChoice, readMoment, readWorkTime, written, type TextMoment } from "./values.ts";
 
 type Critical = { kind: "float-at-most"; threshold: WorkTimeParts } | { kind: "longest-path" };
 
 export type ParsedProject = {
   name: string;
+  id: ProjectId;
   start: TextMoment;
   dataDate: TextMoment;
   calendar: CalendarId;
@@ -19,7 +20,7 @@ export type ParsedProject = {
   line: number;
 };
 
-const REQUIRED = ["start", "data-date", "calendar", "out-of-sequence"] as const;
+const REQUIRED = ["id", "start", "data-date", "calendar", "out-of-sequence"] as const;
 const WBS_SEPARATOR = /^[^A-Za-z0-9\s"]$/;
 
 type HoursPerDay = (calendar: CalendarId) => number | undefined;
@@ -30,6 +31,18 @@ function readName(header: Line, report: Report): string | undefined {
   if (name === undefined) return fail("C0108", `Write the project's name in quotes: project "Clinic Addition"`);
   return expectEnd(header.words, 2, fail, "C0108") ? checkLength(name, MAX_LENGTH.projectName, "project name", fail, "C0108") : undefined;
 }
+
+function readProjectId(line: Line, report: Report): ProjectId | undefined {
+  const [, word, ...rest] = line.words;
+  const bare = bareText(word);
+  const text = quotedText(word) ?? (bare !== undefined && isBareWord(bare) ? bare : undefined);
+  const parsed = projectIdSchema.safeParse(text);
+  if (parsed.success && rest.length === 0) return parsed.data;
+  report("C0108", line, "Write the project ID as one word, or in quotes, 1 to 40 characters: id 2586");
+  return undefined;
+}
+
+const article = (word: string) => (/^[aeiou]/.test(word) ? "an" : "a");
 
 function readOption<const T extends readonly string[]>(keyword: string, choices: T, line: Line, report: Report): T[number] | undefined {
   const fail = failAt(report, line);
@@ -69,7 +82,7 @@ export function parseProjectFile(file: LexedFile, report: Report, hoursPerDay: H
   const name = readName(block.header, report);
   const lines = propertyLines(block.properties, PROJECT_PROPERTIES, report);
   for (const keyword of REQUIRED) {
-    if (!lines.has(keyword)) report("C0109", block.header, `The project needs a ${keyword} line`);
+    if (!lines.has(keyword)) report("C0109", block.header, `The project needs ${article(keyword)} ${keyword} line`);
   }
 
   const optional = <T>(keyword: (typeof PROJECT_PROPERTIES)[number], read: (line: Line) => T | undefined): T | undefined => {
@@ -84,6 +97,7 @@ export function parseProjectFile(file: LexedFile, report: Report, hoursPerDay: H
     const id = readCalendarId(written(found.words[1]), fail);
     return id && expectEnd(found.words, 2, fail, "C0204") ? id : undefined;
   });
+  const id = optional("id", (found) => readProjectId(found, report));
   const projectHours = calendar === undefined ? undefined : hoursPerDay(calendar);
   const start = optional("start", (found) => readMomentLine(found, report));
   const dataDate = optional("data-date", (found) => readMomentLine(found, report));
@@ -96,9 +110,10 @@ export function parseProjectFile(file: LexedFile, report: Report, hoursPerDay: H
   const openEnds = option("open-ends-critical", YES_NO);
   const wbsSeparator = optional("wbs-separator", (found) => readWbsSeparator(found, report));
 
-  if (name === undefined || start === undefined || dataDate === undefined || calendar === undefined || outOfSequence === undefined) return undefined;
+  if (name === undefined || id === undefined || start === undefined || dataDate === undefined || calendar === undefined || outOfSequence === undefined) return undefined;
   return {
     name,
+    id,
     start,
     dataDate,
     calendar,

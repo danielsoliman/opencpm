@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { activityIdSchema, calendarIdSchema, codeTypeSchema, wbsCodeSchema } from "./ids.ts";
+import { activityIdSchema, calendarIdSchema, codeTypeSchema, projectIdSchema, wbsCodeSchema } from "./ids.ts";
 import {
   DATED_CONSTRAINT_KINDS,
   LAG_CALENDARS,
@@ -73,6 +73,7 @@ const optionsSchema = z.strictObject({
 
 const projectSchema = z.strictObject({
   name: z.string().max(MAX_LENGTH.projectName),
+  id: projectIdSchema,
   start: localDateTimeSchema,
   dataDate: localDateTimeSchema,
   calendar: calendarIdSchema,

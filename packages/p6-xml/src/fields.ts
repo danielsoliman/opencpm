@@ -5,6 +5,7 @@ const WORK_TIME = "Delay Brief lib/schedule/core/schedule-calendar-work-time.ts"
 const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
 
 export const READ_FIELDS = {
+  "Project/Id": `${P6_XML}:119`,
   "Project/Name": `${P6_XML}:120`,
   "Project/PlannedStartDate": `${P6_XML}:128`,
   "Project/DataDate": `${P6_XML}:125`,

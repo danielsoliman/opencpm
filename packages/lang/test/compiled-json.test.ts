@@ -11,6 +11,7 @@ const ACTIVITIES = `M1 "Start" milestone start\n    progress complete 2027-02-01
 describe("AC 18: defaults", () => {
   test("leaving out every option that has a default compiles the same as writing every default", () => {
     const allDefaults = `project "Clinic"
+    id CLINIC
     start 2027-01-04
     data-date 2027-03-01
     calendar 5day

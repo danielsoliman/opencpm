@@ -137,7 +137,6 @@ describe("the anonymizer", () => {
       "ActivityCodeType/Scope": 1,
       "Calendar/Type": 1,
       Currency: 1,
-      "Project/Id": 1,
       "Project/ObjectId": 1,
       "Project/UDF": 1,
       "Project/Activity/AtCompletionDuration": 1,

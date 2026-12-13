@@ -1,4 +1,5 @@
 project "Sample Clinic"
+    id SAMPLE
     start 2027-01-04
     data-date 2027-01-04
     calendar 5day

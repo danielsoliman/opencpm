@@ -119,6 +119,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
   return {
     project: {
       name: project.name,
+      id: project.id,
       start: atMidnight(project.start),
       dataDate: atMidnight(project.dataDate),
       calendar: project.calendar,

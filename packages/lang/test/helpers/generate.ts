@@ -21,7 +21,7 @@ function activity(n: number): string {
 
 export function generate(count: number): Files {
   const files: Files = {
-    "project.cpm": `project "Generated"\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar 5day\n    out-of-sequence progress-override\n`,
+    "project.cpm": `project "Generated"\n    id GENERATED\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar 5day\n    out-of-sequence progress-override\n`,
     "calendars/5day.cpm": `calendar 5day "Five"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n    holiday 2027-05-31\n`,
     "calendars/6day.cpm": `calendar 6day "Six"\n    hours-per-day 10\n    mon-sat 07:00-17:00\n`,
   };

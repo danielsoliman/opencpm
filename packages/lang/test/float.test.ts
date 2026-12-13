@@ -10,7 +10,7 @@ import { compiledOf, passesOf, scheduleOf, withBasics, type Files } from "./help
 
 const at = (text: string) => momentFrom(localDateTimeSchema.parse(text));
 const projectWith = (lines: string) =>
-  `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
+  `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
 const run = (activities: string, extra: Files = {}) => passesOf(withBasics({ ...extra, "activities.cpm": activities }));
 
 describe("AC 55: total float", () => {

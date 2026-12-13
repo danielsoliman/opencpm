@@ -23,6 +23,7 @@ function schedule(activities: unknown[], changes: Record<string, unknown> = {}):
   return {
     project: {
       name: "Clinic Addition",
+      id: "CLINIC",
       start: "2027-01-04T00:00",
       dataDate: "2027-03-01T00:00",
       calendar: "5day",
@@ -94,7 +95,7 @@ describe("bad states can't be written", () => {
   test("hours-per-day off the half-hour", () => rejects(schedule([], { calendars: [{ ...fiveDay, hoursPerDay: 7.3 }] }), "calendars[0].hoursPerDay"));
   test("a missing out-of-sequence option", () =>
     rejects(
-      schedule([], { project: { name: "x", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: {} } }),
+      schedule([], { project: { name: "x", id: "X", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: {} } }),
       "project.options.outOfSequence",
     ));
   test("a reserved word as an Activity ID", () => rejects(schedule([activity({ id: "wbs" })]), "activities[0].id"));
@@ -138,7 +139,7 @@ describe("every union branch is accepted", () => {
     for (const critical of [{ kind: "float-at-most", threshold: 4800 }, { kind: "longest-path" }]) {
       accepts(
         schedule([], {
-          project: { name: "x", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override", critical } },
+          project: { name: "x", id: "X", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override", critical } },
         }),
       );
     }
@@ -176,7 +177,7 @@ test("readSchedule reads back its own output, default separator included", () =>
 
 test("an object literal typed as ScheduleInput needs no defaults", () => {
   const input: ScheduleInput = {
-    project: { name: "x", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "retained-logic" } },
+    project: { name: "x", id: "X", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "retained-logic" } },
     calendars: [fiveDay],
     activities: [{ id: "A1", name: "Pour", kind: "activity", duration: 480 }],
   };
@@ -192,7 +193,7 @@ describe("AC 33 and AC 34: compiling data", () => {
     );
     const day = [{ start: "08:00", end: "16:00" }];
     const data: ScheduleInput = {
-      project: { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
+      project: { name: "Clinic", id: "CLINIC", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
       calendars: [{ id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } }],
       activities: [
         { id: "M1", name: "NTP", kind: "milestone", edge: "start" },

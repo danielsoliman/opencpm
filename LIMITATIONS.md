@@ -134,7 +134,6 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/CalculateFloatBasedOnFinishDate`
 - `Project/CriticalActivityFloatThreshold`
 - `Project/CriticalFloatThreshold`
-- `Project/Id`
 - `Project/IgnoreOtherProjectRelationships`
 - `Project/MaximumMultipleFloatPaths`
 - `Project/MultipleFloatPathsEnabled`

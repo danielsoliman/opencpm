@@ -159,6 +159,14 @@ describe("units", () => {
     assert.deepEqual(schedule.calendars[1]?.week.sat, []);
   });
 
+  test("a finish P6 wouldn't write, like 22:30, also gains the minute and lands off the half hour", () => {
+    const { diagnostics } = readP6Xml(p6({ calendars: calendar("5", "Late", { day: workTime("18:00:00", "22:30:00") }) }));
+    assert.deepEqual(
+      diagnostics.map((d) => [d.code, d.where]),
+      ["fri", "mon", "thu", "tue", "wed"].map((day) => ["C0801", { path: `calendars[0].week.${day}[0].end` }]),
+    );
+  });
+
   test("a name over P6's limit, or a period off the half hour, stops the load with C0801", () => {
     const where = (xml: string) => readP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "x".repeat(101))}${activity("A1")}` })), [["C0801", { path: "wbs[0].name" }]]);

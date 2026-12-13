@@ -198,4 +198,14 @@ describe("opencpm import p6-xml", () => {
     assert.equal(status, 2);
     for (const command of ["opencpm check", "opencpm compile", "opencpm import p6-xml"]) assert.ok(stderr.includes(command), command);
   });
+
+  test("an empty file or folder argument gets the usage text, never a write into the current folder", () => {
+    const file = scratchFile("empty-folder.xml", ONE_OF_EACH);
+    for (const args of [[file, ""], ["", join(scratch, "empty-file")]]) {
+      const { status, stdout } = spawnSync(process.execPath, [MAIN, "import", "p6-xml", ...args], { encoding: "utf8", cwd: scratch });
+      assert.equal(status, 2, JSON.stringify(args));
+      assert.equal(stdout, "");
+    }
+    assert.equal(existsSync(join(scratch, "project.cpm")), false);
+  });
 });

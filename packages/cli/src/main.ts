@@ -45,7 +45,7 @@ function usage(): number {
 function main(args: string[]): number {
   if (args[0] === "import") {
     const [, format, file, folder, ...rest] = args;
-    return format === "p6-xml" && file !== undefined && folder !== undefined && rest.length === 0 ? importP6Xml(file, folder) : usage();
+    return format === "p6-xml" && file && folder && rest.length === 0 ? importP6Xml(file, folder) : usage();
   }
   const [command, folder, ...rest] = args;
   if (!isCommand(command) || folder === undefined || rest.length > 0) return usage();

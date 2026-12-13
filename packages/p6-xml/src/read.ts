@@ -31,6 +31,14 @@ export type P6ObjectId = string & { readonly brand: "P6ObjectId" };
 
 export type RecordedLimitation = "resource-dependent" | "expected-finish" | "suspend-resume";
 
+export type CpmIssue = `CPM-${number}`;
+
+export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
+  "resource-dependent": "CPM-26",
+  "expected-finish": "CPM-25",
+  "suspend-resume": "CPM-27",
+};
+
 export type StoredDates = {
   earlyStart?: LocalDateTime;
   earlyFinish?: LocalDateTime;

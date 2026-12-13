@@ -3,8 +3,11 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
   "scripts": {
-    "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
+    "test": "tsc -p . && tsc -p tsconfig.browser.json && node --test \"test/**/*.test.ts\"",
     "anonymize": "node scripts/anonymize.ts",
     "write-fixture": "node scripts/write-fixture.ts",
     "limitations": "node scripts/limitations.ts"

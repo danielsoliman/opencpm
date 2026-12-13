@@ -1,4 +1,7 @@
-export type NotReadGroup = { what: string; elements: readonly string[] } & ({ issue: `CPM-${number}`; reason?: never } | { reason: string; issue?: never });
+import type { NotRead } from "./fields.ts";
+import type { CpmIssue } from "./read.ts";
+
+export type NotReadGroup = { what: string; elements: readonly string[] } & ({ issue: CpmIssue; reason?: never } | { reason: string; issue?: never });
 
 const amounts = (prefix: string) =>
   ["Actual", "AtCompletion", "Planned", "Remaining"].flatMap((stage) =>
@@ -152,3 +155,20 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     ],
   },
 ];
+
+export type NotReadSummary = {
+  groups: { group: NotReadGroup; fields: number }[];
+  unnamed: { path: string; fields: number }[];
+};
+
+export function summarizeNotRead(report: NotRead): NotReadSummary {
+  const fieldsIn = (paths: readonly string[]) => paths.reduce((sum, path) => sum + (report[path] ?? 0), 0);
+  const named = new Set(NOT_READ_GROUPS.flatMap((group) => group.elements));
+  return {
+    groups: NOT_READ_GROUPS.map((group) => ({ group, fields: fieldsIn(group.elements) })).filter(({ fields }) => fields > 0),
+    unnamed: Object.keys(report)
+      .filter((path) => !named.has(path))
+      .sort()
+      .map((path) => ({ path, fields: report[path] ?? 0 })),
+  };
+}

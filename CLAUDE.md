@@ -31,7 +31,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
 | Package | Job |
 |---|---|
 | `@opencpm/lang` | `schema/` (what may exist), `parser/` (reading text), `writer/` (writing text), `compiler/` (CPM). No UI and no file-format code. |
-| `@opencpm/cli` | `opencpm check` and `opencpm compile` (OpenCPM's F9) |
+| `@opencpm/cli` | `opencpm check`, `opencpm compile` (OpenCPM's F9) and `opencpm import p6-xml`; depends on `@opencpm/p6-xml` |
 | `@opencpm/xer` | XER import and export |
 | `@opencpm/p6-xml` | P6 XML import and export |
 | `@opencpm/msp-xml` | MS Project XML (later) |

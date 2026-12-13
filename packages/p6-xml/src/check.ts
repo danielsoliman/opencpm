@@ -12,7 +12,7 @@ import {
   type Schedule,
 } from "@opencpm/lang";
 import { calendarFor, compile, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testing";
-import type { P6Read, RecordedLimitation, StoredDates } from "./read.ts";
+import { LIMITATION_ISSUES, type CpmIssue, type P6Read, type RecordedLimitation, type StoredDates } from "./read.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
 export type DateField = keyof ActivityDates;
@@ -46,14 +46,10 @@ const PIN_CAUSES = [
   "stale",
 ] as const satisfies readonly PinCause[];
 
-type CpmIssue = `CPM-${number}`;
-
 export const PIN_CAUSE_ISSUES: Record<PinCause, CpmIssue | undefined> = {
   "level-of-effort": diagnosticCodes.C0910.issue,
   "as-late-as-possible": diagnosticCodes.C0911.issue,
-  "resource-dependent": "CPM-26",
-  "expected-finish": "CPM-25",
-  "suspend-resume": "CPM-27",
+  ...LIMITATION_ISSUES,
   "no-dates": undefined,
   stale: undefined,
 };

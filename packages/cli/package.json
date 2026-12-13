@@ -6,6 +6,7 @@
     "test": "tsc -p . && node --test \"test/**/*.test.ts\""
   },
   "dependencies": {
-    "@opencpm/lang": "workspace:*"
+    "@opencpm/lang": "workspace:*",
+    "@opencpm/p6-xml": "workspace:*"
   }
 }

@@ -1,0 +1,70 @@
+import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { writeProject } from "@opencpm/lang";
+import { LIMITATION_ISSUES, readP6Xml, summarizeNotRead, type P6Read, type ReadResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { diagnosticLine } from "./report.ts";
+
+const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+const CHANGES = {
+  "resource-dependent": (n) => (n === 1 ? "1 Resource Dependent activity is now Task Dependent" : `${n} Resource Dependent activities are now Task Dependent`),
+  "expected-finish": (n) => `${counted(n, "expected finish date", "expected finish dates")} dropped`,
+  "suspend-resume": (n) => (n === 1 ? "1 activity lost its suspend and resume dates" : `${n} activities lost their suspend and resume dates`),
+} as const satisfies Record<RecordedLimitation, (n: number) => string>;
+
+const CHANGE_ORDER = ["resource-dependent", "expected-finish", "suspend-resume"] as const satisfies readonly RecordedLimitation[];
+
+function importReport(read: P6Read, files: number, folder: string): string[] {
+  const { groups, unnamed } = summarizeNotRead(read.notRead);
+  const notBroughtIn = [
+    ...groups.map(({ group, fields }) => `  ${group.what} (${group.issue ?? "never read"}): ${counted(fields, "field", "fields")}`),
+    ...(unnamed.length === 0 ? [] : [`  Not yet tied to an issue: ${unnamed.map(({ path, fields }) => `${path} (${fields})`).join(", ")}`]),
+  ];
+  const activities = [...read.activities.values()];
+  const changes = CHANGE_ORDER.flatMap((limitation) => {
+    const n = activities.filter((activity) => activity.limitations.includes(limitation)).length;
+    return n === 0 ? [] : [`  ${CHANGES[limitation](n)} (${LIMITATION_ISSUES[limitation]})`];
+  });
+  return [
+    `Wrote ${counted(files, ".cpm file", ".cpm files")} to ${folder}`,
+    ...(notBroughtIn.length === 0 ? [] : ["Not brought in (counted in P6 fields; one activity's planned cost is one field):", ...notBroughtIn]),
+    ...(changes.length === 0 ? [] : ["Changed on the way in:", ...changes]),
+  ];
+}
+
+function readFile(file: string): ReadResult | { refused: string } {
+  try {
+    return readP6Xml(readFileSync(file, "utf8"));
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") return { refused: "there's no such file" };
+    return { refused: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+const report = (lines: readonly string[], stream: NodeJS.WriteStream) => stream.write(lines.map((line) => `${line}\n`).join(""));
+
+export function importP6Xml(file: string, folder: string): number {
+  const fail = (line: string) => {
+    report([line], process.stderr);
+    return 1;
+  };
+  const existing = statSync(folder, { throwIfNoEntry: false });
+  if (existing && !existing.isDirectory()) return fail(`opencpm: ${folder} is not a folder`);
+  if (existing && readdirSync(folder).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
+
+  const result = readFile(file);
+  if ("refused" in result) return fail(`opencpm: ${file} can't be imported: ${result.refused}`);
+  if (!result.read) {
+    report(result.diagnostics.map(diagnosticLine), process.stderr);
+    return 1;
+  }
+
+  const files = writeProject(result.read.schedule);
+  for (const { path, source } of files) {
+    const target = join(folder, path);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, source);
+  }
+  report(importReport(result.read, files.length, folder), process.stdout);
+  return 0;
+}

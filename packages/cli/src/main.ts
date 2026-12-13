@@ -1,11 +1,14 @@
 import { statSync } from "node:fs";
 import { compile, parseProject, type Diagnostic } from "@opencpm/lang";
+import { importP6Xml } from "./p6Xml.ts";
 import { readFolder } from "./readFolder.ts";
 import { checkReport, diagnosticLine } from "./report.ts";
 
 const USAGE = `Usage:
   opencpm check <folder>     check the schedule: diagnostics, finish, activity count and critical path
   opencpm compile <folder>   OpenCPM's F9: the compiled JSON to standard output, diagnostics to standard error
+  opencpm import p6-xml <file> <folder>
+                             turn a P6 XML file into .cpm files in a new or empty folder, and list what didn't come in
 `;
 
 const COMMANDS = ["check", "compile"] as const;
@@ -34,11 +37,18 @@ function run(command: Command, folder: string): number {
   return 0;
 }
 
-function main([command, folder, ...rest]: string[]): number {
-  if (!isCommand(command) || folder === undefined || rest.length > 0) {
-    process.stderr.write(USAGE);
-    return 2;
+function usage(): number {
+  process.stderr.write(USAGE);
+  return 2;
+}
+
+function main(args: string[]): number {
+  if (args[0] === "import") {
+    const [, format, file, folder, ...rest] = args;
+    return format === "p6-xml" && file && folder && rest.length === 0 ? importP6Xml(file, folder) : usage();
   }
+  const [command, folder, ...rest] = args;
+  if (!isCommand(command) || folder === undefined || rest.length > 0) return usage();
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
     process.stderr.write(`opencpm: ${folder} is not a folder\n`);
     return 2;

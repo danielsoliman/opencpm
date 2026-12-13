@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { isKept } from "../src/fields.ts";
 import { committedReports, limitationsMarkdown, LIMITATIONS_FILE } from "../src/limitations.ts";
-import { NOT_READ_GROUPS, type NotReadGroup } from "../src/notReadIssues.ts";
+import { NOT_READ_GROUPS, summarizeNotRead, type NotReadGroup } from "../src/notReadIssues.ts";
 
 describe("AC 73: LIMITATIONS.md", () => {
   test("matches what the C09 rows and the not-read reports generate", () => {
@@ -35,5 +35,30 @@ describe("AC 73: LIMITATIONS.md", () => {
     const elements = NOT_READ_GROUPS.flatMap((group) => group.elements);
     assert.deepEqual(elements.filter((element, i) => elements.indexOf(element) !== i), []);
     assert.deepEqual(elements.filter(isKept), []);
+  });
+});
+
+describe("the import report's grouping", () => {
+  test("one count per group in the groups' order, then the fields no group names, sorted", () => {
+    const report = Object.fromEntries([...NOT_READ_GROUPS.map((group, i) => [group.elements[0]!, i + 1]), ["Zeta/Unknown", 4], ["Alpha/Unknown", 2]]);
+    const { groups, unnamed } = summarizeNotRead(report);
+    assert.deepEqual(
+      groups.map(({ group, fields }) => [group.what, fields]),
+      NOT_READ_GROUPS.map((group, i) => [group.what, i + 1]),
+    );
+    assert.deepEqual(unnamed, [
+      { path: "Alpha/Unknown", fields: 2 },
+      { path: "Zeta/Unknown", fields: 4 },
+    ]);
+  });
+
+  test("a group's count adds up its fields, and a group with none is left out", () => {
+    const [first, second] = NOT_READ_GROUPS;
+    const { groups } = summarizeNotRead({ [first!.elements[0]!]: 3, [first!.elements[1]!]: 5 });
+    assert.deepEqual(
+      groups.map(({ group, fields }) => [group.what, fields]),
+      [[first!.what, 8]],
+    );
+    assert.ok(!groups.some(({ group }) => group === second));
   });
 });

@@ -20,6 +20,9 @@ importers:
       '@opencpm/lang':
         specifier: workspace:*
         version: link:../lang
+      '@opencpm/p6-xml':
+        specifier: workspace:*
+        version: link:../p6-xml
 
   packages/lang:
     dependencies:

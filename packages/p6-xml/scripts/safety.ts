@@ -75,13 +75,13 @@ console.log(`Numbers and ObjectIds outside the text fields holding one of those 
 for (const hit of otherHits.slice(0, 20)) console.log(`  ${hit.fixture} ${hit.path}: ${hit.text}  [${hitsOf(hit.text).join(", ")}]`);
 
 heading("Calendar names");
-console.log(distinct(textOf("Calendar/Name")).join("\n"));
+console.log(distinct([...textOf("Calendar/Name"), ...textOf("Project/Calendar/Name")]).join("\n"));
 heading("Exception names");
 console.log("(P6 XML carries none)");
 heading("Code types");
-console.log(distinct(textOf("ActivityCodeType/Name")).join("\n"));
+console.log(distinct([...textOf("ActivityCodeType/Name"), ...textOf("Project/ActivityCodeType/Name")]).join("\n"));
 heading("Code values");
-console.log(distinct(textOf("ActivityCode/CodeValue")).join("\n"));
+console.log(distinct([...textOf("ActivityCode/CodeValue"), ...textOf("Project/ActivityCode/CodeValue")]).join("\n"));
 heading("WBS codes");
 console.log(distinct(textOf("Project/WBS/Code")).join(" | "));
 heading("Runs of letters in Activity IDs");
@@ -89,7 +89,7 @@ console.log(distinct(textOf("Project/Activity/Id").flatMap((id) => id.match(/[A-
 
 heading("Every distinct word across all names, most frequent first");
 const nameWords = new Map<string, number>();
-for (const path of ["Project/Activity/Name", "Project/WBS/Name", "Calendar/Name", "Project/Name"]) {
+for (const path of ["Project/Activity/Name", "Project/WBS/Name", "Calendar/Name", "Project/Calendar/Name", "Project/Name"]) {
   for (const text of textOf(path)) {
     for (const word of text.match(/[\p{L}\p{N}]+/gu) ?? []) nameWords.set(word.toLowerCase(), (nameWords.get(word.toLowerCase()) ?? 0) + 1);
   }

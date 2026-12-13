@@ -2,18 +2,27 @@ import { XMLParser } from "fast-xml-parser";
 import {
   projectIdSchema,
   readSchedule,
-  type DatedConstraintKind,
   type Diagnostic,
   type LocalDateTime,
-  type Options,
   type ProjectId,
-  type RelationshipType,
   type Schedule,
   type ScheduleInput,
-  type Weekday,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
-import { keepRead, notRead, type NotRead } from "./fields.ts";
+import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
+import {
+  ACTIVITY_STATUS,
+  ACTIVITY_TYPE,
+  CONSTRAINT,
+  CRITICAL,
+  fromP6,
+  LAG_CALENDAR,
+  OUT_OF_SEQUENCE,
+  RELATIONSHIP_TYPE,
+  SS_LAG_FROM,
+  TOTAL_FLOAT,
+  WEEKDAY,
+} from "./spellings.ts";
 import { wbsPaths, type P6Wbs } from "./wbs.ts";
 
 export type XmlElement = { name: string; text: string; children: XmlElement[] };
@@ -97,15 +106,6 @@ function objectIdOf(element: XmlElement, where: string): P6ObjectId {
   return id;
 }
 
-function unknownValue(what: string, value: string): never {
-  throw new Error(`Unknown ${what} "${value}"`);
-}
-
-function lookup<T>(table: Readonly<Record<string, T>>, value: string, what: string): T {
-  const found = Object.hasOwn(table, value) ? table[value] : undefined;
-  return found === undefined ? unknownValue(what, value) : found;
-}
-
 const P6_DATE_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?$/;
 
 function dateTime(raw: string): LocalDateTime {
@@ -121,16 +121,6 @@ function optionalDateTime(element: XmlElement, name: string): LocalDateTime | un
 
 const minutesFromHours = (raw: string | undefined) => Math.round(Number(raw ?? "0") * 60);
 
-const WEEKDAYS: Record<string, Weekday> = {
-  Monday: "mon",
-  Tuesday: "tue",
-  Wednesday: "wed",
-  Thursday: "thu",
-  Friday: "fri",
-  Saturday: "sat",
-  Sunday: "sun",
-};
-
 function clock(raw: string): string {
   const match = /^(\d{2}):(\d{2})/.exec(raw);
   if (!match?.[1] || !match[2]) throw new Error(`Bad P6 time "${raw}"`);
@@ -139,7 +129,6 @@ function clock(raw: string): string {
 
 function inclusiveFinish(raw: string): string {
   const [hours = 0, minutes = 0] = clock(raw).split(":").map(Number);
-  if (minutes !== 29 && minutes !== 59) return clock(raw);
   const end = hours * 60 + minutes + 1;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(end / 60))}:${pad(end % 60)}`;
@@ -159,7 +148,7 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
   const where = `Calendar ${id}`;
   const week: CalendarInput["week"] = {};
   for (const day of children(children(element, "StandardWorkWeek")[0] ?? element, "StandardWorkHours")) {
-    week[lookup(WEEKDAYS, required(day, "DayOfWeek", where), "DayOfWeek")] = periods(day);
+    week[fromP6(WEEKDAY, required(day, "DayOfWeek", where), "DayOfWeek")] = periods(day);
   }
   const exceptions = children(element, "HolidayOrExceptions").flatMap((holder) =>
     children(holder, "HolidayOrException").map((exception) => {
@@ -177,63 +166,29 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
   };
 }
 
-const OUT_OF_SEQUENCE: Record<string, Options["outOfSequence"]> = {
-  "Progress Override": "progress-override",
-  "Retained Logic": "retained-logic",
-  "Actual Dates": "actual-dates",
-};
-
-const LAG_CALENDAR: Record<string, Options["lagCalendar"]> = {
-  "Predecessor Activity Calendar": "predecessor",
-  "Successor Activity Calendar": "successor",
-  "24 Hour Calendar": "24-hour",
-  "Project Default Calendar": "project-default",
-};
-
-const SS_LAG_FROM: Record<string, Options["ssLagFrom"]> = { "1": "early-start", "0": "actual-start" };
-
-const TOTAL_FLOAT: Record<string, Options["totalFloat"]> = {
-  "Start Float = Late Start - Early Start": "start",
-  "Finish Float = Late Finish - Early Finish": "finish",
-  "Smallest of Start Float and Finish Float": "smallest",
-};
-
-const RELATIONSHIP_TYPES: Record<string, RelationshipType> = {
-  "Finish to Start": "FS",
-  "Start to Start": "SS",
-  "Finish to Finish": "FF",
-  "Start to Finish": "SF",
-};
-
-const DATED_CONSTRAINTS: Record<string, DatedConstraintKind> = {
-  "Start On": "start-on",
-  "Start On or Before": "start-on-or-before",
-  "Start On or After": "start-on-or-after",
-  "Finish On": "finish-on",
-  "Finish On or Before": "finish-on-or-before",
-  "Finish On or After": "finish-on-or-after",
-};
-
 const MANDATORY_CONSTRAINTS = new Set(["Mandatory Start", "Mandatory Finish"]);
 
+type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/ScheduleOptions/${infer Field}` ? Field : never) : never;
+
+function scheduleOption(project: XmlElement, name: ScheduleOption): string | undefined {
+  const block = children(project, "ScheduleOptions")[0];
+  return (block && text(block, name)) ?? text(project, name);
+}
+
 function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] {
-  const where = "Project";
-  const option = (name: string) => text(project, name);
-  const pathType = required(project, "CriticalActivityPathType", where);
+  const option = (name: ScheduleOption) => scheduleOption(project, name);
+  const requiredOption = (name: ScheduleOption) => option(name) ?? required(project, name, "Project");
+  const criticalKind = fromP6(CRITICAL, requiredOption("CriticalActivityPathType"), "CriticalActivityPathType");
   const critical =
-    pathType === "Longest Path"
-      ? { kind: "longest-path" as const }
-      : pathType === "Critical Float"
-        ? { kind: "float-at-most" as const, threshold: minutesFromHours(option("CriticalActivityFloatLimit")) }
-        : unknownValue("CriticalActivityPathType", pathType);
+    criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(text(project, "CriticalActivityFloatLimit")) };
   const lagCalendar = option("RelationshipLagCalendar");
   const ssLagFrom = option("StartToStartLagCalculationType");
   const totalFloat = option("ComputeTotalFloatType");
   return {
-    outOfSequence: lookup(OUT_OF_SEQUENCE, required(project, "OutOfSequenceScheduleType", where), "OutOfSequenceScheduleType"),
-    ...(lagCalendar === undefined ? {} : { lagCalendar: lookup(LAG_CALENDAR, lagCalendar, "RelationshipLagCalendar") }),
-    ...(ssLagFrom === undefined ? {} : { ssLagFrom: lookup(SS_LAG_FROM, ssLagFrom, "StartToStartLagCalculationType") }),
-    ...(totalFloat === undefined ? {} : { totalFloat: lookup(TOTAL_FLOAT, totalFloat, "ComputeTotalFloatType") }),
+    outOfSequence: fromP6(OUT_OF_SEQUENCE, requiredOption("OutOfSequenceScheduleType"), "OutOfSequenceScheduleType"),
+    ...(lagCalendar === undefined ? {} : { lagCalendar: fromP6(LAG_CALENDAR, lagCalendar, "RelationshipLagCalendar") }),
+    ...(ssLagFrom === undefined ? {} : { ssLagFrom: fromP6(SS_LAG_FROM, ssLagFrom, "StartToStartLagCalculationType") }),
+    ...(totalFloat === undefined ? {} : { totalFloat: fromP6(TOTAL_FLOAT, totalFloat, "ComputeTotalFloatType") }),
     critical,
     openEndsCritical: option("MakeOpenEndedActivitiesCritical") === "1",
   };
@@ -259,19 +214,20 @@ function constraintOf(element: XmlElement, where: string, diagnostics: Diagnosti
     diagnostics.push({ code: "C0902", where: { path: `${where}.PrimaryConstraintType` }, message: `Mandatory constraint "${primary}"` });
     return undefined;
   }
-  if (primary === "As Late As Possible") return { kind: "as-late-as-possible" };
-  return { kind: lookup(DATED_CONSTRAINTS, primary, "PrimaryConstraintType"), at: dateTime(required(element, "PrimaryConstraintDate", where)) };
+  const kind = fromP6(CONSTRAINT, primary, "PrimaryConstraintType");
+  if (kind === "as-late-as-possible") return { kind };
+  return { kind, at: dateTime(required(element, "PrimaryConstraintDate", where)) };
 }
 
 function activityInput(element: XmlElement, where: string, context: ActivityContext, diagnostics: Diagnostic[]): ActivityInput {
   const id = required(element, "Id", where);
   const at = `${where} (${id})`;
-  const status = required(element, "Status", at);
-  const type = required(element, "Type", at);
+  const statusText = required(element, "Status", at);
+  const typeText = required(element, "Type", at);
   const actualStart = optionalDateTime(element, "ActualStartDate");
   const actualFinish = optionalDateTime(element, "ActualFinishDate");
   const need = (value: LocalDateTime | undefined, name: string) => {
-    if (value === undefined) throw new Error(`${at}: ${status} without <${name}>`);
+    if (value === undefined) throw new Error(`${at}: ${statusText} without <${name}>`);
     return value;
   };
   const constraint = constraintOf(element, where, diagnostics);
@@ -287,47 +243,33 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
 
   const done = () => ({ status: "complete" as const, actualStart: need(actualStart, "ActualStartDate"), actualFinish: need(actualFinish, "ActualFinishDate") });
 
+  if (typeText === "WBS Summary") throw new Error(`${at} is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type.`);
+  const type = typeText === "Resource Dependent" ? "activity" : fromP6(ACTIVITY_TYPE, typeText, "activity Type");
+  const status = fromP6(ACTIVITY_STATUS, statusText, "Status");
+
   switch (type) {
-    case "Task Dependent":
-    case "Resource Dependent": {
+    case "activity": {
       const duration = minutesFromHours(text(element, "PlannedDuration"));
       const progress =
-        status === "Not Started"
-          ? { status: "not-started" as const }
-          : status === "In Progress"
-            ? { status: "in-progress" as const, actualStart: need(actualStart, "ActualStartDate"), remaining: minutesFromHours(text(element, "RemainingDuration")) }
-            : status === "Completed"
-              ? done()
-              : unknownValue("Status", status);
+        status === "not-started"
+          ? { status }
+          : status === "in-progress"
+            ? { status, actualStart: need(actualStart, "ActualStartDate"), remaining: minutesFromHours(text(element, "RemainingDuration")) }
+            : done();
       return { ...common, kind: "activity", duration, progress };
     }
-    case "Start Milestone":
-    case "Finish Milestone": {
-      const edge = type === "Start Milestone" ? "start" : "finish";
+    case "milestone start":
+    case "milestone finish": {
+      const edge = type === "milestone start" ? "start" : "finish";
       const actual = edge === "start" ? (actualStart ?? actualFinish) : (actualFinish ?? actualStart);
-      const progress =
-        status === "Not Started"
-          ? { status: "not-started" as const }
-          : status === "Completed"
-            ? { status: "complete" as const, at: need(actual, edge === "start" ? "ActualStartDate" : "ActualFinishDate") }
-            : unknownValue("milestone Status", status);
+      if (status === "in-progress") throw new Error(`Unknown milestone Status "${statusText}"`);
+      const progress = status === "not-started" ? { status } : { status, at: need(actual, edge === "start" ? "ActualStartDate" : "ActualFinishDate") };
       return { ...common, kind: "milestone", edge, progress };
     }
-    case "Level of Effort": {
-      const progress =
-        status === "Not Started"
-          ? { status: "not-started" as const }
-          : status === "In Progress"
-            ? { status: "in-progress" as const, actualStart: need(actualStart, "ActualStartDate") }
-            : status === "Completed"
-              ? done()
-              : unknownValue("Status", status);
+    case "level-of-effort": {
+      const progress = status === "not-started" ? { status } : status === "in-progress" ? { status, actualStart: need(actualStart, "ActualStartDate") } : done();
       return { ...common, kind: "level-of-effort", progress };
     }
-    case "WBS Summary":
-      throw new Error(`${at} is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type.`);
-    default:
-      return unknownValue("activity Type", type);
   }
 }
 
@@ -357,10 +299,15 @@ export function readP6Xml(xml: string): ReadResult {
   const id = projectIdOf(project);
   const diagnostics: Diagnostic[] = [];
 
+  const topThenProject = (name: string) => [
+    ...children(root, name).map((element, i) => ({ element, where: `${name}[${i}]` })),
+    ...children(project, name).map((element, i) => ({ element, where: `Project.${name}[${i}]` })),
+  ];
+
   const nextCalendarId = calendarIdMaker();
-  const calendars = children(root, "Calendar").map((element, i) => ({
+  const calendars = topThenProject("Calendar").map(({ element, where }) => ({
     element,
-    objectId: objectIdOf(element, `Calendar[${i}]`),
+    objectId: objectIdOf(element, where),
     id: nextCalendarId(text(element, "Name") ?? ""),
   }));
   const calendarIdByObjectId = new Map(calendars.map((calendar) => [calendar.objectId, calendar.id]));
@@ -393,8 +340,11 @@ export function readP6Xml(xml: string): ReadResult {
     return path;
   };
 
-  const codeTypes = new Map(children(root, "ActivityCodeType").map((type, i) => [objectIdOf(type, `ActivityCodeType[${i}]`), required(type, "Name", `ActivityCodeType[${i}]`)]));
-  const codeValues = new Map(children(root, "ActivityCode").map((value, i) => [objectIdOf(value, `ActivityCode[${i}]`), required(value, "CodeValue", `ActivityCode[${i}]`)]));
+  const codeTypes = new Map(topThenProject("ActivityCodeType").map(({ element, where }) => [objectIdOf(element, where), required(element, "Name", where)]));
+  const codeTypeNames = [...codeTypes.values()];
+  const repeated = codeTypeNames.find((name, i) => codeTypeNames.indexOf(name) !== i);
+  if (repeated !== undefined) throw new Error(`Two activity code types are named ${repeated}`);
+  const codeValues = new Map(topThenProject("ActivityCode").map(({ element, where }) => [objectIdOf(element, where), required(element, "CodeValue", where)]));
   const codeOf = (code: XmlElement, where: string) => {
     const typeObjectId = objectIdAt(code, "TypeObjectId");
     const valueObjectId = objectIdAt(code, "ValueObjectId");
@@ -414,7 +364,7 @@ export function readP6Xml(xml: string): ReadResult {
     const predecessor = predecessorObjectId === undefined ? undefined : idByObjectId.get(predecessorObjectId);
     if (predecessor === undefined || successor === undefined || !idByObjectId.has(successor)) throw new Error(`${where} links an activity outside this project`);
     const list = predecessors.get(successor) ?? [];
-    list.push({ id: predecessor, type: lookup(RELATIONSHIP_TYPES, required(relationship, "Type", where), "relationship Type"), lag: minutesFromHours(text(relationship, "Lag")) });
+    list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), "relationship Type"), lag: minutesFromHours(text(relationship, "Lag")) });
     predecessors.set(successor, list);
   });
   const context: ActivityContext = { calendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
@@ -449,7 +399,7 @@ export function readP6Xml(xml: string): ReadResult {
     read: {
       schedule,
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
-      useExpectedFinishDates: text(project, "UseExpectedFinishDates") === "1",
+      useExpectedFinishDates: scheduleOption(project, "UseExpectedFinishDates") === "1",
       notRead: notRead(original),
     },
     diagnostics: [],

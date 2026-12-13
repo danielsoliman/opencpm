@@ -137,23 +137,34 @@ describe("units", () => {
     assert.deepEqual(a2.predecessors, [{ id: "A1", type: "SS", lag: -270 }]);
   });
 
-  test("work periods ending at :29 or :59 gain one minute; other ends are kept", () => {
+  test("every work period's finish gains one minute, in the week and in a work exception", () => {
+    const day = `${workTime("06:00:00", "15:59:00")}${workTime("16:00:00", "16:29:00")}${workTime("18:00:00", "22:29:00")}`;
     const schedule = scheduleOf(
       p6({
         calendars:
           calendar("5", "Two shift", {
-            day: `${workTime("06:00:00", "13:59:00")}${workTime("14:00:00", "17:29:00")}${workTime("18:00:00", "22:30:00")}`,
-          }) +
-          calendar("6", "Around the clock", { hoursPerDay: "24.0", day: workTime("00:00:00", "23:59:00") }),
+            day,
+            exceptions: `<HolidayOrException><Date>2027-03-06T00:00:00</Date>${day}</HolidayOrException>`,
+          }) + calendar("6", "Around the clock", { hoursPerDay: "24.0", day: workTime("00:00:00", "23:59:00") }),
       }),
     );
-    assert.deepEqual(schedule.calendars[0]?.week.mon, [
-      { start: "06:00", end: "14:00" },
-      { start: "14:00", end: "17:30" },
+    const periods = [
+      { start: "06:00", end: "16:00" },
+      { start: "16:00", end: "16:30" },
       { start: "18:00", end: "22:30" },
-    ]);
+    ];
+    assert.deepEqual(schedule.calendars[0]?.week.mon, periods);
+    assert.deepEqual(schedule.calendars[0]?.exceptions, [{ date: "2027-03-06", kind: "work", periods }]);
     assert.deepEqual(schedule.calendars[1]?.week.fri, [{ start: "00:00", end: "24:00" }]);
     assert.deepEqual(schedule.calendars[1]?.week.sat, []);
+  });
+
+  test("a finish P6 wouldn't write, like 22:30, also gains the minute and lands off the half hour", () => {
+    const { diagnostics } = readP6Xml(p6({ calendars: calendar("5", "Late", { day: workTime("18:00:00", "22:30:00") }) }));
+    assert.deepEqual(
+      diagnostics.map((d) => [d.code, d.where]),
+      ["fri", "mon", "thu", "tue", "wed"].map((day) => ["C0801", { path: `calendars[0].week.${day}[0].end` }]),
+    );
   });
 
   test("a name over P6's limit, or a period off the half hour, stops the load with C0801", () => {
@@ -445,6 +456,88 @@ describe("recorded per activity", () => {
       }),
     );
     assert.deepEqual(result.activities.get("M1")?.stored, { earlyFinish: "2027-03-05T16:00", lateFinish: "2027-03-05T16:00" });
+  });
+});
+
+describe("the ScheduleOptions block", () => {
+  const block = (fields: Fields) => element("ScheduleOptions", { ...fields, ProjectObjectId: "888" });
+  const site = `${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
+
+  test("an option written only in the block is read from there", () => {
+    const { project } = scheduleOf(p6({ project: { OutOfSequenceScheduleType: undefined }, inside: `${block({ OutOfSequenceScheduleType: "Retained Logic" })}${site}` }));
+    assert.equal(project.options.outOfSequence, "retained-logic");
+  });
+
+  test("when the block and the project disagree, the block wins", () => {
+    const { project } = scheduleOf(
+      p6({ project: { CriticalActivityPathType: "Critical Float" }, inside: `${block({ CriticalActivityPathType: "Longest Path", UseExpectedFinishDates: "0" })}${site}` }),
+    );
+    assert.deepEqual(project.options.critical, { kind: "longest-path" });
+    assert.equal(read(p6({ inside: `${block({ UseExpectedFinishDates: "0" })}${site}` })).useExpectedFinishDates, false);
+  });
+
+  test("the block's other fields are reported, never read", () => {
+    const { notRead } = read(p6({ inside: `${block({ LevelAllResources: "0", OutOfSequenceScheduleType: "Progress Override" })}${site}` }));
+    assert.equal(notRead["Project/ScheduleOptions/LevelAllResources"], 1);
+    assert.equal(notRead["Project/ScheduleOptions/ProjectObjectId"], 1);
+    assert.equal(notRead["Project/ScheduleOptions/OutOfSequenceScheduleType"], undefined);
+  });
+});
+
+describe("calendars and codes inside the project", () => {
+  test("a file whose only calendars are inside the project loads, and its activities get them", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars: "",
+        project: { ActivityDefaultCalendarObjectId: "8" },
+        inside: `${calendar("8", "Project five day")}${calendar("9", "Project six day")}${wbs("100", "SITE", "Sitework")}${activity("A1", { CalendarObjectId: "8" })}${activity("A2", { CalendarObjectId: "9" })}`,
+      }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["project-five-day", "project-six-day"],
+    );
+    assert.equal(activityOf(schedule, "A1").calendar, "project-five-day");
+    assert.equal(activityOf(schedule, "A2").calendar, "project-six-day");
+  });
+
+  test("a top-level and a project calendar both named Standard become standard and standard-2, in that order", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars: calendar("5", "Standard"),
+        inside: `${calendar("8", "Standard")}${wbs("100", "SITE", "Sitework")}${activity("A1")}${activity("A2", { CalendarObjectId: "8" })}`,
+      }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["standard", "standard-2"],
+    );
+    assert.equal(activityOf(schedule, "A2").calendar, "standard-2");
+  });
+
+  const withCode = (id: string, typeObjectId: string, valueObjectId: string) =>
+    activity(id).replace("</Activity>", `<Code><TypeObjectId>${typeObjectId}</TypeObjectId><ValueObjectId>${valueObjectId}</ValueObjectId></Code></Activity>`);
+
+  test("code types and values inside the project load with the activities' codes", () => {
+    const projectCodes =
+      element("ActivityCodeType", { Name: "Area", ObjectId: "82", ProjectObjectId: "888", Scope: "Project" }) +
+      element("ActivityCode", { CodeTypeObjectId: "82", CodeValue: "North Lot", ObjectId: "820", ProjectObjectId: "888" });
+    const codes = element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" });
+    const schedule = scheduleOf(p6({ codes, inside: `${projectCodes}${wbs("100", "SITE", "Sitework")}${withCode("A1", "82", "820")}${withCode("A2", "71", "710")}` }));
+    assert.deepEqual(activityOf(schedule, "A1").codes, [{ type: "Area", value: "North Lot" }]);
+    assert.deepEqual(activityOf(schedule, "A2").codes, [{ type: "Phase", value: "Site" }]);
+  });
+
+  test("two code types with the same name are refused, also when their scopes differ", () => {
+    const global = element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" });
+    const inside = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
+    assert.throws(() => readP6Xml(p6({ codes: global, inside })), { message: "Two activity code types are named TRADES" });
+    assert.throws(() => readP6Xml(p6({ codes: global + global.replace("71", "72") })), { message: "Two activity code types are named TRADES" });
+  });
+
+  test("code types inside a BaselineProject aren't read", () => {
+    const codes = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" })}<BaselineProject>${element("ActivityCodeType", { Name: "TRADES", ObjectId: "91", Scope: "Project" })}</BaselineProject>`;
+    assert.ok(read(p6({ codes })));
   });
 });
 

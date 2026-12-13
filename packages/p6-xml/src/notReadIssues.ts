@@ -1,4 +1,4 @@
-type NotReadGroup = { issue: `CPM-${number}`; what: string; elements: readonly string[] };
+export type NotReadGroup = { what: string; elements: readonly string[] } & ({ issue: `CPM-${number}`; reason?: never } | { reason: string; issue?: never });
 
 const amounts = (prefix: string) =>
   ["Actual", "AtCompletion", "Planned", "Remaining"].flatMap((stage) =>
@@ -7,7 +7,7 @@ const amounts = (prefix: string) =>
 
 export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
   {
-    issue: "CPM-8",
+    reason: "never read: P6 recalculates or replaces them",
     what: "Dates and durations P6 calculates, and P6's internal IDs",
     elements: [
       "ActivityCode/CodeTypeObjectId",
@@ -22,11 +22,16 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
       "Project/Activity/RemainingLateFinishDate",
       "Project/Activity/RemainingLateStartDate",
       "Project/Activity/StartDate",
+      "Project/ActivityCode/CodeTypeObjectId",
+      "Project/ActivityCode/ProjectObjectId",
+      "Project/ActivityCodeType/ProjectObjectId",
+      "Project/Calendar/ProjectObjectId",
       "Project/LastUpdateDate",
       "Project/ObjectId",
       "Project/Relationship/ObjectId",
       "Project/Relationship/PredecessorProjectObjectId",
       "Project/Relationship/SuccessorProjectObjectId",
+      "Project/ScheduleOptions/ProjectObjectId",
       "Project/ScheduledFinishDate",
       "Project/SummaryActualStartDate",
       "Project/SummaryPlannedDuration",
@@ -90,13 +95,21 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
       "ActivityCodeType/Length",
       "ActivityCodeType/Scope",
       "ActivityCodeType/SequenceNumber",
+      "Project/ActivityCode/Description",
+      "Project/ActivityCode/SequenceNumber",
+      "Project/ActivityCodeType/IsSecureCode",
+      "Project/ActivityCodeType/Length",
+      "Project/ActivityCodeType/Scope",
+      "Project/ActivityCodeType/SequenceNumber",
       "Project/WBS/SequenceNumber",
     ],
   },
   {
     issue: "CPM-54",
     what: "Calendar types and hours per week, month and year",
-    elements: ["Calendar/HoursPerMonth", "Calendar/HoursPerWeek", "Calendar/HoursPerYear", "Calendar/IsDefault", "Calendar/IsPersonal", "Calendar/Type"],
+    elements: ["Calendar/", "Project/Calendar/"].flatMap((prefix) =>
+      ["HoursPerMonth", "HoursPerWeek", "HoursPerYear", "IsDefault", "IsPersonal", "Type"].map((field) => `${prefix}${field}`),
+    ),
   },
   {
     issue: "CPM-55",
@@ -118,6 +131,24 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
       "Project/MultipleFloatPathsUseTotalFloat",
       "Project/Status",
       "Project/StrategicPriority",
+      ...[
+        "CalculateFloatBasedOnFinishDate",
+        "CriticalActivityFloatThreshold",
+        "ExternalProjectPriorityLimit",
+        "IgnoreOtherProjectRelationships",
+        "IncludeExternalResAss",
+        "LevelAllResources",
+        "LevelWithinFloat",
+        "MaximumMultipleFloatPaths",
+        "MinFloatToPreserve",
+        "MultipleFloatPathsEnabled",
+        "MultipleFloatPathsEndingActivityObjectId",
+        "MultipleFloatPathsUseTotalFloat",
+        "OverAllocationPercentage",
+        "PreserveScheduledEarlyAndLateDates",
+        "PriorityList",
+        "ResourceList",
+      ].map((field) => `Project/ScheduleOptions/${field}`),
     ],
   },
 ];

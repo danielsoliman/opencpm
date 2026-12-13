@@ -105,6 +105,25 @@ describe("the anonymizer", () => {
     assert.equal(second?.name, "Pour & finish <slab>");
   });
 
+  test("rewrites a calendar, code type and code value stored inside the project", () => {
+    const inProject =
+      "<Calendar><HoursPerDay>8.0</HoursPerDay><Name>Okafor 6 Day</Name><ObjectId>6</ObjectId><ProjectObjectId>888</ProjectObjectId></Calendar>" +
+      "<ActivityCodeType><Name>Harbor Phase</Name><ObjectId>81</ObjectId><ProjectObjectId>888</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>" +
+      "<ActivityCode><CodeTypeObjectId>81</CodeTypeObjectId><CodeValue>HVMC Site</CodeValue><ObjectId>810</ObjectId><ProjectObjectId>888</ProjectObjectId></ActivityCode>";
+    const original = ORIGINAL.replace("<Project>\n", `<Project>\n${inProject}`).replace(
+      "<Code><TypeObjectId>71</TypeObjectId>",
+      "<Code><TypeObjectId>81</TypeObjectId><ValueObjectId>810</ValueObjectId></Code><Code><TypeObjectId>71</TypeObjectId>",
+    );
+    const anonymized = anonymize(original, 3, FORBIDDEN).xml;
+    assert.deepEqual(checkFixture(anonymized, FORBIDDEN, []), []);
+    const schedule = scheduleOf(anonymized);
+    assert.equal(schedule.calendars[1]?.name, "Name03 6 Day");
+    assert.deepEqual(schedule.activities[0]?.codes, [
+      { type: "Name02 Phase", value: "Name01 Site" },
+      { type: "Area", value: "Name01 North" },
+    ]);
+  });
+
   test("the same word gets the same number in every fixture, from the list's order", () => {
     const other = scheduleOf(anonymize(ORIGINAL.replaceAll("HVMC", "Okafor"), 7, FORBIDDEN).xml);
     assert.equal(other.activities[0]?.id, "Name03-P07-100");

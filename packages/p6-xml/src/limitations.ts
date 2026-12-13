@@ -20,10 +20,10 @@ function notInOpenCPMYet(): string[] {
 function droppedOnImport(reports: readonly NotRead[]): string[] {
   const dropped = new Set(reports.flatMap((report) => Object.keys(report)));
   const issueless = [...dropped].filter((element) => !NOT_READ_GROUPS.some((group) => group.elements.includes(element)));
-  if (issueless.length > 0) throw new Error(`Not-read elements with no CPM issue in notReadIssues.ts: ${issueless.sort().join(", ")}`);
+  if (issueless.length > 0) throw new Error(`Not-read elements in no group in notReadIssues.ts: ${issueless.sort().join(", ")}`);
   const sections = NOT_READ_GROUPS.flatMap((group) => {
     const elements = group.elements.filter((element) => dropped.has(element)).sort();
-    return elements.length === 0 ? [] : ["", `### ${group.what} (${group.issue})`, "", ...elements.map((element) => `- \`${element}\``)];
+    return elements.length === 0 ? [] : ["", `### ${group.what} (${group.issue ?? group.reason})`, "", ...elements.map((element) => `- \`${element}\``)];
   });
   return ["## Dropped on P6 XML import", "", "The reader skips these elements and names them in each file's not-read report.", ...sections];
 }

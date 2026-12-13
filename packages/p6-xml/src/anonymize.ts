@@ -15,6 +15,9 @@ export const REWRITTEN_FIELDS: Record<string, Style | "project-name"> = {
   "Calendar/Name": "name",
   "ActivityCodeType/Name": "name",
   "ActivityCode/CodeValue": "name",
+  "Project/Calendar/Name": "name",
+  "Project/ActivityCodeType/Name": "name",
+  "Project/ActivityCode/CodeValue": "name",
 };
 
 export type Replacements = {

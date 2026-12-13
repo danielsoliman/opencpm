@@ -6,6 +6,7 @@ import { parseXml, type XmlElement } from "./read.ts";
 type Style = "name" | "identifier";
 
 export const REWRITTEN_FIELDS: Record<string, Style | "project-name"> = {
+  "Project/Id": "identifier",
   "Project/Name": "project-name",
   "Project/Activity/Name": "name",
   "Project/Activity/Id": "identifier",

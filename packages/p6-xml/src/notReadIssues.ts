@@ -111,7 +111,6 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
       "Project/CalculateFloatBasedOnFinishDate",
       "Project/CriticalActivityFloatThreshold",
       "Project/CriticalFloatThreshold",
-      "Project/Id",
       "Project/IgnoreOtherProjectRelationships",
       "Project/MaximumMultipleFloatPaths",
       "Project/MultipleFloatPathsEnabled",

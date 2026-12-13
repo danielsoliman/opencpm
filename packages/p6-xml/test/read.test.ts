@@ -488,7 +488,6 @@ describe("fields", () => {
       "Calendar/Type": 1,
       Currency: 1,
       "Project/CalculateFloatBasedOnFinishDate": 1,
-      "Project/Id": 1,
       "Project/ObjectId": 1,
       "Project/Activity/ActualDuration": 2,
       "Project/Activity/AtCompletionDuration": 2,

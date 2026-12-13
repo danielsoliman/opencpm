@@ -137,21 +137,24 @@ describe("units", () => {
     assert.deepEqual(a2.predecessors, [{ id: "A1", type: "SS", lag: -270 }]);
   });
 
-  test("work periods ending at :29 or :59 gain one minute; other ends are kept", () => {
+  test("every work period's finish gains one minute, in the week and in a work exception", () => {
+    const day = `${workTime("06:00:00", "15:59:00")}${workTime("16:00:00", "16:29:00")}${workTime("18:00:00", "22:29:00")}`;
     const schedule = scheduleOf(
       p6({
         calendars:
           calendar("5", "Two shift", {
-            day: `${workTime("06:00:00", "13:59:00")}${workTime("14:00:00", "17:29:00")}${workTime("18:00:00", "22:30:00")}`,
-          }) +
-          calendar("6", "Around the clock", { hoursPerDay: "24.0", day: workTime("00:00:00", "23:59:00") }),
+            day,
+            exceptions: `<HolidayOrException><Date>2027-03-06T00:00:00</Date>${day}</HolidayOrException>`,
+          }) + calendar("6", "Around the clock", { hoursPerDay: "24.0", day: workTime("00:00:00", "23:59:00") }),
       }),
     );
-    assert.deepEqual(schedule.calendars[0]?.week.mon, [
-      { start: "06:00", end: "14:00" },
-      { start: "14:00", end: "17:30" },
+    const periods = [
+      { start: "06:00", end: "16:00" },
+      { start: "16:00", end: "16:30" },
       { start: "18:00", end: "22:30" },
-    ]);
+    ];
+    assert.deepEqual(schedule.calendars[0]?.week.mon, periods);
+    assert.deepEqual(schedule.calendars[0]?.exceptions, [{ date: "2027-03-06", kind: "work", periods }]);
     assert.deepEqual(schedule.calendars[1]?.week.fri, [{ start: "00:00", end: "24:00" }]);
     assert.deepEqual(schedule.calendars[1]?.week.sat, []);
   });

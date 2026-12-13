@@ -1,0 +1,74 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import type { Schedule } from "@opencpm/lang";
+import { canonical } from "@opencpm/lang/testing";
+import { readP6Xml } from "../src/read.ts";
+import { writeP6Xml } from "../src/write.ts";
+import { clinicSchedule, FIXTURES, readFixture, skillSchedule } from "./fixtures.ts";
+
+function exported(schedule: Schedule): string {
+  const { xml, diagnostics } = writeP6Xml(schedule);
+  assert.deepEqual(diagnostics, []);
+  assert.ok(xml);
+  return xml;
+}
+
+function readBack(xml: string): Schedule {
+  const { read, diagnostics } = readP6Xml(xml);
+  assert.deepEqual(diagnostics, []);
+  assert.ok(read);
+  return read.schedule;
+}
+
+function asReadBack(schedule: Schedule, again: Schedule): Schedule {
+  const idByName = new Map(again.calendars.map((calendar) => [calendar.name, calendar.id]));
+  const renamed = (id: Schedule["project"]["calendar"]) => {
+    const name = schedule.calendars.find((calendar) => calendar.id === id)?.name;
+    const newId = name === undefined ? undefined : idByName.get(name);
+    assert.ok(newId, `calendar ${id} came back under no name`);
+    return newId;
+  };
+  return {
+    ...schedule,
+    project: { ...schedule.project, calendar: renamed(schedule.project.calendar) },
+    calendars: schedule.calendars.map((calendar) => ({
+      ...calendar,
+      id: renamed(calendar.id),
+      exceptions: calendar.exceptions.map(({ name: _name, ...exception }) => exception),
+    })),
+    activities: schedule.activities.map((activity) => (activity.calendar === undefined ? activity : { ...activity, calendar: renamed(activity.calendar) })),
+  };
+}
+
+describe("each fixture", () => {
+  for (const name of FIXTURES) {
+    test(`${name} reads, exports and reads back to the same schedule, and exports again to the same text`, () => {
+      const { schedule } = readFixture(name);
+      const xml = exported(schedule);
+      const again = readBack(xml);
+      assert.deepEqual(canonical(again), canonical(schedule));
+      assert.equal(exported(again), xml);
+    });
+  }
+});
+
+describe("a schedule written in OpenCPM comes back from P6 XML the same, except calendar IDs made from names and exception names", () => {
+  for (const [name, load] of [
+    ["the clinic", clinicSchedule],
+    ["the skill's samples", skillSchedule],
+  ] as const) {
+    test(name, () => {
+      const schedule = load();
+      const again = readBack(exported(schedule));
+      assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)));
+    });
+  }
+
+  test("the clinic's calendar comes back as standard-5-day, its holiday with no name", () => {
+    const again = readBack(exported(clinicSchedule()));
+    assert.deepEqual(
+      again.calendars.map(({ id, exceptions }) => ({ id, exceptions })),
+      [{ id: "standard-5-day", exceptions: [{ date: "2027-01-18", kind: "holiday" }] }],
+    );
+  });
+});

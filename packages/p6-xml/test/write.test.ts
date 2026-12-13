@@ -1,0 +1,407 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { ORDER, type RecordKind } from "../src/order.ts";
+import { parseXml, readP6Xml, type XmlElement } from "../src/read.ts";
+import { P6_CODE_LIMITS, writeP6Xml } from "../src/write.ts";
+import { loadCpm, readFixture, skillSchedule } from "./fixtures.ts";
+
+const PROJECT = `project "Test"
+    id T1
+    start 2027-01-04
+    data-date 2027-03-01
+    calendar std
+    out-of-sequence progress-override
+`;
+
+const STANDARD = `calendar std "Standard"
+    hours-per-day 8
+    mon-fri 07:00-11:00 12:00-16:00
+`;
+
+const load = (activities: string, files: Readonly<Record<string, string>> = {}) =>
+  loadCpm({ "project.cpm": PROJECT, "std.cpm": STANDARD, "activities.cpm": activities, ...files });
+
+function exported(schedule: Schedule): string {
+  const { xml, diagnostics } = writeP6Xml(schedule);
+  assert.deepEqual(diagnostics, []);
+  assert.ok(xml);
+  return xml;
+}
+
+const compact = (element: XmlElement): string =>
+  element.children.length > 0
+    ? `<${element.name}>${element.children.map(compact).join("")}</${element.name}>`
+    : element.text === ""
+      ? `<${element.name}/>`
+      : `<${element.name}>${element.text}</${element.name}>`;
+
+function at(element: XmlElement, path: string): XmlElement[] {
+  const [first, ...rest] = path.split("/");
+  const found = element.children.filter((child) => child.name === first);
+  return rest.length === 0 ? found : found.flatMap((child) => at(child, rest.join("/")));
+}
+
+const records = (xml: string, path: string) => at(parseXml(xml), path).map(compact);
+
+function activity(xml: string, id: string): string {
+  const found = at(parseXml(xml), "Project/Activity").find((element) => element.children.some((child) => child.name === "Id" && child.text === id));
+  assert.ok(found, id);
+  return compact(found);
+}
+
+const field = (record: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(record)?.[1];
+
+function readBack(xml: string): Schedule {
+  const { read, diagnostics } = readP6Xml(xml);
+  assert.deepEqual(diagnostics, []);
+  assert.ok(read);
+  return read.schedule;
+}
+
+test("the same schedule exports to the same text twice", () => {
+  const schedule = skillSchedule();
+  assert.equal(exported(schedule), exported(schedule));
+});
+
+describe("field order", () => {
+  const KIND_AT: Readonly<Record<string, RecordKind>> = {
+    "ProjectList/Project": "projectListEntry",
+    Project: "project",
+    "Project/Calendar": "calendar",
+    "Project/Calendar/StandardWorkWeek": "standardWorkWeek",
+    "Project/Calendar/StandardWorkWeek/StandardWorkHours": "standardWorkHours",
+    "Project/Calendar/StandardWorkWeek/StandardWorkHours/WorkTime": "workTime",
+    "Project/Calendar/HolidayOrExceptions": "holidayOrExceptions",
+    "Project/Calendar/HolidayOrExceptions/HolidayOrException": "holidayOrException",
+    "Project/Calendar/HolidayOrExceptions/HolidayOrException/WorkTime": "workTime",
+    "Project/WBS": "wbs",
+    "Project/ActivityCodeType": "codeType",
+    "Project/ActivityCode": "codeValue",
+    "Project/Activity": "activity",
+    "Project/Activity/Code": "code",
+    "Project/Relationship": "relationship",
+  };
+
+  const UNORDERED = new Set(["", "ProjectList"]);
+
+  function misordered(element: XmlElement, path: string): string[] {
+    const kind = KIND_AT[path];
+    const own = kind === undefined ? [] : outOfOrder(element.children.map((child) => child.name), ORDER[kind].fields, path);
+    const unknown = kind === undefined && element.children.length > 0 && !UNORDERED.has(path) ? [`${path} has no order list`] : [];
+    return [...own, ...unknown, ...element.children.flatMap((child) => misordered(child, path === "" ? child.name : `${path}/${child.name}`))];
+  }
+
+  function outOfOrder(names: readonly string[], fields: readonly string[], path: string): string[] {
+    const positions = names.map((name) => fields.indexOf(name));
+    return names.flatMap((name, i) => {
+      const position = positions[i] ?? -1;
+      if (position === -1) return [`${path}/${name} isn't in its order list`];
+      return i > 0 && position < (positions[i - 1] ?? -1) ? [`${path}/${name} comes after ${names[i - 1]}`] : [];
+    });
+  }
+
+  for (const [name, load] of [
+    ["p01", () => readFixture("p01").schedule],
+    ["the skill's samples", skillSchedule],
+  ] as const) {
+    test(`every record in ${name}'s export writes its fields in its order list's order`, () => {
+      const root = parseXml(exported(load()));
+      assert.deepEqual(root.children.map((child) => child.name), ["ProjectList", "Project"]);
+      assert.deepEqual(misordered(root, ""), []);
+    });
+  }
+
+  test("a calendar period writes Start before Finish", () => {
+    assert.deepEqual(ORDER.workTime.fields, ["Start", "Finish"]);
+  });
+
+  test("every order list names the part of P6's schema it copies", () => {
+    for (const [kind, order] of Object.entries(ORDER)) assert.match(order.schema, /^p6apibo\.xsd:\d+(-\d+)?, \w+Type$/, kind);
+  });
+});
+
+test("the project list's Project has ObjectId 1, and the project's ID and name", () => {
+  const xml = exported(load(`A1 "One" 1d\n`));
+  assert.ok(xml.includes(`  <ProjectList>\n    <Project ObjectId="1">\n      <Id>T1</Id>\n      <Name>Test</Name>\n    </Project>\n  </ProjectList>\n`));
+});
+
+describe("calendars", () => {
+  const xml = exported(
+    load(`A1 "One" 1d\n`, {
+      "std.cpm": `calendar std "Standard"
+    hours-per-day 8
+    mon-fri 07:00-11:00 12:00-16:00
+    sat 18:00-24:00
+    work 2027-03-06 07:00-12:00 12:30-16:30
+    holiday 2027-01-18 "MLK Day"
+`,
+    }),
+  );
+  const [calendar] = records(xml, "Project/Calendar");
+
+  test("a period ending 16:00 is written 15:59:00, and one ending 24:00 is written 23:59:00", () => {
+    assert.ok(calendar?.includes("<WorkTime><Start>12:00:00</Start><Finish>15:59:00</Finish></WorkTime>"));
+    assert.ok(calendar?.includes("<StandardWorkHours><DayOfWeek>Saturday</DayOfWeek><WorkTime><Start>18:00:00</Start><Finish>23:59:00</Finish></WorkTime></StandardWorkHours>"));
+  });
+
+  test("a day off has only its weekday", () => {
+    assert.ok(calendar?.includes("<StandardWorkHours><DayOfWeek>Sunday</DayOfWeek></StandardWorkHours>"));
+  });
+
+  test("a holiday has an empty WorkTime, a work exception one WorkTime per period, in date order", () => {
+    assert.ok(
+      calendar?.includes(
+        "<HolidayOrExceptions>" +
+          "<HolidayOrException><Date>2027-01-18T00:00:00</Date><WorkTime/></HolidayOrException>" +
+          "<HolidayOrException><Date>2027-03-06T00:00:00</Date>" +
+          "<WorkTime><Start>07:00:00</Start><Finish>11:59:00</Finish></WorkTime>" +
+          "<WorkTime><Start>12:30:00</Start><Finish>16:29:00</Finish></WorkTime>" +
+          "</HolidayOrException></HolidayOrExceptions>",
+      ),
+    );
+  });
+
+  test("every calendar is written inside the project with Type Project, none at the top level", () => {
+    const skill = exported(skillSchedule());
+    assert.deepEqual(records(skill, "Calendar"), []);
+    assert.deepEqual(
+      records(skill, "Project/Calendar").map((record) => [field(record, "Name"), field(record, "Type")]),
+      [
+        ["Standard 5-Day", "Project"],
+        ["Six-Day Sitework", "Project"],
+      ],
+    );
+  });
+});
+
+describe("activities", () => {
+  const xml = exported(
+    load(`M1 "Start" milestone start
+    progress complete 2027-01-04
+
+A1 "Not started" 5d
+
+A2 "In progress" 5d
+    progress started 2027-02-22 remaining 6d
+
+A3 "Complete" 5d
+    progress complete 2027-01-05 2027-01-11
+
+L1 "Level of effort" level-of-effort
+    progress started 2027-01-05
+
+M9 "End" milestone finish
+    progress complete 2027-02-26
+`),
+  );
+  const durations = (id: string) => [field(activity(xml, id), "PlannedDuration"), field(activity(xml, id), "RemainingDuration")];
+
+  test("original and remaining durations follow the five rows of the spec's table", () => {
+    assert.deepEqual(durations("A1"), ["40", "40"]);
+    assert.deepEqual(durations("A2"), ["40", "48"]);
+    assert.deepEqual(durations("A3"), ["40", "0"]);
+    assert.deepEqual(durations("M1"), ["0", "0"]);
+    assert.deepEqual(durations("L1"), [undefined, undefined]);
+  });
+
+  test("a complete start milestone writes only its actual start, a complete finish milestone only its actual finish", () => {
+    assert.deepEqual([field(activity(xml, "M1"), "ActualStartDate"), field(activity(xml, "M1"), "ActualFinishDate")], ["2027-01-04T07:00:00", undefined]);
+    assert.deepEqual([field(activity(xml, "M9"), "ActualStartDate"), field(activity(xml, "M9"), "ActualFinishDate")], [undefined, "2027-02-26T16:00:00"]);
+  });
+
+  test("an activity with every field writes each in order", () => {
+    const schedule = load(
+      `wbs SITE "Site"
+
+A1 "One" 1d
+
+A2 "Two" 1d4h
+    preds A1 SS+1m
+    constraint start-on-or-after 2027-02-01
+    progress complete 2027-01-05 2027-01-11
+    codes Phase=Site
+`,
+    );
+    assert.equal(
+      activity(exported(schedule), "A2"),
+      "<Activity>" +
+        "<ActualFinishDate>2027-01-11T16:00:00</ActualFinishDate><ActualStartDate>2027-01-05T07:00:00</ActualStartDate>" +
+        "<CalendarObjectId>2</CalendarObjectId><Id>A2</Id><Name>Two</Name><ObjectId>7</ObjectId>" +
+        "<PlannedDuration>12</PlannedDuration>" +
+        "<PrimaryConstraintDate>2027-02-01T07:00:00</PrimaryConstraintDate><PrimaryConstraintType>Start On or After</PrimaryConstraintType>" +
+        "<ProjectObjectId>1</ProjectObjectId><RemainingDuration>0</RemainingDuration>" +
+        "<Status>Completed</Status><Type>Task Dependent</Type><WBSObjectId>3</WBSObjectId>" +
+        "<Code><TypeObjectId>4</TypeObjectId><ValueObjectId>5</ValueObjectId></Code>" +
+        "</Activity>",
+    );
+    assert.deepEqual(records(exported(schedule), "Project/Relationship"), [
+      "<Relationship><Lag>0.016666666666666666</Lag><ObjectId>8</ObjectId>" +
+        "<PredecessorActivityObjectId>6</PredecessorActivityObjectId><PredecessorProjectObjectId>1</PredecessorProjectObjectId>" +
+        "<SuccessorActivityObjectId>7</SuccessorActivityObjectId><SuccessorProjectObjectId>1</SuccessorProjectObjectId>" +
+        "<Type>Start to Start</Type></Relationship>",
+    ]);
+  });
+
+  test("an activity name of 160 characters exports in full and reads back unchanged", () => {
+    const name = "N".repeat(160);
+    const again = readBack(exported(load(`A1 "${name}" 1d\n`)));
+    assert.equal(again.activities[0]?.name, name);
+  });
+});
+
+test("a WBS node never comes before its parent, each level in the schedule's order", () => {
+  const xml = exported(
+    load(`wbs B "Bee"
+wbs B.X "Bee X"
+wbs A "Ay"
+wbs A.Y "Ay Y"
+wbs A.Y.Z "Ay Y Z"
+
+A1 "One" 1d
+`),
+  );
+  assert.deepEqual(records(xml, "Project/WBS"), [
+    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+    "<WBS><Code>X</Code><Name>Bee X</Name><ObjectId>5</ObjectId><ParentObjectId>3</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+    "<WBS><Code>Y</Code><Name>Ay Y</Name><ObjectId>6</ObjectId><ParentObjectId>4</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+    "<WBS><Code>Z</Code><Name>Ay Y Z</Name><ObjectId>7</ObjectId><ParentObjectId>6</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+  ]);
+});
+
+test("code types are written inside the project with Scope Project and Length the longest value used; values grouped by type and sorted", () => {
+  const xml = exported(
+    load(`A1 "One" 1d
+    codes Phase=Site Area="North Lot"
+
+A2 "Two" 1d
+    codes Phase=Building
+`),
+  );
+  assert.deepEqual(records(xml, "ActivityCodeType"), []);
+  assert.deepEqual(records(xml, "Project/ActivityCodeType"), [
+    "<ActivityCodeType><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>",
+    "<ActivityCodeType><Length>8</Length><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>",
+  ]);
+  assert.deepEqual(records(xml, "Project/ActivityCode"), [
+    "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
+  ]);
+});
+
+describe("defaults are written, not assumed", () => {
+  test("an activity with no calendar points at the project's default, the second of two calendars", () => {
+    const schedule = loadCpm({
+      "project.cpm": PROJECT.replace("calendar std", "calendar six"),
+      "std.cpm": STANDARD,
+      "six.cpm": `calendar six "Six Day"\n    hours-per-day 8\n    mon-sat 07:00-11:00 12:00-16:00\n`,
+      "activities.cpm": `A1 "One" 1d\n`,
+    });
+    const xml = exported(schedule);
+    assert.equal(field(records(xml, "Project/Calendar")[1] ?? "", "Name"), "Six Day");
+    assert.equal(field(activity(xml, "A1"), "CalendarObjectId"), "3");
+    assert.equal(field(at(parseXml(xml), "Project").map(compact)[0] ?? "", "ActivityDefaultCalendarObjectId"), "3");
+    assert.equal(readBack(xml).activities[0]?.calendar, readBack(xml).project.calendar);
+  });
+
+  test("every project option set away from the fixtures' values is written and read back", () => {
+    const schedule = loadCpm({
+      "project.cpm": `project "Test"
+    id T1
+    start 2027-01-04
+    data-date 2027-03-01
+    calendar std
+    finish-by 2027-12-17
+    out-of-sequence retained-logic
+    lag-calendar successor
+    ss-lag-from actual-start
+    total-float start
+    critical float-at-most 2d
+    open-ends-critical no
+    wbs-separator -
+`,
+      "std.cpm": STANDARD,
+      "activities.cpm": `A1 "One" 1d\n`,
+    });
+    const xml = exported(schedule);
+    assert.equal(
+      at(parseXml(xml), "Project")
+        .map(compact)[0]
+        ?.replace(/<Calendar>.*$/, ""),
+      "<Project>" +
+        "<ActivityDefaultCalendarObjectId>2</ActivityDefaultCalendarObjectId>" +
+        "<ComputeTotalFloatType>Start Float = Late Start - Early Start</ComputeTotalFloatType>" +
+        "<CriticalActivityFloatLimit>16</CriticalActivityFloatLimit>" +
+        "<CriticalActivityPathType>Critical Float</CriticalActivityPathType>" +
+        "<DataDate>2027-03-01T00:00:00</DataDate>" +
+        "<Id>T1</Id>" +
+        "<MakeOpenEndedActivitiesCritical>0</MakeOpenEndedActivitiesCritical>" +
+        "<MustFinishByDate>2027-12-17T16:00:00</MustFinishByDate>" +
+        "<Name>Test</Name>" +
+        "<ObjectId>1</ObjectId>" +
+        "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType>" +
+        "<PlannedStartDate>2027-01-04T00:00:00</PlannedStartDate>" +
+        "<RelationshipLagCalendar>Successor Activity Calendar</RelationshipLagCalendar>" +
+        "<StartToStartLagCalculationType>0</StartToStartLagCalculationType>" +
+        "<WBSCodeSeparator>-</WBSCodeSeparator>",
+    );
+    const { source: _source, calendar: _written, ...written } = schedule.project;
+    const { calendar: _read, ...read } = readBack(xml).project;
+    assert.deepEqual(read, written);
+  });
+});
+
+describe("C1001: a code too long for P6", () => {
+  const TYPE = "T".repeat(P6_CODE_LIMITS.codeType + 1);
+  const VALUE = "V".repeat(P6_CODE_LIMITS.codeValue + 1);
+
+  test("a 41-character code type and a 61-character value used by 3 activities each give one C1001 at its first use, and no XML", () => {
+    const schedule = load(`A1 "One" 1d
+    codes Phase=${VALUE}
+
+A2 "Two" 1d
+    codes ${TYPE}=X Phase=${VALUE}
+
+A3 "Three" 1d
+    codes Phase=${VALUE}
+`);
+    assert.deepEqual(writeP6Xml(schedule), {
+      diagnostics: [
+        {
+          code: "C1001",
+          where: { file: "activities.cpm", line: 1 },
+          message: `The code value "${VALUE}" is 61 characters; P6 holds at most 60`,
+        },
+        {
+          code: "C1001",
+          where: { file: "activities.cpm", line: 4 },
+          message: `The code type "${TYPE}" is 41 characters; P6 holds at most 40`,
+        },
+      ],
+    });
+  });
+
+  test("a code type of 40 and a value of 60 export", () => {
+    const schedule = load(`A1 "One" 1d\n    codes ${"T".repeat(40)}=${"V".repeat(60)}\n`);
+    assert.ok(writeP6Xml(schedule).xml);
+  });
+
+  test("a schedule built in code points at the code's place", () => {
+    const input: ScheduleInput = {
+      project: { name: "Test", id: "T1", start: "2027-01-04T07:00", dataDate: "2027-01-04T07:00", calendar: "std", options: { outOfSequence: "progress-override" } },
+      calendars: [{ id: "std", name: "Standard", hoursPerDay: 8, week: { mon: [{ start: "07:00", end: "15:00" }] } }],
+      activities: [
+        { kind: "activity", id: "A1", name: "One", duration: 480 },
+        { kind: "activity", id: "A2", name: "Two", duration: 480, codes: [{ type: "Phase", value: "Site" }, { type: TYPE, value: "X" }] },
+      ],
+    };
+    const { schedule } = readSchedule(input);
+    assert.ok(schedule);
+    assert.deepEqual(
+      writeP6Xml(schedule).diagnostics.map((diagnostic) => diagnostic.where),
+      [{ path: "activities[1].codes[1]" }],
+    );
+  });
+});

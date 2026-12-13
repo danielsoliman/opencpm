@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { parseProject, type Schedule } from "@opencpm/lang";
 import type { NotRead } from "../src/fields.ts";
 import { readP6Xml, type P6Read } from "../src/read.ts";
 
@@ -21,4 +22,25 @@ export function readFixture(name: string): P6Read {
   assert.deepEqual(diagnostics, [], name);
   assert.ok(read, name);
   return read;
+}
+
+export function loadCpm(files: Readonly<Record<string, string>>): Schedule {
+  const { schedule, diagnostics } = parseProject(Object.entries(files).map(([path, source]) => ({ path, source })));
+  assert.deepEqual(diagnostics, []);
+  assert.ok(schedule);
+  return schedule;
+}
+
+const repo = fileURLToPath(new URL("../../../", import.meta.url));
+
+export function clinicSchedule(): Schedule {
+  const folder = `${repo}examples/clinic/`;
+  const paths = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".cpm"));
+  return loadCpm(Object.fromEntries(paths.map((path) => [path, readFileSync(`${folder}${path}`, "utf8")])));
+}
+
+export function skillSchedule(): Schedule {
+  const skill = readFileSync(`${repo}skills/opencpm/SKILL.md`, "utf8");
+  const samples = [...skill.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
+  return loadCpm(Object.fromEntries(samples.map((sample, i) => [`skill-${i + 1}.cpm`, sample])));
 }

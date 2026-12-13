@@ -129,9 +129,11 @@ function clock(raw: string): string {
 }
 
 function inclusiveFinish(raw: string): string {
-  const [hours, minutes] = clock(raw).split(":").map(Number);
-  if (minutes !== 59) return clock(raw);
-  return `${String((hours ?? 0) + 1).padStart(2, "0")}:00`;
+  const [hours = 0, minutes = 0] = clock(raw).split(":").map(Number);
+  if (minutes !== 29 && minutes !== 59) return clock(raw);
+  const end = hours * 60 + minutes + 1;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(end / 60))}:${pad(end % 60)}`;
 }
 
 function periods(holder: XmlElement) {

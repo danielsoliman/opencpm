@@ -137,20 +137,35 @@ describe("units", () => {
     assert.deepEqual(a2.predecessors, [{ id: "A1", type: "SS", lag: -270 }]);
   });
 
-  test("work periods ending at :59 gain one minute; other ends are kept", () => {
+  test("work periods ending at :29 or :59 gain one minute; other ends are kept", () => {
     const schedule = scheduleOf(
       p6({
         calendars:
-          calendar("5", "Two shift", { day: `${workTime("06:00:00", "13:59:00")}${workTime("14:00:00", "22:30:00")}` }) +
+          calendar("5", "Two shift", {
+            day: `${workTime("06:00:00", "13:59:00")}${workTime("14:00:00", "17:29:00")}${workTime("18:00:00", "22:30:00")}`,
+          }) +
           calendar("6", "Around the clock", { hoursPerDay: "24.0", day: workTime("00:00:00", "23:59:00") }),
       }),
     );
     assert.deepEqual(schedule.calendars[0]?.week.mon, [
       { start: "06:00", end: "14:00" },
-      { start: "14:00", end: "22:30" },
+      { start: "14:00", end: "17:30" },
+      { start: "18:00", end: "22:30" },
     ]);
     assert.deepEqual(schedule.calendars[1]?.week.fri, [{ start: "00:00", end: "24:00" }]);
     assert.deepEqual(schedule.calendars[1]?.week.sat, []);
+  });
+
+  test("a name over P6's limit, or a period off the half hour, stops the load with C0801", () => {
+    const where = (xml: string) => readP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "x".repeat(101))}${activity("A1")}` })), [["C0801", { path: "wbs[0].name" }]]);
+    assert.deepEqual(where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })), [
+      ["C0801", { path: "calendars[0].week.fri[0].start" }],
+      ["C0801", { path: "calendars[0].week.mon[0].start" }],
+      ["C0801", { path: "calendars[0].week.thu[0].start" }],
+      ["C0801", { path: "calendars[0].week.tue[0].start" }],
+      ["C0801", { path: "calendars[0].week.wed[0].start" }],
+    ]);
   });
 
   test("seconds on a P6 date are dropped", () => {

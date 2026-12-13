@@ -5,6 +5,8 @@ const YEAR = "\\d{4}";
 const MONTH = "(?:0[1-9]|1[0-2])";
 const DAY = "(?:0[1-9]|[12]\\d|3[01])";
 const CLOCK = "(?:[01]\\d|2[0-3]):[0-5]\\d";
+const HALF_HOUR = "(?:[01]\\d|2[0-3]):[03]0";
+const ON_THE_HALF_HOUR = "P6 calendars work in half hours: a period starts and ends on :00 or :30";
 
 const MINUTES_PER_DAY = 1440;
 const EPOCH_WEEKDAY = WEEKDAYS.indexOf("thu");
@@ -31,8 +33,8 @@ export const localDateTimeSchema = z
   .refine(isCalendarDate, "not a calendar date")
   .brand<"LocalDateTime">();
 
-export const periodStartSchema = z.string().regex(new RegExp(`^${CLOCK}$`));
-export const periodEndSchema = z.string().regex(new RegExp(`^(?:${CLOCK}|24:00)$`));
+export const periodStartSchema = z.string().regex(new RegExp(`^${HALF_HOUR}$`), ON_THE_HALF_HOUR);
+export const periodEndSchema = z.string().regex(new RegExp(`^(?:${HALF_HOUR}|24:00)$`), ON_THE_HALF_HOUR);
 
 export type LocalDate = z.infer<typeof localDateSchema>;
 export type LocalDateTime = z.infer<typeof localDateTimeSchema>;

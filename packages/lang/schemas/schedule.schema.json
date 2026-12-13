@@ -6,7 +6,8 @@
       "type": "object",
       "properties": {
         "name": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 100
         },
         "start": {
           "type": "string",
@@ -157,7 +158,8 @@
             "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 255
           },
           "hoursPerDay": {
             "type": "number",
@@ -176,11 +178,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -198,11 +200,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -220,11 +222,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -242,11 +244,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -264,11 +266,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -286,11 +288,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -308,11 +310,11 @@
                   "properties": {
                     "start": {
                       "type": "string",
-                      "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                      "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                     },
                     "end": {
                       "type": "string",
-                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                      "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                     }
                   },
                   "required": [
@@ -370,11 +372,11 @@
                         "properties": {
                           "start": {
                             "type": "string",
-                            "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$"
+                            "pattern": "^(?:[01]\\d|2[0-3]):[03]0$"
                           },
                           "end": {
                             "type": "string",
-                            "pattern": "^(?:(?:[01]\\d|2[0-3]):[0-5]\\d|24:00)$"
+                            "pattern": "^(?:(?:[01]\\d|2[0-3]):[03]0|24:00)$"
                           }
                         },
                         "required": [
@@ -437,11 +439,13 @@
             "type": "array",
             "items": {
               "type": "string",
-              "minLength": 1
+              "minLength": 1,
+              "maxLength": 40
             }
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 100
           },
           "source": {
             "type": "object",
@@ -489,7 +493,8 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "maxLength": 40
                 }
               },
               "calendar": {
@@ -713,7 +718,8 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "maxLength": 40
                 }
               },
               "calendar": {
@@ -910,7 +916,8 @@
                 "type": "array",
                 "items": {
                   "type": "string",
-                  "minLength": 1
+                  "minLength": 1,
+                  "maxLength": 40
                 }
               },
               "calendar": {

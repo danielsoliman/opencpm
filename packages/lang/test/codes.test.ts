@@ -27,6 +27,7 @@ test("the code table is the spec's", () => {
     "C0910",
     "C0911",
     ...range("C09", 13, 16),
+    "C1001",
   ]);
 });
 

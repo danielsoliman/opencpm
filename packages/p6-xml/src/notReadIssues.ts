@@ -1,4 +1,4 @@
-type NotReadGroup = { issue: `CPM-${number}`; what: string; elements: readonly string[] };
+export type NotReadGroup = { what: string; elements: readonly string[] } & ({ issue: `CPM-${number}`; reason?: never } | { reason: string; issue?: never });
 
 const amounts = (prefix: string) =>
   ["Actual", "AtCompletion", "Planned", "Remaining"].flatMap((stage) =>
@@ -7,7 +7,7 @@ const amounts = (prefix: string) =>
 
 export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
   {
-    issue: "CPM-8",
+    reason: "never read: P6 recalculates or replaces them",
     what: "Dates and durations P6 calculates, and P6's internal IDs",
     elements: [
       "ActivityCode/CodeTypeObjectId",

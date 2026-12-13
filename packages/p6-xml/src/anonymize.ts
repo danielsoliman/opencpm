@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { keepRead, notRead, type NotRead } from "./fields.ts";
+import { serialize } from "./print.ts";
 import { parseXml, type XmlElement } from "./read.ts";
 
 type Style = "name" | "identifier";
@@ -59,26 +60,6 @@ function rewrite(element: XmlElement, path: string, fixture: number, replace: (t
     text,
     children: element.children.map((child) => rewrite(child, path === "" ? child.name : `${path}/${child.name}`, fixture, replace)),
   };
-}
-
-const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-export function serialize(root: XmlElement): string {
-  const lines: string[] = ['<?xml version="1.0" encoding="UTF-8"?>'];
-  const write = (element: XmlElement, depth: number) => {
-    const indent = "  ".repeat(depth);
-    if (element.children.length > 0) {
-      lines.push(`${indent}<${element.name}>`);
-      for (const child of element.children) write(child, depth + 1);
-      lines.push(`${indent}</${element.name}>`);
-    } else if (element.text === "") {
-      lines.push(`${indent}<${element.name}/>`);
-    } else {
-      lines.push(`${indent}<${element.name}>${escapeText(element.text)}</${element.name}>`);
-    }
-  };
-  write(root, 0);
-  return `${lines.join("\n")}\n`;
 }
 
 const textAt = (root: XmlElement, ...names: string[]) =>

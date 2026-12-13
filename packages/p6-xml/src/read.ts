@@ -9,7 +9,7 @@ import {
   type ScheduleInput,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
-import { keepRead, notRead, type NotRead } from "./fields.ts";
+import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
 import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
@@ -168,17 +168,24 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
 
 const MANDATORY_CONSTRAINTS = new Set(["Mandatory Start", "Mandatory Finish"]);
 
+type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/ScheduleOptions/${infer Field}` ? Field : never) : never;
+
+function scheduleOption(project: XmlElement, name: ScheduleOption): string | undefined {
+  const block = children(project, "ScheduleOptions")[0];
+  return (block && text(block, name)) ?? text(project, name);
+}
+
 function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] {
-  const where = "Project";
-  const option = (name: string) => text(project, name);
-  const criticalKind = fromP6(CRITICAL, required(project, "CriticalActivityPathType", where), "CriticalActivityPathType");
+  const option = (name: ScheduleOption) => scheduleOption(project, name);
+  const requiredOption = (name: ScheduleOption) => option(name) ?? required(project, name, "Project");
+  const criticalKind = fromP6(CRITICAL, requiredOption("CriticalActivityPathType"), "CriticalActivityPathType");
   const critical =
-    criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(option("CriticalActivityFloatLimit")) };
+    criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(text(project, "CriticalActivityFloatLimit")) };
   const lagCalendar = option("RelationshipLagCalendar");
   const ssLagFrom = option("StartToStartLagCalculationType");
   const totalFloat = option("ComputeTotalFloatType");
   return {
-    outOfSequence: fromP6(OUT_OF_SEQUENCE, required(project, "OutOfSequenceScheduleType", where), "OutOfSequenceScheduleType"),
+    outOfSequence: fromP6(OUT_OF_SEQUENCE, requiredOption("OutOfSequenceScheduleType"), "OutOfSequenceScheduleType"),
     ...(lagCalendar === undefined ? {} : { lagCalendar: fromP6(LAG_CALENDAR, lagCalendar, "RelationshipLagCalendar") }),
     ...(ssLagFrom === undefined ? {} : { ssLagFrom: fromP6(SS_LAG_FROM, ssLagFrom, "StartToStartLagCalculationType") }),
     ...(totalFloat === undefined ? {} : { totalFloat: fromP6(TOTAL_FLOAT, totalFloat, "ComputeTotalFloatType") }),
@@ -392,7 +399,7 @@ export function readP6Xml(xml: string): ReadResult {
     read: {
       schedule,
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
-      useExpectedFinishDates: text(project, "UseExpectedFinishDates") === "1",
+      useExpectedFinishDates: scheduleOption(project, "UseExpectedFinishDates") === "1",
       notRead: notRead(original),
     },
     diagnostics: [],

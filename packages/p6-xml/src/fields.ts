@@ -4,6 +4,7 @@ const P6_XML = "Delay Brief lib/schedule/core/p6-xml.ts";
 const WORK_TIME = "Delay Brief lib/schedule/core/schedule-calendar-work-time.ts";
 const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
 const IN_PROJECT = "P6 API schema p6apibo.xsd, ProjectType";
+const CLOUD_EXPORT = "a Primavera Cloud V18.8.1 export in the sample set, ScheduleOptions inside Project (V16.1's schema has the block only at the top level, p6apibo.xsd:110)";
 
 export const READ_FIELDS = {
   "Project/Id": `${P6_XML}:119`,
@@ -86,6 +87,14 @@ export const READ_FIELDS = {
   "Project/ActivityCodeType/Name": `${IN_PROJECT}:4636`,
   "Project/ActivityCode/ObjectId": `${IN_PROJECT}:4637`,
   "Project/ActivityCode/CodeValue": `${IN_PROJECT}:4637`,
+
+  "Project/ScheduleOptions/OutOfSequenceScheduleType": `${CLOUD_EXPORT}:347824`,
+  "Project/ScheduleOptions/CriticalActivityPathType": `${CLOUD_EXPORT}:347812`,
+  "Project/ScheduleOptions/RelationshipLagCalendar": `${CLOUD_EXPORT}:347829`,
+  "Project/ScheduleOptions/StartToStartLagCalculationType": `${CLOUD_EXPORT}:347831`,
+  "Project/ScheduleOptions/ComputeTotalFloatType": `${CLOUD_EXPORT}:347810`,
+  "Project/ScheduleOptions/MakeOpenEndedActivitiesCritical": `${CLOUD_EXPORT}:347818`,
+  "Project/ScheduleOptions/UseExpectedFinishDates": `${CLOUD_EXPORT}:347832`,
 } as const satisfies Record<string, string>;
 
 export type ReadPath = keyof typeof READ_FIELDS;

@@ -451,6 +451,31 @@ describe("recorded per activity", () => {
   });
 });
 
+describe("the ScheduleOptions block", () => {
+  const block = (fields: Fields) => element("ScheduleOptions", { ...fields, ProjectObjectId: "888" });
+  const site = `${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
+
+  test("an option written only in the block is read from there", () => {
+    const { project } = scheduleOf(p6({ project: { OutOfSequenceScheduleType: undefined }, inside: `${block({ OutOfSequenceScheduleType: "Retained Logic" })}${site}` }));
+    assert.equal(project.options.outOfSequence, "retained-logic");
+  });
+
+  test("when the block and the project disagree, the block wins", () => {
+    const { project } = scheduleOf(
+      p6({ project: { CriticalActivityPathType: "Critical Float" }, inside: `${block({ CriticalActivityPathType: "Longest Path", UseExpectedFinishDates: "0" })}${site}` }),
+    );
+    assert.deepEqual(project.options.critical, { kind: "longest-path" });
+    assert.equal(read(p6({ inside: `${block({ UseExpectedFinishDates: "0" })}${site}` })).useExpectedFinishDates, false);
+  });
+
+  test("the block's other fields are reported, never read", () => {
+    const { notRead } = read(p6({ inside: `${block({ LevelAllResources: "0", OutOfSequenceScheduleType: "Progress Override" })}${site}` }));
+    assert.equal(notRead["Project/ScheduleOptions/LevelAllResources"], 1);
+    assert.equal(notRead["Project/ScheduleOptions/ProjectObjectId"], 1);
+    assert.equal(notRead["Project/ScheduleOptions/OutOfSequenceScheduleType"], undefined);
+  });
+});
+
 describe("calendars and codes inside the project", () => {
   test("a file whose only calendars are inside the project loads, and its activities get them", () => {
     const schedule = scheduleOf(

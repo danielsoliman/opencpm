@@ -16,7 +16,7 @@ function read(input: ScheduleInput) {
   return result.schedule;
 }
 
-const project = { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
+const project = { name: "Clinic", id: "CLINIC", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
 const fiveDay = { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } };
 const sixDay = { id: "6day", name: "Six", hoursPerDay: 8, week: { mon: day, sat: day } };
 const memorial = { date: "2027-05-31", kind: "holiday" } as const;

@@ -23,7 +23,7 @@ test("a calendar file with an activity in it gives C0104", () => {
 
 test("a project file with a wbs line gives C0104", () => {
   assert.deepEqual(diagnosticsOf({ "project.cpm": `${PROJECT}wbs SITE "Sitework"\n`, "calendars/5day.cpm": FIVE_DAY }), [
-    ["C0104", { file: "project.cpm", line: 6 }],
+    ["C0104", { file: "project.cpm", line: 7 }],
   ]);
 });
 

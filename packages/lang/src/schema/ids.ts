@@ -16,11 +16,19 @@ export const calendarIdSchema = z
   .max(MAX_LENGTH.identifier)
   .brand<"CalendarId">();
 
+export const projectIdSchema = z
+  .string()
+  .min(1)
+  .max(MAX_LENGTH.identifier)
+  .regex(/^\S(?:[^\r\n]*\S)?$/)
+  .brand<"ProjectId">();
+
 export const wbsCodeSchema = z.string().min(1).max(MAX_LENGTH.wbsCode).brand<"WbsCode">();
 export const codeTypeSchema = z.string().min(1).brand<"CodeType">();
 
 export type ActivityId = z.infer<typeof activityIdSchema>;
 export type CalendarId = z.infer<typeof calendarIdSchema>;
+export type ProjectId = z.infer<typeof projectIdSchema>;
 export type WbsCode = z.infer<typeof wbsCodeSchema>;
 export type CodeType = z.infer<typeof codeTypeSchema>;
 export type WbsPath = WbsCode[];

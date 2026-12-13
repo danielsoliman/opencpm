@@ -53,12 +53,13 @@ const skillSamples = [...skill.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((matc
 const day = [{ start: "08:00", end: "16:00" }];
 const shifts = [{ start: "07:00", end: "11:00" }, { start: "11:30", end: "15:00" }];
 const allDay = [{ start: "00:00", end: "24:00" }];
-const project = { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
+const project = { name: "Clinic", id: "CLINIC", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
 const fiveDay = { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } };
 
 const edgeCases: ScheduleInput = {
   project: {
     name: 'Clinic "North" \\ Phase\n2',
+    id: "July 17, 2026",
     start: "2027-01-04T07:30",
     dataDate: "2027-03-01T17:00",
     calendar: "5day",

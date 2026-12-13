@@ -28,7 +28,7 @@ test("names that slug alike get -2, -3 in order", () => {
 test("every reader calendar ID parses as an OpenCPM calendar ID", () => {
   const names = ["Calendar", "_5Day", "", SIXTY, SIXTY, "wbs", "Project", "7 Day (24hr)", "Ñandú"];
   const files = idsFor(names).map((id, i) => ({ path: `c${i}.cpm`, source: `calendar ${id} "x"\n    hours-per-day 8\n    mon 08:00-16:00\n` }));
-  const project = { path: "p.cpm", source: `project "P"\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar cal\n    out-of-sequence progress-override\n` };
+  const project = { path: "p.cpm", source: `project "P"\n    id P\n    start 2027-01-04\n    data-date 2027-01-04\n    calendar cal\n    out-of-sequence progress-override\n` };
   const { diagnostics } = parseProject([project, ...files]);
   assert.deepEqual(diagnostics, []);
   for (const id of idsFor(names)) assert.ok(id.length <= 40, id);

@@ -86,6 +86,7 @@ describe("P6's limits in a schedule built in code", () => {
   const schedule = (changes: { project?: object; calendar?: object; wbs?: object[] }) => ({
     project: {
       name: "Clinic",
+      id: "CLINIC",
       start: "2027-01-04T00:00",
       dataDate: "2027-03-01T00:00",
       calendar: "5day",

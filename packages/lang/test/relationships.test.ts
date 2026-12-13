@@ -152,7 +152,7 @@ describe("the lag calendar", () => {
     buildGraph(
       scheduleOf(
         withBasics({
-          "project.cpm": `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n    lag-calendar ${option}\n`,
+          "project.cpm": `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n    lag-calendar ${option}\n`,
           "calendars/6day.cpm": SIX_DAY,
           "activities.cpm": ACTIVITIES,
         }),

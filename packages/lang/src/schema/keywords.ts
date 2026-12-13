@@ -31,6 +31,7 @@ export const EXCEPTION_KINDS = ["holiday", "work"] as const;
 export const RESERVED_WORDS = ["project", "calendar", "wbs"] as const;
 
 export const PROJECT_PROPERTIES = [
+  "id",
   "start",
   "data-date",
   "calendar",

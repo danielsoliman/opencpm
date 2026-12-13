@@ -15,6 +15,13 @@ test("there are 11 fixtures, with the spec's activity counts", () => {
   assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 7_848);
 });
 
+test("each fixture reads its project ID, P01 to P11", () => {
+  assert.deepEqual(
+    FIXTURES.map((name) => readFixture(name).schedule.project.id),
+    FIXTURES.map((name) => name.toUpperCase()),
+  );
+});
+
 test("p05's Level 8 pour E is written to activities/C1/T/SS/8/E/Level 8 Pour E.cpm", () => {
   const { schedule } = parseProject(writeProject(readFixture("p05").schedule));
   const node = schedule?.wbs.find((candidate) => candidate.path.join(".") === "C1.T.SS.8.E");

@@ -22,7 +22,7 @@ function fromData(input: ScheduleInput): Schedule {
 }
 
 const day = [{ start: "08:00", end: "16:00" }];
-const dataProject = { name: "Clinic", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
+const dataProject = { name: "Clinic", id: "CLINIC", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } } as const;
 const dataCalendar = { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } };
 
 type DataNode = NonNullable<ScheduleInput["wbs"]>[number];
@@ -87,7 +87,7 @@ describe("files", () => {
 
   test("a schedule with no sources is written in the default layout: a folder per WBS node named by its code, its file inside named by its name", () => {
     assert.deepEqual(written(defaultLayout()), {
-      "project.cpm": 'project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n',
+      "project.cpm": 'project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n',
       "calendars/5day.cpm": 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n',
       "activities/activities.cpm": 'R1 "Root one" 1d\n\nR2 "Root two" 1d\n',
       "activities/BLDG A/Fdn/Footings.cpm": 'wbs "BLDG A".Fdn "Footings"\n\nF1 "Fdn one" 1d\n\nF2 "Fdn two" 1d\n',
@@ -253,10 +253,19 @@ describe("spellings", () => {
     assert.equal(writtenFrom({ ...basics, "project.cpm": timed })["project.cpm"], timed);
   });
 
+  test("the project ID is the first line under the header, bare when it can be and quoted otherwise", () => {
+    for (const [line, id] of [["id CLINIC", "CLINIC"], ['id "July 17, 2026"', "July 17, 2026"]] as const) {
+      const text = PROJECT.replace("id CLINIC", line);
+      assert.equal(scheduleOf({ ...basics, "project.cpm": text }).project.id, id);
+      assert.equal(writtenFrom({ ...basics, "project.cpm": text })["project.cpm"], text);
+      assert.equal(written(fromData({ project: { ...dataProject, id }, calendars: [dataCalendar], activities: [] }))["project.cpm"]?.split("\n")[1], `    ${line}`);
+    }
+  });
+
   test("default options are left out; others are written in the table's order", () => {
     const allDefaults = `${PROJECT}    lag-calendar successor\n    ss-lag-from early-start\n    total-float finish\n    critical float-at-most 0d\n    open-ends-critical no\n`;
     assert.equal(writtenFrom({ ...basics, "project.cpm": allDefaults })["project.cpm"], PROJECT);
-    const others = `project "Clinic"\n    start 2027-01-04 07:00\n    data-date 2027-03-01\n    calendar 5day\n    finish-by 2028-06-30\n    out-of-sequence retained-logic\n    lag-calendar 24-hour\n    ss-lag-from actual-start\n    total-float smallest\n    critical float-at-most 1d2h\n    open-ends-critical yes\n    wbs-separator "/"\n`;
+    const others = `project "Clinic"\n    id CLINIC\n    start 2027-01-04 07:00\n    data-date 2027-03-01\n    calendar 5day\n    finish-by 2028-06-30\n    out-of-sequence retained-logic\n    lag-calendar 24-hour\n    ss-lag-from actual-start\n    total-float smallest\n    critical float-at-most 1d2h\n    open-ends-critical yes\n    wbs-separator "/"\n`;
     assert.equal(writtenFrom({ ...basics, "project.cpm": others })["project.cpm"], others);
     const longest = `${PROJECT}    critical longest-path\n    wbs-separator -\n`;
     assert.equal(writtenFrom({ ...basics, "project.cpm": longest })["project.cpm"], longest);

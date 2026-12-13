@@ -7,7 +7,7 @@ const TWO_SHIFTS = `calendar shifts "Two shifts"\n    hours-per-day 8\n    mon-f
 const SEVEN_DAY = `calendar 7day "Seven"\n    hours-per-day 8\n    mon-sun 08:00-16:00\n`;
 
 const projectWith = (lines: string) =>
-  `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
+  `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
 const OPEN_ENDS_CRITICAL = { "project.cpm": projectWith("    open-ends-critical yes\n") };
 
 const compiled = (activities: string, extra: Files = {}) => compiledOf(withBasics({ ...extra, "activities.cpm": activities }));

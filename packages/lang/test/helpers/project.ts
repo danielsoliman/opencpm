@@ -11,6 +11,7 @@ import type { Schedule } from "../../src/schema/schedule.ts";
 export type Files = Record<string, string>;
 
 export const PROJECT = `project "Clinic"
+    id CLINIC
     start 2027-01-04
     data-date 2027-03-01
     calendar 5day

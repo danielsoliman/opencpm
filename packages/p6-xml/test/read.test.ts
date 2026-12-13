@@ -351,10 +351,22 @@ describe("progress", () => {
 });
 
 describe("the project and its options", () => {
+  test("a file without a project ID is refused", () => {
+    assert.throws(() => readP6Xml(p6({ project: { Id: undefined } })), { message: "Project: missing <Id>" });
+  });
+
+  test("a project ID longer than 40 characters or holding a line break is refused", () => {
+    for (const id of ["x".repeat(41), "July\n17"]) {
+      assert.throws(() => readP6Xml(p6({ project: { Id: id } })), { message: `the project ID "${id}" isn't 1 to 40 characters on one line` }, id);
+    }
+    assert.equal(scheduleOf(p6({ project: { Id: "x".repeat(40) } })).project.id, "x".repeat(40));
+  });
+
   test("name, start, data date, project calendar and options", () => {
     const { project } = scheduleOf(p6({}));
     assert.deepEqual(project, {
       name: "Clinic Addition",
+      id: "7001",
       start: "2027-01-04T00:00",
       dataDate: "2027-03-01T00:00",
       calendar: "5x8-with-holidays",

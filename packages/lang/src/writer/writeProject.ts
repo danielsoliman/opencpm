@@ -71,6 +71,7 @@ export function writeProject(schedule: Schedule): SourceFile[] {
         ? "critical longest-path"
         : unlessDefault(options.critical.threshold, DEFAULTS.critical.threshold, `critical float-at-most ${formatWorkTime(options.critical.threshold, hoursOf(project.calendar))}`);
     return block(`project ${quote(project.name)}`, [
+      `id ${spellBare(project.id)}`,
       `start ${spellMoment(project.start, "midnight", projectPeriods)}`,
       `data-date ${spellMoment(project.dataDate, "midnight", projectPeriods)}`,
       `calendar ${project.calendar}`,

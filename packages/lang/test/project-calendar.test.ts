@@ -21,15 +21,16 @@ function calendar(source: string) {
   return { parsed, codes: diagnostics.map((d) => d.code), diagnostics };
 }
 
-const REQUIRED = ["    start 2027-01-04", "    data-date 2027-03-01", "    calendar 5day", "    out-of-sequence progress-override"];
+const REQUIRED = ["    id CLINIC", "    start 2027-01-04", "    data-date 2027-03-01", "    calendar 5day", "    out-of-sequence progress-override"];
 const projectWith = (...lines: string[]) => ['project "Clinic"', ...REQUIRED, ...lines].join("\n");
 
 describe("project file", () => {
-  test("the four required lines are enough", () => {
+  test("the five required lines are enough", () => {
     const { parsed, codes } = project(projectWith());
     assert.deepEqual(codes, []);
     assert.deepEqual(parsed, {
       name: "Clinic",
+      id: "CLINIC",
       start: { date: "2027-01-04" },
       dataDate: { date: "2027-03-01" },
       calendar: "5day",
@@ -51,8 +52,33 @@ describe("project file", () => {
     }
   });
 
+  test("a missing id line reads as an id line, not a id line", () => {
+    const { diagnostics } = project(['project "Clinic"', ...REQUIRED.slice(1)].join("\n"));
+    assert.deepEqual(diagnostics.map((d) => d.message), ["The project needs an id line"]);
+  });
+
+  test("the project ID is one bare word or a quoted string", () => {
+    const withId = (id: string) => ['project "Clinic"', `    id ${id}`, ...REQUIRED.slice(1)].join("\n");
+    assert.equal(project(withId("CLINIC")).parsed?.id, "CLINIC");
+    assert.equal(project(withId('"July 17, 2026"')).parsed?.id, "July 17, 2026");
+    assert.equal(project(withId(`"${"x".repeat(40)}"`)).parsed?.id, "x".repeat(40));
+  });
+
+  test("an empty, long, multi-line, padded or two-word project ID gives C0108", () => {
+    const withId = (id: string) => ['project "Clinic"', `    id ${id}`, ...REQUIRED.slice(1)].join("\n");
+    for (const bad of ['""', "x".repeat(41), '"July\\n17"', '" X"', '"X "', "July 17", "", "a.b"]) {
+      const { parsed, diagnostics } = project(withId(bad));
+      assert.equal(parsed, undefined, bad);
+      assert.deepEqual(
+        diagnostics.map((d) => [d.code, d.where, d.message]),
+        [["C0108", { file: "project.cpm", line: 2 }, "Write the project ID as one word, or in quotes, 1 to 40 characters: id 2586"]],
+        bad,
+      );
+    }
+  });
+
   test("a data date with a time keeps it", () => {
-    const { parsed } = project(['project "Clinic"', "    start 2027-01-04", "    data-date 2027-03-01 17:00", "    calendar 5day", "    out-of-sequence progress-override"].join("\n"));
+    const { parsed } = project(['project "Clinic"', "    id CLINIC", "    start 2027-01-04", "    data-date 2027-03-01 17:00", "    calendar 5day", "    out-of-sequence progress-override"].join("\n"));
     assert.deepEqual(parsed?.dataDate, { date: "2027-03-01", clock: "17:00" });
   });
 
@@ -223,7 +249,7 @@ describe("project checks on text", () => {
 
 describe("AC 16: the data date before the start", () => {
   test("gives warning C0303, and the schedule still compiles", () => {
-    const early = `project "Clinic"\n    start 2027-03-15\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n`;
+    const early = `project "Clinic"\n    id CLINIC\n    start 2027-03-15\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n`;
     const compiled = compiledOf(withBasics({ "project.cpm": early }));
     assert.equal(compiled.calculated, true);
     assert.deepEqual(

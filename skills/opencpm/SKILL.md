@@ -23,16 +23,18 @@ Exactly one, holding only the project block.
 
 ```cpm
 project "Clinic Addition"
+    id CLINIC
     start 2027-01-04
     data-date 2027-03-01
     calendar 5day
     out-of-sequence progress-override
 ```
 
-The project name is at most 100 characters, P6's limit. `start`, `data-date`, `calendar` and `out-of-sequence` are required. The rest are optional; leave a line out to take its default.
+The project name is at most 100 characters, P6's limit. `id`, `start`, `data-date`, `calendar` and `out-of-sequence` are required. The rest are optional; leave a line out to take its default.
 
 | Line | Values | Default |
 |---|---|---|
+| `id` | the project ID, P6's Project ID: one bare word, or in quotes; 1 to 40 characters | required |
 | `start` | the planned start date | required |
 | `data-date` | the data date | required |
 | `calendar` | the project calendar's ID | required |

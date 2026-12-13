@@ -47,7 +47,7 @@ describe("AC 63: As Late As Possible", () => {
 describe("AC 64: schedule-wide limitations", () => {
   const ACTIVITIES = `wbs SITE "Site"\n\nD "Done" 2d\n    progress complete 2027-02-15 2027-02-16\n\nA "Next" 2d\n    preds D FS\n`;
   const projectWith = (outOfSequence: string, extra = "") =>
-    `project "Clinic"\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence ${outOfSequence}\n${extra}`;
+    `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence ${outOfSequence}\n${extra}`;
   const cases = [
     ["C0914", projectWith("retained-logic")],
     ["C0915", projectWith("actual-dates")],

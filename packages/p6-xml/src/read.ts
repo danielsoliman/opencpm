@@ -1,10 +1,12 @@
 import { XMLParser } from "fast-xml-parser";
 import {
+  projectIdSchema,
   readSchedule,
   type DatedConstraintKind,
   type Diagnostic,
   type LocalDateTime,
   type Options,
+  type ProjectId,
   type RelationshipType,
   type Schedule,
   type ScheduleInput,
@@ -78,6 +80,13 @@ function required(element: XmlElement, name: string, where: string): string {
   const found = text(element, name);
   if (found === undefined) throw new Error(`${where}: missing <${name}>`);
   return found;
+}
+
+function projectIdOf(project: XmlElement): ProjectId {
+  const id = required(project, "Id", "Project");
+  const parsed = projectIdSchema.safeParse(id);
+  if (!parsed.success) throw new Error(`the project ID "${id}" isn't 1 to 40 characters on one line`);
+  return parsed.data;
 }
 
 const objectIdAt = (element: XmlElement, name: string) => text(element, name) as P6ObjectId | undefined;
@@ -345,6 +354,7 @@ export function readP6Xml(xml: string): ReadResult {
   const projects = children(root, "Project");
   const [project] = projects;
   if (!project || projects.length !== 1) throw new Error(`Expected one <Project>, found ${projects.length}`);
+  const id = projectIdOf(project);
   const diagnostics: Diagnostic[] = [];
 
   const nextCalendarId = calendarIdMaker();
@@ -420,6 +430,7 @@ export function readP6Xml(xml: string): ReadResult {
   const input: ScheduleInput = {
     project: {
       name: text(project, "Name") ?? "",
+      id,
       start: dateTime(required(project, "PlannedStartDate", where)),
       dataDate: dateTime(required(project, "DataDate", where)),
       calendar: calendarIdOf(objectIdAt(project, "ActivityDefaultCalendarObjectId"), where),

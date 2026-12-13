@@ -91,7 +91,7 @@ The open ends are warnings, the same ones P6 lists in its schedule log. A logic 
 .cpm text  →  parse  →  Schedule  →  compile  →  dates, float, critical path (JSON)
 ```
 
-The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers, reports and exports read the compiled JSON and never change the schedule.
+The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the compiled JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. None of them change the schedule.
 
 ## Checked against P6
 

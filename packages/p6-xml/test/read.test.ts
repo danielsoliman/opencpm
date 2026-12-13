@@ -451,6 +451,63 @@ describe("recorded per activity", () => {
   });
 });
 
+describe("calendars and codes inside the project", () => {
+  test("a file whose only calendars are inside the project loads, and its activities get them", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars: "",
+        project: { ActivityDefaultCalendarObjectId: "8" },
+        inside: `${calendar("8", "Project five day")}${calendar("9", "Project six day")}${wbs("100", "SITE", "Sitework")}${activity("A1", { CalendarObjectId: "8" })}${activity("A2", { CalendarObjectId: "9" })}`,
+      }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["project-five-day", "project-six-day"],
+    );
+    assert.equal(activityOf(schedule, "A1").calendar, "project-five-day");
+    assert.equal(activityOf(schedule, "A2").calendar, "project-six-day");
+  });
+
+  test("a top-level and a project calendar both named Standard become standard and standard-2, in that order", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars: calendar("5", "Standard"),
+        inside: `${calendar("8", "Standard")}${wbs("100", "SITE", "Sitework")}${activity("A1")}${activity("A2", { CalendarObjectId: "8" })}`,
+      }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["standard", "standard-2"],
+    );
+    assert.equal(activityOf(schedule, "A2").calendar, "standard-2");
+  });
+
+  const withCode = (id: string, typeObjectId: string, valueObjectId: string) =>
+    activity(id).replace("</Activity>", `<Code><TypeObjectId>${typeObjectId}</TypeObjectId><ValueObjectId>${valueObjectId}</ValueObjectId></Code></Activity>`);
+
+  test("code types and values inside the project load with the activities' codes", () => {
+    const projectCodes =
+      element("ActivityCodeType", { Name: "Area", ObjectId: "82", ProjectObjectId: "888", Scope: "Project" }) +
+      element("ActivityCode", { CodeTypeObjectId: "82", CodeValue: "North Lot", ObjectId: "820", ProjectObjectId: "888" });
+    const codes = element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" });
+    const schedule = scheduleOf(p6({ codes, inside: `${projectCodes}${wbs("100", "SITE", "Sitework")}${withCode("A1", "82", "820")}${withCode("A2", "71", "710")}` }));
+    assert.deepEqual(activityOf(schedule, "A1").codes, [{ type: "Area", value: "North Lot" }]);
+    assert.deepEqual(activityOf(schedule, "A2").codes, [{ type: "Phase", value: "Site" }]);
+  });
+
+  test("two code types with the same name are refused, also when their scopes differ", () => {
+    const global = element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" });
+    const inside = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
+    assert.throws(() => readP6Xml(p6({ codes: global, inside })), { message: "Two activity code types are named TRADES" });
+    assert.throws(() => readP6Xml(p6({ codes: global + global.replace("71", "72") })), { message: "Two activity code types are named TRADES" });
+  });
+
+  test("code types inside a BaselineProject aren't read", () => {
+    const codes = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" })}<BaselineProject>${element("ActivityCodeType", { Name: "TRADES", ObjectId: "91", Scope: "Project" })}</BaselineProject>`;
+    assert.ok(read(p6({ codes })));
+  });
+});
+
 describe("codes", () => {
   test("activity codes read their type's name and their value", () => {
     const codes =

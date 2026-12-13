@@ -292,10 +292,15 @@ export function readP6Xml(xml: string): ReadResult {
   const id = projectIdOf(project);
   const diagnostics: Diagnostic[] = [];
 
+  const topThenProject = (name: string) => [
+    ...children(root, name).map((element, i) => ({ element, where: `${name}[${i}]` })),
+    ...children(project, name).map((element, i) => ({ element, where: `Project.${name}[${i}]` })),
+  ];
+
   const nextCalendarId = calendarIdMaker();
-  const calendars = children(root, "Calendar").map((element, i) => ({
+  const calendars = topThenProject("Calendar").map(({ element, where }) => ({
     element,
-    objectId: objectIdOf(element, `Calendar[${i}]`),
+    objectId: objectIdOf(element, where),
     id: nextCalendarId(text(element, "Name") ?? ""),
   }));
   const calendarIdByObjectId = new Map(calendars.map((calendar) => [calendar.objectId, calendar.id]));
@@ -328,8 +333,11 @@ export function readP6Xml(xml: string): ReadResult {
     return path;
   };
 
-  const codeTypes = new Map(children(root, "ActivityCodeType").map((type, i) => [objectIdOf(type, `ActivityCodeType[${i}]`), required(type, "Name", `ActivityCodeType[${i}]`)]));
-  const codeValues = new Map(children(root, "ActivityCode").map((value, i) => [objectIdOf(value, `ActivityCode[${i}]`), required(value, "CodeValue", `ActivityCode[${i}]`)]));
+  const codeTypes = new Map(topThenProject("ActivityCodeType").map(({ element, where }) => [objectIdOf(element, where), required(element, "Name", where)]));
+  const codeTypeNames = [...codeTypes.values()];
+  const repeated = codeTypeNames.find((name, i) => codeTypeNames.indexOf(name) !== i);
+  if (repeated !== undefined) throw new Error(`Two activity code types are named ${repeated}`);
+  const codeValues = new Map(topThenProject("ActivityCode").map(({ element, where }) => [objectIdOf(element, where), required(element, "CodeValue", where)]));
   const codeOf = (code: XmlElement, where: string) => {
     const typeObjectId = objectIdAt(code, "TypeObjectId");
     const valueObjectId = objectIdAt(code, "ValueObjectId");

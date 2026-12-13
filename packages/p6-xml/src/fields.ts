@@ -3,6 +3,7 @@ import type { XmlElement } from "./read.ts";
 const P6_XML = "Delay Brief lib/schedule/core/p6-xml.ts";
 const WORK_TIME = "Delay Brief lib/schedule/core/schedule-calendar-work-time.ts";
 const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
+const IN_PROJECT = "P6 API schema p6apibo.xsd, ProjectType";
 
 export const READ_FIELDS = {
   "Project/Id": `${P6_XML}:119`,
@@ -71,6 +72,20 @@ export const READ_FIELDS = {
   "ActivityCodeType/Name": XSD,
   "ActivityCode/ObjectId": XSD,
   "ActivityCode/CodeValue": XSD,
+
+  "Project/Calendar/ObjectId": `${IN_PROJECT}:4626`,
+  "Project/Calendar/Name": `${IN_PROJECT}:4626`,
+  "Project/Calendar/HoursPerDay": `${IN_PROJECT}:4626`,
+  "Project/Calendar/StandardWorkWeek/StandardWorkHours/DayOfWeek": `${IN_PROJECT}:4626`,
+  "Project/Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Start": `${IN_PROJECT}:4626`,
+  "Project/Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Finish": `${IN_PROJECT}:4626`,
+  "Project/Calendar/HolidayOrExceptions/HolidayOrException/Date": `${IN_PROJECT}:4626`,
+  "Project/Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Start": `${IN_PROJECT}:4626`,
+  "Project/Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Finish": `${IN_PROJECT}:4626`,
+  "Project/ActivityCodeType/ObjectId": `${IN_PROJECT}:4636`,
+  "Project/ActivityCodeType/Name": `${IN_PROJECT}:4636`,
+  "Project/ActivityCode/ObjectId": `${IN_PROJECT}:4637`,
+  "Project/ActivityCode/CodeValue": `${IN_PROJECT}:4637`,
 } as const satisfies Record<string, string>;
 
 export type ReadPath = keyof typeof READ_FIELDS;

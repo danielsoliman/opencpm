@@ -7,6 +7,7 @@ import {
   type DatedConstraintKind,
   type RelationshipType,
 } from "../schema/keywords.ts";
+import { MAX_LENGTH } from "../schema/limits.ts";
 import type { Source } from "../schema/schedule.ts";
 import type { WorkTimeParts } from "../schema/workTime.ts";
 import {
@@ -24,7 +25,7 @@ import {
   type RetiredProperty,
   type Word,
 } from "./lines.ts";
-import { isBareWord, readActivityId, readCalendarId, readChoice, readMoment, readWorkTime, written, type TextMoment } from "./values.ts";
+import { checkLength, isBareWord, readActivityId, readCalendarId, readChoice, readMoment, readWorkTime, written, type TextMoment } from "./values.ts";
 
 type NotStarted = { status: "not-started" };
 type Complete = { status: "complete"; actualStart: TextMoment; actualFinish: TextMoment };
@@ -290,7 +291,7 @@ function readWbsPath(word: Word | undefined, fail: Fail): string[] | undefined {
     if (wantCode !== "code" in token) return fail("C0204", problem);
     if ("code" in token) {
       if (token.code === "" || (!token.quoted && !isBareWord(token.code))) return fail("C0204", problem);
-      codes.push(token.code);
+      codes.push(checkLength(token.code, MAX_LENGTH.wbsCode, `WBS code ${token.code}`, fail, "C0204"));
     }
   }
   return tokens.length % 2 === 1 ? codes : fail("C0204", problem);
@@ -304,7 +305,7 @@ function readWbsLine(line: Line, report: Report): { path: string[]; name?: strin
   if (nameWord === undefined) return { path };
   const name = quotedText(nameWord);
   if (name === undefined) return fail("C0108", `Write the WBS name in quotes, like wbs ${pathWord.raw} "Sitework"`);
-  return expectEnd(line.words, 3, fail, "C0108") ? { path, name } : undefined;
+  return expectEnd(line.words, 3, fail, "C0108") ? { path, name: checkLength(name, MAX_LENGTH.wbsName, "WBS name", fail, "C0108") } : undefined;
 }
 
 const isProperty = (word: string) => ACTIVITY_PROPERTIES.some((property) => property === word);

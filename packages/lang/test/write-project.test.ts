@@ -129,24 +129,13 @@ describe("files", () => {
     assert.deepEqual(wbsFiles(nodes), ["activities/Fdn/a.cpm", "activities/FDN-2/b.cpm", "activities/fdn-2-2/c.cpm"]);
   });
 
-  test("a WBS name is cut to its first 100 code points before characters are replaced", () => {
-    const x = (n: number) => "x".repeat(n);
-    const nodes = [
-      { path: ["L1"], name: x(150) },
-      { path: ["L2"], name: `${x(99)} y` },
-      { path: ["L3"], name: `${x(99)}😀z` },
-    ];
-    assert.deepEqual(wbsFiles(nodes), [`activities/L1/${x(100)}.cpm`, `activities/L2/${x(99)}-.cpm`, `activities/L3/${x(99)}😀.cpm`]);
-  });
-
   test("a WBS node with no usable name names its file by its last code", () => {
     const nodes = [
       { path: ["E"], name: "" },
       { path: ["W"], name: "   " },
-      { path: ["S"], name: `${" ".repeat(100)}Pour` },
       { path: ["Q"], name: "???" },
     ];
-    assert.deepEqual(wbsFiles(nodes), ["activities/E/E.cpm", "activities/W/W.cpm", "activities/S/S.cpm", "activities/Q/---.cpm"]);
+    assert.deepEqual(wbsFiles(nodes), ["activities/E/E.cpm", "activities/W/W.cpm", "activities/Q/---.cpm"]);
     const unnamed = fromData({ project: dataProject, calendars: [dataCalendar], activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, wbs: ["X", "Y"] }] });
     assert.deepEqual(
       Object.keys(written(unnamed)).filter((path) => path.startsWith("activities/")),

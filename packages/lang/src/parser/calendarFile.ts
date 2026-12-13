@@ -1,8 +1,10 @@
 import { didYouMean } from "../schema/didYouMean.ts";
 import { CALENDAR_PROPERTIES, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
+import { MAX_LENGTH } from "../schema/limits.ts";
 import type { Period, ScheduleInput } from "../schema/schedule.ts";
+import { periodEndSchema, periodStartSchema } from "../schema/time.ts";
 import { bareText, expectEnd, failAt, quotedText, type Fail, type LexedFile, type Line, type Report, type Word } from "./lines.ts";
-import { readCalendarId, readClock, readDate, written } from "./values.ts";
+import { readCalendarId, readClock, readDate, checkLength, written } from "./values.ts";
 
 export type ParsedCalendar = ScheduleInput["calendars"][number];
 type ParsedException = NonNullable<ParsedCalendar["exceptions"]>[number];
@@ -15,7 +17,10 @@ function readPeriod(text: string | undefined, fail: Fail): Period | undefined {
   const [startText, endText] = text.split("-");
   const start = readClock(startText, fail, { canBe24: false });
   const end = start === undefined ? undefined : readClock(endText, fail, { canBe24: true });
-  return start === undefined || end === undefined ? undefined : { start, end };
+  if (start === undefined || end === undefined) return undefined;
+  const onTheHalfHour = periodStartSchema.safeParse(start).success && periodEndSchema.safeParse(end).success;
+  if (!onTheHalfHour) fail("C0202", `${text}: P6 calendars work in half hours, so a period starts and ends on :00 or :30`);
+  return { start, end };
 }
 
 const looksLikePeriod = (word: Word) => {
@@ -86,6 +91,7 @@ export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalend
   const name = quotedText(block.header.words[2]);
   if (id !== undefined && name === undefined) headerFail("C0108", `Write the calendar's name in quotes: calendar ${id} "Standard 5-Day"`);
   else if (id !== undefined) expectEnd(block.header.words, 3, headerFail, "C0108");
+  if (name !== undefined) checkLength(name, MAX_LENGTH.calendarName, "calendar name", headerFail, "C0108");
 
   let hoursPerDay: number | undefined;
   let hoursLine: Line | undefined;

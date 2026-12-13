@@ -9,7 +9,6 @@ type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; fir
 
 const EXTENSION = ".cpm";
 const ROOT = "activities";
-const NAME_LIMIT = 100;
 const UNSAFE = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
 
 export const safeName = (code: string) => code.replace(UNSAFE, "-").replace(/^[ .]/, "-").replace(/[ .]$/, "-");
@@ -28,8 +27,7 @@ const lowest = (values: Iterable<number>) => {
 };
 
 function fileNameOf(name: string | undefined, path: WbsPath): string {
-  const cut = [...(name ?? "")].slice(0, NAME_LIMIT).join("");
-  return safeName(cut.trim() === "" ? path[path.length - 1]! : cut);
+  return safeName(name === undefined || name.trim() === "" ? path[path.length - 1]! : name);
 }
 
 function grouped<T>(map: Map<string, T[]>, key: string, item: T) {

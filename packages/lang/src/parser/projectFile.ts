@@ -3,7 +3,8 @@ import { CRITICAL_KINDS, LAG_CALENDARS, OUT_OF_SEQUENCE, PROJECT_PROPERTIES, SS_
 import type { Options } from "../schema/schedule.ts";
 import type { WorkTimeParts } from "../schema/workTime.ts";
 import { expectEnd, failAt, propertyLines, quotedText, type LexedFile, type Line, type Report } from "./lines.ts";
-import { readCalendarId, readChoice, readMoment, readWorkTime, written, type TextMoment } from "./values.ts";
+import { MAX_LENGTH } from "../schema/limits.ts";
+import { readCalendarId, readChoice, readMoment, readWorkTime, checkLength, written, type TextMoment } from "./values.ts";
 
 type Critical = { kind: "float-at-most"; threshold: WorkTimeParts } | { kind: "longest-path" };
 
@@ -27,7 +28,7 @@ function readName(header: Line, report: Report): string | undefined {
   const fail = failAt(report, header);
   const name = quotedText(header.words[1]);
   if (name === undefined) return fail("C0108", `Write the project's name in quotes: project "Clinic Addition"`);
-  return expectEnd(header.words, 2, fail, "C0108") ? name : undefined;
+  return expectEnd(header.words, 2, fail, "C0108") ? checkLength(name, MAX_LENGTH.projectName, "project name", fail, "C0108") : undefined;
 }
 
 function readOption<const T extends readonly string[]>(keyword: string, choices: T, line: Line, report: Report): T[number] | undefined {

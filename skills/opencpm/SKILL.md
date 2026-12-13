@@ -29,7 +29,7 @@ project "Clinic Addition"
     out-of-sequence progress-override
 ```
 
-`start`, `data-date`, `calendar` and `out-of-sequence` are required. The rest are optional; leave a line out to take its default.
+The project name is at most 100 characters, P6's limit. `start`, `data-date`, `calendar` and `out-of-sequence` are required. The rest are optional; leave a line out to take its default.
 
 | Line | Values | Default |
 |---|---|---|
@@ -64,8 +64,9 @@ calendar 6day "Six-Day Sitework"
     work 2027-03-07 07:00-15:00 "Weekend pour"
 ```
 
+- The calendar name is at most 255 characters, P6's limit.
 - `hours-per-day` is required: from 0.5 to 24, in steps of 0.5. It's how many hours a `d` means for every activity on this calendar.
-- A work-hours line names a day (`mon`), a range (`mon-fri`) or a list (`mon,wed,fri`), then the work periods, `HH:MM-HH:MM`, in order and not overlapping. `24:00` can end a period. Each day appears on one line at most; a day not listed has no work.
+- A work-hours line names a day (`mon`), a range (`mon-fri`) or a list (`mon,wed,fri`), then the work periods, `HH:MM-HH:MM`, in order and not overlapping. P6 calendars work in half hours, so every period starts and ends on `:00` or `:30`. `24:00` can end a period. Each day appears on one line at most; a day not listed has no work.
 - `holiday <date> "name"` makes a day non-work. `work <date> <periods> "name"` replaces that day's hours. The name is optional. One exception line per date.
 
 ### Activity files
@@ -113,8 +114,8 @@ M9000 "Foundations Complete" milestone finish
 ## WBS
 
 - `wbs <path> "name"` puts the activities after it, in that file, into that WBS node. Activities before the first `wbs` line in a file sit at the project's root.
-- A path is codes joined by `.`: `SITE.UTIL` is `UTIL` under `SITE`. A code that isn't letters, digits, `_` and `-` goes in quotes: `"BLDG A".FDN`. A code can't contain `.`.
-- Name each node exactly once in the whole project, parents included. Other lines, in any file, write the path alone to add activities to it: `wbs SITE.UTIL`.
+- A path is codes joined by `.`: `SITE.UTIL` is `UTIL` under `SITE`. A code that isn't letters, digits, `_` and `-` goes in quotes: `"BLDG A".FDN`. A code can't contain `.`, and is at most 40 characters.
+- A WBS name is at most 100 characters. Name each node exactly once in the whole project, parents included. Other lines, in any file, write the path alone to add activities to it: `wbs SITE.UTIL`.
 
 ## Activities
 

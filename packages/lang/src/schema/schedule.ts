@@ -9,6 +9,7 @@ import {
   SS_LAG_FROM,
   TOTAL_FLOAT,
 } from "./keywords.ts";
+import { MAX_LENGTH } from "./limits.ts";
 import { localDateSchema, localDateTimeSchema, periodEndSchema, periodStartSchema } from "./time.ts";
 import { durationMinutesSchema, lagMinutesSchema } from "./workTime.ts";
 
@@ -41,7 +42,7 @@ const exceptionSchema = z.discriminatedUnion("kind", [
 
 const calendarSchema = z.strictObject({
   id: calendarIdSchema,
-  name: z.string(),
+  name: z.string().max(MAX_LENGTH.calendarName),
   hoursPerDay: z.number().min(0.5).max(24).multipleOf(0.5),
   week: z.strictObject({
     mon: dayPeriods,
@@ -71,7 +72,7 @@ const optionsSchema = z.strictObject({
 });
 
 const projectSchema = z.strictObject({
-  name: z.string(),
+  name: z.string().max(MAX_LENGTH.projectName),
   start: localDateTimeSchema,
   dataDate: localDateTimeSchema,
   calendar: calendarIdSchema,
@@ -86,7 +87,7 @@ const projectSchema = z.strictObject({
 
 const wbsNodeSchema = z.strictObject({
   path: wbsPathSchema.min(1),
-  name: z.string(),
+  name: z.string().max(MAX_LENGTH.wbsName),
   source: sourceSchema.optional(),
 });
 

@@ -262,11 +262,11 @@ A1 "One" 1d
 `),
   );
   assert.deepEqual(records(xml, "Project/WBS"), [
-    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>X</Code><Name>Bee X</Name><ObjectId>5</ObjectId><ParentObjectId>3</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>Y</Code><Name>Ay Y</Name><ObjectId>6</ObjectId><ParentObjectId>4</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>Z</Code><Name>Ay Y Z</Name><ObjectId>7</ObjectId><ParentObjectId>6</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
+    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></WBS>",
+    "<WBS><Code>X</Code><Name>Bee X</Name><ObjectId>5</ObjectId><ParentObjectId>3</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
+    "<WBS><Code>Y</Code><Name>Ay Y</Name><ObjectId>6</ObjectId><ParentObjectId>4</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
+    "<WBS><Code>Z</Code><Name>Ay Y Z</Name><ObjectId>7</ObjectId><ParentObjectId>6</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
   ]);
 });
 
@@ -281,14 +281,82 @@ A2 "Two" 1d
   );
   assert.deepEqual(records(xml, "ActivityCodeType"), []);
   assert.deepEqual(records(xml, "Project/ActivityCodeType"), [
-    "<ActivityCodeType><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>",
-    "<ActivityCodeType><Length>8</Length><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>",
+    "<ActivityCodeType><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
+    "<ActivityCodeType><Length>8</Length><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>20</SequenceNumber></ActivityCodeType>",
   ]);
   assert.deepEqual(records(xml, "Project/ActivityCode"), [
-    "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
-    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
-    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></ActivityCode>",
   ]);
+});
+
+describe("sequence numbers count up by 10 within each group, in the order written", () => {
+  const sequenceBy = (xml: string, path: string, key: string) => records(xml, path).map((record) => [field(record, key), field(record, "SequenceNumber")]);
+
+  test("WBS siblings under each parent, top-level nodes as one group, in the schedule's order", () => {
+    const xml = exported(
+      load(`wbs P "Pe"
+wbs Q "Queue"
+wbs Q.C "Queue C"
+wbs Q.A "Queue A"
+wbs Q.B "Queue B"
+wbs R "Are"
+
+A1 "One" 1d
+`),
+    );
+    assert.deepEqual(sequenceBy(xml, "Project/WBS", "Code"), [
+      ["P", "10"],
+      ["Q", "20"],
+      ["R", "30"],
+      ["C", "10"],
+      ["A", "20"],
+      ["B", "30"],
+    ]);
+  });
+
+  test("code types by name, and each type's values by text, starting again at 10", () => {
+    const xml = exported(
+      load(`A1 "One" 1d
+    codes Phase=Site Area=North
+
+A2 "Two" 1d
+    codes Phase=Building
+
+A3 "Three" 1d
+    codes Phase=Closeout
+`),
+    );
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCodeType", "Name"), [
+      ["Area", "10"],
+      ["Phase", "20"],
+    ]);
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCode", "CodeValue"), [
+      ["North", "10"],
+      ["Building", "10"],
+      ["Closeout", "20"],
+      ["Site", "30"],
+    ]);
+  });
+
+  test("LANGUAGE.md's samples", () => {
+    const xml = exported(languageSchedule());
+    assert.deepEqual(sequenceBy(xml, "Project/WBS", "Code"), [
+      ["SITE", "10"],
+      ["BLDG A", "20"],
+      ["UTIL", "10"],
+      ["FDN", "10"],
+    ]);
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCodeType", "Name"), [
+      ["Area", "10"],
+      ["Phase", "20"],
+    ]);
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCode", "CodeValue"), [
+      ["North Lot", "10"],
+      ["Site", "10"],
+    ]);
+  });
 });
 
 describe("defaults are written, not assumed", () => {

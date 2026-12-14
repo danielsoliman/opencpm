@@ -100,6 +100,20 @@ function wbsInWritingOrder(wbs: Schedule["wbs"]): Schedule["wbs"] {
   return Array.from({ length: depth }, (_, level) => wbs.filter((node) => node.path.length === level + 1)).flat();
 }
 
+const sequenceNumber = (position: number) => String((position + 1) * 10);
+
+function wbsSequenceNumbers(wbs: Schedule["wbs"]): Map<string, string> {
+  const siblingsSoFar = new Map<string, number>();
+  return new Map(
+    wbs.map((node) => {
+      const parent = pathKey(node.path.slice(0, -1));
+      const position = siblingsSoFar.get(parent) ?? 0;
+      siblingsSoFar.set(parent, position + 1);
+      return [pathKey(node.path), sequenceNumber(position)];
+    }),
+  );
+}
+
 type FirstUse = { activity: Activity; activityIndex: number; codeIndex: number };
 type CodeTypeUse = { name: string; firstUse: FirstUse; values: Map<string, FirstUse> };
 
@@ -170,9 +184,12 @@ export function writeP6Xml(schedule: Schedule): WriteResult {
 
   const wbs = wbsInWritingOrder(schedule.wbs);
   const wbsObjectId = lookup("WBS path", new Map(wbs.map((node) => [pathKey(node.path), nextObjectId()])));
+  const wbsSequenceNumber = lookup("WBS path", wbsSequenceNumbers(wbs));
 
   const codeTypeObjectId = lookup("code type", new Map(codeTypes.map((type) => [type.name, nextObjectId()])));
-  const codeValues = codeTypes.flatMap((type) => [...type.values.keys()].sort(compareText).map((value) => ({ type: type.name, value, objectId: nextObjectId() })));
+  const codeValues = codeTypes.flatMap((type) =>
+    [...type.values.keys()].sort(compareText).map((value, position) => ({ type: type.name, value, objectId: nextObjectId(), position })),
+  );
   const codeValueObjectId = lookup("code value", new Map(codeValues.map(({ type, value, objectId }) => [pathKey([type, value]), objectId])));
 
   const activityObjectId = lookup("activity", new Map(schedule.activities.map((activity) => [activity.id, nextObjectId()])));
@@ -215,19 +232,27 @@ export function writeP6Xml(schedule: Schedule): WriteResult {
         ObjectId: wbsObjectId(pathKey(node.path)),
         ParentObjectId: node.path.length === 1 ? undefined : wbsObjectId(pathKey(node.path.slice(0, -1))),
         ProjectObjectId: PROJECT_OBJECT_ID,
+        SequenceNumber: wbsSequenceNumber(pathKey(node.path)),
       }),
     ),
-    ActivityCodeType: codeTypes.map((type) =>
+    ActivityCodeType: codeTypes.map((type, position) =>
       record("codeType", {
         Length: String(Math.max(...[...type.values.keys()].map((value) => value.length))),
         Name: type.name,
         ObjectId: codeTypeObjectId(type.name),
         ProjectObjectId: PROJECT_OBJECT_ID,
         Scope: "Project",
+        SequenceNumber: sequenceNumber(position),
       }),
     ),
-    ActivityCode: codeValues.map(({ type, value, objectId }) =>
-      record("codeValue", { CodeTypeObjectId: codeTypeObjectId(type), CodeValue: value, ObjectId: objectId, ProjectObjectId: PROJECT_OBJECT_ID }),
+    ActivityCode: codeValues.map(({ type, value, objectId, position }) =>
+      record("codeValue", {
+        CodeTypeObjectId: codeTypeObjectId(type),
+        CodeValue: value,
+        ObjectId: objectId,
+        ProjectObjectId: PROJECT_OBJECT_ID,
+        SequenceNumber: sequenceNumber(position),
+      }),
     ),
     Activity: schedule.activities.map((activity) =>
       record("activity", {

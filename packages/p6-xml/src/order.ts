@@ -41,18 +41,18 @@ export const ORDER = {
   workTime: { element: "WorkTime", schema: "p6apibo.xsd:9883-9890, WorkTimeType", fields: ["Start", "Finish"] },
   wbs: {
     element: "WBS",
-    schema: "p6apibo.xsd:9176-9288, WBSType",
-    fields: ["Code", "Name", "ObjectId", "ParentObjectId", "ProjectObjectId"],
+    schema: "p6apibo.xsd:9176-9290, WBSType",
+    fields: ["Code", "Name", "ObjectId", "ParentObjectId", "ProjectObjectId", "SequenceNumber"],
   },
   codeType: {
     element: "ActivityCodeType",
-    schema: "p6apibo.xsd:708-726, ActivityCodeTypeType",
-    fields: ["Length", "Name", "ObjectId", "ProjectObjectId", "Scope"],
+    schema: "p6apibo.xsd:708-735, ActivityCodeTypeType",
+    fields: ["Length", "Name", "ObjectId", "ProjectObjectId", "Scope", "SequenceNumber"],
   },
   codeValue: {
     element: "ActivityCode",
-    schema: "p6apibo.xsd:557-606, ActivityCodeType",
-    fields: ["CodeTypeObjectId", "CodeValue", "ObjectId", "ProjectObjectId"],
+    schema: "p6apibo.xsd:557-607, ActivityCodeType",
+    fields: ["CodeTypeObjectId", "CodeValue", "ObjectId", "ProjectObjectId", "SequenceNumber"],
   },
   activity: {
     element: "Activity",

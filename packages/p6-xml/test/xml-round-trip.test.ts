@@ -4,7 +4,7 @@ import type { Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { readP6Xml } from "../src/read.ts";
 import { writeP6Xml } from "../src/write.ts";
-import { clinicSchedule, FIXTURES, readFixture, languageSchedule } from "./fixtures.ts";
+import { clinicSchedule, languageSchedule, P6_SCHEDULES } from "./fixtures.ts";
 
 function exported(schedule: Schedule): string {
   const { xml, diagnostics } = writeP6Xml(schedule);
@@ -43,10 +43,10 @@ function asReadBack(schedule: Schedule, again: Schedule): Schedule {
   };
 }
 
-describe("each fixture", () => {
-  for (const name of FIXTURES) {
+describe("each fixture, and the clinic as Primavera Cloud exported it", () => {
+  for (const [name, read] of P6_SCHEDULES) {
     test(`${name} reads, exports and reads back to the same schedule, and exports again to the same text`, () => {
-      const { schedule } = readFixture(name);
+      const { schedule } = read();
       const xml = exported(schedule);
       const again = readBack(xml);
       assert.deepEqual(canonical(again), canonical(schedule));

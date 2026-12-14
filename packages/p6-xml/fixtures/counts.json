@@ -155,5 +155,15 @@
       "stale": 2
     },
     "dropped": 1
+  },
+  "clinic-from-p6": {
+    "compared": {
+      "earlyStart": 6,
+      "earlyFinish": 6,
+      "lateStart": 6,
+      "lateFinish": 6
+    },
+    "pins": {},
+    "dropped": 0
   }
 }

@@ -1,0 +1,235 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<APIBusinessObjects>
+  <Project>
+    <ActivityDefaultCalendarObjectId>499013</ActivityDefaultCalendarObjectId>
+    <ComputeTotalFloatType>Finish Float = Late Finish - Early Finish</ComputeTotalFloatType>
+    <CriticalActivityFloatLimit>0.0</CriticalActivityFloatLimit>
+    <CriticalActivityPathType>Critical Float</CriticalActivityPathType>
+    <DataDate>2027-01-04T00:00:00</DataDate>
+    <Id>CLINIC-1</Id>
+    <MakeOpenEndedActivitiesCritical>0</MakeOpenEndedActivitiesCritical>
+    <Name>Clinic Addition</Name>
+    <OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType>
+    <PlannedStartDate>2027-01-04T00:00:00</PlannedStartDate>
+    <RelationshipLagCalendar>Successor Activity Calendar</RelationshipLagCalendar>
+    <StartToStartLagCalculationType>1</StartToStartLagCalculationType>
+    <UseExpectedFinishDates>1</UseExpectedFinishDates>
+    <WBSObjectId>1826488</WBSObjectId>
+    <Calendar>
+      <HoursPerDay>8.0</HoursPerDay>
+      <Name>Standard 5-Day</Name>
+      <ObjectId>499013</ObjectId>
+      <StandardWorkWeek>
+        <StandardWorkHours>
+          <DayOfWeek>Monday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Tuesday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Wednesday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Thursday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Friday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Saturday</DayOfWeek>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Sunday</DayOfWeek>
+        </StandardWorkHours>
+      </StandardWorkWeek>
+      <HolidayOrExceptions>
+        <HolidayOrException>
+          <Date>2027-01-18T00:00:00</Date>
+          <WorkTime/>
+        </HolidayOrException>
+      </HolidayOrExceptions>
+    </Calendar>
+    <WBS>
+      <Code>FDN</Code>
+      <Name>Foundations</Name>
+      <ObjectId>1826489</ObjectId>
+    </WBS>
+    <Activity>
+      <CalendarObjectId>499013</CalendarObjectId>
+      <EarlyFinishDate>2027-01-07T16:00:00</EarlyFinishDate>
+      <EarlyStartDate>2027-01-04T07:00:00</EarlyStartDate>
+      <Id>A1010</Id>
+      <LateFinishDate>2027-01-07T16:00:00</LateFinishDate>
+      <LateStartDate>2027-01-04T07:00:00</LateStartDate>
+      <Name>Excavate Footings</Name>
+      <ObjectId>2810932</ObjectId>
+      <PlannedDuration>32.0</PlannedDuration>
+      <PrimaryConstraintType/>
+      <RemainingDuration>32.0</RemainingDuration>
+      <SecondaryConstraintType/>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>1826489</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>499013</CalendarObjectId>
+      <EarlyFinishDate>2027-01-13T16:00:00</EarlyFinishDate>
+      <EarlyStartDate>2027-01-06T07:00:00</EarlyStartDate>
+      <Id>A1020</Id>
+      <LateFinishDate>2027-01-14T16:00:00</LateFinishDate>
+      <LateStartDate>2027-01-07T07:00:00</LateStartDate>
+      <Name>Form and Pour Footings</Name>
+      <ObjectId>2810933</ObjectId>
+      <PlannedDuration>48.0</PlannedDuration>
+      <PrimaryConstraintType/>
+      <RemainingDuration>48.0</RemainingDuration>
+      <SecondaryConstraintType/>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>1826489</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>499013</CalendarObjectId>
+      <EarlyFinishDate>2027-01-14T16:00:00</EarlyFinishDate>
+      <EarlyStartDate>2027-01-08T07:00:00</EarlyStartDate>
+      <Id>A1030</Id>
+      <LateFinishDate>2027-01-14T16:00:00</LateFinishDate>
+      <LateStartDate>2027-01-08T07:00:00</LateStartDate>
+      <Name>Underground Plumbing</Name>
+      <ObjectId>2810934</ObjectId>
+      <PlannedDuration>40.0</PlannedDuration>
+      <PrimaryConstraintType/>
+      <RemainingDuration>40.0</RemainingDuration>
+      <SecondaryConstraintType/>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>1826489</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>499013</CalendarObjectId>
+      <EarlyFinishDate>2027-01-20T16:00:00</EarlyFinishDate>
+      <EarlyStartDate>2027-01-15T07:00:00</EarlyStartDate>
+      <Id>A1040</Id>
+      <LateFinishDate>2027-01-20T16:00:00</LateFinishDate>
+      <LateStartDate>2027-01-15T07:00:00</LateStartDate>
+      <Name>Pour Slab on Grade</Name>
+      <ObjectId>2810935</ObjectId>
+      <PlannedDuration>24.0</PlannedDuration>
+      <PrimaryConstraintType/>
+      <RemainingDuration>24.0</RemainingDuration>
+      <SecondaryConstraintType/>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>1826489</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>499013</CalendarObjectId>
+      <EarlyFinishDate>2027-01-04T07:00:00</EarlyFinishDate>
+      <EarlyStartDate>2027-01-04T07:00:00</EarlyStartDate>
+      <Id>M1000</Id>
+      <LateFinishDate>2027-01-04T07:00:00</LateFinishDate>
+      <LateStartDate>2027-01-04T07:00:00</LateStartDate>
+      <Name>Notice to Proceed</Name>
+      <ObjectId>2810931</ObjectId>
+      <PlannedDuration>0.0</PlannedDuration>
+      <PrimaryConstraintType/>
+      <RemainingDuration>0.0</RemainingDuration>
+      <SecondaryConstraintType/>
+      <Status>Not Started</Status>
+      <Type>Start Milestone</Type>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>499013</CalendarObjectId>
+      <EarlyFinishDate>2027-01-20T16:00:00</EarlyFinishDate>
+      <EarlyStartDate>2027-01-20T16:00:00</EarlyStartDate>
+      <Id>M1090</Id>
+      <LateFinishDate>2027-01-20T16:00:00</LateFinishDate>
+      <LateStartDate>2027-01-20T16:00:00</LateStartDate>
+      <Name>Foundations Complete</Name>
+      <ObjectId>2810936</ObjectId>
+      <PlannedDuration>0.0</PlannedDuration>
+      <PrimaryConstraintType/>
+      <RemainingDuration>0.0</RemainingDuration>
+      <SecondaryConstraintType/>
+      <Status>Not Started</Status>
+      <Type>Finish Milestone</Type>
+      <WBSObjectId>1826489</WBSObjectId>
+    </Activity>
+    <Relationship>
+      <Lag>0.0</Lag>
+      <PredecessorActivityObjectId>2810932</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>2810934</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0.0</Lag>
+      <PredecessorActivityObjectId>2810933</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>2810935</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0.0</Lag>
+      <PredecessorActivityObjectId>2810931</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>2810932</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0.0</Lag>
+      <PredecessorActivityObjectId>2810934</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>2810935</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0.0</Lag>
+      <PredecessorActivityObjectId>2810935</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>2810936</SuccessorActivityObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>16.0</Lag>
+      <PredecessorActivityObjectId>2810932</PredecessorActivityObjectId>
+      <SuccessorActivityObjectId>2810933</SuccessorActivityObjectId>
+      <Type>Start to Start</Type>
+    </Relationship>
+  </Project>
+</APIBusinessObjects>

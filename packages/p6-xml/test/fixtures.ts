@@ -17,12 +17,25 @@ export const fixtureXml = (name: string) => gunzipSync(readFileSync(`${dir}${nam
 
 export const notReadReport = (name: string): NotRead => JSON.parse(readFileSync(`${dir}${name}.not-read.json`, "utf8"));
 
-export function readFixture(name: string): P6Read {
-  const { read, diagnostics } = readP6Xml(fixtureXml(name));
+function readXml(name: string, xml: string): P6Read {
+  const { read, diagnostics } = readP6Xml(xml);
   assert.deepEqual(diagnostics, [], name);
   assert.ok(read, name);
   return read;
 }
+
+export const readFixture = (name: string): P6Read => readXml(name, fixtureXml(name));
+
+export const CLINIC_FROM_P6 = "clinic-from-p6";
+
+export const clinicFromP6Xml = () => readFileSync(new URL(`./${CLINIC_FROM_P6}.xml`, import.meta.url), "utf8");
+
+export const readClinicFromP6 = (): P6Read => readXml(CLINIC_FROM_P6, clinicFromP6Xml());
+
+export const P6_SCHEDULES: readonly (readonly [string, () => P6Read])[] = [
+  ...FIXTURES.map((name) => [name, () => readFixture(name)] as const),
+  [CLINIC_FROM_P6, readClinicFromP6],
+];
 
 export function loadCpm(files: Readonly<Record<string, string>>): Schedule {
   const { schedule, diagnostics } = parseProject(Object.entries(files).map(([path, source]) => ({ path, source })));

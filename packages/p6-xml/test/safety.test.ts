@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
 import { readP6Xml } from "../src/read.ts";
 import { checkFixture, describeProblem, readForbiddenList, wordProblems } from "../src/safety.ts";
+import { clinicFromP6Xml } from "./fixtures.ts";
 
 const FORBIDDEN = ["HVMC", "Harbor", "Okafor"];
 const PROJECT_ID = "4471";
@@ -288,6 +289,12 @@ describe("choosing the originals", () => {
       selectOriginals(folder).map((path) => path.slice(folder.length + 1)),
       ["Site B/c.xml", "a.xml", "b.xml"],
     );
+  });
+});
+
+describe("the clinic as Primavera Cloud exported it", () => {
+  test("holds only the elements the reader reads", () => {
+    assert.deepEqual(checkFixture(clinicFromP6Xml(), [], []), []);
   });
 });
 

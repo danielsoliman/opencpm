@@ -4,9 +4,11 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, describe, test } from "node:test";
+import { readP6Xml } from "@opencpm/p6-xml";
 
 const MAIN = join(import.meta.dirname, "../src/main.ts");
 const P05 = join(import.meta.dirname, "../../p6-xml/fixtures/p05.xml.gz");
+const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 
 const opencpm = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [MAIN, ...args], { encoding: "utf8" });
@@ -193,10 +195,12 @@ describe("opencpm import p6-xml", () => {
     assert.equal(existsSync(folder), false);
   });
 
-  test("the usage text lists import p6-xml beside check and compile", () => {
-    const { status, stderr } = opencpm("import", "p6-xml");
-    assert.equal(status, 2);
-    for (const command of ["opencpm check", "opencpm compile", "opencpm import p6-xml"]) assert.ok(stderr.includes(command), command);
+  test("the usage text lists all four commands", () => {
+    for (const args of [["import", "p6-xml"], ["export", "p6-xml"], ["export", "xer", CLINIC]]) {
+      const { status, stderr } = opencpm(...args);
+      assert.equal(status, 2, JSON.stringify(args));
+      for (const command of ["opencpm check", "opencpm compile", "opencpm import p6-xml", "opencpm export p6-xml"]) assert.ok(stderr.includes(command), command);
+    }
   });
 
   test("an empty file or folder argument gets the usage text, never a write into the current folder", () => {
@@ -207,5 +211,48 @@ describe("opencpm import p6-xml", () => {
       assert.equal(stdout, "");
     }
     assert.equal(existsSync(join(scratch, "project.cpm")), false);
+  });
+});
+
+function scratchFolder(name: string, activities: string): string {
+  const folder = join(scratch, name);
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, "project.cpm"), 'project "Test"\n    id T1\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar std\n    out-of-sequence progress-override\n');
+  writeFileSync(join(folder, "std.cpm"), 'calendar std "Standard"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n');
+  writeFileSync(join(folder, "activities.cpm"), activities);
+  return folder;
+}
+
+describe("opencpm export p6-xml", () => {
+  test("the clinic prints as XML the P6 reader reads, and nothing else", () => {
+    const { status, stdout, stderr } = opencpm("export", "p6-xml", CLINIC);
+    assert.equal(stderr, "");
+    assert.equal(status, 0);
+    const { read, diagnostics } = readP6Xml(stdout);
+    assert.deepEqual(diagnostics, []);
+    assert.equal(read?.schedule.project.id, "CLINIC");
+    assert.equal(read?.schedule.activities.length, 6);
+  });
+
+  test("a schedule that doesn't load is reported in check's format, and nothing is printed", () => {
+    const folder = scratchFolder("export-load-error", `wbs A "${"x".repeat(101)}"\n\nA1 "One" 1d\n`);
+    assert.deepEqual(opencpm("export", "p6-xml", folder), {
+      status: 1,
+      stdout: "",
+      stderr: "activities.cpm:1 C0108 The WBS name is 101 characters long; P6 holds at most 100\n",
+    });
+  });
+
+  test("a code value too long for P6 is reported, and nothing is printed", () => {
+    const folder = scratchFolder("export-refused", `A1 "One" 1d\n    codes Phase="${"y".repeat(61)}"\n`);
+    const { status, stdout, stderr } = opencpm("export", "p6-xml", folder);
+    assert.equal(status, 1);
+    assert.equal(stdout, "");
+    assert.equal(stderr, `activities.cpm:1 C1001 The code value "${"y".repeat(61)}" is 61 characters; P6 holds at most 60\n`);
+  });
+
+  test("a folder that doesn't exist is refused", () => {
+    const folder = join(scratch, "no-such-folder");
+    assert.deepEqual(opencpm("export", "p6-xml", folder), { status: 2, stdout: "", stderr: `opencpm: ${folder} is not a folder\n` });
   });
 });

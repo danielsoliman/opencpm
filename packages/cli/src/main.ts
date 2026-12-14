@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { compile, parseProject, type Diagnostic } from "@opencpm/lang";
-import { importP6Xml } from "./p6Xml.ts";
+import { exportP6Xml, importP6Xml } from "./p6Xml.ts";
 import { readFolder } from "./readFolder.ts";
 import { checkReport, diagnosticLine } from "./report.ts";
 
@@ -9,6 +9,8 @@ const USAGE = `Usage:
   opencpm compile <folder>   OpenCPM's F9: the compiled JSON to standard output, diagnostics to standard error
   opencpm import p6-xml <file> <folder>
                              turn a P6 XML file into .cpm files in a new or empty folder, and list what didn't come in
+  opencpm export p6-xml <folder>
+                             the schedule as a P6 XML file to standard output, for P6 to import and calculate
 `;
 
 const COMMANDS = ["check", "compile"] as const;
@@ -42,18 +44,25 @@ function usage(): number {
   return 2;
 }
 
+function notAFolder(folder: string): boolean {
+  if (statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return false;
+  process.stderr.write(`opencpm: ${folder} is not a folder\n`);
+  return true;
+}
+
 function main(args: string[]): number {
   if (args[0] === "import") {
     const [, format, file, folder, ...rest] = args;
     return format === "p6-xml" && file && folder && rest.length === 0 ? importP6Xml(file, folder) : usage();
   }
+  if (args[0] === "export") {
+    const [, format, folder, ...rest] = args;
+    if (format !== "p6-xml" || !folder || rest.length > 0) return usage();
+    return notAFolder(folder) ? 2 : exportP6Xml(folder);
+  }
   const [command, folder, ...rest] = args;
   if (!isCommand(command) || folder === undefined || rest.length > 0) return usage();
-  if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) {
-    process.stderr.write(`opencpm: ${folder} is not a folder\n`);
-    return 2;
-  }
-  return run(command, folder);
+  return notAFolder(folder) ? 2 : run(command, folder);
 }
 
 process.exitCode = main(process.argv.slice(2));

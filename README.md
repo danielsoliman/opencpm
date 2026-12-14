@@ -112,3 +112,7 @@ Run the tests with `pnpm test`.
 ## Author
 
 Made by Daniel Soliman, a construction scheduler. Sister project of [Loft](https://loft.build), text-first building design.
+
+## License
+
+Copyright 2026 Daniel Soliman. Licensed under the [Apache License, Version 2.0](LICENSE).

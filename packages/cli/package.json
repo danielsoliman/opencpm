@@ -3,10 +3,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "test": "tsc -p . && node --test \"test/**/*.test.ts\""
+    "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
+    "bundle": "node scripts/bundle.ts"
   },
   "dependencies": {
     "@opencpm/lang": "workspace:*",
     "@opencpm/p6-xml": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
   }
 }

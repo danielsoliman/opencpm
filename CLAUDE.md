@@ -47,6 +47,7 @@ Branded types for values of the same plain type that mean different things (Acti
 - **Specs, decisions, research:** Linear, team OpenCPM. How a feature moves through intent, spec, plan, build and closeout: `PIPELINE.md`, run by the skills in `.claude/skills/`.
 - **The owner's name** appears in no file except `README.md`. → `tests/owner-name.test.mjs`
 - **The agent skill:** `skills/opencpm/SKILL.md`. Any change to the syntax updates the skill in the same commit. → `packages/lang/test/skill-samples.test.ts`
+- **The engine the skill runs:** `pnpm bundle` builds the CLI into one file, `skills/opencpm/scripts/opencpm.mjs`, that needs nothing installed but Node, so it runs in Claude's sandbox. Built, never committed. → `packages/cli/test/bundle.test.ts`
 - **The README's example schedule:** `examples/clinic`, shown file for file in `README.md` with its `opencpm check` output. → `packages/cli/test/readme.test.ts`
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → `packages/p6-xml/test/safety.test.ts`, `packages/p6-xml/test/fixtures.test.ts`

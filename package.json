@@ -4,7 +4,8 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "test": "node --test \"tests/**/*.test.mjs\" && pnpm -r test",
-    "opencpm": "node packages/cli/src/main.ts"
+    "opencpm": "node packages/cli/src/main.ts",
+    "bundle": "pnpm --filter @opencpm/cli bundle"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

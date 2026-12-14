@@ -124,6 +124,13 @@ describe("the anonymizer", () => {
     ]);
   });
 
+  test("cuts an activity name to P6's 120 characters, dropping spaces left at the end, so the fixture loads", () => {
+    const nameAfter = (name: string) => scheduleOf(anonymize(ORIGINAL.replace("Pour &amp; finish &lt;slab&gt;", name), 3, FORBIDDEN).xml).activities[1]?.name;
+    const long = `Pour footings ${"x".repeat(134)}`;
+    assert.equal(nameAfter(long), long.slice(0, 120));
+    assert.equal(nameAfter(`${"x".repeat(119)} ${"y".repeat(28)}`), "x".repeat(119));
+  });
+
   test("the same word gets the same number in every fixture, from the list's order", () => {
     const other = scheduleOf(anonymize(ORIGINAL.replaceAll("HVMC", "Okafor"), 7, FORBIDDEN).xml);
     assert.equal(other.activities[0]?.id, "Name03-P07-100");

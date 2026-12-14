@@ -243,8 +243,8 @@ A2 "Two" 1d4h
     ]);
   });
 
-  test("an activity name of 160 characters exports in full and reads back unchanged", () => {
-    const name = "N".repeat(160);
+  test("an activity name of 120 characters exports in full and reads back unchanged", () => {
+    const name = "N".repeat(120);
     const again = readBack(exported(load(`A1 "${name}" 1d\n`)));
     assert.equal(again.activities[0]?.name, name);
   });

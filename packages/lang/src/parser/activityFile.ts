@@ -236,6 +236,7 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
   const id = readActivityId(written(header.words[0]), fail);
   const name = quotedText(header.words[1]);
   if (id !== undefined && name === undefined) fail("C0108", `Write the activity's name in quotes: ${id} "Pour Footings" 5d`);
+  if (name !== undefined) checkLength(name, MAX_LENGTH.activityName, "activity name", fail, "C0108");
 
   const lines = propertyLines(block.properties, ACTIVITY_PROPERTIES, report, RETIRED);
   let broken = false;

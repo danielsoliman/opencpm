@@ -1,4 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
+import { MAX_LENGTH } from "@opencpm/lang";
 import { join } from "node:path";
 import { keepRead, notRead, type NotRead } from "./fields.ts";
 import { serialize } from "./print.ts";
@@ -54,7 +55,8 @@ function replacer(fixture: number, { projectName, projectId, forbidden }: Replac
 
 function rewrite(element: XmlElement, path: string, fixture: number, replace: (text: string, style: Style) => string): XmlElement {
   const style = REWRITTEN_FIELDS[path];
-  const text = style === undefined ? element.text : style === "project-name" ? `Project ${pad(fixture)}` : replace(element.text, style);
+  const replaced = style === undefined ? element.text : style === "project-name" ? `Project ${pad(fixture)}` : replace(element.text, style);
+  const text = path === "Project/Activity/Name" ? replaced.slice(0, MAX_LENGTH.activityName).trimEnd() : replaced;
   return {
     name: element.name,
     text,

@@ -107,7 +107,7 @@ const codeSchema = z.strictObject({ type: codeTypeSchema, value: z.string() });
 
 const common = {
   id: activityIdSchema,
-  name: z.string(),
+  name: z.string().max(MAX_LENGTH.activityName),
   wbs: wbsPathSchema.default(() => []),
   calendar: calendarIdSchema.optional(),
   constraint: constraintSchema.optional(),

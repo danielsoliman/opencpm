@@ -493,7 +493,8 @@
                 "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 120
               },
               "wbs": {
                 "default": [],
@@ -718,7 +719,8 @@
                 "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 120
               },
               "wbs": {
                 "default": [],
@@ -916,7 +918,8 @@
                 "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "name": {
-                "type": "string"
+                "type": "string",
+                "maxLength": 120
               },
               "wbs": {
                 "default": [],

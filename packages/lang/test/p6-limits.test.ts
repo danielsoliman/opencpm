@@ -47,8 +47,14 @@ describe("P6's length limits in text", () => {
     });
   });
 
-  test("activity names have no limit", () => {
-    assert.deepEqual(errorsOf({ "a.cpm": `A1 "${x(160)}" 1d\n` }), { loaded: true, errors: [] });
+  test("an activity name of 120 characters loads; 121 gives C0108 on the activity's line", () => {
+    assert.deepEqual(errorsOf({ "a.cpm": `A1 "${x(120)}" 1d\n` }), { loaded: true, errors: [] });
+    const { schedule, diagnostics } = parse(withBasics({ "a.cpm": `A0 "Start" 1d\n\nA1 "${x(121)}" 1d\n` }));
+    assert.equal(schedule, undefined);
+    assert.deepEqual(
+      diagnostics.map((d) => [d.code, d.where, d.message]),
+      [["C0108", { file: "a.cpm", line: 3 }, "The activity name is 121 characters long; P6 holds at most 120"]],
+    );
   });
 });
 
@@ -83,7 +89,7 @@ describe("P6's half-hour calendar periods in text", () => {
 
 describe("P6's limits in a schedule built in code", () => {
   const period = (start: string, end: string) => [{ start, end }];
-  const schedule = (changes: { project?: object; calendar?: object; wbs?: object[] }) => ({
+  const schedule = (changes: { project?: object; calendar?: object; wbs?: object[]; activity?: object }) => ({
     project: {
       name: "Clinic",
       id: "CLINIC",
@@ -95,7 +101,7 @@ describe("P6's limits in a schedule built in code", () => {
     },
     calendars: [{ id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: period("08:00", "16:00") }, ...changes.calendar }],
     wbs: changes.wbs ?? [],
-    activities: [{ id: "A1", name: x(160), kind: "activity", duration: 480 }],
+    activities: [{ id: "A1", name: x(120), kind: "activity", duration: 480, ...changes.activity }],
   });
   const pathsOf = (data: unknown) => readSchedule(data).diagnostics.map((d) => [d.code, d.where]);
 
@@ -113,8 +119,10 @@ describe("P6's limits in a schedule built in code", () => {
       project: { name: x(101) },
       calendar: { name: x(256), week: { mon: period("07:15", "16:00"), tue: period("08:00", "16:45") } },
       wbs: [{ path: [x(41)], name: x(101) }],
+      activity: { name: x(121) },
     });
     assert.deepEqual(pathsOf(over), [
+      ["C0801", { path: "activities[0].name" }],
       ["C0801", { path: "calendars[0].name" }],
       ["C0801", { path: "calendars[0].week.mon[0].start" }],
       ["C0801", { path: "calendars[0].week.tue[0].end" }],

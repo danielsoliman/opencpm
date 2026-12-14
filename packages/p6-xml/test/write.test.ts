@@ -24,8 +24,11 @@ const load = (activities: string, files: Readonly<Record<string, string>> = {}) 
 
 function exported(schedule: Schedule): string {
   const { xml, diagnostics } = writeP6Xml(schedule);
-  assert.deepEqual(diagnostics, []);
   assert.ok(xml);
+  assert.deepEqual(
+    diagnostics.filter((diagnostic) => diagnostic.code !== "C1002"),
+    [],
+  );
   return xml;
 }
 
@@ -243,8 +246,8 @@ A2 "Two" 1d4h
     ]);
   });
 
-  test("an activity name of 160 characters exports in full and reads back unchanged", () => {
-    const name = "N".repeat(160);
+  test("an activity name of 120 characters exports in full and reads back unchanged", () => {
+    const name = "N".repeat(120);
     const again = readBack(exported(load(`A1 "${name}" 1d\n`)));
     assert.equal(again.activities[0]?.name, name);
   });
@@ -262,11 +265,11 @@ A1 "One" 1d
 `),
   );
   assert.deepEqual(records(xml, "Project/WBS"), [
-    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>X</Code><Name>Bee X</Name><ObjectId>5</ObjectId><ParentObjectId>3</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>Y</Code><Name>Ay Y</Name><ObjectId>6</ObjectId><ParentObjectId>4</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
-    "<WBS><Code>Z</Code><Name>Ay Y Z</Name><ObjectId>7</ObjectId><ParentObjectId>6</ParentObjectId><ProjectObjectId>1</ProjectObjectId></WBS>",
+    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
+    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></WBS>",
+    "<WBS><Code>X</Code><Name>Bee X</Name><ObjectId>5</ObjectId><ParentObjectId>3</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
+    "<WBS><Code>Y</Code><Name>Ay Y</Name><ObjectId>6</ObjectId><ParentObjectId>4</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
+    "<WBS><Code>Z</Code><Name>Ay Y Z</Name><ObjectId>7</ObjectId><ParentObjectId>6</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
   ]);
 });
 
@@ -281,14 +284,82 @@ A2 "Two" 1d
   );
   assert.deepEqual(records(xml, "ActivityCodeType"), []);
   assert.deepEqual(records(xml, "Project/ActivityCodeType"), [
-    "<ActivityCodeType><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>",
-    "<ActivityCodeType><Length>8</Length><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope></ActivityCodeType>",
+    "<ActivityCodeType><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
+    "<ActivityCodeType><Length>8</Length><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>20</SequenceNumber></ActivityCodeType>",
   ]);
   assert.deepEqual(records(xml, "Project/ActivityCode"), [
-    "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
-    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
-    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></ActivityCode>",
   ]);
+});
+
+describe("sequence numbers count up by 10 within each group, in the order written", () => {
+  const sequenceBy = (xml: string, path: string, key: string) => records(xml, path).map((record) => [field(record, key), field(record, "SequenceNumber")]);
+
+  test("WBS siblings under each parent, top-level nodes as one group, in the schedule's order", () => {
+    const xml = exported(
+      load(`wbs P "Pe"
+wbs Q "Queue"
+wbs Q.C "Queue C"
+wbs Q.A "Queue A"
+wbs Q.B "Queue B"
+wbs R "Are"
+
+A1 "One" 1d
+`),
+    );
+    assert.deepEqual(sequenceBy(xml, "Project/WBS", "Code"), [
+      ["P", "10"],
+      ["Q", "20"],
+      ["R", "30"],
+      ["C", "10"],
+      ["A", "20"],
+      ["B", "30"],
+    ]);
+  });
+
+  test("code types by name, and each type's values by text, starting again at 10", () => {
+    const xml = exported(
+      load(`A1 "One" 1d
+    codes Phase=Site Area=North
+
+A2 "Two" 1d
+    codes Phase=Building
+
+A3 "Three" 1d
+    codes Phase=Closeout
+`),
+    );
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCodeType", "Name"), [
+      ["Area", "10"],
+      ["Phase", "20"],
+    ]);
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCode", "CodeValue"), [
+      ["North", "10"],
+      ["Building", "10"],
+      ["Closeout", "20"],
+      ["Site", "30"],
+    ]);
+  });
+
+  test("LANGUAGE.md's samples", () => {
+    const xml = exported(languageSchedule());
+    assert.deepEqual(sequenceBy(xml, "Project/WBS", "Code"), [
+      ["SITE", "10"],
+      ["BLDG A", "20"],
+      ["UTIL", "10"],
+      ["FDN", "10"],
+    ]);
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCodeType", "Name"), [
+      ["Area", "10"],
+      ["Phase", "20"],
+    ]);
+    assert.deepEqual(sequenceBy(xml, "Project/ActivityCode", "CodeValue"), [
+      ["North Lot", "10"],
+      ["Site", "10"],
+    ]);
+  });
 });
 
 describe("defaults are written, not assumed", () => {
@@ -357,7 +428,7 @@ describe("C1001: a code too long for P6", () => {
   const TYPE = "T".repeat(P6_CODE_LIMITS.codeType + 1);
   const VALUE = "V".repeat(P6_CODE_LIMITS.codeValue + 1);
 
-  test("a 41-character code type and a 61-character value used by 3 activities each give one C1001 at its first use, and no XML", () => {
+  test("a 41-character code type and a 61-character value used by 3 activities each give one C1001 at its first use, no XML and no C1002, though two options are away from P6 Professional's", () => {
     const schedule = load(`A1 "One" 1d
     codes Phase=${VALUE}
 
@@ -402,6 +473,71 @@ A3 "Three" 1d
     assert.deepEqual(
       writeP6Xml(schedule).diagnostics.map((diagnostic) => diagnostic.where),
       [{ path: "activities[1].codes[1]" }],
+    );
+  });
+});
+
+describe("C1002: a schedule option P6 Professional ignores", () => {
+  const AT_P6_PROFESSIONAL = { "out-of-sequence": "retained-logic", "lag-calendar": "predecessor" };
+  const warningsFor = (options: Readonly<Record<string, string>>) => {
+    const lines = Object.entries({ ...AT_P6_PROFESSIONAL, ...options }).map(([keyword, value]) => `    ${keyword} ${value}\n`);
+    const project = `project "Test"\n    id T1\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar std\n${lines.join("")}`;
+    const { xml, diagnostics } = writeP6Xml(loadCpm({ "project.cpm": project, "std.cpm": STANDARD, "activities.cpm": `A1 "One" 1d\n` }));
+    assert.ok(xml);
+    return diagnostics;
+  };
+  const c1002 = (message: string) => ({ code: "C1002", severity: "warning", where: { file: "project.cpm", line: 1 }, message });
+  const ignores = (what: string, uses: string, value: string) =>
+    `P6 Professional ignores ${what} and uses ${uses}; after import, set ${value} in Schedule Options`;
+  const OUT_OF_SEQUENCE = ignores("the out-of-sequence setting", "Retained Logic", "Progress Override");
+  const LAG_CALENDAR = ignores("the lag calendar", "Predecessor Activity Calendar", "Successor Activity Calendar");
+  const SS_LAG_FROM = ignores("where start-to-start lags start", "Early Start", "Actual Start");
+  const TOTAL_FLOAT = ignores("how total float is computed", "Finish Float", "Start Float = Late Start - Early Start");
+  const LONGEST_PATH = ignores("the critical activity rule", "Total Float less than or equal to 0h", "Longest Path");
+  const OPEN_ENDS = "P6 Professional ignores Make open-ended activities critical and leaves it off; after import, turn it on in Schedule Options";
+
+  test("a schedule at all six of P6 Professional's values gives none", () => {
+    assert.deepEqual(warningsFor({}), []);
+  });
+
+  test("each option away from P6 Professional's value gives one warning at the project line, and the XML", () => {
+    const cases: [Record<string, string>, string][] = [
+      [{ "out-of-sequence": "progress-override" }, OUT_OF_SEQUENCE],
+      [{ "lag-calendar": "successor" }, LAG_CALENDAR],
+      [{ "ss-lag-from": "actual-start" }, SS_LAG_FROM],
+      [{ "total-float": "start" }, TOTAL_FLOAT],
+      [{ critical: "longest-path" }, LONGEST_PATH],
+      [{ critical: "float-at-most 30m" }, ignores("the critical activity rule", "Total Float less than or equal to 0h", "Total Float less than or equal to 0.5h")],
+      [{ "open-ends-critical": "yes" }, OPEN_ENDS],
+    ];
+    for (const [options, message] of cases) assert.deepEqual(warningsFor(options), [c1002(message)], JSON.stringify(options));
+  });
+
+  test("all six away give six warnings, in the order of P6's Schedule Options", () => {
+    const allAway = {
+      "open-ends-critical": "yes",
+      critical: "longest-path",
+      "total-float": "start",
+      "ss-lag-from": "actual-start",
+      "lag-calendar": "successor",
+      "out-of-sequence": "progress-override",
+    };
+    assert.deepEqual(warningsFor(allAway), [OUT_OF_SEQUENCE, LAG_CALENDAR, SS_LAG_FROM, TOTAL_FLOAT, LONGEST_PATH, OPEN_ENDS].map(c1002));
+  });
+
+  test("a schedule built in code gets its warnings at project", () => {
+    const { schedule } = readSchedule({
+      project: { name: "Test", id: "T1", start: "2027-01-04T07:00", dataDate: "2027-01-04T07:00", calendar: "std", options: { outOfSequence: "progress-override" } },
+      calendars: [{ id: "std", name: "Standard", hoursPerDay: 8, week: { mon: [{ start: "07:00", end: "15:00" }] } }],
+      activities: [{ kind: "activity", id: "A1", name: "One", duration: 480 }],
+    });
+    assert.ok(schedule);
+    assert.deepEqual(
+      writeP6Xml(schedule).diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.where]),
+      [
+        ["C1002", { path: "project" }],
+        ["C1002", { path: "project" }],
+      ],
     );
   });
 });

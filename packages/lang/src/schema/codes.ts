@@ -81,6 +81,7 @@ export const diagnosticCodes = {
   C0915: { summary: "Actual Dates scheduling", severity: "limitation", issue: "CPM-28", whatYouSee: NOTHING_CALCULATED },
   C0916: { summary: "SS lag from the actual start", severity: "limitation", issue: "CPM-29", whatYouSee: NOTHING_CALCULATED },
   C1001: { summary: "Too long for P6" },
+  C1002: { summary: "Ignored by P6 Professional", severity: "warning" },
 } as const satisfies Record<`C${number}`, CodeEntry>;
 
 type Codes = typeof diagnosticCodes;

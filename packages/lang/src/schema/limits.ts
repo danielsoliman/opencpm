@@ -3,5 +3,6 @@ export const MAX_LENGTH = {
   wbsCode: 40,
   projectName: 100,
   wbsName: 100,
+  activityName: 120,
   calendarName: 255,
 } as const;

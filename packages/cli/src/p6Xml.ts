@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, readP6Xml, summarizeNotRead, type P6Read, type ReadResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { parseProject, writeProject } from "@opencpm/lang";
+import { LIMITATION_ISSUES, readP6Xml, summarizeNotRead, writeP6Xml, type P6Read, type ReadResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { readFolder } from "./readFolder.ts";
 import { diagnosticLine } from "./report.ts";
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -66,5 +67,16 @@ export function importP6Xml(file: string, folder: string): number {
     writeFileSync(target, source);
   }
   report(importReport(result.read, files.length, folder), process.stdout);
+  return 0;
+}
+
+export function exportP6Xml(folder: string): number {
+  const { schedule, diagnostics } = parseProject(readFolder(folder));
+  report(diagnostics.map(diagnosticLine), process.stderr);
+  if (!schedule) return 1;
+  const written = writeP6Xml(schedule);
+  report(written.diagnostics.map(diagnosticLine), process.stderr);
+  if (!written.xml) return 1;
+  process.stdout.write(written.xml);
   return 0;
 }

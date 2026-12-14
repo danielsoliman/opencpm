@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
 import { readP6Xml } from "../src/read.ts";
 import { checkFixture, describeProblem, readForbiddenList, wordProblems } from "../src/safety.ts";
+import { clinicFromP6Xml } from "./fixtures.ts";
 
 const FORBIDDEN = ["HVMC", "Harbor", "Okafor"];
 const PROJECT_ID = "4471";
@@ -122,6 +123,13 @@ describe("the anonymizer", () => {
       { type: "Name02 Phase", value: "Name01 Site" },
       { type: "Area", value: "Name01 North" },
     ]);
+  });
+
+  test("cuts an activity name to P6's 120 characters, dropping spaces left at the end, so the fixture loads", () => {
+    const nameAfter = (name: string) => scheduleOf(anonymize(ORIGINAL.replace("Pour &amp; finish &lt;slab&gt;", name), 3, FORBIDDEN).xml).activities[1]?.name;
+    const long = `Pour footings ${"x".repeat(134)}`;
+    assert.equal(nameAfter(long), long.slice(0, 120));
+    assert.equal(nameAfter(`${"x".repeat(119)} ${"y".repeat(28)}`), "x".repeat(119));
   });
 
   test("the same word gets the same number in every fixture, from the list's order", () => {
@@ -281,6 +289,12 @@ describe("choosing the originals", () => {
       selectOriginals(folder).map((path) => path.slice(folder.length + 1)),
       ["Site B/c.xml", "a.xml", "b.xml"],
     );
+  });
+});
+
+describe("the clinic as Primavera Cloud exported it", () => {
+  test("holds only the elements the reader reads", () => {
+    assert.deepEqual(checkFixture(clinicFromP6Xml(), [], []), []);
   });
 });
 

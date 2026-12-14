@@ -170,6 +170,9 @@ describe("units", () => {
   test("a name over P6's limit, or a period off the half hour, stops the load with C0801", () => {
     const where = (xml: string) => readP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "x".repeat(101))}${activity("A1")}` })), [["C0801", { path: "wbs[0].name" }]]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", { Name: "x".repeat(121) })}` })), [
+      ["C0801", { path: "activities[0].name" }],
+    ]);
     assert.deepEqual(where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })), [
       ["C0801", { path: "calendars[0].week.fri[0].start" }],
       ["C0801", { path: "calendars[0].week.mon[0].start" }],

@@ -91,7 +91,7 @@ The open ends are warnings, the same ones P6 lists in its schedule log. A logic 
 .cpm text  →  parse  →  Schedule  →  compile  →  dates, float, critical path (JSON)
 ```
 
-The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the compiled JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. None of them change the schedule.
+The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the compiled JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. P6 Professional ignores the schedule options in the file and keeps its own; the export lists each one to set again in Schedule Options. None of them change the schedule.
 
 ## Checked against P6
 
@@ -99,13 +99,13 @@ The tests load 11 real P6 exports, anonymized, and compare OpenCPM's early and l
 
 ## Status
 
-Pre-release. The language, the compiler, the command line and P6 XML import work. P6 XML export and XER are planned.
+Pre-release. The language, the compiler, the command line, and P6 XML import and export work. XER is planned.
 
 | Package | Job |
 |---|---|
 | `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
-| `@opencpm/cli` | `opencpm check`, `opencpm compile` and `opencpm import p6-xml`; uses `@opencpm/p6-xml` for the import |
-| `@opencpm/p6-xml` | P6 XML import |
+| `@opencpm/cli` | `opencpm check`, `opencpm compile`, `opencpm import p6-xml` and `opencpm export p6-xml`; uses `@opencpm/p6-xml` for the import and the export |
+| `@opencpm/p6-xml` | P6 XML import and export |
 
 Run the tests with `pnpm test`.
 

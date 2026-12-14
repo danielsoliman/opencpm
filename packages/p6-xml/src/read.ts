@@ -13,6 +13,7 @@ import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
 import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
+  CALENDAR_SCOPE,
   CONSTRAINT,
   CRITICAL,
   fromP6,
@@ -38,6 +39,8 @@ export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
   "expected-finish": "CPM-25",
   "suspend-resume": "CPM-27",
 };
+
+export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
 
 export type StoredDates = {
   earlyStart?: LocalDateTime;
@@ -165,9 +168,11 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
       return first ? { date, kind: "work" as const, periods: [first, ...rest] } : { date, kind: "holiday" as const };
     }),
   );
+  const type = text(element, "Type");
   return {
     id,
     name: text(element, "Name") ?? "",
+    ...(type === undefined ? {} : { scope: fromP6(CALENDAR_SCOPE, type, "calendar Type") }),
     hoursPerDay: Number(required(element, "HoursPerDay", where)),
     week,
     exceptions,

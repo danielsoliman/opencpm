@@ -75,7 +75,7 @@ function p6(parts: { top?: string; calendar?: string; project?: string; activiti
 
 const EVERYTHING = p6({
   top: el("Currency", el("Symbol", "$")) + el("Resource", el("Name", "Crew")) + el("ResourceRate", el("PricePerUnit", "1")) + el("UDFType", el("Title", "Note")) + el("Zed", "1"),
-  calendar: fields({ IsDefault: "1", Type: "Global" }),
+  calendar: fields({ IsDefault: "1", IsPersonal: "0", Type: "Global" }),
   project:
     fields({
       AddActualToRemaining: "0",
@@ -88,7 +88,8 @@ const EVERYTHING = p6({
       StrategicPriority: "500",
     }) +
     el("UDF", el("TextValue", "x")) +
-    el("ActivityCodeType", fields({ IsSecureCode: "0", Name: "Phase", ObjectId: "71", Scope: "Project" })),
+    el("ActivityCodeType", fields({ IsSecureCode: "0", Name: "Phase", ObjectId: "71", Scope: "Project" })) +
+    el("Calendar", fields({ HoursPerDay: "8.0", HoursPerWeek: "40.0", IsDefault: "0", Name: "Project calendar", ObjectId: "6", Type: "Project" }) + el("StandardWorkWeek", WEEK)),
   activities: [
     activity(1, { Type: "Resource Dependent" }),
     activity(2, { Type: "Resource Dependent" }),
@@ -125,7 +126,7 @@ describe("opencpm import p6-xml", () => {
     assert.equal(
       stdout,
       [
-        `Wrote 3 .cpm files to ${folder}`,
+        `Wrote 4 .cpm files to ${folder}`,
         "Not brought in (counted in P6 fields; one activity's planned cost is one field):",
         "  Dates and durations P6 calculates, and P6's internal IDs (never read): 2 fields",
         "  Costs and units (CPM-49): 2 fields",
@@ -133,8 +134,9 @@ describe("opencpm import p6-xml", () => {
         "  User-defined fields (CPM-51): 2 fields",
         "  Percent complete and duration types (CPM-52): 2 fields",
         "  Activity code and WBS details: descriptions, order and scope (CPM-53): 2 fields",
-        "  Calendar types and hours per week, month and year (CPM-54): 2 fields",
         "  Project settings OpenCPM doesn't model (CPM-55): 2 fields",
+        "  Global calendars shared across projects (CPM-72): 2 fields",
+        "  Calendar details: hours per week, month and year, the personal flag, the parent calendar (CPM-80): 2 fields",
         "  Not yet tied to an issue: Project/Foo (1), Zed (1)",
         "Changed on the way in:",
         "  2 Resource Dependent activities are now Task Dependent (CPM-26)",

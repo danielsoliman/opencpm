@@ -1,5 +1,5 @@
 import type { NotRead } from "./fields.ts";
-import type { CpmIssue } from "./read.ts";
+import { RESOURCE_CALENDARS_ISSUE, type CpmIssue } from "./read.ts";
 
 export type NotReadGroup = { what: string; elements: readonly string[] } & ({ issue: CpmIssue; reason?: never } | { reason: string; issue?: never });
 
@@ -14,6 +14,7 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     what: "Dates and durations P6 calculates, and P6's internal IDs",
     elements: [
       "ActivityCode/CodeTypeObjectId",
+      "Calendar/ProjectObjectId",
       "Project/Activity/ActualDuration",
       "Project/Activity/AtCompletionDuration",
       "Project/Activity/FinishDate",
@@ -108,13 +109,6 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     ],
   },
   {
-    issue: "CPM-54",
-    what: "Calendar types and hours per week, month and year",
-    elements: ["Calendar/", "Project/Calendar/"].flatMap((prefix) =>
-      ["HoursPerMonth", "HoursPerWeek", "HoursPerYear", "IsDefault", "IsPersonal", "Type"].map((field) => `${prefix}${field}`),
-    ),
-  },
-  {
     issue: "CPM-55",
     what: "Project settings OpenCPM doesn't model",
     elements: [
@@ -153,6 +147,18 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
         "ResourceList",
       ].map((field) => `Project/ScheduleOptions/${field}`),
     ],
+  },
+  {
+    issue: "CPM-72",
+    what: "Global calendars shared across projects",
+    elements: ["Calendar/IsDefault", "Project/Calendar/IsDefault"],
+  },
+  {
+    issue: RESOURCE_CALENDARS_ISSUE,
+    what: "Calendar details: hours per week, month and year, the personal flag, the parent calendar",
+    elements: ["Calendar/", "Project/Calendar/"].flatMap((prefix) =>
+      ["BaseCalendarObjectId", "HoursPerMonth", "HoursPerWeek", "HoursPerYear", "IsPersonal"].map((field) => `${prefix}${field}`),
+    ),
   },
 ];
 

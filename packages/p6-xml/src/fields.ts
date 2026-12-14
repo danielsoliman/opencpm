@@ -4,6 +4,7 @@ const P6_XML = "Delay Brief lib/schedule/core/p6-xml.ts";
 const WORK_TIME = "Delay Brief lib/schedule/core/schedule-calendar-work-time.ts";
 const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
 const IN_PROJECT = "P6 API schema p6apibo.xsd, ProjectType";
+const CALENDAR_TYPE = "P6 API schema p6apibo.xsd:2232-2240";
 const CLOUD_EXPORT = "a Primavera Cloud V18.8.1 export in the sample set, ScheduleOptions inside Project (V16.1's schema has the block only at the top level, p6apibo.xsd:110)";
 
 export const READ_FIELDS = {
@@ -62,6 +63,7 @@ export const READ_FIELDS = {
   "Calendar/ObjectId": `${WORK_TIME}:66`,
   "Calendar/Name": `${WORK_TIME}:73`,
   "Calendar/HoursPerDay": `${WORK_TIME}:77`,
+  "Calendar/Type": CALENDAR_TYPE,
   "Calendar/StandardWorkWeek/StandardWorkHours/DayOfWeek": `${WORK_TIME}:93`,
   "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Start": `${WORK_TIME}:95`,
   "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Finish": `${WORK_TIME}:96, finish inclusive at :1052`,
@@ -77,6 +79,7 @@ export const READ_FIELDS = {
   "Project/Calendar/ObjectId": `${IN_PROJECT}:4626`,
   "Project/Calendar/Name": `${IN_PROJECT}:4626`,
   "Project/Calendar/HoursPerDay": `${IN_PROJECT}:4626`,
+  "Project/Calendar/Type": CALENDAR_TYPE,
   "Project/Calendar/StandardWorkWeek/StandardWorkHours/DayOfWeek": `${IN_PROJECT}:4626`,
   "Project/Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Start": `${IN_PROJECT}:4626`,
   "Project/Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Finish": `${IN_PROJECT}:4626`,

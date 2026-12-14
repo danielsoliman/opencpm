@@ -162,7 +162,6 @@ describe("the anonymizer", () => {
       "ActivityCode/CodeTypeObjectId": 1,
       "ActivityCode/Description": 1,
       "ActivityCodeType/Scope": 1,
-      "Calendar/Type": 1,
       Currency: 1,
       "Project/ObjectId": 1,
       "Project/UDF": 1,

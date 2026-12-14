@@ -114,15 +114,6 @@ The reader skips these elements and names them in each file's not-read report.
 - `ActivityCodeType/SequenceNumber`
 - `Project/WBS/SequenceNumber`
 
-### Calendar types and hours per week, month and year (CPM-54)
-
-- `Calendar/HoursPerMonth`
-- `Calendar/HoursPerWeek`
-- `Calendar/HoursPerYear`
-- `Calendar/IsDefault`
-- `Calendar/IsPersonal`
-- `Calendar/Type`
-
 ### Project settings OpenCPM doesn't model (CPM-55)
 
 - `Project/Activity/IsStarred`
@@ -141,3 +132,14 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/MultipleFloatPathsUseTotalFloat`
 - `Project/Status`
 - `Project/StrategicPriority`
+
+### Global calendars shared across projects (CPM-72)
+
+- `Calendar/IsDefault`
+
+### Calendar details: hours per week, month and year, the personal flag, the parent calendar (CPM-80)
+
+- `Calendar/HoursPerMonth`
+- `Calendar/HoursPerWeek`
+- `Calendar/HoursPerYear`
+- `Calendar/IsPersonal`

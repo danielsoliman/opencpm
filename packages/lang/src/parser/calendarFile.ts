@@ -1,10 +1,10 @@
 import { didYouMean } from "../schema/didYouMean.ts";
-import { CALENDAR_PROPERTIES, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
+import { CALENDAR_PROPERTIES, CALENDAR_SCOPES, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
 import { MAX_LENGTH } from "../schema/limits.ts";
 import type { Period, ScheduleInput } from "../schema/schedule.ts";
 import { periodEndSchema, periodStartSchema } from "../schema/time.ts";
 import { bareText, expectEnd, failAt, quotedText, type Fail, type LexedFile, type Line, type Report, type Word } from "./lines.ts";
-import { readCalendarId, readClock, readDate, checkLength, written } from "./values.ts";
+import { readCalendarId, readChoice, readClock, readDate, checkLength, written } from "./values.ts";
 
 export type ParsedCalendar = ScheduleInput["calendars"][number];
 type ParsedException = NonNullable<ParsedCalendar["exceptions"]>[number];
@@ -62,6 +62,12 @@ function readHoursPerDay(line: Line, report: Report): number | undefined {
   return expectEnd(line.words, 2, fail, "C0407") ? hours : undefined;
 }
 
+function readScope(line: Line, report: Report): ParsedCalendar["scope"] {
+  const fail = failAt(report, line);
+  const scope = readChoice(written(line.words[1]), CALENDAR_SCOPES, "calendar scope", fail);
+  return scope !== undefined && expectEnd(line.words, 2, fail, "C0302") ? scope : undefined;
+}
+
 function splitName(words: readonly Word[]): { values: readonly Word[]; name?: string } {
   const name = quotedText(words[words.length - 1]);
   return name === undefined ? { values: words } : { values: words.slice(0, -1), name };
@@ -93,6 +99,8 @@ export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalend
   else if (id !== undefined) expectEnd(block.header.words, 3, headerFail, "C0108");
   if (name !== undefined) checkLength(name, MAX_LENGTH.calendarName, "calendar name", headerFail, "C0108");
 
+  let scope: ParsedCalendar["scope"];
+  let scopeLine: Line | undefined;
   let hoursPerDay: number | undefined;
   let hoursLine: Line | undefined;
   const week: Partial<Record<Weekday, Period[]>> = {};
@@ -101,6 +109,14 @@ export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalend
   for (const line of block.properties) {
     const fail = failAt(report, line);
     const keyword = written(line.words[0]) ?? "";
+    if (keyword === "scope") {
+      if (scopeLine) fail("C0106", "scope is written twice");
+      else {
+        scopeLine = line;
+        scope = readScope(line, report);
+      }
+      continue;
+    }
     if (keyword === "hours-per-day") {
       if (hoursLine) fail("C0106", "hours-per-day is written twice");
       else {
@@ -136,5 +152,5 @@ export function parseCalendarFile(file: LexedFile, report: Report): ParsedCalend
 
   if (!hoursLine) report("C0402", block.header, "The calendar needs an hours-per-day line");
   if (id === undefined || name === undefined || hoursPerDay === undefined) return undefined;
-  return { id, name, hoursPerDay, week, exceptions, source: { file: file.path, line: block.header.line } };
+  return { id, name, ...(scope === undefined ? {} : { scope }), hoursPerDay, week, exceptions, source: { file: file.path, line: block.header.line } };
 }

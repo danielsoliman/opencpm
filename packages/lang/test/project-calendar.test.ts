@@ -219,6 +219,50 @@ describe("calendar file", () => {
   test("a calendar file holding a second block gives C0104", () => {
     assert.deepEqual(calendar(calendarWith("    mon 08:00-16:00", 'A1 "x" 1d')).codes, ["C0104"]);
   });
+
+  describe("scope", () => {
+    const scopeOf = (calendarFile: string) => {
+      const { schedule, diagnostics } = parse({ ...withBasics({}), "calendars/5day.cpm": calendarFile });
+      assert.deepEqual(diagnostics, []);
+      return schedule?.calendars[0]?.scope;
+    };
+    const scoped = (...lines: string[]) => ['calendar 5day "Standard"', ...lines].join("\n");
+
+    test("scope global loads as global; no scope line, or scope project, loads as project", () => {
+      assert.equal(scopeOf(scoped("    scope global", "    hours-per-day 8", "    mon-fri 08:00-16:00")), "global");
+      assert.equal(scopeOf(FIVE_DAY), "project");
+      assert.equal(scopeOf(scoped("    scope project", "    hours-per-day 8", "    mon-fri 08:00-16:00")), "project");
+    });
+
+    test("scope after the week lines loads the same as scope first", () => {
+      const first = calendar(scoped("    scope global", "    hours-per-day 8", "    mon-fri 08:00-16:00"));
+      const last = calendar(scoped("    hours-per-day 8", "    mon-fri 08:00-16:00", "    scope global"));
+      assert.deepEqual(first.codes, []);
+      assert.deepEqual(last.parsed, first.parsed);
+    });
+
+    test("any other value gives C0302 naming the two scopes", () => {
+      const { diagnostics } = calendar(calendarWith("    scope resource", "    mon 08:00-16:00"));
+      assert.deepEqual(
+        diagnostics.map((d) => [d.code, d.message]),
+        [["C0302", "resource isn't a calendar scope: write one of global, project"]],
+      );
+    });
+
+    test("a second word after the scope gives C0302", () => {
+      assert.deepEqual(calendar(calendarWith("    scope global yes", "    mon 08:00-16:00")).codes, ["C0302"]);
+    });
+
+    test("scope written twice gives C0106", () => {
+      const { diagnostics } = calendar(calendarWith("    scope global", "    scope project", "    mon 08:00-16:00"));
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.message]), [["C0106", "scope is written twice"]]);
+    });
+
+    test("scop gives C0105 suggesting scope", () => {
+      const { diagnostics } = calendar(calendarWith("    scop global", "    mon 08:00-16:00"));
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.message, d.suggestion]), [["C0105", "Unknown property scop", "scope"]]);
+    });
+  });
 });
 
 describe("project checks on text", () => {

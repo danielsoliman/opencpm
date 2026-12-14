@@ -214,6 +214,14 @@ describe("layout", () => {
     const listed = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon,wed,fri 08:00-16:00\n';
     assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": listed })["calendars/5day.cpm"], listed);
   });
+
+  test("scope global is the calendar's first property line; scope project is never written", () => {
+    const global = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-fri 08:00-16:00\n    holiday 2027-05-31\n    scope global\n';
+    const after = 'calendar 5day "Standard"\n    scope global\n    hours-per-day 8\n    mon-fri 08:00-16:00\n    holiday 2027-05-31\n';
+    assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": global })["calendars/5day.cpm"], after);
+    const project = 'calendar 5day "Standard"\n    scope project\n    hours-per-day 8\n    mon-fri 08:00-16:00\n';
+    assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": project })["calendars/5day.cpm"], FIVE_DAY);
+  });
 });
 
 describe("spellings", () => {

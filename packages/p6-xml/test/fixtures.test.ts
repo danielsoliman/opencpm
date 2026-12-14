@@ -22,6 +22,16 @@ test("each fixture reads its project ID, P01 to P11", () => {
   );
 });
 
+test("the fixtures' 37 calendars all read as global, and no not-read report holds a calendar's Type", () => {
+  const scopes = FIXTURES.flatMap((name) => readFixture(name).schedule.calendars.map((calendar) => calendar.scope));
+  assert.equal(scopes.length, 37);
+  assert.deepEqual(new Set(scopes), new Set(["global"]));
+  assert.deepEqual(
+    FIXTURES.filter((name) => "Calendar/Type" in notReadReport(name) || "Project/Calendar/Type" in notReadReport(name)),
+    [],
+  );
+});
+
 test("p05's Level 8 pour E is written to activities/C1/T/SS/8/E/Level 8 Pour E.cpm", () => {
   const { schedule } = parseProject(writeProject(readFixture("p05").schedule));
   const node = schedule?.wbs.find((candidate) => candidate.path.join(".") === "C1.T.SS.8.E");

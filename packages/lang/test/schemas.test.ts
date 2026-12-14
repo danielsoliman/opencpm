@@ -11,6 +11,11 @@ for (const [name, generated] of Object.entries(publishedSchemas())) {
   });
 }
 
+test("the schedule schema's calendar scope is global or project, project by default", () => {
+  const schema = JSON.parse(readFileSync(join(SCHEMAS_FOLDER, "schedule.schema.json"), "utf8"));
+  assert.deepEqual(schema.properties.calendars.items.properties.scope, { default: "project", type: "string", enum: ["global", "project"] });
+});
+
 const scheduled = {
   id: "A1",
   result: "scheduled",

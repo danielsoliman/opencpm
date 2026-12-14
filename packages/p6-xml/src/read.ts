@@ -13,6 +13,7 @@ import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
 import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
+  CALENDAR_SCOPE,
   CONSTRAINT,
   CRITICAL,
   fromP6,
@@ -39,6 +40,10 @@ export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
   "suspend-resume": "CPM-27",
 };
 
+export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
+
+const RESOURCE_CALENDAR_TYPE = "Resource";
+
 export type StoredDates = {
   earlyStart?: LocalDateTime;
   earlyFinish?: LocalDateTime;
@@ -50,6 +55,7 @@ export type P6Activity = { objectId: P6ObjectId; limitations: RecordedLimitation
 
 export type P6Read = {
   schedule: Schedule;
+  resourceCalendars: readonly string[];
   activities: ReadonlyMap<string, P6Activity>;
   useExpectedFinishDates: boolean;
   notRead: NotRead;
@@ -165,9 +171,11 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
       return first ? { date, kind: "work" as const, periods: [first, ...rest] } : { date, kind: "holiday" as const };
     }),
   );
+  const type = text(element, "Type");
   return {
     id,
     name: text(element, "Name") ?? "",
+    ...(type === undefined ? {} : { scope: fromP6(CALENDAR_SCOPE, type, "calendar Type") }),
     hoursPerDay: Number(required(element, "HoursPerDay", where)),
     week,
     exceptions,
@@ -205,7 +213,7 @@ function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] 
 type ActivityInput = ScheduleInput["activities"][number];
 
 type ActivityContext = {
-  calendarIdOf: (objectId: P6ObjectId | undefined, where: string) => string;
+  calendarIdOf: (objectId: P6ObjectId | undefined, where: string, whose: string) => string;
   wbsOf: (objectId: P6ObjectId | undefined) => string[];
   codeOf: (code: XmlElement, where: string) => { type: string; value: string };
   predecessorsOf: (objectId: P6ObjectId) => ActivityInput["predecessors"];
@@ -243,7 +251,7 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
     id,
     name: text(element, "Name") ?? "",
     wbs: context.wbsOf(objectIdAt(element, "WBSObjectId")),
-    calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at),
+    calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at, `Activity ${id}: its calendar`),
     ...(constraint ? { constraint } : {}),
     predecessors: context.predecessorsOf(objectIdOf(element, at)),
     codes: children(element, "Code").map((code) => context.codeOf(code, at)),
@@ -312,17 +320,24 @@ export function readP6Xml(xml: string): ReadResult {
     ...children(project, name).map((element, i) => ({ element, where: `Project.${name}[${i}]` })),
   ];
 
+  const allCalendars = topThenProject("Calendar");
+  const isResource = ({ element }: { element: XmlElement }) => text(element, "Type") === RESOURCE_CALENDAR_TYPE;
+  const resourceCalendarNames = new Map(allCalendars.filter(isResource).map(({ element, where }) => [objectIdOf(element, where), text(element, "Name") ?? ""]));
   const nextCalendarId = calendarIdMaker();
-  const calendars = topThenProject("Calendar").map(({ element, where }) => ({
-    element,
-    objectId: objectIdOf(element, where),
-    id: nextCalendarId(text(element, "Name") ?? ""),
-  }));
+  const calendars = allCalendars
+    .filter((calendar) => !isResource(calendar))
+    .map(({ element, where }) => ({
+      element,
+      objectId: objectIdOf(element, where),
+      id: nextCalendarId(text(element, "Name") ?? ""),
+    }));
   const calendarIdByObjectId = new Map(calendars.map((calendar) => [calendar.objectId, calendar.id]));
-  const calendarIdOf = (objectId: P6ObjectId | undefined, where: string) => {
+  const calendarIdOf = (objectId: P6ObjectId | undefined, where: string, whose: string) => {
     const id = objectId === undefined ? undefined : calendarIdByObjectId.get(objectId);
-    if (id === undefined) throw new Error(`${where}: unknown calendar ObjectId ${objectId}`);
-    return id;
+    if (id !== undefined) return id;
+    const resource = objectId === undefined ? undefined : resourceCalendarNames.get(objectId);
+    if (resource !== undefined) throw new Error(`${whose} "${resource}" is a Resource calendar, which OpenCPM doesn't bring in yet (${RESOURCE_CALENDARS_ISSUE})`);
+    throw new Error(`${where}: unknown calendar ObjectId ${objectId}`);
   };
 
   const separator = text(project, "WBSCodeSeparator") ?? ".";
@@ -391,7 +406,7 @@ export function readP6Xml(xml: string): ReadResult {
       id,
       start: dateTime(required(project, "PlannedStartDate", where)),
       dataDate: dateTime(required(project, "DataDate", where)),
-      calendar: calendarIdOf(objectIdAt(project, "ActivityDefaultCalendarObjectId"), where),
+      calendar: calendarIdOf(objectIdAt(project, "ActivityDefaultCalendarObjectId"), where, "Project: its default calendar"),
       ...(finishBy ? { finishBy } : {}),
       options: optionsInput(project),
       wbsSeparator: separator,
@@ -406,6 +421,7 @@ export function readP6Xml(xml: string): ReadResult {
   return {
     read: {
       schedule,
+      resourceCalendars: [...resourceCalendarNames.values()],
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
       useExpectedFinishDates: scheduleOption(project, "UseExpectedFinishDates") === "1",
       notRead: notRead(original),

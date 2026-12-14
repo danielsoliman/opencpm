@@ -77,7 +77,7 @@ const edgeCases: ScheduleInput = {
         { date: "2027-03-13", kind: "work", periods: [{ start: "06:00", end: "24:00" }], name: "Pour\tnight" },
       ],
     },
-    { id: "short", name: "Seven and a half", hoursPerDay: 7.5, week: { mon: shifts, wed: shifts, fri: shifts, sat: [{ start: "08:00", end: "12:00" }] } },
+    { id: "short", name: "Seven and a half", scope: "global", hoursPerDay: 7.5, week: { mon: shifts, wed: shifts, fri: shifts, sat: [{ start: "08:00", end: "12:00" }] } },
     { id: "always", name: "24 hours", hoursPerDay: 24, week: { mon: allDay, tue: allDay, wed: allDay, thu: allDay, fri: allDay, sat: allDay, sun: allDay } },
   ],
   wbs: [
@@ -174,6 +174,16 @@ describe("writeProject is idempotent", () => {
       assert.deepEqual(writeProject(reparsed(build())), once);
     });
   }
+});
+
+test("a calendar whose scope changes between two reads isn't equal under canonical()", () => {
+  const schedule = fromData(edgeCases);
+  const flipped = { ...schedule, calendars: schedule.calendars.map((calendar) => ({ ...calendar, scope: calendar.scope === "global" ? "project" : "global" }) as const) };
+  assert.notDeepEqual(canonical(reparsed(flipped)), canonical(schedule));
+  assert.deepEqual(
+    reparsed(schedule).calendars.map((calendar) => calendar.scope),
+    ["project", "global", "project"],
+  );
 });
 
 test("the mixed schedule puts each item where it can go", () => {

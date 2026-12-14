@@ -17,13 +17,13 @@ const workTime = (start: string, finish: string) => `<WorkTime><Start>${start}</
 
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-function calendar(objectId: string, name: string, options: { hoursPerDay?: string; day?: string; exceptions?: string } = {}) {
+function calendar(objectId: string, name: string, options: { hoursPerDay?: string; day?: string; exceptions?: string; type?: string | null } = {}) {
   const week = DAYS.map((day, i) =>
     i < 5 ? `<StandardWorkHours><DayOfWeek>${day}</DayOfWeek>${options.day ?? workTime("08:00:00", "15:59:00")}</StandardWorkHours>` : `<StandardWorkHours><DayOfWeek>${day}</DayOfWeek><WorkTime/></StandardWorkHours>`,
   ).join("");
   return element(
     "Calendar",
-    { HoursPerDay: options.hoursPerDay ?? "8.0", HoursPerMonth: "172.0", IsDefault: "0", Name: name, ObjectId: objectId, Type: "Global" },
+    { HoursPerDay: options.hoursPerDay ?? "8.0", HoursPerMonth: "172.0", IsDefault: "0", Name: name, ObjectId: objectId, Type: options.type === null ? undefined : (options.type ?? "Global") },
     `<StandardWorkWeek>${week}</StandardWorkWeek><HolidayOrExceptions>${options.exceptions ?? ""}</HolidayOrExceptions>`,
   );
 }
@@ -225,6 +225,51 @@ describe("calendars", () => {
     assert.equal(activityOf(schedule, "A1").calendar, "standard");
     assert.equal(activityOf(schedule, "A2").calendar, "standard-2");
     roundTrips(schedule);
+  });
+
+  test("Type Global reads as global and Project as project, at the top level and inside the project", () => {
+    const schedule = scheduleOf(
+      p6({
+        calendars: calendar("5", "Global five") + calendar("6", "Top-level project", { type: "Project" }),
+        inside: `${calendar("8", "Inside project", { type: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`,
+      }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map(({ id, scope }) => [id, scope]),
+      [
+        ["global-five", "global"],
+        ["top-level-project", "project"],
+        ["inside-project", "project"],
+      ],
+    );
+  });
+
+  test("Resource calendars no activity uses load, aren't brought in, and are listed by name in file order; one read first takes no calendar ID", () => {
+    const { schedule, resourceCalendars } = read(
+      p6({ calendars: calendar("61", "5x8, with holidays", { type: "Resource" }) + calendar("5", "5x8, with holidays") + calendar("62", "Crew 2", { type: "Resource" }) }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["5x8-with-holidays"],
+    );
+    assert.deepEqual(resourceCalendars, ["5x8, with holidays", "Crew 2"]);
+  });
+
+  test("an activity or the project's default calendar on a Resource calendar stops the load, naming it and CPM-80", () => {
+    const calendars = calendar("5", "Standard") + calendar("62", "Crew 2", { type: "Resource" });
+    assert.throws(() => readP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })), {
+      message: 'Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
+    });
+    assert.throws(() => readP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })), {
+      message: 'Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
+    });
+  });
+
+  test("a calendar with no Type reads as project", () => {
+    assert.deepEqual(
+      scheduleOf(p6({ calendars: calendar("5", "Untyped", { type: null }) })).calendars.map((c) => c.scope),
+      ["project"],
+    );
   });
 });
 
@@ -593,7 +638,6 @@ describe("fields", () => {
     assert.deepEqual(notRead, {
       "Calendar/HoursPerMonth": 1,
       "Calendar/IsDefault": 1,
-      "Calendar/Type": 1,
       Currency: 1,
       "Project/CalculateFloatBasedOnFinishDate": 1,
       "Project/ObjectId": 1,

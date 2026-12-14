@@ -1,4 +1,4 @@
-import type { ActivityType, ConstraintKind, Options, PROGRESS_STATUSES, RelationshipType, Weekday } from "@opencpm/lang";
+import type { ActivityType, Calendar, ConstraintKind, Options, PROGRESS_STATUSES, RelationshipType, Weekday } from "@opencpm/lang";
 
 type Spellings<Word extends string> = Readonly<Record<Word, string>>;
 
@@ -24,6 +24,8 @@ export const TOTAL_FLOAT: Spellings<Options["totalFloat"]> = {
 };
 
 export const CRITICAL: Spellings<Options["critical"]["kind"]> = { "longest-path": "Longest Path", "float-at-most": "Critical Float" };
+
+export const CALENDAR_SCOPE: Spellings<Calendar["scope"]> = { global: "Global", project: "Project" };
 
 export const RELATIONSHIP_TYPE: Spellings<RelationshipType> = {
   FS: "Finish to Start",

@@ -1,4 +1,4 @@
-export { readP6Xml, LIMITATION_ISSUES } from "./read.ts";
+export { readP6Xml, LIMITATION_ISSUES, RESOURCE_CALENDARS_ISSUE } from "./read.ts";
 export type { CpmIssue, P6Activity, P6Read, ReadResult, RecordedLimitation } from "./read.ts";
 export { writeP6Xml } from "./write.ts";
 export type { WriteResult } from "./write.ts";

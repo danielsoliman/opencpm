@@ -18,6 +18,25 @@ describe("AC 73: LIMITATIONS.md", () => {
     assert.doesNotMatch(readFileSync(new URL("../src/notReadIssues.ts", import.meta.url), "utf8"), /CPM-8\b/);
   });
 
+  test("CPM-54 has no group: a calendar's Type is read, IsDefault is under CPM-72, and the hours, the personal flag and the parent calendar under CPM-80", () => {
+    assert.doesNotMatch(readFileSync(new URL("../src/notReadIssues.ts", import.meta.url), "utf8"), /CPM-54\b/);
+    assert.ok(isKept("Calendar/Type") && isKept("Project/Calendar/Type"));
+    const elementsOf = (issue: string) => NOT_READ_GROUPS.find((group) => group.issue === issue)?.elements;
+    assert.deepEqual(elementsOf("CPM-72"), ["Calendar/IsDefault", "Project/Calendar/IsDefault"]);
+    assert.deepEqual(
+      elementsOf("CPM-80"),
+      ["Calendar/", "Project/Calendar/"].flatMap((prefix) =>
+        ["BaseCalendarObjectId", "HoursPerMonth", "HoursPerWeek", "HoursPerYear", "IsPersonal"].map((field) => `${prefix}${field}`),
+      ),
+    );
+  });
+
+  test("a calendar's ProjectObjectId, empty on P6 Professional's Global calendars, is never read at the top level or inside the project", () => {
+    const { groups, unnamed } = summarizeNotRead({ "Calendar/ProjectObjectId": 5, "Project/Calendar/ProjectObjectId": 2 });
+    assert.deepEqual(unnamed, []);
+    assert.deepEqual(groups.map(({ group, fields }) => [group.reason, fields]), [["never read: P6 recalculates or replaces them", 7]]);
+  });
+
   test("a group has an issue or a reason, never both and never neither", () => {
     type IsGroup<T> = T extends NotReadGroup ? true : false;
     const issue: IsGroup<{ issue: "CPM-1"; what: ""; elements: [] }> = true;

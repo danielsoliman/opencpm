@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { activityIdSchema, calendarIdSchema, codeTypeSchema, projectIdSchema, wbsCodeSchema } from "./ids.ts";
 import {
+  CALENDAR_SCOPES,
   DATED_CONSTRAINT_KINDS,
   LAG_CALENDARS,
   MILESTONE_EDGES,
@@ -14,6 +15,7 @@ import { localDateSchema, localDateTimeSchema, periodEndSchema, periodStartSchem
 import { durationMinutesSchema, lagMinutesSchema } from "./workTime.ts";
 
 export const DEFAULTS = {
+  calendarScope: "project",
   lagCalendar: "successor",
   ssLagFrom: "early-start",
   totalFloat: "finish",
@@ -43,6 +45,7 @@ const exceptionSchema = z.discriminatedUnion("kind", [
 const calendarSchema = z.strictObject({
   id: calendarIdSchema,
   name: z.string().max(MAX_LENGTH.calendarName),
+  scope: z.enum(CALENDAR_SCOPES).default(DEFAULTS.calendarScope),
   hoursPerDay: z.number().min(0.5).max(24).multipleOf(0.5),
   week: z.strictObject({
     mon: dayPeriods,

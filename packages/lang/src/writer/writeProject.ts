@@ -35,6 +35,7 @@ function weekLines(week: Calendar["week"]): string[] {
 function calendarBlock(calendar: Calendar): string {
   const named = (name: string | undefined) => (name === undefined ? "" : ` ${quote(name)}`);
   return block(`calendar ${calendar.id} ${quote(calendar.name)}`, [
+    calendar.scope === DEFAULTS.calendarScope ? undefined : `scope ${calendar.scope}`,
     `hours-per-day ${calendar.hoursPerDay}`,
     ...weekLines(calendar.week),
     ...calendar.exceptions.map((exception) =>

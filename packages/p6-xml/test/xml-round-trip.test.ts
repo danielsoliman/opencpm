@@ -23,6 +23,10 @@ function readBack(xml: string): Schedule {
   return read.schedule;
 }
 
+function untilGlobalCalendarsExport(schedule: Schedule): Schedule {
+  return { ...schedule, calendars: schedule.calendars.map((calendar) => ({ ...calendar, scope: "project" })) };
+}
+
 function asReadBack(schedule: Schedule, again: Schedule): Schedule {
   const idByName = new Map(again.calendars.map((calendar) => [calendar.name, calendar.id]));
   const renamed = (id: Schedule["project"]["calendar"]) => {
@@ -49,7 +53,7 @@ describe("each fixture, and the clinic as Primavera Cloud exported it", () => {
       const { schedule } = read();
       const xml = exported(schedule);
       const again = readBack(xml);
-      assert.deepEqual(canonical(again), canonical(schedule));
+      assert.deepEqual(canonical(untilGlobalCalendarsExport(again)), canonical(untilGlobalCalendarsExport(schedule)));
       assert.equal(exported(again), xml);
     });
   }
@@ -63,7 +67,7 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
     test(name, () => {
       const schedule = load();
       const again = readBack(exported(schedule));
-      assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)));
+      assert.deepEqual(canonical(untilGlobalCalendarsExport(again)), canonical(untilGlobalCalendarsExport(asReadBack(schedule, again))));
     });
   }
 

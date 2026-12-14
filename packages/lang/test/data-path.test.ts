@@ -161,6 +161,7 @@ test("readSchedule fills in every default", () => {
   });
   assert.equal(filled.project.wbsSeparator, ".");
   assert.deepEqual(filled.wbs, []);
+  assert.equal(filled.calendars[0]?.scope, "project");
   assert.deepEqual(filled.calendars[0]?.week.sat, []);
   assert.deepEqual(filled.calendars[0]?.exceptions, []);
   assert.deepEqual(filled.activities[1]?.predecessors, [{ id: "M1", type: "FS", lag: 0 }]);

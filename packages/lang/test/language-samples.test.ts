@@ -25,6 +25,12 @@ test("every OpenCPM code block in LANGUAGE.md parses, together, as one project w
   assert.ok(schedule);
 });
 
+test("LANGUAGE.md's 5day sample is a Global calendar, and its 6day sample a project calendar", () => {
+  const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
+  const scopes = Object.fromEntries((schedule?.calendars ?? []).map((calendar) => [calendar.id, calendar.scope]));
+  assert.deepEqual(scopes, { "5day": "global", "6day": "project" });
+});
+
 test("LANGUAGE.md's code uses no retired spelling", () => {
   const offenders = [...samples, ...inlineCode].filter((code) => RETIRED.some((retired) => retired.test(code)));
   assert.deepEqual(offenders, []);

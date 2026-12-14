@@ -17,6 +17,7 @@ import { serialize, type PrintedElement } from "./print.ts";
 import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
+  CALENDAR_SCOPE,
   CONSTRAINT,
   CRITICAL,
   LAG_CALENDAR,
@@ -78,8 +79,8 @@ function calendarRecord(calendar: Calendar, objectId: string): PrintedElement {
     HoursPerDay: String(calendar.hoursPerDay),
     Name: calendar.name,
     ObjectId: objectId,
-    ProjectObjectId: PROJECT_OBJECT_ID,
-    Type: "Project",
+    ProjectObjectId: calendar.scope === "project" ? PROJECT_OBJECT_ID : undefined,
+    Type: CALENDAR_SCOPE[calendar.scope],
     StandardWorkWeek: [
       record("standardWorkWeek", {
         StandardWorkHours: WEEKDAYS.map((day) => record("standardWorkHours", { DayOfWeek: WEEKDAY[day], WorkTime: calendar.week[day].map(workTime) })),
@@ -207,6 +208,8 @@ export function writeP6Xml(schedule: Schedule): WriteResult {
 
   const { project } = schedule;
   const calendarObjectId = lookup("calendar", new Map(schedule.calendars.map((calendar) => [calendar.id, nextObjectId()])));
+  const calendarRecords = (scope: Calendar["scope"]) =>
+    schedule.calendars.filter((calendar) => calendar.scope === scope).map((calendar) => calendarRecord(calendar, calendarObjectId(calendar.id)));
 
   const wbs = wbsInWritingOrder(schedule.wbs);
   const wbsObjectId = lookup("WBS path", new Map(wbs.map((node) => [pathKey(node.path), nextObjectId()])));
@@ -250,7 +253,7 @@ export function writeP6Xml(schedule: Schedule): WriteResult {
     RelationshipLagCalendar: LAG_CALENDAR[project.options.lagCalendar],
     StartToStartLagCalculationType: SS_LAG_FROM[project.options.ssLagFrom],
     WBSCodeSeparator: project.wbsSeparator,
-    Calendar: schedule.calendars.map((calendar) => calendarRecord(calendar, calendarObjectId(calendar.id))),
+    Calendar: calendarRecords("project"),
     WBS: wbs.map((node) =>
       record("wbs", {
         Code: node.path.at(-1) ?? "",
@@ -307,6 +310,6 @@ export function writeP6Xml(schedule: Schedule): WriteResult {
     text: "",
     children: [record("projectListEntry", { Id: project.id, Name: project.name }, { ObjectId: PROJECT_OBJECT_ID })],
   };
-  const root: PrintedElement = { name: "APIBusinessObjects", text: "", attributes: { xmlns: NAMESPACE }, children: [projectList, projectRecord] };
+  const root: PrintedElement = { name: "APIBusinessObjects", text: "", attributes: { xmlns: NAMESPACE }, children: [projectList, ...calendarRecords("global"), projectRecord] };
   return { xml: serialize(root), diagnostics: ignoredByP6Professional(project) };
 }

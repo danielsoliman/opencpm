@@ -8,7 +8,7 @@ OpenCPM is a text format for CPM schedules. You write activities, logic and cale
 
 - **Every change is a diff.** A schedule update reads line by line in git, and you can see who moved what and when.
 - **P6 is the answer key.** The compiler is tested against the dates P6 itself calculated in real project exports.
-- **Agents can write it.** [`skills/opencpm/SKILL.md`](skills/opencpm/SKILL.md) teaches the syntax to an AI agent.
+- **Agents can write it.** [`LANGUAGE.md`](LANGUAGE.md) teaches the syntax to an AI agent.
 - **It runs anywhere.** `@opencpm/lang` never touches the disk and has no UI, so it can be the engine inside a browser app, a server or a desktop app.
 
 ## A schedule
@@ -112,3 +112,7 @@ Run the tests with `pnpm test`.
 ## Author
 
 Made by Daniel Soliman, a construction scheduler. Sister project of [Loft](https://loft.build), text-first building design.
+
+## License
+
+Copyright 2026 Daniel Soliman. Licensed under the [Apache License, Version 2.0](LICENSE).

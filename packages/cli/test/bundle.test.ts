@@ -24,7 +24,7 @@ const run = (entry: string, ...args: string[]) => {
   return { status, stdout, stderr };
 };
 
-describe("the bundled opencpm.mjs the skill runs", () => {
+describe("the bundled opencpm.mjs", () => {
   test("imports nothing but Node's own modules, so it runs with nothing installed", () => {
     const imports = Object.values(metafile.outputs).flatMap((output) => output.imports.map((imported) => imported.path));
     assert.deepEqual(imports.filter((path) => !path.startsWith("node:")), []);

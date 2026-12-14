@@ -6,6 +6,3 @@ dist/
 
 # Working files a later step or session reads back — lives and dies with its worktree, never committed
 .scratch/
-
-# Built by pnpm bundle, never committed
-skills/opencpm/scripts/opencpm.mjs

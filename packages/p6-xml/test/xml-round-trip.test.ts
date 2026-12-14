@@ -4,7 +4,7 @@ import type { Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { readP6Xml } from "../src/read.ts";
 import { writeP6Xml } from "../src/write.ts";
-import { clinicSchedule, FIXTURES, readFixture, skillSchedule } from "./fixtures.ts";
+import { clinicSchedule, FIXTURES, readFixture, languageSchedule } from "./fixtures.ts";
 
 function exported(schedule: Schedule): string {
   const { xml, diagnostics } = writeP6Xml(schedule);
@@ -55,7 +55,7 @@ describe("each fixture", () => {
 describe("a schedule written in OpenCPM comes back from P6 XML the same, except calendar IDs made from names and exception names", () => {
   for (const [name, load] of [
     ["the clinic", clinicSchedule],
-    ["the skill's samples", skillSchedule],
+    ["LANGUAGE.md's samples", languageSchedule],
   ] as const) {
     test(name, () => {
       const schedule = load();

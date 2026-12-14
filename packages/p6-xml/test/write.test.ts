@@ -4,7 +4,7 @@ import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
 import { parseXml, readP6Xml, type XmlElement } from "../src/read.ts";
 import { P6_CODE_LIMITS, writeP6Xml } from "../src/write.ts";
-import { loadCpm, readFixture, skillSchedule } from "./fixtures.ts";
+import { loadCpm, readFixture, languageSchedule } from "./fixtures.ts";
 
 const PROJECT = `project "Test"
     id T1
@@ -60,7 +60,7 @@ function readBack(xml: string): Schedule {
 }
 
 test("the same schedule exports to the same text twice", () => {
-  const schedule = skillSchedule();
+  const schedule = languageSchedule();
   assert.equal(exported(schedule), exported(schedule));
 });
 
@@ -103,7 +103,7 @@ describe("field order", () => {
 
   for (const [name, load] of [
     ["p01", () => readFixture("p01").schedule],
-    ["the skill's samples", skillSchedule],
+    ["LANGUAGE.md's samples", languageSchedule],
   ] as const) {
     test(`every record in ${name}'s export writes its fields in its order list's order`, () => {
       const root = parseXml(exported(load()));
@@ -163,10 +163,10 @@ describe("calendars", () => {
   });
 
   test("every calendar is written inside the project with Type Project, none at the top level", () => {
-    const skill = exported(skillSchedule());
-    assert.deepEqual(records(skill, "Calendar"), []);
+    const xml = exported(languageSchedule());
+    assert.deepEqual(records(xml, "Calendar"), []);
     assert.deepEqual(
-      records(skill, "Project/Calendar").map((record) => [field(record, "Name"), field(record, "Type")]),
+      records(xml, "Project/Calendar").map((record) => [field(record, "Name"), field(record, "Type")]),
       [
         ["Standard 5-Day", "Project"],
         ["Six-Day Sitework", "Project"],

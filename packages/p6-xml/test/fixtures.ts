@@ -39,8 +39,8 @@ export function clinicSchedule(): Schedule {
   return loadCpm(Object.fromEntries(paths.map((path) => [path, readFileSync(`${folder}${path}`, "utf8")])));
 }
 
-export function skillSchedule(): Schedule {
-  const skill = readFileSync(`${repo}skills/opencpm/SKILL.md`, "utf8");
-  const samples = [...skill.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
-  return loadCpm(Object.fromEntries(samples.map((sample, i) => [`skill-${i + 1}.cpm`, sample])));
+export function languageSchedule(): Schedule {
+  const language = readFileSync(`${repo}LANGUAGE.md`, "utf8");
+  const samples = [...language.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
+  return loadCpm(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
 }

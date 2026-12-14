@@ -47,8 +47,8 @@ A2100 "Install Underground Utilities" 1d4h
     progress started 2027-02-08 remaining 4h
 `;
 
-const skill = readFileSync(join(import.meta.dirname, "..", "..", "..", "skills", "opencpm", "SKILL.md"), "utf8");
-const skillSamples = [...skill.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
+const language = readFileSync(join(import.meta.dirname, "..", "..", "..", "LANGUAGE.md"), "utf8");
+const languageSamples = [...language.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
 
 const day = [{ start: "08:00", end: "16:00" }];
 const shifts = [{ start: "07:00", end: "11:00" }, { start: "11:30", end: "15:00" }];
@@ -137,7 +137,7 @@ const mixedSources: ScheduleInput = {
 const textBuilt: Record<string, () => Schedule> = {
   "the spec's activity file": () =>
     scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"), "site.cpm": SPEC_ACTIVITIES }),
-  "SKILL.md's samples": () => scheduleOf(Object.fromEntries(skillSamples.map((sample, i) => [`skill-${i}.cpm`, sample]))),
+  "LANGUAGE.md's samples": () => scheduleOf(Object.fromEntries(languageSamples.map((sample, i) => [`language-${i}.cpm`, sample]))),
 };
 
 const dataBuilt: Record<string, () => Schedule> = {

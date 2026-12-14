@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { build } from "esbuild";
 
-export const SKILL_ENGINE = join(import.meta.dirname, "../../../skills/opencpm/scripts/opencpm.mjs");
+export const CLI_BUNDLE = join(import.meta.dirname, "../../../dist/opencpm.mjs");
 
 export async function bundle(outfile: string) {
   const { metafile } = await build({
@@ -17,4 +17,4 @@ export async function bundle(outfile: string) {
   return metafile;
 }
 
-if (import.meta.main) await bundle(SKILL_ENGINE);
+if (import.meta.main) await bundle(CLI_BUNDLE);

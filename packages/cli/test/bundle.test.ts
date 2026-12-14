@@ -36,6 +36,10 @@ describe("the bundled opencpm.mjs", () => {
     });
   }
 
+  test("export p6-xml prints what the source CLI prints", () => {
+    assert.deepEqual(run(BUNDLE, "export", "p6-xml", SAMPLE), run(MAIN, "export", "p6-xml", SAMPLE));
+  });
+
   test("import p6-xml writes the files the source CLI writes", () => {
     const xml = join(scratch, "p05.xml");
     writeFileSync(xml, gunzipSync(readFileSync(P05)));

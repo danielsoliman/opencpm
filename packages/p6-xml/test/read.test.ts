@@ -244,6 +244,27 @@ describe("calendars", () => {
     );
   });
 
+  test("Resource calendars no activity uses load, aren't brought in, and are listed by name in file order; one read first takes no calendar ID", () => {
+    const { schedule, resourceCalendars } = read(
+      p6({ calendars: calendar("61", "5x8, with holidays", { type: "Resource" }) + calendar("5", "5x8, with holidays") + calendar("62", "Crew 2", { type: "Resource" }) }),
+    );
+    assert.deepEqual(
+      schedule.calendars.map((c) => c.id),
+      ["5x8-with-holidays"],
+    );
+    assert.deepEqual(resourceCalendars, ["5x8, with holidays", "Crew 2"]);
+  });
+
+  test("an activity or the project's default calendar on a Resource calendar stops the load, naming it and CPM-80", () => {
+    const calendars = calendar("5", "Standard") + calendar("62", "Crew 2", { type: "Resource" });
+    assert.throws(() => readP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })), {
+      message: 'Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
+    });
+    assert.throws(() => readP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })), {
+      message: 'Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
+    });
+  });
+
   test("a calendar with no Type reads as project", () => {
     assert.deepEqual(
       scheduleOf(p6({ calendars: calendar("5", "Untyped", { type: null }) })).calendars.map((c) => c.scope),

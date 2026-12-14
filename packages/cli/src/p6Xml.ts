@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, readP6Xml, summarizeNotRead, writeP6Xml, type P6Read, type ReadResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, readP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, writeP6Xml, type P6Read, type ReadResult, type RecordedLimitation } from "@opencpm/p6-xml";
 import { readFolder } from "./readFolder.ts";
 import { diagnosticLine } from "./report.ts";
 
@@ -22,10 +22,14 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
     ...(unnamed.length === 0 ? [] : [`  Not yet tied to an issue: ${unnamed.map(({ path, fields }) => `${path} (${fields})`).join(", ")}`]),
   ];
   const activities = [...read.activities.values()];
-  const changes = CHANGE_ORDER.flatMap((limitation) => {
-    const n = activities.filter((activity) => activity.limitations.includes(limitation)).length;
-    return n === 0 ? [] : [`  ${CHANGES[limitation](n)} (${LIMITATION_ISSUES[limitation]})`];
-  });
+  const resourceCalendars = read.resourceCalendars.length;
+  const changes = [
+    ...CHANGE_ORDER.flatMap((limitation) => {
+      const n = activities.filter((activity) => activity.limitations.includes(limitation)).length;
+      return n === 0 ? [] : [`  ${CHANGES[limitation](n)} (${LIMITATION_ISSUES[limitation]})`];
+    }),
+    ...(resourceCalendars === 0 ? [] : [`  ${counted(resourceCalendars, "Resource calendar", "Resource calendars")} not brought in (${RESOURCE_CALENDARS_ISSUE})`]),
+  ];
   return [
     `Wrote ${counted(files, ".cpm file", ".cpm files")} to ${folder}`,
     ...(notBroughtIn.length === 0 ? [] : ["Not brought in (counted in P6 fields; one activity's planned cost is one field):", ...notBroughtIn]),

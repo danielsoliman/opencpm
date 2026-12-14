@@ -105,6 +105,9 @@ const ONE_OF_EACH = p6({
   activities: [activity(1, { Type: "Resource Dependent" }), activity(2, { ExpectedFinishDate: "2027-03-05T16:00:00" }), activity(3, { SuspendDate: "2027-03-02T16:00:00" })].join(""),
 });
 
+const resourceCalendar = (objectId: string, name: string) =>
+  el("Calendar", fields({ HoursPerDay: "8.0", Name: name, ObjectId: objectId, Type: "Resource" }) + el("StandardWorkWeek", WEEK));
+
 describe("opencpm import p6-xml", () => {
   test("a fixture becomes .cpm files that opencpm check accepts, with the report of what changed", () => {
     const file = scratchFile("p05.xml", gunzipSync(readFileSync(P05)).toString("utf8"));
@@ -163,6 +166,25 @@ describe("opencpm import p6-xml", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  test("Resource calendars are counted last under the changes, the heading printed when theirs is the only line", () => {
+    const two = p6({ top: resourceCalendar("61", "Crew 1") + resourceCalendar("62", "Crew 2"), activities: activity(1) });
+    const folder = join(scratch, "resource-two");
+    assert.deepEqual(opencpm("import", "p6-xml", scratchFile("resource-two.xml", two), folder), {
+      status: 0,
+      stdout: [`Wrote 3 .cpm files to ${folder}`, "Changed on the way in:", "  2 Resource calendars not brought in (CPM-80)", ""].join("\n"),
+      stderr: "",
+    });
+    const one = ONE_OF_EACH.replace("<APIBusinessObjects>", `<APIBusinessObjects>${resourceCalendar("61", "Crew 1")}`);
+    const oneFolder = join(scratch, "resource-one");
+    assert.deepEqual(opencpm("import", "p6-xml", scratchFile("resource-one.xml", one), oneFolder).stdout.split("\n").slice(-5), [
+      "  1 Resource Dependent activity is now Task Dependent (CPM-26)",
+      "  1 expected finish date dropped (CPM-25)",
+      "  1 activity lost its suspend and resume dates (CPM-27)",
+      "  1 Resource calendar not brought in (CPM-80)",
+      "",
+    ]);
   });
 
   test("a folder that isn't empty is left as it was", () => {

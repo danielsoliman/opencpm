@@ -75,10 +75,8 @@ export function exportP6Xml(folder: string): number {
   report(diagnostics.map(diagnosticLine), process.stderr);
   if (!schedule) return 1;
   const written = writeP6Xml(schedule);
-  if (!written.xml) {
-    report(written.diagnostics.map(diagnosticLine), process.stderr);
-    return 1;
-  }
+  report(written.diagnostics.map(diagnosticLine), process.stderr);
+  if (!written.xml) return 1;
   process.stdout.write(written.xml);
   return 0;
 }

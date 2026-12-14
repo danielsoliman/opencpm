@@ -214,24 +214,36 @@ describe("opencpm import p6-xml", () => {
   });
 });
 
-function scratchFolder(name: string, activities: string): string {
+function scratchFolder(name: string, activities: string, options = "    out-of-sequence progress-override\n"): string {
   const folder = join(scratch, name);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, "project.cpm"), 'project "Test"\n    id T1\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar std\n    out-of-sequence progress-override\n');
+  writeFileSync(join(folder, "project.cpm"), `project "Test"\n    id T1\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar std\n${options}`);
   writeFileSync(join(folder, "std.cpm"), 'calendar std "Standard"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n');
   writeFileSync(join(folder, "activities.cpm"), activities);
   return folder;
 }
 
 describe("opencpm export p6-xml", () => {
-  test("the clinic prints as XML the P6 reader reads, and nothing else", () => {
+  test("the clinic prints as XML the P6 reader reads, and warns of the two options P6 Professional ignores", () => {
     const { status, stdout, stderr } = opencpm("export", "p6-xml", CLINIC);
-    assert.equal(stderr, "");
+    assert.equal(
+      stderr,
+      "project.cpm:1 C1002 P6 Professional ignores the out-of-sequence setting and uses Retained Logic; after import, set Progress Override in Schedule Options\n" +
+        "project.cpm:1 C1002 P6 Professional ignores the lag calendar and uses Predecessor Activity Calendar; after import, set Successor Activity Calendar in Schedule Options\n",
+    );
     assert.equal(status, 0);
     const { read, diagnostics } = readP6Xml(stdout);
     assert.deepEqual(diagnostics, []);
     assert.equal(read?.schedule.project.id, "CLINIC");
     assert.equal(read?.schedule.activities.length, 6);
+  });
+
+  test("a schedule at P6 Professional's options prints the XML with nothing on standard error", () => {
+    const folder = scratchFolder("export-clean", `A1 "One" 1d\n`, "    out-of-sequence retained-logic\n    lag-calendar predecessor\n");
+    const { status, stdout, stderr } = opencpm("export", "p6-xml", folder);
+    assert.equal(stderr, "");
+    assert.equal(status, 0);
+    assert.equal(readP6Xml(stdout).read?.schedule.activities.length, 1);
   });
 
   test("a schedule that doesn't load is reported in check's format, and nothing is printed", () => {

@@ -7,7 +7,9 @@ import {
   type CalendarException,
   type Diagnostic,
   type LocalDateTime,
+  type Options,
   type Period,
+  type Project,
   type Schedule,
 } from "@opencpm/lang";
 import { ORDER, type FieldOf, type RecordKind } from "./order.ts";
@@ -25,7 +27,9 @@ import {
   WEEKDAY,
 } from "./spellings.ts";
 
-export type WriteResult = { xml: string; diagnostics: [] } | { xml?: never; diagnostics: Diagnostic[] };
+type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
+
+export type WriteResult = { xml: string; diagnostics: WarningDiagnostic[] } | { xml?: never; diagnostics: Diagnostic[] };
 
 const NAMESPACE = "http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects";
 const PROJECT_OBJECT_ID = "1";
@@ -142,6 +146,28 @@ function tooLong(codeTypes: readonly CodeTypeUse[]): Diagnostic[] {
     ])
     .sort((a, b) => a.firstUse.activityIndex - b.firstUse.activityIndex || a.firstUse.codeIndex - b.firstUse.codeIndex)
     .map(({ firstUse, message }) => ({ code: "C1001", where: whereFirstUsed(firstUse), message }));
+}
+
+const floatAtMost = (hoursText: string) => `Total Float less than or equal to ${hoursText}h`;
+
+const criticalRule = (critical: Options["critical"]) =>
+  critical.kind === "longest-path" ? CRITICAL["longest-path"] : floatAtMost(hours(critical.threshold));
+
+function ignoredByP6Professional(project: Project): WarningDiagnostic[] {
+  const { outOfSequence, lagCalendar, ssLagFrom, totalFloat, critical, openEndsCritical } = project.options;
+  const set = (what: string, uses: string, value: string) =>
+    `P6 Professional ignores ${what} and uses ${uses}; after import, set ${value} in Schedule Options`;
+  const messages = [
+    outOfSequence !== "retained-logic" && set("the out-of-sequence setting", OUT_OF_SEQUENCE["retained-logic"], OUT_OF_SEQUENCE[outOfSequence]),
+    lagCalendar !== "predecessor" && set("the lag calendar", LAG_CALENDAR.predecessor, LAG_CALENDAR[lagCalendar]),
+    ssLagFrom !== "early-start" && set("where start-to-start lags start", "Early Start", "Actual Start"),
+    totalFloat !== "finish" && set("how total float is computed", "Finish Float", TOTAL_FLOAT[totalFloat]),
+    !(critical.kind === "float-at-most" && critical.threshold === 0) && set("the critical activity rule", floatAtMost("0"), criticalRule(critical)),
+    openEndsCritical && "P6 Professional ignores Make open-ended activities critical and leaves it off; after import, turn it on in Schedule Options",
+  ];
+  return messages
+    .filter((message) => message !== false)
+    .map((message) => ({ code: "C1002", severity: "warning", where: whereOf(project.source, "project"), message }));
 }
 
 function activityType(activity: Activity): ActivityType {
@@ -282,5 +308,5 @@ export function writeP6Xml(schedule: Schedule): WriteResult {
     children: [record("projectListEntry", { Id: project.id, Name: project.name }, { ObjectId: PROJECT_OBJECT_ID })],
   };
   const root: PrintedElement = { name: "APIBusinessObjects", text: "", attributes: { xmlns: NAMESPACE }, children: [projectList, projectRecord] };
-  return { xml: serialize(root), diagnostics: [] };
+  return { xml: serialize(root), diagnostics: ignoredByP6Professional(project) };
 }

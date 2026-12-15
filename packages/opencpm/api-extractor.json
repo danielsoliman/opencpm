@@ -1,5 +1,6 @@
 {
   "projectFolder": ".",
+  "newlineKind": "lf",
   "mainEntryPointFilePath": "<projectFolder>/build/types/index.d.ts",
   "bundledPackages": ["@opencpm/lang", "@opencpm/p6-xml"],
   "compiler": {

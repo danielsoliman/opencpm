@@ -26,7 +26,7 @@ test("README's schedule files are the example folder, file for file", () => {
 });
 
 test("README's check output is what opencpm check prints for the example folder", () => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "check", exampleFolder], { encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/opencpm/src/main.ts"), "check", exampleFolder], { encoding: "utf8" });
   assert.equal(stderr, "");
   assert.equal(status, 0);
   assert.equal(stdout, shownOutput);

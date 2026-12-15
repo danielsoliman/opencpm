@@ -1,20 +1,32 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
+import { VERSION } from "@opencpm/lang";
 
-export const CLI_BUNDLE = join(import.meta.dirname, "../../../dist/opencpm.mjs");
+const PACKAGE = join(import.meta.dirname, "..");
+const DIST = join(PACKAGE, "dist");
+const BUILD = join(PACKAGE, "build");
+export const STAGED_FILE = join(DIST, "opencpm.mjs");
+export const METAFILE = join(BUILD, "opencpm.meta.json");
 
-export async function bundle(outfile: string) {
+async function stage() {
+  for (const folder of [DIST, BUILD]) {
+    rmSync(folder, { recursive: true, force: true });
+    mkdirSync(folder, { recursive: true });
+  }
   const { metafile } = await build({
-    entryPoints: [join(import.meta.dirname, "../src/main.ts")],
-    outfile,
+    entryPoints: [join(PACKAGE, "src/index.ts")],
+    outfile: STAGED_FILE,
     bundle: true,
-    platform: "node",
+    platform: "neutral",
     format: "esm",
-    target: "node18",
+    target: "es2022",
+    mainFields: ["module", "main"],
+    banner: { js: `#!/usr/bin/env node\n// opencpm ${VERSION}` },
     metafile: true,
     logLevel: "warning",
   });
-  return metafile;
+  writeFileSync(METAFILE, JSON.stringify(metafile, null, 2));
 }
 
-if (import.meta.main) await bundle(CLI_BUNDLE);
+if (import.meta.main) await stage();

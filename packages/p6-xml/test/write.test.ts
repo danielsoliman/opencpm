@@ -177,14 +177,14 @@ describe("calendars", () => {
 
   const head = (record: string) => record.replace(/<StandardWorkWeek>.*$/, "");
 
-  test("a Global calendar is written at the top, between the project list and the project, with Type Global and no ProjectObjectId", () => {
+  test("a Global calendar is written at the top, between the project list and the project, with Type Global, no ProjectObjectId, and the two flags P6 Professional needs", () => {
     const xml = exported(languageSchedule());
     assert.deepEqual(
       parseXml(xml).children.map((child) => child.name),
       ["ProjectList", "Calendar", "Project"],
     );
     assert.deepEqual(records(xml, "Calendar").map(head), [
-      "<Calendar><HoursPerDay>8</HoursPerDay><Name>Standard 5-Day</Name><ObjectId>2</ObjectId><Type>Global</Type>",
+      "<Calendar><HoursPerDay>8</HoursPerDay><IsDefault>0</IsDefault><IsPersonal>0</IsPersonal><Name>Standard 5-Day</Name><ObjectId>2</ObjectId><Type>Global</Type>",
     ]);
   });
 

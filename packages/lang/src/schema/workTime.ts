@@ -1,9 +1,13 @@
 import { z } from "zod";
 
+/** The shape of a `DurationMinutes`: a whole number of work minutes, zero or more. */
 export const durationMinutesSchema = z.number().int().nonnegative().brand<"DurationMinutes">();
+/** The shape of a `LagMinutes`: a whole number of work minutes, negative for a lead. */
 export const lagMinutesSchema = z.number().int().brand<"LagMinutes">();
 
+/** A duration in work minutes on the activity's calendar. `.cpm` writes it in `d`, `h` and `m`, a `d` being the calendar's `hours-per-day`. */
 export type DurationMinutes = z.infer<typeof durationMinutesSchema>;
+/** A lag in work minutes on the lag calendar, negative for a lead. `.cpm` writes it in `d`, `h` and `m`. */
 export type LagMinutes = z.infer<typeof lagMinutesSchema>;
 
 export type WorkTimeParts = { days: number; hours: number; minutes: number };
@@ -28,6 +32,7 @@ export function minutesToParts(minutes: number, hoursPerDay: number): WorkTimePa
   return { days, hours: Math.floor(rest / 60), minutes: rest % 60 };
 }
 
+/** Spells work minutes the way `.cpm` writes them, such as `2d4h30m`, a `d` being `hoursPerDay` hours. Zero is `0d`. Expects minutes of zero or more; a caller showing negative float puts the sign in front itself. */
 export function formatWorkTime(minutes: number, hoursPerDay: number): string {
   const { days, hours, minutes: rest } = minutesToParts(minutes, hoursPerDay);
   const spelled = `${days > 0 ? `${days}d` : ""}${hours > 0 ? `${hours}h` : ""}${rest > 0 ? `${rest}m` : ""}`;

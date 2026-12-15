@@ -155,6 +155,7 @@ const activitySchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+/** The shape of a `Schedule`. `readSchedule` checks data against it. */
 export const scheduleSchema = z.strictObject({
   project: projectSchema,
   calendars: z.array(calendarSchema),
@@ -162,15 +163,23 @@ export const scheduleSchema = z.strictObject({
   activities: z.array(activitySchema),
 });
 
+/** A whole schedule: the project, its calendars, its WBS and its activities, as authored. Holds nothing computed; `compile` computes from it. */
 export type Schedule = z.output<typeof scheduleSchema>;
+/** What `readSchedule` accepts: a `Schedule` in which fields with a default may be left out. */
 export type ScheduleInput = z.input<typeof scheduleSchema>;
+/** The project: its name and ID, start, data date, optional finish-by date, default calendar and scheduling options. */
 export type Project = Schedule["project"];
 export type Options = Project["options"];
+/** A work calendar: its ID, name, `hoursPerDay`, the work periods of each weekday, and its holidays and worked exceptions. `scope` is `global` or `project`, as in P6. */
 export type Calendar = Schedule["calendars"][number];
 export type Period = Calendar["week"]["mon"][number];
 export type CalendarException = Calendar["exceptions"][number];
+/** A named node of the WBS, by its path of codes from the top. */
 export type WbsNode = Schedule["wbs"][number];
+/** An activity, by `kind`: `activity` (P6's Task Dependent), `milestone` (start or finish, no duration) or `level-of-effort`. Carries its predecessors, at most one constraint, its calendar when not the project's, and its progress. */
 export type Activity = Schedule["activities"][number];
+/** An activity's constraint, by P6's name spelled out, such as `start-on-or-after`, with its date when it takes one. */
 export type Constraint = NonNullable<Activity["constraint"]>;
+/** A link from a predecessor: its Activity ID, the relationship (`FS`, `SS`, `FF` or `SF`) and a lag. */
 export type Predecessor = Activity["predecessors"][number];
 export type Source = NonNullable<Activity["source"]>;

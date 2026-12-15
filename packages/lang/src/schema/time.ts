@@ -21,12 +21,14 @@ function isCalendarDate(text: string): boolean {
   return day <= daysInMonth(year, month);
 }
 
+/** The shape of a `LocalDate`. */
 export const localDateSchema = z
   .string()
   .regex(new RegExp(`^${YEAR}-${MONTH}-${DAY}$`), { abort: true })
   .refine(isCalendarDate, "not a calendar date")
   .brand<"LocalDate">();
 
+/** The shape of a `LocalDateTime`. */
 export const localDateTimeSchema = z
   .string()
   .regex(new RegExp(`^${YEAR}-${MONTH}-${DAY}T${CLOCK}$`), { abort: true })
@@ -36,7 +38,9 @@ export const localDateTimeSchema = z
 export const periodStartSchema = z.string().regex(new RegExp(`^${HALF_HOUR}$`), ON_THE_HALF_HOUR);
 export const periodEndSchema = z.string().regex(new RegExp(`^(?:${HALF_HOUR}|24:00)$`), ON_THE_HALF_HOUR);
 
+/** A calendar date, `YYYY-MM-DD`, with no time zone. */
 export type LocalDate = z.infer<typeof localDateSchema>;
+/** A date and time, `YYYY-MM-DDTHH:MM`, with no time zone, as P6 stores them. */
 export type LocalDateTime = z.infer<typeof localDateTimeSchema>;
 
 function dayNumberOf(year: number, month: number, day: number): number {

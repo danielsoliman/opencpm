@@ -6,6 +6,7 @@ import { localDateTimeSchema } from "./time.ts";
 
 const workMinutes = z.number().int();
 
+/** The shape of a `Driver`. */
 const driverSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("relationship"), predecessor: activityIdSchema, type: z.enum(RELATIONSHIP_TYPES) }),
   z.strictObject({ kind: z.literal("constraint") }),
@@ -39,6 +40,7 @@ const wbsRollupSchema = z.strictObject({
   activities: z.number().int().nonnegative(),
 });
 
+/** The shape of the compiled JSON, `Compiled`, published as `schemas/compiled.schema.json`. */
 export const compiledSchema = z.strictObject({
   format: z.literal("opencpm-compiled/0"),
   opencpm: z.string().regex(/^\d+\.\d+\.\d+$/),
@@ -55,7 +57,11 @@ export const compiledSchema = z.strictObject({
   diagnostics: z.array(diagnosticSchema),
 });
 
+/** What `compile` returns, and what `opencpm compile` prints as JSON. `format` names the shape and `opencpm` the version that made it. Holds the project's finish, one result per activity sorted by ID, a rollup per WBS node, the critical path when the critical setting is a float threshold, and the diagnostics. Rebuilt from the text, never edited. */
 export type Compiled = z.output<typeof compiledSchema>;
+/** One activity's result, by `result`: `scheduled` (early and late dates, total and free float in work minutes, whether it's critical, and its drivers), `complete` (actual dates), `late-only` (late dates only, for an `as-late-as-possible` activity) or `not-calculated`. */
 export type ActivityResult = Compiled["activities"][number];
+/** What sets a scheduled activity's early start: a predecessor's relationship, its constraint, or the data date. */
 export type Driver = z.output<typeof driverSchema>;
+/** A WBS node's rollup: the earliest start and latest finish of the activities under it, their late dates, and how many there are. */
 export type WbsRollup = Compiled["wbs"][number];

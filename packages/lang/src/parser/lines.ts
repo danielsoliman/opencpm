@@ -3,6 +3,7 @@ import type { ErrorDiagnostic } from "../schema/diagnostic.ts";
 import { diagnosticCodes } from "../schema/codes.ts";
 import { didYouMean } from "../schema/didYouMean.ts";
 
+/** One `.cpm` file: `path` names it in diagnostics, `source` is its text. */
 export type SourceFile = { path: string; source: string };
 
 export type Part = { quoted: boolean; text: string };

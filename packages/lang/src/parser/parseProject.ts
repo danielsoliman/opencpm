@@ -138,6 +138,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
   };
 }
 
+/** Reads a project's `.cpm` files into a `Schedule`. File names and folders carry no meaning; `path` only names a file in diagnostics. Returns a `schedule` only when nothing is wrong, with `diagnostics` empty; otherwise no `schedule` and every error found, sorted by code, then file and line. Never throws and never reads the disk. */
 export function parseProject(files: readonly SourceFile[]): { schedule?: Schedule; diagnostics: Diagnostic[] } {
   const errors: ErrorDiagnostic[] = [];
   const lexed = files.map((file) => readLines(file, reportInto(errors, file.path)));

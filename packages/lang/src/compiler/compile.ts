@@ -138,4 +138,5 @@ export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compi
   };
 }
 
+/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never throws and never changes the `Schedule`. `calculated` is `false` when a project-wide problem or a limitation stops the calculation; `diagnostics` says which, and complete activities still carry their actual dates. */
 export const compile = (schedule: Schedule): Compiled => compileWith(schedule, { pins: new Map() });

@@ -46,6 +46,7 @@ function calendarBlock(calendar: Calendar): string {
   ]);
 }
 
+/** Writes a schedule as `.cpm` files: the project file, one file per calendar, and files holding the WBS lines and activities. Values at their defaults are left out. Reading the files back with `parseProject` gives the same `Schedule`. Computed values are never written. */
 export function writeProject(schedule: Schedule): SourceFile[] {
   const { project } = schedule;
   const calendarById = new Map<string, Calendar>();

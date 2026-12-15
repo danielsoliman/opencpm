@@ -8,6 +8,7 @@ type CodeEntry =
 const DOES_NOT_LOAD = "The schedule doesn't load until the line is removed.";
 const NOTHING_CALCULATED = "No dates are calculated (`calculated: false`). Complete activities still show their actual dates.";
 
+/** Every diagnostic code, with a one-line summary. A warning carries `severity: "warning"` and a limitation `severity: "limitation"`; an error has no `severity`. A limitation, and an error for something OpenCPM can't do yet, names the CPM issue that tracks it and says what you see meanwhile. Codes are stable: one never changes meaning. */
 export const diagnosticCodes = {
   C0101: { summary: "Line doesn't start with `wbs` or an Activity ID" },
   C0102: { summary: "No project file" },

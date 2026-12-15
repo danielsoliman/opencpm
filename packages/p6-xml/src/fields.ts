@@ -123,6 +123,7 @@ export function keepRead(element: XmlElement, path = ""): XmlElement {
   };
 }
 
+/** How many of each P6 XML element the import didn't bring in, by the element's path, such as `Project/Activity/PlannedLaborCost`. One activity's planned cost counts as one. */
 export type NotRead = Record<string, number>;
 
 export function notRead(root: XmlElement): NotRead {

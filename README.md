@@ -104,7 +104,7 @@ Pre-release. The language, the compiler, the command line, and P6 XML import and
 | Package | Job |
 |---|---|
 | `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
-| `@opencpm/cli` | `opencpm check`, `opencpm compile`, `opencpm import p6-xml` and `opencpm export p6-xml`; uses `@opencpm/p6-xml` for the import and the export |
+| `opencpm` | The package that goes on npm: the library and the `opencpm` command (`check`, `compile`, `import p6-xml`, `export p6-xml`, `--version`), built into one file with no imports |
 | `@opencpm/p6-xml` | P6 XML import and export |
 
 Run the tests with `pnpm test`.

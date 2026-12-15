@@ -6,7 +6,7 @@ import { gunzipSync } from "node:zlib";
 import { after, describe, test } from "node:test";
 import { importP6Xml } from "@opencpm/p6-xml";
 
-const MAIN = join(import.meta.dirname, "../src/main.ts");
+const MAIN = join(import.meta.dirname, "../src/index.ts");
 const P05 = join(import.meta.dirname, "../../p6-xml/fixtures/p05.xml.gz");
 const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 

@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { readFolder } from "../src/readFolder.ts";
+import { readProjectFolder } from "../src/readProjectFolder.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
 const README = readFileSync(join(ROOT, "README.md"), "utf8");
@@ -22,11 +22,11 @@ test("every cpm block in README is labeled with its file name", () => {
 
 test("README's schedule files are the example folder, file for file", () => {
   assert.notEqual(shownFolder, "");
-  assert.deepEqual(shownFiles, readFolder(exampleFolder));
+  assert.deepEqual(shownFiles, readProjectFolder(exampleFolder));
 });
 
 test("README's check output is what opencpm check prints for the example folder", () => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/cli/src/main.ts"), "check", exampleFolder], { encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/opencpm/src/index.ts"), "check", exampleFolder], { encoding: "utf8" });
   assert.equal(stderr, "");
   assert.equal(status, 0);
   assert.equal(stdout, shownOutput);

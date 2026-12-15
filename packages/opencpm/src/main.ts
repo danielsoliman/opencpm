@@ -1,7 +1,7 @@
-import { statSync } from "node:fs";
-import { compile, parseProject, type Diagnostic } from "@opencpm/lang";
+import { compile, parseProject, VERSION, type Diagnostic } from "@opencpm/lang";
+import { nodeModules } from "./node.ts";
 import { runExportP6Xml, runImportP6Xml } from "./p6Xml.ts";
-import { readFolder } from "./readFolder.ts";
+import { readProjectFolder } from "./readProjectFolder.ts";
 import { checkReport, diagnosticLine } from "./report.ts";
 
 const USAGE = `Usage:
@@ -11,6 +11,7 @@ const USAGE = `Usage:
                              turn a P6 XML file into .cpm files in a new or empty folder, and list what didn't come in
   opencpm export p6-xml <folder>
                              the schedule as a P6 XML file to standard output, for P6 to import and calculate
+  opencpm --version          the version of this file
 `;
 
 const COMMANDS = ["check", "compile"] as const;
@@ -26,7 +27,7 @@ function failWith(command: Command, diagnostics: readonly Diagnostic[]): number 
 }
 
 function run(command: Command, folder: string): number {
-  const { schedule, diagnostics } = parseProject(readFolder(folder));
+  const { schedule, diagnostics } = parseProject(readProjectFolder(folder));
   if (!schedule) return failWith(command, diagnostics);
   const compiled = compile(schedule);
   if (compiled.diagnostics.some(isError)) return failWith(command, compiled.diagnostics);
@@ -45,12 +46,18 @@ function usage(): number {
 }
 
 function notAFolder(folder: string): boolean {
-  if (statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return false;
+  if (nodeModules("opencpm").fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return false;
   process.stderr.write(`opencpm: ${folder} is not a folder\n`);
   return true;
 }
 
-function main(args: string[]): number {
+function printVersion(): number {
+  process.stdout.write(`${VERSION}\n`);
+  return 0;
+}
+
+export function main(args: string[]): number {
+  if (args[0] === "--version") return args.length === 1 ? printVersion() : usage();
   if (args[0] === "import") {
     const [, format, file, folder, ...rest] = args;
     return format === "p6-xml" && file && folder && rest.length === 0 ? runImportP6Xml(file, folder) : usage();
@@ -64,5 +71,3 @@ function main(args: string[]): number {
   if (!isCommand(command) || folder === undefined || rest.length > 0) return usage();
   return notAFolder(folder) ? 2 : run(command, folder);
 }
-
-process.exitCode = main(process.argv.slice(2));

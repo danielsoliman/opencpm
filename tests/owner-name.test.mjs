@@ -9,12 +9,12 @@ const rootCommit = git("rev-list", "--max-parents=0", "HEAD").trim();
 const ownerNames = git("show", "-s", "--format=%an", rootCommit).trim().split(/\s+/).filter((word) => word.length > 2);
 const ownerName = new RegExp(ownerNames.join("|"), "i");
 
-const ALLOWED = new Set(["README.md"]);
+const ALLOWED = new Set(["README.md", "packages/opencpm/package.json"]);
 const repoFiles = git("ls-files", "--cached", "--others", "--exclude-standard", "-z")
   .split("\0")
   .filter((path) => path !== "" && !ALLOWED.has(path));
 
-test("the owner's name appears only in README.md", () => {
+test("the owner's name appears only in README.md and packages/opencpm/package.json", () => {
   assert.ok(ownerNames.length > 0);
   const offenders = repoFiles.filter((path) => ownerName.test(path) || ownerName.test(readFileSync(path, "utf8")));
   assert.deepEqual(offenders, []);

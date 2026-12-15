@@ -28,7 +28,7 @@ import {
   WEEKDAY,
 } from "./spellings.ts";
 
-type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
+export type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
 
 export type ExportResult = { xml: string; diagnostics: WarningDiagnostic[] } | { xml?: never; diagnostics: Diagnostic[] };
 

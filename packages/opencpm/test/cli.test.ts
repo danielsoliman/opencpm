@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { compile, parseProject } from "@opencpm/lang";
 
-const MAIN = join(import.meta.dirname, "../src/main.ts");
+const MAIN = join(import.meta.dirname, "../src/index.ts");
 const SAMPLE = join(import.meta.dirname, "sample");
 
 const opencpm = (...args: string[]) => {

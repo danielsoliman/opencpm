@@ -1,8 +1,7 @@
-import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import { parseProject, writeProject } from "@opencpm/lang";
 import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type ImportResult, type RecordedLimitation } from "@opencpm/p6-xml";
-import { readFolder } from "./readFolder.ts";
+import { nodeModules } from "./node.ts";
+import { readProjectFolder } from "./readProjectFolder.ts";
 import { diagnosticLine } from "./report.ts";
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -39,7 +38,7 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
 
 function readFile(file: string): ImportResult | { refused: string } {
   try {
-    return importP6Xml(readFileSync(file, "utf8"));
+    return importP6Xml(nodeModules("opencpm").fs.readFileSync(file, "utf8"));
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return { refused: "there's no such file" };
     return { refused: error instanceof Error ? error.message : String(error) };
@@ -49,13 +48,14 @@ function readFile(file: string): ImportResult | { refused: string } {
 const report = (lines: readonly string[], stream: NodeJS.WriteStream) => stream.write(lines.map((line) => `${line}\n`).join(""));
 
 export function runImportP6Xml(file: string, folder: string): number {
+  const { fs, path } = nodeModules("opencpm");
   const fail = (line: string) => {
     report([line], process.stderr);
     return 1;
   };
-  const existing = statSync(folder, { throwIfNoEntry: false });
+  const existing = fs.statSync(folder, { throwIfNoEntry: false });
   if (existing && !existing.isDirectory()) return fail(`opencpm: ${folder} is not a folder`);
-  if (existing && readdirSync(folder).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
+  if (existing && fs.readdirSync(folder).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
 
   const result = readFile(file);
   if ("refused" in result) return fail(`opencpm: ${file} can't be imported: ${result.refused}`);
@@ -65,17 +65,17 @@ export function runImportP6Xml(file: string, folder: string): number {
   }
 
   const files = writeProject(result.read.schedule);
-  for (const { path, source } of files) {
-    const target = join(folder, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, source);
+  for (const written of files) {
+    const target = path.join(folder, written.path);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, written.source);
   }
   report(importReport(result.read, files.length, folder), process.stdout);
   return 0;
 }
 
 export function runExportP6Xml(folder: string): number {
-  const { schedule, diagnostics } = parseProject(readFolder(folder));
+  const { schedule, diagnostics } = parseProject(readProjectFolder(folder));
   report(diagnostics.map(diagnosticLine), process.stderr);
   if (!schedule) return 1;
   const written = exportP6Xml(schedule);

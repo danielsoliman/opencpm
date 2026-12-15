@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
-import { readP6Xml, type P6Read } from "../src/read.ts";
+import { importP6Xml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
 
 type Fields = Record<string, string | undefined>;
@@ -91,7 +91,7 @@ function p6(body: { project?: Fields; calendars?: string; inside?: string; codes
 }
 
 function read(xml: string): P6Read {
-  const result = readP6Xml(xml);
+  const result = importP6Xml(xml);
   assert.deepEqual(result.diagnostics, []);
   assert.ok(result.read);
   return result.read;
@@ -112,7 +112,7 @@ function roundTrips(schedule: Schedule) {
   assert.deepEqual(canonical(again), canonical(schedule));
 }
 
-const codesOf = (xml: string) => readP6Xml(xml).diagnostics.map((d) => d.code);
+const codesOf = (xml: string) => importP6Xml(xml).diagnostics.map((d) => d.code);
 
 describe("units", () => {
   test("durations, remaining durations and lags come in hours and become minutes", () => {
@@ -160,7 +160,7 @@ describe("units", () => {
   });
 
   test("a finish P6 wouldn't write, like 22:30, also gains the minute and lands off the half hour", () => {
-    const { diagnostics } = readP6Xml(p6({ calendars: calendar("5", "Late", { day: workTime("18:00:00", "22:30:00") }) }));
+    const { diagnostics } = importP6Xml(p6({ calendars: calendar("5", "Late", { day: workTime("18:00:00", "22:30:00") }) }));
     assert.deepEqual(
       diagnostics.map((d) => [d.code, d.where]),
       ["fri", "mon", "thu", "tue", "wed"].map((day) => ["C0801", { path: `calendars[0].week.${day}[0].end` }]),
@@ -168,7 +168,7 @@ describe("units", () => {
   });
 
   test("a name over P6's limit, or a period off the half hour, stops the load with C0801", () => {
-    const where = (xml: string) => readP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
+    const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "x".repeat(101))}${activity("A1")}` })), [["C0801", { path: "wbs[0].name" }]]);
     assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", { Name: "x".repeat(121) })}` })), [
       ["C0801", { path: "activities[0].name" }],
@@ -257,10 +257,10 @@ describe("calendars", () => {
 
   test("an activity or the project's default calendar on a Resource calendar stops the load, naming it and CPM-80", () => {
     const calendars = calendar("5", "Standard") + calendar("62", "Crew 2", { type: "Resource" });
-    assert.throws(() => readP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })), {
+    assert.throws(() => importP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })), {
       message: 'Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
     });
-    assert.throws(() => readP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })), {
+    assert.throws(() => importP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })), {
       message: 'Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
     });
   });
@@ -349,7 +349,7 @@ describe("activity types and constraints", () => {
   });
 
   test("a WBS Summary activity stops the load, naming it", () => {
-    assert.throws(() => readP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })), /WS1.*WBS Summary/);
+    assert.throws(() => importP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })), /WS1.*WBS Summary/);
   });
 
   test("primary constraints map to OpenCPM's names", () => {
@@ -379,7 +379,7 @@ describe("activity types and constraints", () => {
       codesOf(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) })),
       ["C0901"],
     );
-    const result = readP6Xml(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) }));
+    const result = importP6Xml(p6({ inside: inside({ SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-04-05T16:00:00" }) }));
     assert.equal(result.read, undefined);
     assert.deepEqual(result.diagnostics[0]?.where, { path: "Project.Activity[0].SecondaryConstraintType" });
   });
@@ -411,12 +411,12 @@ describe("progress", () => {
 
 describe("the project and its options", () => {
   test("a file without a project ID is refused", () => {
-    assert.throws(() => readP6Xml(p6({ project: { Id: undefined } })), { message: "Project: missing <Id>" });
+    assert.throws(() => importP6Xml(p6({ project: { Id: undefined } })), { message: "Project: missing <Id>" });
   });
 
   test("a project ID longer than 40 characters or holding a line break is refused", () => {
     for (const id of ["x".repeat(41), "July\n17"]) {
-      assert.throws(() => readP6Xml(p6({ project: { Id: id } })), { message: `the project ID "${id}" isn't 1 to 40 characters on one line` }, id);
+      assert.throws(() => importP6Xml(p6({ project: { Id: id } })), { message: `the project ID "${id}" isn't 1 to 40 characters on one line` }, id);
     }
     assert.equal(scheduleOf(p6({ project: { Id: "x".repeat(40) } })).project.id, "x".repeat(40));
   });
@@ -579,8 +579,8 @@ describe("calendars and codes inside the project", () => {
   test("two code types with the same name are refused, also when their scopes differ", () => {
     const global = element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" });
     const inside = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
-    assert.throws(() => readP6Xml(p6({ codes: global, inside })), { message: "Two activity code types are named TRADES" });
-    assert.throws(() => readP6Xml(p6({ codes: global + global.replace("71", "72") })), { message: "Two activity code types are named TRADES" });
+    assert.throws(() => importP6Xml(p6({ codes: global, inside })), { message: "Two activity code types are named TRADES" });
+    assert.throws(() => importP6Xml(p6({ codes: global + global.replace("71", "72") })), { message: "Two activity code types are named TRADES" });
   });
 
   test("code types inside a BaselineProject aren't read", () => {
@@ -627,7 +627,7 @@ describe("codes", () => {
     ];
     for (const { codes, code, error } of cases) {
       const inside = `${wbs("100", "SITE", "Sitework")}${activity("A1").replace("</Activity>", `${code}</Activity>`)}`;
-      assert.throws(() => readP6Xml(p6({ codes, inside })), error);
+      assert.throws(() => importP6Xml(p6({ codes, inside })), error);
     }
   });
 });

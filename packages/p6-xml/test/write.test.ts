@@ -2,8 +2,8 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
-import { parseXml, readP6Xml, type XmlElement } from "../src/read.ts";
-import { P6_CODE_LIMITS, writeP6Xml } from "../src/write.ts";
+import { parseXml, importP6Xml, type XmlElement } from "../src/read.ts";
+import { P6_CODE_LIMITS, exportP6Xml } from "../src/write.ts";
 import { loadCpm, readFixture, languageSchedule } from "./fixtures.ts";
 
 const PROJECT = `project "Test"
@@ -23,7 +23,7 @@ const load = (activities: string, files: Readonly<Record<string, string>> = {}) 
   loadCpm({ "project.cpm": PROJECT, "std.cpm": STANDARD, "activities.cpm": activities, ...files });
 
 function exported(schedule: Schedule): string {
-  const { xml, diagnostics } = writeP6Xml(schedule);
+  const { xml, diagnostics } = exportP6Xml(schedule);
   assert.ok(xml);
   assert.deepEqual(
     diagnostics.filter((diagnostic) => diagnostic.code !== "C1002"),
@@ -56,7 +56,7 @@ function activity(xml: string, id: string): string {
 const field = (record: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(record)?.[1];
 
 function readBack(xml: string): Schedule {
-  const { read, diagnostics } = readP6Xml(xml);
+  const { read, diagnostics } = importP6Xml(xml);
   assert.deepEqual(diagnostics, []);
   assert.ok(read);
   return read.schedule;
@@ -477,7 +477,7 @@ A2 "Two" 1d
 A3 "Three" 1d
     codes Phase=${VALUE}
 `);
-    assert.deepEqual(writeP6Xml(schedule), {
+    assert.deepEqual(exportP6Xml(schedule), {
       diagnostics: [
         {
           code: "C1001",
@@ -495,7 +495,7 @@ A3 "Three" 1d
 
   test("a code type of 40 and a value of 60 export", () => {
     const schedule = load(`A1 "One" 1d\n    codes ${"T".repeat(40)}=${"V".repeat(60)}\n`);
-    assert.ok(writeP6Xml(schedule).xml);
+    assert.ok(exportP6Xml(schedule).xml);
   });
 
   test("a schedule built in code points at the code's place", () => {
@@ -510,7 +510,7 @@ A3 "Three" 1d
     const { schedule } = readSchedule(input);
     assert.ok(schedule);
     assert.deepEqual(
-      writeP6Xml(schedule).diagnostics.map((diagnostic) => diagnostic.where),
+      exportP6Xml(schedule).diagnostics.map((diagnostic) => diagnostic.where),
       [{ path: "activities[1].codes[1]" }],
     );
   });
@@ -521,7 +521,7 @@ describe("C1002: a schedule option P6 Professional ignores", () => {
   const warningsFor = (options: Readonly<Record<string, string>>) => {
     const lines = Object.entries({ ...AT_P6_PROFESSIONAL, ...options }).map(([keyword, value]) => `    ${keyword} ${value}\n`);
     const project = `project "Test"\n    id T1\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar std\n${lines.join("")}`;
-    const { xml, diagnostics } = writeP6Xml(loadCpm({ "project.cpm": project, "std.cpm": STANDARD, "activities.cpm": `A1 "One" 1d\n` }));
+    const { xml, diagnostics } = exportP6Xml(loadCpm({ "project.cpm": project, "std.cpm": STANDARD, "activities.cpm": `A1 "One" 1d\n` }));
     assert.ok(xml);
     return diagnostics;
   };
@@ -572,7 +572,7 @@ describe("C1002: a schedule option P6 Professional ignores", () => {
     });
     assert.ok(schedule);
     assert.deepEqual(
-      writeP6Xml(schedule).diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.where]),
+      exportP6Xml(schedule).diagnostics.map((diagnostic) => [diagnostic.code, diagnostic.where]),
       [
         ["C1002", { path: "project" }],
         ["C1002", { path: "project" }],

@@ -1,7 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 import { compile } from "../src/compiler/compile.ts";
 import { compiledSchema } from "../src/schema/compiled.ts";
+import { VERSION } from "../src/version.ts";
 import { sameCompiled } from "../src/testing.ts";
 import { generate } from "./helpers/generate.ts";
 import { compiledOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
@@ -49,5 +52,17 @@ describe("every kind of hand-built result passes compiledSchema", () => {
     const { schedule } = parse(generate(300));
     assert.ok(schedule);
     assert.ok(compiledSchema.safeParse(compile(schedule)).success);
+  });
+});
+
+describe("the compiled result names the opencpm version that made it", () => {
+  test("compiling examples/clinic gives opencpm equal to VERSION, right after format", () => {
+    const clinic = join(import.meta.dirname, "..", "..", "..", "examples", "clinic");
+    const paths = readdirSync(clinic, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".cpm"));
+    const { schedule } = parse(Object.fromEntries(paths.map((path) => [path, readFileSync(join(clinic, path), "utf8")])));
+    assert.ok(schedule);
+    const compiled = compile(schedule);
+    assert.equal(compiled.opencpm, VERSION);
+    assert.deepEqual(Object.keys(compiled).slice(0, 2), ["format", "opencpm"]);
   });
 });

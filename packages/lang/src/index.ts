@@ -31,3 +31,4 @@ export { parseProject } from "./parser/parseProject.ts";
 export type { SourceFile } from "./parser/lines.ts";
 export { writeProject } from "./writer/writeProject.ts";
 export { compile } from "./compiler/compile.ts";
+export { VERSION } from "./version.ts";

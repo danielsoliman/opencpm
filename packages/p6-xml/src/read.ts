@@ -61,7 +61,7 @@ export type P6Read = {
   notRead: NotRead;
 };
 
-export type ReadResult = { read: P6Read; diagnostics: [] } | { read?: never; diagnostics: Diagnostic[] };
+export type ImportResult = { read: P6Read; diagnostics: [] } | { read?: never; diagnostics: Diagnostic[] };
 
 type OrderedNode = { [name: string]: OrderedNode[] | string };
 
@@ -306,7 +306,7 @@ function recordOf(element: XmlElement, where: string): P6Activity {
   return { objectId: objectIdOf(element, where), limitations, stored };
 }
 
-export function readP6Xml(xml: string): ReadResult {
+export function importP6Xml(xml: string): ImportResult {
   const original = parseXml(xml);
   const root = keepRead(original);
   const projects = children(root, "Project");

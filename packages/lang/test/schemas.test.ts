@@ -31,6 +31,7 @@ const scheduled = {
 
 const compiled = (activities: unknown[], changes: Record<string, unknown> = {}) => ({
   format: "opencpm-compiled/0",
+  opencpm: "0.1.0",
   calculated: true,
   project: { name: "Clinic", dataDate: "2027-03-01T00:00", finish: "2027-03-08T16:00" },
   activities,
@@ -68,4 +69,15 @@ test("compiledSchema rejects another format and a mislabeled warning", () => {
     compiledSchema.safeParse(compiled([], { diagnostics: [{ code: "C0605", where: { path: "activities[0]" }, message: "No predecessors" }] })).success,
     false,
   );
+});
+
+test("compiledSchema requires the opencpm version as major.minor.patch", () => {
+  const { opencpm: _dropped, ...withoutVersion } = compiled([]);
+  assert.equal(compiledSchema.safeParse(compiled([], { opencpm: "latest" })).success, false);
+  assert.equal(compiledSchema.safeParse(withoutVersion).success, false);
+});
+
+test("the compiled schema's JSON Schema requires opencpm", () => {
+  const schema = JSON.parse(readFileSync(join(SCHEMAS_FOLDER, "compiled.schema.json"), "utf8"));
+  assert.ok(schema.required.includes("opencpm"));
 });

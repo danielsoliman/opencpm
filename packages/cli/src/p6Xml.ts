@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, readP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, writeP6Xml, type P6Read, type ReadResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type ImportResult, type RecordedLimitation } from "@opencpm/p6-xml";
 import { readFolder } from "./readFolder.ts";
 import { diagnosticLine } from "./report.ts";
 
@@ -37,9 +37,9 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
   ];
 }
 
-function readFile(file: string): ReadResult | { refused: string } {
+function readFile(file: string): ImportResult | { refused: string } {
   try {
-    return readP6Xml(readFileSync(file, "utf8"));
+    return importP6Xml(readFileSync(file, "utf8"));
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return { refused: "there's no such file" };
     return { refused: error instanceof Error ? error.message : String(error) };
@@ -48,7 +48,7 @@ function readFile(file: string): ReadResult | { refused: string } {
 
 const report = (lines: readonly string[], stream: NodeJS.WriteStream) => stream.write(lines.map((line) => `${line}\n`).join(""));
 
-export function importP6Xml(file: string, folder: string): number {
+export function runImportP6Xml(file: string, folder: string): number {
   const fail = (line: string) => {
     report([line], process.stderr);
     return 1;
@@ -74,11 +74,11 @@ export function importP6Xml(file: string, folder: string): number {
   return 0;
 }
 
-export function exportP6Xml(folder: string): number {
+export function runExportP6Xml(folder: string): number {
   const { schedule, diagnostics } = parseProject(readFolder(folder));
   report(diagnostics.map(diagnosticLine), process.stderr);
   if (!schedule) return 1;
-  const written = writeP6Xml(schedule);
+  const written = exportP6Xml(schedule);
   report(written.diagnostics.map(diagnosticLine), process.stderr);
   if (!written.xml) return 1;
   process.stdout.write(written.xml);

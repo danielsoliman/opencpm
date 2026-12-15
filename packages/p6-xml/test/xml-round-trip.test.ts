@@ -2,12 +2,12 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
-import { readP6Xml } from "../src/read.ts";
-import { writeP6Xml } from "../src/write.ts";
+import { importP6Xml } from "../src/read.ts";
+import { exportP6Xml } from "../src/write.ts";
 import { clinicSchedule, languageSchedule, P6_SCHEDULES } from "./fixtures.ts";
 
 function exported(schedule: Schedule): string {
-  const { xml, diagnostics } = writeP6Xml(schedule);
+  const { xml, diagnostics } = exportP6Xml(schedule);
   assert.ok(xml);
   assert.deepEqual(
     diagnostics.filter((diagnostic) => diagnostic.code !== "C1002"),
@@ -17,7 +17,7 @@ function exported(schedule: Schedule): string {
 }
 
 function readBack(xml: string): Schedule {
-  const { read, diagnostics } = readP6Xml(xml);
+  const { read, diagnostics } = importP6Xml(xml);
   assert.deepEqual(diagnostics, []);
   assert.ok(read);
   return read.schedule;

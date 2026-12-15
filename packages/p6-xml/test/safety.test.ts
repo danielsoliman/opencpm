@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
-import { readP6Xml } from "../src/read.ts";
+import { importP6Xml } from "../src/read.ts";
 import { checkFixture, describeProblem, readForbiddenList, wordProblems } from "../src/safety.ts";
 import { clinicFromP6Xml } from "./fixtures.ts";
 
@@ -82,7 +82,7 @@ const ORIGINAL = `<?xml version="1.0" encoding="UTF-8"?><APIBusinessObjects xmln
 const fixture = anonymize(ORIGINAL, 3, FORBIDDEN);
 
 function scheduleOf(xml: string) {
-  const { read } = readP6Xml(xml);
+  const { read } = importP6Xml(xml);
   assert.ok(read);
   return read.schedule;
 }
@@ -139,8 +139,8 @@ describe("the anonymizer", () => {
   });
 
   test("never touches a date, a number or an ObjectId", () => {
-    const before = readP6Xml(ORIGINAL).read;
-    const after = readP6Xml(fixture.xml).read;
+    const before = importP6Xml(ORIGINAL).read;
+    const after = importP6Xml(fixture.xml).read;
     assert.ok(before && after);
     assert.deepEqual([...after.activities.values()], [...before.activities.values()]);
     assert.deepEqual(after.schedule.calendars[0]?.week, before.schedule.calendars[0]?.week);

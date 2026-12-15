@@ -30,7 +30,7 @@ import {
 
 type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
 
-export type WriteResult = { xml: string; diagnostics: WarningDiagnostic[] } | { xml?: never; diagnostics: Diagnostic[] };
+export type ExportResult = { xml: string; diagnostics: WarningDiagnostic[] } | { xml?: never; diagnostics: Diagnostic[] };
 
 const NAMESPACE = "http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects";
 const PROJECT_OBJECT_ID = "1";
@@ -200,7 +200,7 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
   };
 }
 
-export function writeP6Xml(schedule: Schedule): WriteResult {
+export function exportP6Xml(schedule: Schedule): ExportResult {
   const codeTypes = codesUsed(schedule.activities);
   const diagnostics = tooLong(codeTypes);
   if (diagnostics.length > 0) return { diagnostics };

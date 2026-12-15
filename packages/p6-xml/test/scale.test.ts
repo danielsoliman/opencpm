@@ -1,10 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testing";
 import { writeP6Xml } from "../src/write.ts";
 
-const MAX_RATIO = 15;
-const RUNS = 3;
 const PER_WBS_NODE = 100;
 
 const workday = [{ start: "07:00", end: "11:00" }, { start: "12:00", end: "16:00" }];
@@ -45,21 +44,10 @@ function generated(count: number): Schedule {
   return schedule;
 }
 
-function medianMilliseconds(run: () => void): number {
-  run();
-  const times = Array.from({ length: RUNS }, () => {
-    const start = performance.now();
-    run();
-    return performance.now() - start;
-  });
-  return times.sort((a, b) => a - b)[Math.floor(RUNS / 2)] ?? 0;
-}
-
-test(`exporting 20,000 activities takes at most ${MAX_RATIO} times as long as 2,000, and writes all 20,000`, () => {
+test(`exporting 20,000 activities takes at most ${MAX_TIME_RATIO} times as long as 2,000, and writes all 20,000`, () => {
   const small = generated(2000);
   const big = generated(20000);
-  const smallTime = medianMilliseconds(() => writeP6Xml(small));
-  const bigTime = medianMilliseconds(() => writeP6Xml(big));
-  assert.ok(bigTime <= smallTime * MAX_RATIO, `2,000 activities took ${smallTime.toFixed(0)} ms and 20,000 took ${bigTime.toFixed(0)} ms`);
+  const { smallMs, bigMs, ratio } = timeRatio(() => writeP6Xml(small), () => writeP6Xml(big), () => performance.now());
+  assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
   assert.equal(writeP6Xml(big).xml?.match(/<Activity>/g)?.length, 20000);
 });

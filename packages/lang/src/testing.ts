@@ -13,24 +13,27 @@ function comparable(compiled: Compiled): string {
 
 export const sameCompiled = (a: Compiled, b: Compiled) => comparable(a) === comparable(b);
 
-const RUNS = 3;
+const PAIRS = 5;
+
+export const MAX_TIME_RATIO = 30;
 
 function medianOf(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? Number.NaN;
 }
 
+/** How many times as long `big` takes as `small`: the median over five pairs, each timed back to back after one warm-up of each, so a change in machine load between pairs slows both sides alike. */
 export function timeRatio(small: () => void, big: () => void, now: () => number) {
-  const medianMs = (run: () => void) => {
+  const timed = (run: () => void) => {
+    const start = now();
     run();
-    return medianOf(
-      Array.from({ length: RUNS }, () => {
-        const start = now();
-        run();
-        return now() - start;
-      }),
-    );
+    return now() - start;
   };
-  const smallMs = medianMs(small);
-  const bigMs = medianMs(big);
-  return { smallMs, bigMs, ratio: bigMs / smallMs };
+  small();
+  big();
+  const pairs = Array.from({ length: PAIRS }, () => ({ smallMs: timed(small), bigMs: timed(big) }));
+  return {
+    smallMs: medianOf(pairs.map((pair) => pair.smallMs)),
+    bigMs: medianOf(pairs.map((pair) => pair.bigMs)),
+    ratio: medianOf(pairs.map((pair) => pair.bigMs / pair.smallMs)),
+  };
 }

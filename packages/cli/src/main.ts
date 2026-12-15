@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { compile, parseProject, type Diagnostic } from "@opencpm/lang";
-import { exportP6Xml, importP6Xml } from "./p6Xml.ts";
+import { runExportP6Xml, runImportP6Xml } from "./p6Xml.ts";
 import { readFolder } from "./readFolder.ts";
 import { checkReport, diagnosticLine } from "./report.ts";
 
@@ -53,12 +53,12 @@ function notAFolder(folder: string): boolean {
 function main(args: string[]): number {
   if (args[0] === "import") {
     const [, format, file, folder, ...rest] = args;
-    return format === "p6-xml" && file && folder && rest.length === 0 ? importP6Xml(file, folder) : usage();
+    return format === "p6-xml" && file && folder && rest.length === 0 ? runImportP6Xml(file, folder) : usage();
   }
   if (args[0] === "export") {
     const [, format, folder, ...rest] = args;
     if (format !== "p6-xml" || !folder || rest.length > 0) return usage();
-    return notAFolder(folder) ? 2 : exportP6Xml(folder);
+    return notAFolder(folder) ? 2 : runExportP6Xml(folder);
   }
   const [command, folder, ...rest] = args;
   if (!isCommand(command) || folder === undefined || rest.length > 0) return usage();

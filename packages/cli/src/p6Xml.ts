@@ -48,7 +48,7 @@ function readFile(file: string): ReadResult | { refused: string } {
 
 const report = (lines: readonly string[], stream: NodeJS.WriteStream) => stream.write(lines.map((line) => `${line}\n`).join(""));
 
-export function importP6Xml(file: string, folder: string): number {
+export function runImportP6Xml(file: string, folder: string): number {
   const fail = (line: string) => {
     report([line], process.stderr);
     return 1;
@@ -74,7 +74,7 @@ export function importP6Xml(file: string, folder: string): number {
   return 0;
 }
 
-export function exportP6Xml(folder: string): number {
+export function runExportP6Xml(folder: string): number {
   const { schedule, diagnostics } = parseProject(readFolder(folder));
   report(diagnostics.map(diagnosticLine), process.stderr);
   if (!schedule) return 1;

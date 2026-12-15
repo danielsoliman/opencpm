@@ -44,7 +44,7 @@ Branded types for values of the same plain type that mean different things (Acti
 
 ## Where things live
 
-- **Specs, decisions, research:** Linear, team OpenCPM. How a feature moves through intent, spec, plan, build and closeout: `PIPELINE.md`, run by the skills in `.claude/skills/`.
+- **Specs, decisions, research:** Linear, team OpenCPM.
 - **The owner's name** appears in no file except `README.md` and `packages/opencpm/package.json` (its `author`). → `tests/owner-name.test.mjs`
 - **The language reference:** `LANGUAGE.md`, written for the AI agents that author `.cpm`; skills built on OpenCPM ship it, and none lives in this repo. Any change to the syntax updates it in the same commit. → `packages/lang/test/language-samples.test.ts`
 - **The published package:** `pnpm bundle` stages everything npm publishes into `packages/opencpm/dist/`: the one file `opencpm.mjs`, its types, the agent guide (`packages/opencpm/README.md`), `LANGUAGE.md`, `LICENSE` and the JSON Schemas, each but `LICENSE` marked with the version. `opencpm.mjs` is both the command and the library; it has no imports, so a skill can carry it into an AI's sandbox and a page can load it, and it runs without Node except for the commands and `readProjectFolder`. Built, never committed, and published only by `.github/workflows/publish.yml` from a `v*` tag. → `packages/opencpm/test/staged.test.ts` (what ships), `packages/opencpm/test/bundle.test.ts` (no imports), `packages/opencpm/test/no-node.test.ts` (runs without Node), `packages/opencpm/test/guide.test.ts` (the guide's code works), `packages/opencpm/test/publish-workflow.test.ts`
@@ -61,9 +61,3 @@ Branded types for values of the same plain type that mean different things (Acti
 pnpm install
 pnpm test
 ```
-
-# Owner preferences
-
-The model ladder and general preferences from Loft apply here. For OpenCPM, talk to the owner as a P6 expert, not as a BIM manager:
-
-@~/.claude/loft-preferences.md

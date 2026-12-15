@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { forbiddenWords } from "./anonymize.ts";
 import { elementPaths, isKept } from "./fields.ts";
 import { parseXml } from "./read.ts";
@@ -30,6 +31,15 @@ export function ownerNames(): string[] {
   return git("show", "-s", "--format=%an", rootCommit)
     .split(/\s+/)
     .filter((word) => word.length > 2);
+}
+
+const LOCKFILE = "pnpm-lock.yaml";
+const CHECKSUM = /integrity: [^,}\s]+/g;
+
+export function repoFileText(path: string, bytes: Uint8Array): string {
+  if (path.endsWith(".gz")) return gunzipSync(bytes).toString("utf8");
+  const text = Buffer.from(bytes).toString("utf8");
+  return path === LOCKFILE ? text.replaceAll(CHECKSUM, "integrity: ") : text;
 }
 
 export type SafetyProblem =

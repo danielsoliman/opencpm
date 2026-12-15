@@ -33,8 +33,13 @@ export function ownerNames(): string[] {
     .filter((word) => word.length > 2);
 }
 
+const LOCKFILE = "pnpm-lock.yaml";
+const CHECKSUM = /integrity: [^,}\s]+/g;
+
 export function repoFileText(path: string, bytes: Uint8Array): string {
-  return path.endsWith(".gz") ? gunzipSync(bytes).toString("utf8") : Buffer.from(bytes).toString("utf8");
+  if (path.endsWith(".gz")) return gunzipSync(bytes).toString("utf8");
+  const text = Buffer.from(bytes).toString("utf8");
+  return path === LOCKFILE ? text.replaceAll(CHECKSUM, "integrity: ") : text;
 }
 
 export type SafetyProblem =

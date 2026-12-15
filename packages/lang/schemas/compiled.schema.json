@@ -6,6 +6,10 @@
       "type": "string",
       "const": "opencpm-compiled/0"
     },
+    "opencpm": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
     "calculated": {
       "type": "boolean"
     },
@@ -544,6 +548,7 @@
   },
   "required": [
     "format",
+    "opencpm",
     "calculated",
     "project",
     "activities",

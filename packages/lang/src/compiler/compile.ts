@@ -10,6 +10,7 @@ import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
 import { buildGraph, type Pins } from "./graph.ts";
 import { rollups } from "./rollups.ts";
+import { VERSION } from "../version.ts";
 
 const FORMAT = "opencpm-compiled/0";
 const shown = localDateTimeFromMinutes;
@@ -85,12 +86,12 @@ export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compi
   const { name, dataDate, finishBy } = schedule.project;
   const project = { name, dataDate, ...(finishBy === undefined ? {} : { finishBy }) };
   const problems = projectChecks(schedule);
-  if (problems.length > 0) return { format: FORMAT, calculated: false, project, activities: [], wbs: [], criticalPath: [], diagnostics: problems };
+  if (problems.length > 0) return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: [], wbs: [], criticalPath: [], diagnostics: problems };
 
   const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule)]);
   if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
     const activities = schedule.activities.map((activity): ActivityResult => completeResult(activity) ?? { id: activity.id, result: "not-calculated" });
-    return { format: FORMAT, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), diagnostics };
+    return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), diagnostics };
   }
 
   const graph = buildGraph(schedule, pins);
@@ -127,6 +128,7 @@ export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compi
 
   return {
     format: FORMAT,
+    opencpm: VERSION,
     calculated: true,
     project: { ...project, ...(finish === undefined ? {} : { finish: shown(finish) }) },
     activities: [...activities].sort(byId),

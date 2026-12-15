@@ -41,6 +41,7 @@ const wbsRollupSchema = z.strictObject({
 
 export const compiledSchema = z.strictObject({
   format: z.literal("opencpm-compiled/0"),
+  opencpm: z.string().regex(/^\d+\.\d+\.\d+$/),
   calculated: z.boolean(),
   project: z.strictObject({
     name: z.string(),

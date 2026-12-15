@@ -28,8 +28,10 @@ import {
   WEEKDAY,
 } from "./spellings.ts";
 
+/** A `Diagnostic` with `severity: "warning"`. */
 export type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
 
+/** What `exportP6Xml` returns: the `xml` with any warnings, or no `xml` and the diagnostics that stopped the export. */
 export type ExportResult = { xml: string; diagnostics: WarningDiagnostic[] } | { xml?: never; diagnostics: Diagnostic[] };
 
 const NAMESPACE = "http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects";
@@ -200,6 +202,7 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
   };
 }
 
+/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores, and returns no `xml` when a value doesn't fit P6, such as a code value too long. Expects a schedule that loaded without errors: throws when a calendar, predecessor or WBS path the schedule names isn't in it. */
 export function exportP6Xml(schedule: Schedule): ExportResult {
   const codeTypes = codesUsed(schedule.activities);
   const diagnostics = tooLong(codeTypes);

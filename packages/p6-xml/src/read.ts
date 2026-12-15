@@ -28,10 +28,13 @@ import { wbsPaths, type P6Wbs } from "./wbs.ts";
 
 export type XmlElement = { name: string; text: string; children: XmlElement[] };
 
+/** A P6 ObjectId as the XML holds it. Kept only to report where something came from; OpenCPM links by Activity ID. */
 export type P6ObjectId = string & { readonly brand: "P6ObjectId" };
 
+/** Something P6 XML held that the import changed on the way in: a Resource Dependent activity read as Task Dependent, an expected finish dropped, or suspend and resume dates dropped. */
 export type RecordedLimitation = "resource-dependent" | "expected-finish" | "suspend-resume";
 
+/** A CPM issue key, such as `CPM-26`: the issue that tracks something OpenCPM doesn't do yet. */
 export type CpmIssue = `CPM-${number}`;
 
 export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
@@ -44,6 +47,7 @@ export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
 
 const RESOURCE_CALENDAR_TYPE = "Resource";
 
+/** The early and late dates P6 stored on an activity when it last calculated, as the XML holds them. */
 export type StoredDates = {
   earlyStart?: LocalDateTime;
   earlyFinish?: LocalDateTime;
@@ -51,8 +55,10 @@ export type StoredDates = {
   lateFinish?: LocalDateTime;
 };
 
+/** What the import kept about one activity beyond the `Schedule`: its ObjectId, its recorded limitations and its stored dates. */
 export type P6Activity = { objectId: P6ObjectId; limitations: RecordedLimitation[]; stored: StoredDates };
 
+/** A P6 XML file, imported: the `Schedule`, the names of the Resource calendars it left out, what it kept about each activity by Activity ID, whether the project uses expected finish dates, and `notRead`, the count of every element it didn't bring in. */
 export type P6Read = {
   schedule: Schedule;
   resourceCalendars: readonly string[];
@@ -61,6 +67,7 @@ export type P6Read = {
   notRead: NotRead;
 };
 
+/** What `importP6Xml` returns: `read` with no diagnostics, or no `read` and the diagnostics that stopped the import. */
 export type ImportResult = { read: P6Read; diagnostics: [] } | { read?: never; diagnostics: Diagnostic[] };
 
 type OrderedNode = { [name: string]: OrderedNode[] | string };
@@ -306,6 +313,7 @@ function recordOf(element: XmlElement, where: string): P6Activity {
   return { objectId: objectIdOf(element, where), limitations, stored };
 }
 
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, or the project or an activity on a Resource calendar. */
 export function importP6Xml(xml: string): ImportResult {
   const original = parseXml(xml);
   const root = keepRead(original);

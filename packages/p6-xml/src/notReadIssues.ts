@@ -1,6 +1,7 @@
 import type { NotRead } from "./fields.ts";
 import { RESOURCE_CALENDARS_ISSUE, type CpmIssue } from "./read.ts";
 
+/** A named group of P6 XML elements the import doesn't bring in: what they are, their paths, and either the CPM issue that will bring them in or the reason they're never read. */
 export type NotReadGroup = { what: string; elements: readonly string[] } & ({ issue: CpmIssue; reason?: never } | { reason: string; issue?: never });
 
 const amounts = (prefix: string) =>
@@ -162,11 +163,13 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
   },
 ];
 
+/** `NotRead`, grouped: each group with fields left out, and the paths no group names yet. */
 export type NotReadSummary = {
   groups: { group: NotReadGroup; fields: number }[];
   unnamed: { path: string; fields: number }[];
 };
 
+/** Groups an import's `notRead` counts by what they are and why they weren't brought in, for a report a scheduler can read. Groups with nothing left out are dropped. */
 export function summarizeNotRead(report: NotRead): NotReadSummary {
   const fieldsIn = (paths: readonly string[]) => paths.reduce((sum, path) => sum + (report[path] ?? 0), 0);
   const named = new Set(NOT_READ_GROUPS.flatMap((group) => group.elements));

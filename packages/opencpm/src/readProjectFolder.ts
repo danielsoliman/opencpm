@@ -3,6 +3,7 @@ import { nodeModules } from "./node.ts";
 
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
 
+/** Reads every `.cpm` file under a folder, skipping `node_modules` and `.git`, sorted by path, for `parseProject`. Paths are relative to the folder and use `/`. Needs Node: throws `readProjectFolder needs Node` without it, and `<folder> is not a folder` for a missing path or a file. */
 export function readProjectFolder(folder: string): SourceFile[] {
   const { fs, path } = nodeModules("readProjectFolder");
   if (!fs.statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${folder} is not a folder`);

@@ -70,6 +70,13 @@ test("the same schedule exports to the same text twice", () => {
 describe("field order", () => {
   const KIND_AT: Readonly<Record<string, RecordKind>> = {
     "ProjectList/Project": "projectListEntry",
+    Calendar: "calendar",
+    "Calendar/StandardWorkWeek": "standardWorkWeek",
+    "Calendar/StandardWorkWeek/StandardWorkHours": "standardWorkHours",
+    "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime": "workTime",
+    "Calendar/HolidayOrExceptions": "holidayOrExceptions",
+    "Calendar/HolidayOrExceptions/HolidayOrException": "holidayOrException",
+    "Calendar/HolidayOrExceptions/HolidayOrException/WorkTime": "workTime",
     Project: "project",
     "Project/Calendar": "calendar",
     "Project/Calendar/StandardWorkWeek": "standardWorkWeek",
@@ -104,13 +111,16 @@ describe("field order", () => {
     });
   }
 
-  for (const [name, load] of [
-    ["p01", () => readFixture("p01").schedule],
-    ["LANGUAGE.md's samples", languageSchedule],
+  for (const [name, load, globalCalendars] of [
+    ["p01", () => readFixture("p01").schedule, 4],
+    ["LANGUAGE.md's samples", languageSchedule, 1],
   ] as const) {
     test(`every record in ${name}'s export writes its fields in its order list's order`, () => {
       const root = parseXml(exported(load()));
-      assert.deepEqual(root.children.map((child) => child.name), ["ProjectList", "Project"]);
+      assert.deepEqual(
+        root.children.map((child) => child.name),
+        ["ProjectList", ...Array.from({ length: globalCalendars }, () => "Calendar"), "Project"],
+      );
       assert.deepEqual(misordered(root, ""), []);
     });
   }
@@ -165,16 +175,45 @@ describe("calendars", () => {
     );
   });
 
-  test("every calendar is written inside the project with Type Project, none at the top level", () => {
+  const head = (record: string) => record.replace(/<StandardWorkWeek>.*$/, "");
+
+  test("a Global calendar is written at the top, between the project list and the project, with Type Global, no ProjectObjectId, and the two flags P6 Professional needs", () => {
     const xml = exported(languageSchedule());
-    assert.deepEqual(records(xml, "Calendar"), []);
     assert.deepEqual(
-      records(xml, "Project/Calendar").map((record) => [field(record, "Name"), field(record, "Type")]),
+      parseXml(xml).children.map((child) => child.name),
+      ["ProjectList", "Calendar", "Project"],
+    );
+    assert.deepEqual(records(xml, "Calendar").map(head), [
+      "<Calendar><HoursPerDay>8</HoursPerDay><IsDefault>0</IsDefault><IsPersonal>0</IsPersonal><Name>Standard 5-Day</Name><ObjectId>2</ObjectId><Type>Global</Type>",
+    ]);
+  });
+
+  test("a project calendar is written inside the project with Type Project and its ProjectObjectId", () => {
+    const xml = exported(languageSchedule());
+    assert.deepEqual(records(xml, "Project/Calendar").map(head), [
+      "<Calendar><HoursPerDay>10</HoursPerDay><Name>Six-Day Sitework</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Type>Project</Type>",
+    ]);
+  });
+
+  test("calendar ObjectIds follow the schedule's order, not their place in the file", () => {
+    const schedule = loadCpm({
+      "project.cpm": PROJECT,
+      "six.cpm": `calendar six "Six Day"\n    hours-per-day 8\n    mon-sat 07:00-11:00 12:00-16:00\n`,
+      "std.cpm": STANDARD.replace("    hours-per-day", "    scope global\n    hours-per-day"),
+      "activities.cpm": `A1 "On the default" 1d\n\nA2 "On six" 1d\n    calendar six\n`,
+    });
+    assert.deepEqual(
+      schedule.calendars.map(({ id, scope }) => [id, scope]),
       [
-        ["Standard 5-Day", "Project"],
-        ["Six-Day Sitework", "Project"],
+        ["six", "project"],
+        ["std", "global"],
       ],
     );
+    const xml = exported(schedule);
+    assert.deepEqual(records(xml, "Project/Calendar").map((record) => field(record, "ObjectId")), ["2"]);
+    assert.deepEqual(records(xml, "Calendar").map((record) => field(record, "ObjectId")), ["3"]);
+    assert.equal(field(activity(xml, "A1"), "CalendarObjectId"), "3");
+    assert.equal(field(activity(xml, "A2"), "CalendarObjectId"), "2");
   });
 });
 

@@ -32,7 +32,7 @@ export const ORDER = {
   calendar: {
     element: "Calendar",
     schema: "p6apibo.xsd:2172-2267, CalendarType",
-    fields: ["HoursPerDay", "Name", "ObjectId", "ProjectObjectId", "Type", "StandardWorkWeek", "HolidayOrExceptions"],
+    fields: ["HoursPerDay", "IsDefault", "IsPersonal", "Name", "ObjectId", "ProjectObjectId", "Type", "StandardWorkWeek", "HolidayOrExceptions"],
   },
   standardWorkWeek: { element: "StandardWorkWeek", schema: "p6apibo.xsd:2244, CalendarType", fields: ["StandardWorkHours"] },
   standardWorkHours: { element: "StandardWorkHours", schema: "p6apibo.xsd:2247-2260, CalendarType", fields: ["DayOfWeek", "WorkTime"] },

@@ -73,13 +73,15 @@ function exceptionRecord(exception: CalendarException): PrintedElement {
   return record("holidayOrException", { Date: `${exception.date}T00:00:00`, WorkTime: workTimes });
 }
 
+const P6_PROFESSIONAL_NEEDS_ON_A_GLOBAL_CALENDAR = { IsDefault: yesNo(false), IsPersonal: yesNo(false) };
+
 function calendarRecord(calendar: Calendar, objectId: string): PrintedElement {
   const exceptions = [...calendar.exceptions].sort((a, b) => compareText(a.date, b.date));
   return record("calendar", {
     HoursPerDay: String(calendar.hoursPerDay),
+    ...(calendar.scope === "global" ? P6_PROFESSIONAL_NEEDS_ON_A_GLOBAL_CALENDAR : { ProjectObjectId: PROJECT_OBJECT_ID }),
     Name: calendar.name,
     ObjectId: objectId,
-    ProjectObjectId: calendar.scope === "project" ? PROJECT_OBJECT_ID : undefined,
     Type: CALENDAR_SCOPE[calendar.scope],
     StandardWorkWeek: [
       record("standardWorkWeek", {

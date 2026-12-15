@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
 import { z } from "zod";
 import { VERSION } from "@opencpm/lang";
@@ -50,8 +51,8 @@ describe("the packed package, installed in a clean folder", { skip: offlineSkip 
   });
 
   test("opencpm resolves inside the scratch folder", () => {
-    const { stdout } = run(process.execPath, ["--input-type=module", "-e", 'console.log(new URL(import.meta.resolve("opencpm")).pathname)'], folder);
-    assert.ok(stdout.trim().startsWith(join(realpathSync(folder), "node_modules/opencpm/")), stdout);
+    const { stdout } = run(process.execPath, ["--input-type=module", "-e", 'console.log(import.meta.resolve("opencpm"))'], folder);
+    assert.ok(fileURLToPath(stdout.trim()).startsWith(join(realpathSync(folder), "node_modules/opencpm/")), stdout);
   });
 
   test("the guide's critical-path script type-checks and runs there", () => {

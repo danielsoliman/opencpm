@@ -38,7 +38,7 @@ const compiled = compile(schedule);
 console.log(compiled.calculated ? `Finish: ${compiled.project.finish}` : "Not calculated");
 ```
 
-`parseProject` returns a `schedule` only when nothing is wrong. Otherwise it returns every error it found, each located by file and line. `compile` adds warnings, such as open ends, and limitations: things OpenCPM doesn't calculate yet. When `calculated` is `false`, its diagnostics say why.
+`parseProject` returns a `schedule` only when nothing is wrong. Otherwise it returns every error it found, each located by file and line, or by a path in the data when no single line holds it. `compile` adds warnings, such as open ends, and limitations: things OpenCPM doesn't calculate yet. When `calculated` is `false`, its diagnostics say why.
 
 ## 3. Print the critical path with total float
 
@@ -100,7 +100,11 @@ const input: ScheduleInput = {
 const { schedule, diagnostics } = readSchedule(input);
 for (const diagnostic of diagnostics) console.error(diagnostic.code, diagnostic.message);
 if (!schedule) process.exit(1);
-console.log(`Finish: ${compile(schedule).project.finish}`);
+
+const compiled = compile(schedule);
+for (const diagnostic of compiled.diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!compiled.calculated) process.exit(1);
+console.log(`Finish: ${compiled.project.finish}`);
 ```
 
 Durations here are in work minutes: 960 is 2 days of 8 hours. `readSchedule` checks shape only. `compile` finds logic problems, such as a link to an activity that doesn't exist, or a loop.
@@ -117,7 +121,7 @@ if (!schedule) process.exit(1);
 for (const file of writeProject(schedule)) console.log(`${file.path}: ${file.source.split("\n").length} lines`);
 ```
 
-Each file is `{ path, source }`. Write each `source` to its `path` under the project folder.
+Each file is `{ path, source }`. Write each `source` to its `path` under the project folder, creating folders such as `calendars/` as needed.
 
 ## 6. Import and export P6 XML
 
@@ -169,7 +173,7 @@ To pin a version, write `https://cdn.jsdelivr.net/npm/opencpm@<version>/opencpm.
 ```ts run
 import { VERSION } from "opencpm";
 
-console.log(`opencpm ${VERSION}`);
+console.log(VERSION);
 ```
 
 `npx opencpm --version` prints the same. Every compiled result records the version that made it, as its `opencpm` field.

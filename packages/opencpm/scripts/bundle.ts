@@ -78,7 +78,7 @@ function writeDist() {
   writeFileSync(join(DIST, "LANGUAGE.md"), markdownMark + readFileSync(LANGUAGE, "utf8"));
   copyFileSync(LICENSE, join(DIST, "LICENSE"));
   mkdirSync(join(DIST, "schemas"));
-  for (const name of readdirSync(SCHEMAS)) {
+  for (const name of readdirSync(SCHEMAS).filter((name) => name.endsWith(".schema.json"))) {
     const schema = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(join(SCHEMAS, name), "utf8")));
     writeFileSync(join(DIST, "schemas", name), `${JSON.stringify({ $comment: `opencpm ${VERSION}`, ...schema }, null, 2)}\n`);
   }

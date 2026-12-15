@@ -12,3 +12,25 @@ function comparable(compiled: Compiled): string {
 }
 
 export const sameCompiled = (a: Compiled, b: Compiled) => comparable(a) === comparable(b);
+
+const RUNS = 3;
+
+function medianOf(values: number[]): number {
+  return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? Number.NaN;
+}
+
+export function timeRatio(small: () => void, big: () => void, now: () => number) {
+  const medianMs = (run: () => void) => {
+    run();
+    return medianOf(
+      Array.from({ length: RUNS }, () => {
+        const start = now();
+        run();
+        return now() - start;
+      }),
+    );
+  };
+  const smallMs = medianMs(small);
+  const bigMs = medianMs(big);
+  return { smallMs, bigMs, ratio: bigMs / smallMs };
+}

@@ -6,7 +6,7 @@ import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
-import { calendarFor } from "../src/testing.ts";
+import { calendarFor, timeRatio } from "../src/testing.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { generate } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
@@ -15,6 +15,17 @@ import { medianMilliseconds } from "./helpers/scale.ts";
 const MAX_RATIO = 15;
 const WALK_BUDGET_MS = 2000;
 const COMPILE_BUDGET_MS = 10_000;
+
+test("a machine that gets twice as busy partway through the timing doesn't read as the work growing", () => {
+  const BUSIER_FROM_RUN = 6;
+  let clock = 0;
+  let runs = 0;
+  const work = (ms: number) => () => {
+    runs += 1;
+    clock += runs >= BUSIER_FROM_RUN ? ms * 2 : ms;
+  };
+  assert.equal(timeRatio(work(2), work(20), () => clock).ratio, 10);
+});
 
 test("the generated schedule parses, across many files, with every relationship type and both calendars", () => {
   const files = generate(2000);

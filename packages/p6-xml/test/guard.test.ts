@@ -4,7 +4,7 @@ import type { Schedule } from "@opencpm/lang";
 import { elementPaths, isKept } from "../src/fields.ts";
 import { NOT_READ_GROUPS } from "../src/notReadIssues.ts";
 import { parseXml } from "../src/read.ts";
-import { writeP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "../src/write.ts";
 import { clinicSchedule, FIXTURES, readFixture, languageSchedule } from "./fixtures.ts";
 
 const named = NOT_READ_GROUPS.flatMap((group) => group.elements);
@@ -14,7 +14,7 @@ function unlisted(xml: string): string[] {
 }
 
 function exported(schedule: Schedule): string {
-  const { xml } = writeP6Xml(schedule);
+  const { xml } = exportP6Xml(schedule);
   assert.ok(xml);
   return xml;
 }

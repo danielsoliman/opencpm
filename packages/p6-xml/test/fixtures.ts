@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { parseProject, type Schedule } from "@opencpm/lang";
 import type { NotRead } from "../src/fields.ts";
-import { readP6Xml, type P6Read } from "../src/read.ts";
+import { importP6Xml, type P6Read } from "../src/read.ts";
 
 const dir = fileURLToPath(new URL("../fixtures/", import.meta.url));
 
@@ -18,7 +18,7 @@ export const fixtureXml = (name: string) => gunzipSync(readFileSync(`${dir}${nam
 export const notReadReport = (name: string): NotRead => JSON.parse(readFileSync(`${dir}${name}.not-read.json`, "utf8"));
 
 function readXml(name: string, xml: string): P6Read {
-  const { read, diagnostics } = readP6Xml(xml);
+  const { read, diagnostics } = importP6Xml(xml);
   assert.deepEqual(diagnostics, [], name);
   assert.ok(read, name);
   return read;

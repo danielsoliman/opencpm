@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, describe, test } from "node:test";
-import { readP6Xml } from "@opencpm/p6-xml";
+import { importP6Xml } from "@opencpm/p6-xml";
 
 const MAIN = join(import.meta.dirname, "../src/main.ts");
 const P05 = join(import.meta.dirname, "../../p6-xml/fixtures/p05.xml.gz");
@@ -256,7 +256,7 @@ describe("opencpm export p6-xml", () => {
         "project.cpm:1 C1002 P6 Professional ignores the lag calendar and uses Predecessor Activity Calendar; after import, set Successor Activity Calendar in Schedule Options\n",
     );
     assert.equal(status, 0);
-    const { read, diagnostics } = readP6Xml(stdout);
+    const { read, diagnostics } = importP6Xml(stdout);
     assert.deepEqual(diagnostics, []);
     assert.equal(read?.schedule.project.id, "CLINIC");
     assert.equal(read?.schedule.activities.length, 6);
@@ -267,7 +267,7 @@ describe("opencpm export p6-xml", () => {
     const { status, stdout, stderr } = opencpm("export", "p6-xml", folder);
     assert.equal(stderr, "");
     assert.equal(status, 0);
-    assert.equal(readP6Xml(stdout).read?.schedule.activities.length, 1);
+    assert.equal(importP6Xml(stdout).read?.schedule.activities.length, 1);
   });
 
   test("a schedule that doesn't load is reported in check's format, and nothing is printed", () => {

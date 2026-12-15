@@ -1,14 +1,20 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Extractor, ExtractorConfig } from "@microsoft/api-extractor";
 import { build } from "esbuild";
+import { z } from "zod";
 import { VERSION } from "@opencpm/lang";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const REPO = join(PACKAGE, "../..");
-const DIST = join(PACKAGE, "dist");
+export const DIST = join(PACKAGE, "dist");
 const BUILD = join(PACKAGE, "build");
+export const SOURCE_MANIFEST = join(PACKAGE, "package.json");
+export const GUIDE = join(PACKAGE, "README.md");
+export const LANGUAGE = join(REPO, "LANGUAGE.md");
+export const LICENSE = join(REPO, "LICENSE");
+export const SCHEMAS = join(REPO, "packages/lang/schemas");
 export const STAGED_FILE = join(DIST, "opencpm.mjs");
 export const METAFILE = join(BUILD, "opencpm.meta.json");
 export const JOINED_TYPES = join(BUILD, "opencpm.d.ts");
@@ -19,6 +25,16 @@ const WORKSPACE_PACKAGES = [
   { name: "@opencpm/lang", project: "packages/lang", source: "packages/lang/src" },
   { name: "@opencpm/p6-xml", project: "packages/p6-xml/tsconfig.browser.json", source: "packages/p6-xml/src" },
 ];
+
+const sourceManifestSchema = z.object({
+  name: z.string(),
+  version: z.string(),
+  description: z.string(),
+  license: z.string(),
+  author: z.string(),
+  repository: z.object({ type: z.string(), url: z.string() }),
+  dependencies: z.object({ zod: z.string() }),
+});
 
 const tsc = (...args: string[]) => execFileSync(join(REPO, "node_modules/.bin/tsc"), args, { cwd: REPO, stdio: "inherit" });
 
@@ -35,6 +51,37 @@ function joinTypes() {
   const config = ExtractorConfig.loadFileAndPrepare(join(PACKAGE, "api-extractor.json"));
   const { errorCount } = Extractor.invoke(config, { localBuild: true });
   if (errorCount > 0) throw new Error(`API Extractor found ${errorCount} errors`);
+}
+
+function stagedManifest() {
+  const { name, version, description, license, author, repository, dependencies } = sourceManifestSchema.parse(JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")));
+  return {
+    name,
+    version,
+    description,
+    license,
+    author,
+    repository,
+    dependencies: { zod: `^${dependencies.zod}` },
+    type: "module",
+    bin: { opencpm: "opencpm.mjs" },
+    exports: { ".": { types: "./opencpm.d.ts", default: "./opencpm.mjs" }, "./schemas/*": "./schemas/*", "./package.json": "./package.json" },
+    engines: { node: "^22.18.0 || >=24.2.0" },
+  };
+}
+
+function writeDist() {
+  const markdownMark = `<!-- opencpm ${VERSION} -->\n`;
+  writeFileSync(join(DIST, "package.json"), `${JSON.stringify(stagedManifest(), null, 2)}\n`);
+  writeFileSync(join(DIST, "opencpm.d.ts"), `// opencpm ${VERSION}\n${readFileSync(JOINED_TYPES, "utf8")}`);
+  writeFileSync(join(DIST, "README.md"), markdownMark + readFileSync(GUIDE, "utf8"));
+  writeFileSync(join(DIST, "LANGUAGE.md"), markdownMark + readFileSync(LANGUAGE, "utf8"));
+  copyFileSync(LICENSE, join(DIST, "LICENSE"));
+  mkdirSync(join(DIST, "schemas"));
+  for (const name of readdirSync(SCHEMAS).filter((name) => name.endsWith(".schema.json"))) {
+    const schema = z.record(z.string(), z.unknown()).parse(JSON.parse(readFileSync(join(SCHEMAS, name), "utf8")));
+    writeFileSync(join(DIST, "schemas", name), `${JSON.stringify({ $comment: `opencpm ${VERSION}`, ...schema }, null, 2)}\n`);
+  }
 }
 
 async function stage() {
@@ -57,6 +104,7 @@ async function stage() {
     logLevel: "warning",
   });
   writeFileSync(METAFILE, JSON.stringify(metafile, null, 2));
+  writeDist();
 }
 
 if (import.meta.main) await stage();

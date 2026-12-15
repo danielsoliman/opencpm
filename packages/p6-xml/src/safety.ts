@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { forbiddenWords } from "./anonymize.ts";
 import { elementPaths, isKept } from "./fields.ts";
 import { parseXml } from "./read.ts";
@@ -30,6 +31,10 @@ export function ownerNames(): string[] {
   return git("show", "-s", "--format=%an", rootCommit)
     .split(/\s+/)
     .filter((word) => word.length > 2);
+}
+
+export function repoFileText(path: string, bytes: Uint8Array): string {
+  return path.endsWith(".gz") ? gunzipSync(bytes).toString("utf8") : Buffer.from(bytes).toString("utf8");
 }
 
 export type SafetyProblem =

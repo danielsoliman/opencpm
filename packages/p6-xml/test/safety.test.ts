@@ -3,10 +3,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { gunzipSync } from "node:zlib";
 import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
 import { importP6Xml } from "../src/read.ts";
-import { checkFixture, describeProblem, readForbiddenList, wordProblems } from "../src/safety.ts";
+import { checkFixture, describeProblem, readForbiddenList, repoFileText, wordProblems } from "../src/safety.ts";
 import { clinicFromP6Xml } from "./fixtures.ts";
 
 const FORBIDDEN = ["HVMC", "Harbor", "Okafor"];
@@ -298,6 +297,20 @@ describe("the clinic as Primavera Cloud exported it", () => {
 });
 
 describe("the repo", () => {
+  test("a list word inside a lockfile checksum isn't a hit, and one in a package name is", () => {
+    const lockfile = [
+      "  minimatch@11.0.13:",
+      "    resolution: {integrity: sha512-TWcAQzxmh2ownNpGJH476QHAIPg4OOf==}",
+      "",
+      "  qzx-tools@1.0.0:",
+      "    resolution: {integrity: sha512-x9Yq0w==}",
+    ].join("\n");
+    const text = repoFileText("pnpm-lock.yaml", new TextEncoder().encode(lockfile));
+    const found = wordProblems(text, ["qzx"], []);
+    assert.equal(found.length, 1);
+    assert.ok(found.every((problem) => problem.kind === "forbidden-word" && text.slice(problem.at).startsWith("qzx-tools")));
+  });
+
   test("no file holds a word from the forbidden list", (t) => {
     const list = readForbiddenList();
     if (list.kind === "absent") {
@@ -308,8 +321,7 @@ describe("the repo", () => {
       .split("\0")
       .filter((path) => path !== "" && existsSync(join(repoRoot, path)));
     const offenders = files.flatMap((path) => {
-      const bytes = readFileSync(join(repoRoot, path));
-      const text = path.endsWith(".gz") ? gunzipSync(bytes).toString("utf8") : bytes.toString("utf8");
+      const text = repoFileText(path, readFileSync(join(repoRoot, path)));
       const inName = wordProblems(path, list.words, []).map((problem) => `${path} (its name): ${describeProblem(problem, list.words)}`);
       const inText = wordProblems(text, list.words, []).map((problem) => `${path}: ${describeProblem(problem, list.words)}`);
       return [...inName, ...inText];

@@ -31,7 +31,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
 | Package | Job |
 |---|---|
 | `@opencpm/lang` | `schema/` (what may exist), `parser/` (reading text), `writer/` (writing text), `compiler/` (CPM). No UI and no file-format code. |
-| `@opencpm/cli` | `opencpm check`, `opencpm compile` (OpenCPM's F9), `opencpm import p6-xml` and `opencpm export p6-xml`; depends on `@opencpm/p6-xml` |
+| `opencpm` | The one package on npm: the public API (`src/index.ts`) and the command, `opencpm check`, `opencpm compile` (OpenCPM's F9), `opencpm import p6-xml`, `opencpm export p6-xml` and `opencpm --version`. Bundles `@opencpm/lang` and `@opencpm/p6-xml` |
 | `@opencpm/xer` | XER import and export |
 | `@opencpm/p6-xml` | P6 XML import and export |
 | `@opencpm/msp-xml` | MS Project XML (later) |
@@ -45,10 +45,11 @@ Branded types for values of the same plain type that mean different things (Acti
 ## Where things live
 
 - **Specs, decisions, research:** Linear, team OpenCPM. How a feature moves through intent, spec, plan, build and closeout: `PIPELINE.md`, run by the skills in `.claude/skills/`.
-- **The owner's name** appears in no file except `README.md`. → `tests/owner-name.test.mjs`
+- **The owner's name** appears in no file except `README.md` and `packages/opencpm/package.json` (its `author`). → `tests/owner-name.test.mjs`
 - **The language reference:** `LANGUAGE.md`, written for the AI agents that author `.cpm`; skills built on OpenCPM ship it, and none lives in this repo. Any change to the syntax updates it in the same commit. → `packages/lang/test/language-samples.test.ts`
-- **The bundled CLI:** `pnpm bundle` builds the CLI into one file, `dist/opencpm.mjs`, that needs nothing installed but Node, so a skill can carry it into an AI's sandbox. Built, never committed. → `packages/cli/test/bundle.test.ts`
-- **The README's example schedule:** `examples/clinic`, shown file for file in `README.md` with its `opencpm check` output. → `packages/cli/test/readme.test.ts`
+- **The one file:** `pnpm bundle` builds `packages/opencpm/dist/opencpm.mjs`, which is both the command and the library. It has no imports, so a skill can carry it into an AI's sandbox and a page can load it, and it runs without Node except for the commands and `readProjectFolder`. Built, never committed. → `packages/opencpm/test/bundle.test.ts` (no imports), `packages/opencpm/test/no-node.test.ts` (runs without Node)
+- **The public API:** exactly the names `packages/opencpm/src/index.ts` lists, each by name, never `export *`. → `packages/opencpm/test/public-api.test.ts`
+- **The README's example schedule:** `examples/clinic`, shown file for file in `README.md` with its `opencpm check` output. → `packages/opencpm/test/readme.test.ts`
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → `packages/p6-xml/test/safety.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
 - **The P6 originals, the Python simulator and the forbidden-words list:** the owner's private `opencpm-private` repo, whose README says how to use them. `OPENCPM_FORBIDDEN_WORDS` holds the list's path, and CI reads the list from the `FORBIDDEN_WORDS` secret. → `packages/p6-xml/test/safety.test.ts`

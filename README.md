@@ -4,12 +4,14 @@
 
 <p align="center"><strong>Schedule as code.</strong></p>
 
+<p align="center"><a href="https://www.npmjs.com/package/opencpm"><img src="https://img.shields.io/npm/v/opencpm" alt="opencpm on npm"></a></p>
+
 OpenCPM is a text format for CPM schedules. You write activities, logic and calendars in plain text files. The compiler works out early and late dates, float and the critical path, the way P6 does when you press F9.
 
-- **Every change is a diff.** A schedule update reads line by line in git, and you can see who moved what and when.
+- **Agents can write it.** [`LANGUAGE.md`](LANGUAGE.md) teaches the syntax to an AI agent, and `opencpm check` hands each problem back by file and line.
+- **It runs anywhere.** `npm install opencpm` gives you a typed library and the `opencpm` command. The library is one file, `opencpm.mjs`, that runs in Node or a browser page with no server and no P6 login, so it can be the engine inside your own app.
 - **P6 is the answer key.** The compiler is tested against the dates P6 itself calculated in real project exports.
-- **Agents can write it.** [`LANGUAGE.md`](LANGUAGE.md) teaches the syntax to an AI agent.
-- **It runs anywhere.** `@opencpm/lang` never touches the disk and has no UI, so it can be the engine inside a browser app, a server or a desktop app.
+- **Every change is a diff.** A schedule update reads line by line in git, and you can see who moved what and when.
 
 ## A schedule
 
@@ -60,11 +62,10 @@ M1090 "Foundations Complete" milestone finish
 
 ## Run it
 
-You need Node 24 and pnpm.
+Save the three files above in a folder named `clinic` and run:
 
 ```sh
-pnpm install
-pnpm opencpm check examples/clinic
+npx opencpm check clinic
 ```
 
 ```text
@@ -73,7 +74,7 @@ foundations.cpm:17 C0606 M1090 has no successors
 Finish: 2027-01-20 16:00
 Activities: 6
 Critical path:
-  ID     Start             Finish            Float
+  ID     Start             Finish            Total Float
   M1000  2027-01-04 07:00  2027-01-04 07:00  0d
   A1010  2027-01-04 07:00  2027-01-07 16:00  0d
   A1030  2027-01-08 07:00  2027-01-14 16:00  0d
@@ -83,7 +84,11 @@ Critical path:
 
 The open ends are warnings, the same ones P6 lists in its schedule log. A logic loop is an error, and the schedule doesn't calculate until it's fixed.
 
-`pnpm opencpm compile examples/clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it.
+`npx opencpm compile clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it.
+
+`npx opencpm import p6-xml <file.xml> <new-folder>` turns a P6 XML export into `.cpm` files and lists what it didn't bring in. `npx opencpm export p6-xml <folder>` writes the schedule back out for P6 to import.
+
+The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To use OpenCPM inside your own code, the package's [guide for coding agents](packages/opencpm/README.md) shows how to read a folder, compile it, and import and export P6 XML.
 
 ## How it works
 
@@ -91,7 +96,7 @@ The open ends are warnings, the same ones P6 lists in its schedule log. A logic 
 .cpm text  →  parse  →  Schedule  →  compile  →  dates, float, critical path (JSON)
 ```
 
-The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the compiled JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. P6 Professional ignores the schedule options in the file and keeps its own; the export lists each one to set again in Schedule Options. None of them change the schedule.
+The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the compiled JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. P6 Professional ignores the schedule options in an imported file and keeps its own. The export warns about each option P6 won't keep, so you can set it again in Schedule Options.
 
 ## Checked against P6
 
@@ -99,15 +104,17 @@ The tests load 11 real P6 exports, anonymized, and compare OpenCPM's early and l
 
 ## Status
 
-Pre-release. The language, the compiler, the command line, and P6 XML import and export work. XER is planned.
+Pre-release, version 0.x, with no stability promise yet. The language, the compiler, the command line, and P6 XML import and export work. XER is planned.
+
+## Working on OpenCPM
+
+The repository needs Node 24 and pnpm. Install with `pnpm install` and run the tests with `pnpm test`.
 
 | Package | Job |
 |---|---|
 | `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
-| `opencpm` | The package that goes on npm: the library and the `opencpm` command (`check`, `compile`, `import p6-xml`, `export p6-xml`, `--version`), built into one file with no imports |
+| `opencpm` | The one package on npm: the library and the `opencpm` command (`check`, `compile`, `import p6-xml`, `export p6-xml`, `--version`), built into one file with no imports |
 | `@opencpm/p6-xml` | P6 XML import and export |
-
-Run the tests with `pnpm test`.
 
 ## Author
 

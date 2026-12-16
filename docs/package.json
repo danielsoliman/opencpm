@@ -1,0 +1,17 @@
+{
+  "name": "docs",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "test": "tsc -p . && node --test \"test/**/*.test.ts\"",
+    "generate": "node gen/generate.ts",
+    "check": "pnpm dlx mint@4.3.171 validate && pnpm dlx mint@4.3.171 broken-links",
+    "dev": "pnpm dlx mint@4.3.171 dev"
+  },
+  "dependencies": {
+    "@opencpm/lang": "workspace:*",
+    "@opencpm/p6-xml": "workspace:*",
+    "opencpm": "workspace:*"
+  }
+}

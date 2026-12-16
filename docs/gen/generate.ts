@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { joinParts, type Part } from "./parts.ts";
-import { diagnosticsPage, languagePage, libraryPage, logo } from "./pages.ts";
+import { diagnosticsPage, languagePage, libraryPage, limitationsPage, logo } from "./pages.ts";
 
 export const DOCS = join(import.meta.dirname, "..");
 export const GENERATE_COMMAND = "pnpm docs:generate";
@@ -10,6 +10,7 @@ export const generatedFiles = (): Record<string, readonly Part[]> => ({
   "language.md": languagePage(),
   "library.md": libraryPage(),
   "diagnostics.md": diagnosticsPage(),
+  "limitations.md": limitationsPage(),
   "logo/mark.svg": logo(),
 });
 

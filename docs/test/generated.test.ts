@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { diagnosticCodes } from "@opencpm/lang";
+import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitations";
 import { DOCS, GENERATE_COMMAND, generatedFiles } from "../gen/generate.ts";
-import { GUIDE_FILE, LANGUAGE_FILE, MARK_FILE } from "../gen/pages.ts";
+import { GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, REPO } from "../gen/pages.ts";
 import { joinParts } from "../gen/parts.ts";
 
 const page = (path: string) => readFileSync(join(DOCS, path), "utf8");
@@ -54,6 +55,14 @@ test("diagnostics.md has one row per code, in code order, with its kind, and the
   }
   assert.ok(rows.includes("| C0605 | warning | No predecessors |"));
   assert.ok(rows.includes("| C0604 | error | Logic loop |"));
+});
+
+test("limitations.md is the limitations report, its first heading as the title, and the root LIMITATIONS.md is gone", () => {
+  const report = limitationsMarkdown(committedReports());
+  const { title, body } = frontMatterAndBody(page("limitations.md"));
+  assert.equal(`# ${title}\n`, report.slice(0, report.indexOf("\n") + 1));
+  assert.equal(body, withoutFirstLine(report));
+  assert.equal(existsSync(join(REPO, "LIMITATIONS.md")), false);
 });
 
 test("the logo is the brand mark", () => {

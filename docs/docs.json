@@ -17,7 +17,7 @@
   "navigation": {
     "groups": [
       { "group": "Start here", "pages": ["library"] },
-      { "group": "Reference", "pages": ["language", "diagnostics"] }
+      { "group": "Reference", "pages": ["language", "diagnostics", "limitations"] }
     ]
   }
 }

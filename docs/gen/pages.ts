@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { diagnosticCodes } from "@opencpm/lang";
+import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitations";
 import { copied, frontMatter, own, splitFirstHeading, titledByFirstHeading, type Part } from "./parts.ts";
 
 export const REPO = join(import.meta.dirname, "../..");
@@ -40,5 +41,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
     ...rows,
   ];
 }
+
+export const limitationsPage = (): Part[] => titledByFirstHeading(limitationsMarkdown(committedReports()));
 
 export const logo = (): Part[] => [copied(read(MARK_FILE))];

@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { commandPages } from "./commandPages.ts";
 import { joinParts, type Part } from "./parts.ts";
 import { diagnosticsPage, languagePage, libraryPage, limitationsPage, logo } from "./pages.ts";
 
@@ -12,6 +13,7 @@ export const generatedFiles = (): Record<string, readonly Part[]> => ({
   "diagnostics.md": diagnosticsPage(),
   "limitations.md": limitationsPage(),
   "logo/mark.svg": logo(),
+  ...commandPages(),
 });
 
 if (import.meta.main) {

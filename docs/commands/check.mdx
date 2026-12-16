@@ -1,0 +1,45 @@
+---
+title: "opencpm check"
+---
+
+Check the schedule: diagnostics, finish, activity count and critical path.
+
+## Usage
+
+```text
+opencpm check <folder>
+```
+
+## Example
+
+Every example runs in the folder that holds `clinic`, the clinic schedule from the Quickstart.
+
+```bash
+npx opencpm check clinic
+```
+
+## What it prints
+
+**Output** is what the command prints to standard output: the result, to read on screen or save in a file. **Messages** is what it prints to standard error: warnings and errors, kept apart so they never end up in a saved file.
+
+```text Output
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:17 C0606 M1090 has no successors
+Finish: 2027-01-20 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  M1000  2027-01-04 07:00  2027-01-04 07:00  0d
+  A1010  2027-01-04 07:00  2027-01-07 16:00  0d
+  A1030  2027-01-08 07:00  2027-01-14 16:00  0d
+  A1040  2027-01-15 07:00  2027-01-20 16:00  0d
+  M1090  2027-01-20 16:00  2027-01-20 16:00  0d
+```
+
+```text Messages
+(nothing)
+```
+
+## Exit code
+
+`0`. The exit code is the number the command hands back when it ends, for a script or another program to check: `0` means it worked, `1` that it stopped on an error, `2` that the command was typed wrong and the help was printed.

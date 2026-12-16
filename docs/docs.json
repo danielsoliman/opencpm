@@ -17,7 +17,15 @@
   "navigation": {
     "groups": [
       { "group": "Start here", "pages": ["library"] },
-      { "group": "Reference", "pages": ["language", "diagnostics", "limitations"] }
+      { "group": "Reference", "pages": [
+          "language",
+          {
+            "group": "Commands",
+            "pages": ["commands/check", "commands/compile", "commands/import-p6-xml", "commands/export-p6-xml", "commands/version"]
+          },
+          "diagnostics",
+          "limitations"
+        ] }
     ]
   }
 }

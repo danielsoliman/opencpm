@@ -2,11 +2,14 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { diagnosticCodes } from "@opencpm/lang";
+import { diagnosticCodes, VERSION } from "@opencpm/lang";
 import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitations";
+import { COMMANDS, usageLine, type CommandName } from "opencpm/commands";
+import { commandPagePath, EXAMPLES, exampleLine } from "../gen/commandPages.ts";
 import { DOCS, GENERATE_COMMAND, generatedFiles } from "../gen/generate.ts";
 import { GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, REPO } from "../gen/pages.ts";
 import { joinParts } from "../gen/parts.ts";
+import { STREAM_TITLES } from "../gen/run.ts";
 
 const page = (path: string) => readFileSync(join(DOCS, path), "utf8");
 const withoutFirstLine = (text: string) => text.slice(text.indexOf("\n") + 1);
@@ -17,12 +20,52 @@ const frontMatterAndBody = (text: string) => {
   return { title, body };
 };
 
+const GENERATED = generatedFiles();
+
 describe("every generated file", () => {
-  for (const [path, parts] of Object.entries(generatedFiles())) {
+  for (const [path, parts] of Object.entries(GENERATED)) {
     test(`${path} is what the generator writes`, () => {
       assert.equal(page(path), joinParts(parts), `docs/${path} is stale: run ${GENERATE_COMMAND}`);
     });
   }
+
+  test("shows no path from this machine", () => {
+    for (const [path, parts] of Object.entries(GENERATED)) {
+      const text = joinParts(parts);
+      assert.ok(!text.includes(REPO) && !text.includes(".scratch"), path);
+    }
+  });
+});
+
+describe("the command pages", () => {
+  for (const entry of COMMANDS) {
+    test(`${entry.name}'s page holds its summary, usage line, example, both blocks and the exit code`, () => {
+      const text = page(commandPagePath(entry.name));
+      assert.ok(text.toLowerCase().includes(entry.summary.toLowerCase()), "summary");
+      assert.ok(text.includes(`\`\`\`text\n${usageLine(entry)}\n\`\`\``), "usage line");
+      assert.ok(text.includes(`\`\`\`bash\n${exampleLine(EXAMPLES[entry.name])}\n\`\`\``), "example");
+      assert.ok(text.includes(`\`\`\`text ${STREAM_TITLES.output}\n`), "output block");
+      assert.ok(text.includes(`\`\`\`text ${STREAM_TITLES.messages}\n`), "messages block");
+      assert.match(text, /\n## Exit code\n\n`\d`\. /);
+    });
+  }
+
+  test("check's page shows the clinic's finish and exit code 0", () => {
+    const text = page("commands/check.mdx");
+    assert.ok(text.includes("Finish: 2027-01-20 16:00\n"));
+    assert.ok(text.includes("## Exit code\n\n`0`."));
+  });
+
+  test("the --version page shows the version", () => {
+    assert.ok(page("commands/version.mdx").includes(`\`\`\`text ${STREAM_TITLES.output}\n${VERSION}\n\`\`\``));
+  });
+
+  test("every command in the list has an example, and a missing one fails the type check", () => {
+    type Complete<T> = T extends Record<CommandName, unknown> ? true : false;
+    const all: Complete<typeof EXAMPLES> = true;
+    const withoutCheck: Complete<Omit<typeof EXAMPLES, "check">> = false;
+    assert.deepEqual([all, withoutCheck], [true, false]);
+  });
 });
 
 test("language.md is LANGUAGE.md, its first heading as the title", () => {

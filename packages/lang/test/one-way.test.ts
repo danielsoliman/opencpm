@@ -19,8 +19,8 @@ type ComputedField =
   | "lateStart"
   | "lateFinish"
   | "finish"
-  | "totalFloatMinutes"
-  | "freeFloatMinutes"
+  | "totalFloatHours"
+  | "freeFloatHours"
   | "drivenBy"
   | "criticalPath";
 

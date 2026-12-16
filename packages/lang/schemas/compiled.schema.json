@@ -70,15 +70,11 @@
                 "type": "string",
                 "pattern": "^\\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\\d|3[01])T(?:[01]\\d|2[0-3]):[0-5]\\d$"
               },
-              "totalFloatMinutes": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
+              "totalFloatHours": {
+                "type": "number"
               },
-              "freeFloatMinutes": {
-                "type": "integer",
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
+              "freeFloatHours": {
+                "type": "number"
               },
               "critical": {
                 "type": "boolean"
@@ -153,8 +149,8 @@
               "earlyFinish",
               "lateStart",
               "lateFinish",
-              "totalFloatMinutes",
-              "freeFloatMinutes",
+              "totalFloatHours",
+              "freeFloatHours",
               "drivenBy"
             ],
             "additionalProperties": false

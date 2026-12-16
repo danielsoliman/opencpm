@@ -57,8 +57,8 @@ const compiledSchema: z.ZodObject<{
         earlyFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
         lateStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
         lateFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
-        totalFloatMinutes: z.ZodNumber;
-        freeFloatMinutes: z.ZodNumber;
+        totalFloatHours: z.ZodNumber;
+        freeFloatHours: z.ZodNumber;
         critical: z.ZodOptional<z.ZodBoolean>;
         drivenBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
             kind: z.ZodLiteral<"relationship">;

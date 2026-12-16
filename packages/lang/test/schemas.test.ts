@@ -23,8 +23,8 @@ const scheduled = {
   earlyFinish: "2027-03-05T16:00",
   lateStart: "2027-03-02T08:00",
   lateFinish: "2027-03-08T16:00",
-  totalFloatMinutes: 480,
-  freeFloatMinutes: -60,
+  totalFloatHours: 8,
+  freeFloatHours: -1,
   critical: false,
   drivenBy: [{ kind: "relationship", predecessor: "M1", type: "FS" }, { kind: "constraint" }, { kind: "data-date" }],
 };
@@ -54,7 +54,7 @@ test("compiledSchema accepts each activity result", () => {
 });
 
 test("compiledSchema rejects early dates on a late-only result, and a scheduled result without float", () => {
-  const { totalFloatMinutes: _dropped, ...withoutFloat } = scheduled;
+  const { totalFloatHours: _dropped, ...withoutFloat } = scheduled;
   for (const bad of [
     { id: "A3", result: "late-only", earlyStart: "2027-03-01T08:00", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00" },
     withoutFloat,

@@ -7,3 +7,8 @@ packages/opencpm/build/
 
 # Working files a later step or session reads back — lives and dies with its worktree, never committed
 .scratch/
+
+# Agent files: the skills, the pipeline and the owner's notes live in opencpm-private
+.claude/
+.agents/
+CLAUDE.local.md

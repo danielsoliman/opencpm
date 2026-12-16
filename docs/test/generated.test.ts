@@ -7,7 +7,7 @@ import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitatio
 import { COMMANDS, usageLine, type CommandName } from "opencpm/commands";
 import { commandPagePath, EXAMPLES, exampleLine } from "../gen/commandPages.ts";
 import { DOCS, GENERATE_COMMAND, generatedFiles } from "../gen/generate.ts";
-import { GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, REPO } from "../gen/pages.ts";
+import { GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, navigationPages, REPO } from "../gen/pages.ts";
 import { joinParts } from "../gen/parts.ts";
 import { STREAM_TITLES } from "../gen/run.ts";
 
@@ -106,6 +106,14 @@ test("limitations.md is the limitations report, its first heading as the title, 
   assert.equal(`# ${title}\n`, report.slice(0, report.indexOf("\n") + 1));
   assert.equal(body, withoutFirstLine(report));
   assert.equal(existsSync(join(REPO, "LIMITATIONS.md")), false);
+});
+
+test("llms.txt starts with the site title and the language's first paragraph, links every page as Markdown, and holds LANGUAGE.md whole", () => {
+  const text = page("llms.txt");
+  const language = readFileSync(LANGUAGE_FILE, "utf8");
+  assert.ok(text.startsWith(`# OpenCPM\n\n> ${language.split("\n")[2]}\n`));
+  for (const listed of navigationPages()) assert.ok(text.includes(`(/${listed}.md)`), listed);
+  assert.ok(text.endsWith(`\n${language}`));
 });
 
 test("the logo is the brand mark", () => {

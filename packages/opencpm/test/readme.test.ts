@@ -42,6 +42,6 @@ test("the example folder's compiled.json, which README links to, is what opencpm
   assert.equal(
     readFileSync(join(ROOT, committed), "utf8"),
     stdout,
-    `${committed} is out of date. Rebuild it: node packages/opencpm/src/index.ts compile ${join("examples", shownFolder)} > ${committed}`,
+    `${committed} is out of date: run pnpm docs:generate`,
   );
 });

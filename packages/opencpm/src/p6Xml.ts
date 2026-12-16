@@ -47,7 +47,7 @@ function readFile(file: string): ImportResult | { refused: string } {
 
 const report = (lines: readonly string[], stream: NodeJS.WriteStream) => stream.write(lines.map((line) => `${line}\n`).join(""));
 
-export function runImportP6Xml(file: string, folder: string): number {
+export function runImportP6Xml({ file, folder }: { readonly file: string; readonly folder: string }): number {
   const { fs, path } = nodeModules("opencpm");
   const fail = (line: string) => {
     report([line], process.stderr);
@@ -74,7 +74,7 @@ export function runImportP6Xml(file: string, folder: string): number {
   return 0;
 }
 
-export function runExportP6Xml(folder: string): number {
+export function runExportP6Xml({ folder }: { readonly folder: string }): number {
   const { schedule, diagnostics } = parseProject(readProjectFolder(folder));
   report(diagnostics.map(diagnosticLine), process.stderr);
   if (!schedule) return 1;

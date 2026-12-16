@@ -11,7 +11,9 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./commands": "./src/commands.ts",
+    "./node-range": "./scripts/node-range.ts"
   },
   "scripts": {
     "test": "tsc -p . && node scripts/bundle.ts && node --test \"test/**/*.test.ts\"",

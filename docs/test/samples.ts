@@ -1,0 +1,73 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DOCS } from "../gen/generate.ts";
+import { runOpencpm, STREAM_TITLES, withRunFolder, type Run } from "../gen/run.ts";
+
+export const HANDWRITTEN = ["index.mdx", "quickstart.mdx", "importing-from-p6.mdx"] as const;
+export type Handwritten = (typeof HANDWRITTEN)[number];
+
+export const readPage = (path: Handwritten) => readFileSync(join(DOCS, path), "utf8");
+
+type Block = { readonly lang: string; readonly title: string; readonly body: string };
+type Stream = keyof typeof STREAM_TITLES;
+
+export type ShownFile = { readonly path: string; readonly source: string };
+export type Command = {
+  readonly line: string;
+  readonly args: readonly string[];
+  readonly shown: Partial<Record<Stream, string>>;
+};
+
+const FENCE = /^```(\S*)(?: (.*))?\n([\s\S]*?)^```$/gm;
+const COMMAND = "npx opencpm ";
+const SAVED_EXPORT = /^(npx opencpm export p6-xml \S+) > clinic\.xml$/;
+const NOTHING = "(nothing)\n";
+
+const blocksOf = (page: string): Block[] => [...page.matchAll(FENCE)].map(([, lang = "", title = "", body = ""]) => ({ lang, title, body }));
+
+export const proseOf = (page: string) => page.replace(FENCE, "");
+
+export const cpmBlockCount = (page: string) => blocksOf(page).filter((block) => block.lang === "cpm").length;
+
+export const shownFiles = (page: string): ShownFile[] =>
+  [...page.matchAll(/^`([^`\n]+\.cpm)`\n\n```cpm\n([\s\S]*?)^```$/gm)]
+    .map(([, path = "", source = ""]) => ({ path, source }))
+    .sort((a, b) => (a.path < b.path ? -1 : 1));
+
+export const bashLines = (page: string) => blocksOf(page).filter((block) => block.lang === "bash").map((block) => block.body.trimEnd());
+
+function commandLine(line: string): string {
+  if (line.includes("\n")) throw new Error(`a bash block holds one line: ${line}`);
+  if (line.includes("|")) throw new Error(`a command can't use |: ${line}`);
+  if (!line.includes(">")) return line;
+  const saved = SAVED_EXPORT.exec(line);
+  if (!saved?.[1]) throw new Error(`only export p6-xml may save with > clinic.xml: ${line}`);
+  return saved[1];
+}
+
+const streamOf = (title: string): Stream | undefined =>
+  title === STREAM_TITLES.output ? "output" : title === STREAM_TITLES.messages ? "messages" : undefined;
+
+export function commandsOf(page: string): Command[] {
+  const commands: Command[] = [];
+  let expecting: readonly Stream[] = [];
+  for (const block of blocksOf(page)) {
+    const stream = block.lang === "text" ? streamOf(block.title) : undefined;
+    if (stream) {
+      const command = commands.at(-1);
+      if (!command || !expecting.includes(stream)) throw new Error(`a ${block.title} block must follow its command, Output before Messages`);
+      command.shown[stream] = block.body === NOTHING ? "" : block.body;
+      expecting = stream === "output" ? ["messages"] : [];
+      continue;
+    }
+    expecting = [];
+    const line = block.body.trimEnd();
+    if (block.lang !== "bash" || !line.startsWith(COMMAND)) continue;
+    commands.push({ line, args: commandLine(line).slice(COMMAND.length).split(" "), shown: {} });
+    expecting = ["output", "messages"];
+  }
+  return commands;
+}
+
+export const runInOrder = (commands: readonly Command[]): Run[] =>
+  withRunFolder((folder) => commands.map((command) => runOpencpm(command.args, folder)));

@@ -1,0 +1,70 @@
+---
+title: "OpenCPM"
+description: "Schedule as code."
+---
+
+**Schedule as code.** OpenCPM is a CPM schedule written as plain text. Activities, logic and calendars go in `.cpm` files, and OpenCPM works out early and late dates, total float and the critical path, the way P6 does when you press F9. P6 XML comes in and goes back out.
+
+<Columns cols={2}>
+<div>
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+</div>
+<div>
+
+```bash
+npx opencpm check clinic
+```
+
+```text Output
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:17 C0606 M1090 has no successors
+Finish: 2027-01-20 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  M1000  2027-01-04 07:00  2027-01-04 07:00  0d
+  A1010  2027-01-04 07:00  2027-01-07 16:00  0d
+  A1030  2027-01-08 07:00  2027-01-14 16:00  0d
+  A1040  2027-01-15 07:00  2027-01-20 16:00  0d
+  M1090  2027-01-20 16:00  2027-01-20 16:00  0d
+```
+
+</div>
+</Columns>
+
+These are the foundations of a clinic addition. The project's start, its data date and its 5-day calendar sit in two more short files, shown in the [Quickstart](/quickstart). The two open ends are warnings, the same ones P6 lists in its schedule log.
+
+## Install
+
+```bash
+npm install opencpm
+```
+
+That one line installs OpenCPM in the folder you run it in. The [Quickstart](/quickstart) takes it from there: install, write the clinic schedule, calculate it.
+
+## For AI agents
+
+To write `.cpm`, read [/language](/language). To use OpenCPM in code, read [/library](/library). The whole language is also in one file at [/llms.txt](/llms.txt).

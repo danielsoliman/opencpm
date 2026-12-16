@@ -1,0 +1,109 @@
+---
+title: "Quickstart"
+description: "Install OpenCPM, write a small schedule and calculate it."
+---
+
+This page builds the foundations of a clinic addition, six activities on a 5-day calendar, and calculates it.
+
+## 1. Install
+
+OpenCPM runs in a terminal, the window where you type a command and press Enter instead of picking from a menu: Terminal on a Mac, PowerShell on Windows.
+
+It needs Node, the free program that runs it: Node 22.18 or later on the 22 line, or Node 24.2 or later. Get it from [nodejs.org](https://nodejs.org).
+
+Make a new folder for this work, open the terminal in it, and run:
+
+```bash
+npm install opencpm
+```
+
+`npm` comes with Node. It downloads OpenCPM into this folder, and every command below starts with `npx opencpm`, which runs it from there.
+
+## 2. Write the schedule
+
+A project is a folder of `.cpm` files. Make a folder named `clinic` inside your work folder and save these three files in it, the calendar in a `calendars` folder of its own. Any text editor will do.
+
+`project.cpm`
+
+```cpm
+project "Clinic Addition"
+    id CLINIC
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence progress-override
+```
+
+The project: its ID, planned start, data date and default calendar, and one setting from P6's Schedule Options, how out-of-sequence progress is scheduled.
+
+`calendars/5day.cpm`
+
+```cpm
+calendar 5day "Standard 5-Day"
+    hours-per-day 8
+    mon-fri 07:00-11:00 12:00-16:00
+    holiday 2027-01-18 "MLK Day"
+```
+
+The calendar: 8-hour days, Monday to Friday with an hour for lunch, and one holiday.
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+The activities, under one WBS node. `preds` lists an activity's predecessors with the relationship type and any lag, as P6's Predecessors tab does.
+
+## 3. Check it
+
+```bash
+npx opencpm check clinic
+```
+
+```text Output
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:17 C0606 M1090 has no successors
+Finish: 2027-01-20 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  M1000  2027-01-04 07:00  2027-01-04 07:00  0d
+  A1010  2027-01-04 07:00  2027-01-07 16:00  0d
+  A1030  2027-01-08 07:00  2027-01-14 16:00  0d
+  A1040  2027-01-15 07:00  2027-01-20 16:00  0d
+  M1090  2027-01-20 16:00  2027-01-20 16:00  0d
+```
+
+`check` is F9 and the schedule log in one. It lists each problem by file and line, then the finish, the activity count and the critical path. The two open ends are warnings, the same ones P6 lists, and the schedule still calculates. A logic loop would be an error, and nothing calculates until it's fixed. [Diagnostics](/diagnostics) lists every code.
+
+## 4. Compile it
+
+```bash
+npx opencpm compile clinic
+```
+
+`compile` prints the full result for every activity: early and late dates, total and free float, whether it's critical, and what drives it. It's written as JSON, a text format other programs read, so a viewer, a report or your own code can pick it up. It's long; the [compile page](/commands/compile) shows it in full.
+
+## Next
+
+- [Importing from P6](/importing-from-p6): bring a P6 schedule in, check it, and send it back.
+- [Language](/language): everything a `.cpm` file can hold.
+- [Commands](/commands/check): one page per command, with what it prints.

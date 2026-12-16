@@ -25,9 +25,23 @@ test("README's schedule files are the example folder, file for file", () => {
   assert.deepEqual(shownFiles, readProjectFolder(exampleFolder));
 });
 
+const opencpm = (...args: string[]) => spawnSync(process.execPath, [join(ROOT, "packages/opencpm/src/index.ts"), ...args], { encoding: "utf8" });
+
 test("README's check output is what opencpm check prints for the example folder", () => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, "packages/opencpm/src/index.ts"), "check", exampleFolder], { encoding: "utf8" });
+  const { status, stdout, stderr } = opencpm("check", exampleFolder);
   assert.equal(stderr, "");
   assert.equal(status, 0);
   assert.equal(stdout, shownOutput);
+});
+
+test("the example folder's compiled.json, which README links to, is what opencpm compile prints for it", () => {
+  const committed = join("examples", shownFolder, "compiled.json");
+  assert.match(README, new RegExp(`\\]\\(${committed.replaceAll(".", "\\.")}\\)`));
+  const { status, stdout } = opencpm("compile", exampleFolder);
+  assert.equal(status, 0);
+  assert.equal(
+    readFileSync(join(ROOT, committed), "utf8"),
+    stdout,
+    `${committed} is out of date. Rebuild it: node packages/opencpm/src/index.ts compile ${join("examples", shownFolder)} > ${committed}`,
+  );
 });

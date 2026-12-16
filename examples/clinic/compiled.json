@@ -1,0 +1,160 @@
+{
+  "format": "opencpm-compiled/0",
+  "opencpm": "0.1.2",
+  "calculated": true,
+  "project": {
+    "name": "Clinic Addition",
+    "dataDate": "2027-01-04T00:00",
+    "finish": "2027-01-20T16:00"
+  },
+  "activities": [
+    {
+      "id": "A1010",
+      "result": "scheduled",
+      "earlyStart": "2027-01-04T07:00",
+      "earlyFinish": "2027-01-07T16:00",
+      "lateStart": "2027-01-04T07:00",
+      "lateFinish": "2027-01-07T16:00",
+      "totalFloatMinutes": 0,
+      "freeFloatMinutes": 0,
+      "critical": true,
+      "drivenBy": [
+        {
+          "kind": "relationship",
+          "predecessor": "M1000",
+          "type": "FS"
+        },
+        {
+          "kind": "data-date"
+        }
+      ]
+    },
+    {
+      "id": "A1020",
+      "result": "scheduled",
+      "earlyStart": "2027-01-06T07:00",
+      "earlyFinish": "2027-01-13T16:00",
+      "lateStart": "2027-01-07T07:00",
+      "lateFinish": "2027-01-14T16:00",
+      "totalFloatMinutes": 480,
+      "freeFloatMinutes": 480,
+      "critical": false,
+      "drivenBy": [
+        {
+          "kind": "relationship",
+          "predecessor": "A1010",
+          "type": "SS"
+        }
+      ]
+    },
+    {
+      "id": "A1030",
+      "result": "scheduled",
+      "earlyStart": "2027-01-08T07:00",
+      "earlyFinish": "2027-01-14T16:00",
+      "lateStart": "2027-01-08T07:00",
+      "lateFinish": "2027-01-14T16:00",
+      "totalFloatMinutes": 0,
+      "freeFloatMinutes": 0,
+      "critical": true,
+      "drivenBy": [
+        {
+          "kind": "relationship",
+          "predecessor": "A1010",
+          "type": "FS"
+        }
+      ]
+    },
+    {
+      "id": "A1040",
+      "result": "scheduled",
+      "earlyStart": "2027-01-15T07:00",
+      "earlyFinish": "2027-01-20T16:00",
+      "lateStart": "2027-01-15T07:00",
+      "lateFinish": "2027-01-20T16:00",
+      "totalFloatMinutes": 0,
+      "freeFloatMinutes": 0,
+      "critical": true,
+      "drivenBy": [
+        {
+          "kind": "relationship",
+          "predecessor": "A1030",
+          "type": "FS"
+        }
+      ]
+    },
+    {
+      "id": "M1000",
+      "result": "scheduled",
+      "earlyStart": "2027-01-04T07:00",
+      "earlyFinish": "2027-01-04T07:00",
+      "lateStart": "2027-01-04T07:00",
+      "lateFinish": "2027-01-04T07:00",
+      "totalFloatMinutes": 0,
+      "freeFloatMinutes": 0,
+      "critical": true,
+      "drivenBy": [
+        {
+          "kind": "data-date"
+        }
+      ]
+    },
+    {
+      "id": "M1090",
+      "result": "scheduled",
+      "earlyStart": "2027-01-20T16:00",
+      "earlyFinish": "2027-01-20T16:00",
+      "lateStart": "2027-01-20T16:00",
+      "lateFinish": "2027-01-20T16:00",
+      "totalFloatMinutes": 0,
+      "freeFloatMinutes": 0,
+      "critical": true,
+      "drivenBy": [
+        {
+          "kind": "relationship",
+          "predecessor": "A1040",
+          "type": "FS"
+        }
+      ]
+    }
+  ],
+  "wbs": [
+    {
+      "path": [
+        "FDN"
+      ],
+      "start": "2027-01-04T07:00",
+      "finish": "2027-01-20T16:00",
+      "lateStart": "2027-01-04T07:00",
+      "lateFinish": "2027-01-20T16:00",
+      "activities": 5
+    }
+  ],
+  "criticalPath": [
+    "M1000",
+    "A1010",
+    "A1030",
+    "A1040",
+    "M1090"
+  ],
+  "diagnostics": [
+    {
+      "code": "C0605",
+      "severity": "warning",
+      "where": {
+        "file": "foundations.cpm",
+        "line": 1
+      },
+      "message": "M1000 has no predecessors"
+    },
+    {
+      "code": "C0606",
+      "severity": "warning",
+      "where": {
+        "file": "foundations.cpm",
+        "line": 17
+      },
+      "message": "M1090 has no successors"
+    }
+  ]
+}

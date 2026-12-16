@@ -16,7 +16,7 @@
   },
   "navigation": {
     "groups": [
-      { "group": "Start here", "pages": ["library"] },
+      { "group": "Start here", "pages": ["index", "quickstart", "importing-from-p6", "library"] },
       { "group": "Reference", "pages": [
           "language",
           {

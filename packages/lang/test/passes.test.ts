@@ -174,10 +174,12 @@ describe("AC 49: open ends and the anchor", () => {
     });
   });
 
-  test("float is in work hours on the activity's own calendar, whatever its hours-per-day", () => {
+  test("float is in work hours on the activity's own calendar, whatever its hours-per-day, and part hours are decimals", () => {
     const tens = { "calendars/tens.cpm": `calendar tens "Tens"\n    hours-per-day 10\n    mon-fri 07:00-17:00\n` };
-    const activities = `A "Short" 1d\n\nB "Long" 3d\n\nC "Half" 4h\n\nD "Ten-hour day" 1d\n    calendar tens\n`;
-    assert.deepEqual(floatOf(activities, tens), { A: "16", B: "0 critical", C: "20", D: "19" });
+    const activities = `A "Short" 1d\n\nB "Long" 3d\n\nC "Half" 4h\n\nD "Ten-hour day" 1d\n    calendar tens\n\nE "Short of a day" 7h30m\n`;
+    assert.deepEqual(floatOf(activities, tens), { A: "16", B: "0 critical", C: "20", D: "19", E: "16.5" });
+    const open = compiled(activities, tens).activities.find((r) => r.id === "E");
+    assert.equal(open?.result === "scheduled" && open.freeFloatHours, 16.5);
   });
 
   test("with finish-by, every late finish is at most that date, and float goes negative", () => {

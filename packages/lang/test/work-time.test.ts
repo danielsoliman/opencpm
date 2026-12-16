@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { minutesToParts, parseWorkTime, partsToMinutes } from "../src/schema/workTime.ts";
+import { formatWorkTime, minutesToParts, parseWorkTime, partsToMinutes } from "../src/schema/workTime.ts";
 import {
   addDays,
   atClock,
@@ -25,6 +25,13 @@ describe("work time spellings", () => {
   for (const text of ["2.5d", "4h1d", "", "d", "5", "-1d", "1d 4h", "5D"]) {
     test(`${JSON.stringify(text)} doesn't parse`, () => assert.equal(parseWorkTime(text), undefined));
   }
+});
+
+test("formatWorkTime spells zero as 0d and puts a - in front of negative minutes", () => {
+  assert.deepEqual(
+    [1230, 0, -0, -480, -570].map((minutes) => formatWorkTime(minutes, 8)),
+    ["2d4h30m", "0d", "0d", "-1d", "-1d1h30m"],
+  );
 });
 
 describe("work time in minutes", () => {

@@ -104,7 +104,7 @@ The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To 
    npx opencpm check tower
    ```
 
-   OpenCPM calculates Progress Override only, so far. A schedule set to Retained Logic, P6's default, imports, but `check` shows no dates. To calculate it now, change the `out-of-sequence` line in `project.cpm` to `progress-override`. The dates then differ from P6's only where activities were progressed out of sequence.
+   OpenCPM calculates Progress Override only, so far. A schedule set to Retained Logic, P6's default, imports, but `check` shows no dates. To calculate it now, change the `out-of-sequence` line in `project.cpm` to `progress-override`. That setting changes dates only where activities were progressed out of sequence. The import's report lists anything else that can make the dates differ from P6's, such as a Resource Dependent activity that is now Task Dependent.
 
 To take the schedule back to P6, save it as a P6 XML file:
 

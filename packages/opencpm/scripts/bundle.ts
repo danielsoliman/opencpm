@@ -5,6 +5,7 @@ import { Extractor, ExtractorConfig } from "@microsoft/api-extractor";
 import { build } from "esbuild";
 import { z } from "zod";
 import { VERSION } from "@opencpm/lang";
+import { NODE_RANGE } from "./node-range.ts";
 
 const PACKAGE = join(import.meta.dirname, "..");
 const REPO = join(PACKAGE, "../..");
@@ -66,7 +67,7 @@ function stagedManifest() {
     type: "module",
     bin: { opencpm: "opencpm.mjs" },
     exports: { ".": { types: "./opencpm.d.ts", default: "./opencpm.mjs" }, "./schemas/*": "./schemas/*", "./package.json": "./package.json" },
-    engines: { node: "^22.18.0 || >=24.2.0" },
+    engines: { node: NODE_RANGE },
   };
 }
 

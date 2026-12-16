@@ -25,5 +25,5 @@ test("opencpm --version with an extra argument prints the usage text, which list
   const { status, stdout, stderr } = opencpm("--version", "extra");
   assert.equal(status, 2);
   assert.equal(stdout, "");
-  assert.ok(stderr.includes("opencpm --version          the version of this file\n"));
+  assert.match(stderr, /^  opencpm --version +the version of this file$/m);
 });

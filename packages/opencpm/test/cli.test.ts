@@ -28,7 +28,7 @@ activities.cpm:27 C0606 M1090 has no successors
 Finish: 2027-02-26 16:00
 Activities: 10
 Critical path:
-  ID     Start             Finish            Float
+  ID     Start             Finish            Total Float
   M1000  2027-01-04 07:00  2027-01-04 07:00  0d
   A1010  2027-01-04 07:00  2027-01-08 16:00  0d
   A1020  2027-01-11 07:00  2027-01-14 16:00  0d

@@ -97,7 +97,7 @@ The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To 
    npx opencpm import p6-xml tower.xml tower
    ```
 
-   The command lists what it didn't bring in, counted in P6 fields, and what it changed on the way in, such as a Resource Dependent activity that is now Task Dependent. [`LIMITATIONS.md`](LIMITATIONS.md) lists the P6 XML data the reader drops.
+   The command lists what it didn't bring in, counted in P6 fields, and what it changed on the way in, such as a Resource Dependent activity that is now Task Dependent. [`docs/limitations.md`](docs/limitations.md) lists the P6 XML data the reader drops.
 3. Calculate the imported schedule:
 
    ```sh

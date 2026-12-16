@@ -1,0 +1,31 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "OpenCPM",
+  "colors": {
+    "primary": "#c2109e",
+    "light": "#f26dd6",
+    "dark": "#c2109e"
+  },
+  "logo": {
+    "light": "/logo/mark.svg",
+    "dark": "/logo/mark.svg"
+  },
+  "contextual": {
+    "options": ["copy", "view", "claude", "chatgpt"]
+  },
+  "navigation": {
+    "groups": [
+      { "group": "Start here", "pages": ["library"] },
+      { "group": "Reference", "pages": [
+          "language",
+          {
+            "group": "Commands",
+            "pages": ["commands/check", "commands/compile", "commands/import-p6-xml", "commands/export-p6-xml", "commands/version"]
+          },
+          "diagnostics",
+          "limitations"
+        ] }
+    ]
+  }
+}

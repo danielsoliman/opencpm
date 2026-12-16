@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node --test \"tests/**/*.test.mjs\" && pnpm -r test",
     "opencpm": "node packages/opencpm/src/index.ts",
-    "bundle": "pnpm --filter ./packages/opencpm bundle"
+    "bundle": "pnpm --filter ./packages/opencpm bundle",
+    "docs:generate": "pnpm --filter docs generate"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

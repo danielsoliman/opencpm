@@ -1,0 +1,27 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { commandPages } from "./commandPages.ts";
+import { joinParts, type Part } from "./parts.ts";
+import { diagnosticsPage, languagePage, libraryPage, limitationsPage, llmsText, logo } from "./pages.ts";
+
+export const DOCS = join(import.meta.dirname, "..");
+export const GENERATE_COMMAND = "pnpm docs:generate";
+
+export const generatedFiles = (): Record<string, readonly Part[]> => ({
+  "language.md": languagePage(),
+  "library.md": libraryPage(),
+  "diagnostics.md": diagnosticsPage(),
+  "limitations.md": limitationsPage(),
+  "logo/mark.svg": logo(),
+  "llms.txt": llmsText(),
+  ...commandPages(),
+});
+
+if (import.meta.main) {
+  for (const [path, parts] of Object.entries(generatedFiles())) {
+    const file = join(DOCS, path);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, joinParts(parts));
+  }
+  console.log(`Wrote the generated pages in ${DOCS}`);
+}

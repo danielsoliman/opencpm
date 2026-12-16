@@ -2,14 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { isKept } from "../src/fields.ts";
-import { committedReports, limitationsMarkdown, LIMITATIONS_FILE } from "../src/limitations.ts";
+import { limitationsMarkdown } from "../src/limitations.ts";
 import { NOT_READ_GROUPS, summarizeNotRead, type NotReadGroup } from "../src/notReadIssues.ts";
 
-describe("AC 73: LIMITATIONS.md", () => {
-  test("matches what the C09 rows and the not-read reports generate", () => {
-    assert.equal(readFileSync(LIMITATIONS_FILE, "utf8"), limitationsMarkdown(committedReports()), "run pnpm --filter @opencpm/p6-xml limitations");
-  });
-
+describe("AC 73: the limitations page", () => {
   test("the never-read group carries a reason as its heading, and no issue", () => {
     assert.match(
       limitationsMarkdown([{ ProjectList: 1 }]),

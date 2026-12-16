@@ -15,6 +15,18 @@ importers:
         specifier: ^7.0.2
         version: 7.0.2
 
+  docs:
+    dependencies:
+      '@opencpm/lang':
+        specifier: workspace:*
+        version: link:../packages/lang
+      '@opencpm/p6-xml':
+        specifier: workspace:*
+        version: link:../packages/p6-xml
+      opencpm:
+        specifier: workspace:*
+        version: link:../packages/opencpm
+
   packages/lang:
     dependencies:
       zod:

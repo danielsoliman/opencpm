@@ -100,7 +100,7 @@ The text holds only what a scheduler decides: activities, durations, logic, cale
 
 ## Checked against P6
 
-The tests load 11 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 29,374 compared dates match P6 to the minute. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. [`LIMITATIONS.md`](LIMITATIONS.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
+The tests load 11 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 29,374 compared dates match P6 to the minute. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
 
 ## Status
 

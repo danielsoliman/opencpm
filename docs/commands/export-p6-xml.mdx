@@ -1,0 +1,274 @@
+---
+title: "opencpm export p6-xml"
+---
+
+The schedule as a P6 XML file to standard output, for P6 to import and calculate.
+
+## Usage
+
+```text
+opencpm export p6-xml <folder>
+```
+
+## Example
+
+Every example runs in the folder that holds `clinic`, the clinic schedule from the Quickstart.
+
+```bash
+npx opencpm export p6-xml clinic > clinic.xml
+```
+
+The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the import example reads. It's shown in full below.
+
+## What it prints
+
+**Output** is what the command prints to standard output: the result, to read on screen or save in a file. **Messages** is what it prints to standard error: warnings and errors, kept apart so they never end up in a saved file.
+
+<Accordion title="Output, 233 lines">
+
+```text Output
+<?xml version="1.0" encoding="UTF-8"?>
+<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects">
+  <ProjectList>
+    <Project ObjectId="1">
+      <Id>CLINIC</Id>
+      <Name>Clinic Addition</Name>
+    </Project>
+  </ProjectList>
+  <Project>
+    <ActivityDefaultCalendarObjectId>2</ActivityDefaultCalendarObjectId>
+    <ComputeTotalFloatType>Finish Float = Late Finish - Early Finish</ComputeTotalFloatType>
+    <CriticalActivityFloatLimit>0</CriticalActivityFloatLimit>
+    <CriticalActivityPathType>Critical Float</CriticalActivityPathType>
+    <DataDate>2027-01-04T00:00:00</DataDate>
+    <Id>CLINIC</Id>
+    <MakeOpenEndedActivitiesCritical>0</MakeOpenEndedActivitiesCritical>
+    <Name>Clinic Addition</Name>
+    <ObjectId>1</ObjectId>
+    <OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType>
+    <PlannedStartDate>2027-01-04T00:00:00</PlannedStartDate>
+    <RelationshipLagCalendar>Successor Activity Calendar</RelationshipLagCalendar>
+    <StartToStartLagCalculationType>1</StartToStartLagCalculationType>
+    <WBSCodeSeparator>.</WBSCodeSeparator>
+    <Calendar>
+      <HoursPerDay>8</HoursPerDay>
+      <Name>Standard 5-Day</Name>
+      <ObjectId>2</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <Type>Project</Type>
+      <StandardWorkWeek>
+        <StandardWorkHours>
+          <DayOfWeek>Monday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Tuesday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Wednesday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Thursday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Friday</DayOfWeek>
+          <WorkTime>
+            <Start>07:00:00</Start>
+            <Finish>10:59:00</Finish>
+          </WorkTime>
+          <WorkTime>
+            <Start>12:00:00</Start>
+            <Finish>15:59:00</Finish>
+          </WorkTime>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Saturday</DayOfWeek>
+        </StandardWorkHours>
+        <StandardWorkHours>
+          <DayOfWeek>Sunday</DayOfWeek>
+        </StandardWorkHours>
+      </StandardWorkWeek>
+      <HolidayOrExceptions>
+        <HolidayOrException>
+          <Date>2027-01-18T00:00:00</Date>
+          <WorkTime/>
+        </HolidayOrException>
+      </HolidayOrExceptions>
+    </Calendar>
+    <WBS>
+      <Code>FDN</Code>
+      <Name>Foundations</Name>
+      <ObjectId>3</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <SequenceNumber>10</SequenceNumber>
+    </WBS>
+    <Activity>
+      <CalendarObjectId>2</CalendarObjectId>
+      <Id>M1000</Id>
+      <Name>Notice to Proceed</Name>
+      <ObjectId>4</ObjectId>
+      <PlannedDuration>0</PlannedDuration>
+      <ProjectObjectId>1</ProjectObjectId>
+      <RemainingDuration>0</RemainingDuration>
+      <Status>Not Started</Status>
+      <Type>Start Milestone</Type>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>2</CalendarObjectId>
+      <Id>A1010</Id>
+      <Name>Excavate Footings</Name>
+      <ObjectId>5</ObjectId>
+      <PlannedDuration>32</PlannedDuration>
+      <ProjectObjectId>1</ProjectObjectId>
+      <RemainingDuration>32</RemainingDuration>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>3</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>2</CalendarObjectId>
+      <Id>A1020</Id>
+      <Name>Form and Pour Footings</Name>
+      <ObjectId>6</ObjectId>
+      <PlannedDuration>48</PlannedDuration>
+      <ProjectObjectId>1</ProjectObjectId>
+      <RemainingDuration>48</RemainingDuration>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>3</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>2</CalendarObjectId>
+      <Id>A1030</Id>
+      <Name>Underground Plumbing</Name>
+      <ObjectId>7</ObjectId>
+      <PlannedDuration>40</PlannedDuration>
+      <ProjectObjectId>1</ProjectObjectId>
+      <RemainingDuration>40</RemainingDuration>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>3</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>2</CalendarObjectId>
+      <Id>A1040</Id>
+      <Name>Pour Slab on Grade</Name>
+      <ObjectId>8</ObjectId>
+      <PlannedDuration>24</PlannedDuration>
+      <ProjectObjectId>1</ProjectObjectId>
+      <RemainingDuration>24</RemainingDuration>
+      <Status>Not Started</Status>
+      <Type>Task Dependent</Type>
+      <WBSObjectId>3</WBSObjectId>
+    </Activity>
+    <Activity>
+      <CalendarObjectId>2</CalendarObjectId>
+      <Id>M1090</Id>
+      <Name>Foundations Complete</Name>
+      <ObjectId>9</ObjectId>
+      <PlannedDuration>0</PlannedDuration>
+      <ProjectObjectId>1</ProjectObjectId>
+      <RemainingDuration>0</RemainingDuration>
+      <Status>Not Started</Status>
+      <Type>Finish Milestone</Type>
+      <WBSObjectId>3</WBSObjectId>
+    </Activity>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>10</ObjectId>
+      <PredecessorActivityObjectId>4</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>5</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>16</Lag>
+      <ObjectId>11</ObjectId>
+      <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Start to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>12</ObjectId>
+      <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>7</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>13</ObjectId>
+      <PredecessorActivityObjectId>6</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>8</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>14</ObjectId>
+      <PredecessorActivityObjectId>7</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>8</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>15</ObjectId>
+      <PredecessorActivityObjectId>8</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>9</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+  </Project>
+</APIBusinessObjects>
+```
+
+</Accordion>
+
+```text Messages
+project.cpm:1 C1002 P6 Professional ignores the out-of-sequence setting and uses Retained Logic; after import, set Progress Override in Schedule Options
+project.cpm:1 C1002 P6 Professional ignores the lag calendar and uses Predecessor Activity Calendar; after import, set Successor Activity Calendar in Schedule Options
+```
+
+## Exit code
+
+`0`. The exit code is the number the command hands back when it ends, for a script or another program to check: `0` means it worked, `1` that it stopped on an error, `2` that the command was typed wrong and the help was printed.

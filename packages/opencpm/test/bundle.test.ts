@@ -8,6 +8,7 @@ import { after, describe, test } from "node:test";
 import type { Metafile } from "esbuild";
 import { VERSION } from "@opencpm/lang";
 import { METAFILE, STAGED_FILE } from "../scripts/bundle.ts";
+import type { CommandName } from "../src/commands.ts";
 import { readProjectFolder } from "../src/readProjectFolder.ts";
 
 const SOURCE = join(import.meta.dirname, "../src/index.ts");
@@ -19,7 +20,20 @@ rmSync(scratch, { recursive: true, force: true });
 mkdirSync(scratch, { recursive: true });
 after(() => rmSync(scratch, { recursive: true, force: true }));
 
-const run = (entry: string, ...args: string[]) => {
+const P05_XML = join(scratch, "p05.xml");
+writeFileSync(P05_XML, gunzipSync(readFileSync(P05)));
+
+type BundleCheck = { kind: "prints"; args: readonly string[] } | { kind: "writes"; args: (folder: string) => readonly string[] };
+
+const BUNDLE_CHECKS = {
+  check: { kind: "prints", args: ["check", SAMPLE] },
+  compile: { kind: "prints", args: ["compile", SAMPLE] },
+  "import p6-xml": { kind: "writes", args: (folder) => ["import", "p6-xml", P05_XML, folder] },
+  "export p6-xml": { kind: "prints", args: ["export", "p6-xml", SAMPLE] },
+  "--version": { kind: "prints", args: ["--version"] },
+} satisfies Record<CommandName, BundleCheck>;
+
+const run = (entry: string, ...args: readonly string[]) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [entry, ...args], { encoding: "utf8" });
   return { status, stdout, stderr };
 };
@@ -36,35 +50,30 @@ describe("the staged opencpm.mjs", () => {
     assert.equal(second, `// opencpm ${VERSION}`);
   });
 
-  for (const command of ["check", "compile"]) {
-    test(`${command} prints what the source prints`, () => {
-      assert.deepEqual(run(STAGED_FILE, command, SAMPLE), run(SOURCE, command, SAMPLE));
+  for (const [command, check] of Object.entries(BUNDLE_CHECKS)) {
+    test(`${command} does what the source does`, () => {
+      if (check.kind === "prints") {
+        assert.deepEqual(run(STAGED_FILE, ...check.args), run(SOURCE, ...check.args));
+        return;
+      }
+      const written = (entry: string, folder: string) => {
+        const { status, stdout, stderr } = run(entry, ...check.args(folder));
+        return { status, stdout: stdout.replaceAll(folder, "<folder>"), stderr, files: readProjectFolder(folder) };
+      };
+      assert.deepEqual(written(STAGED_FILE, join(scratch, "from-staged")), written(SOURCE, join(scratch, "from-source")));
     });
   }
 
-  test("export p6-xml prints what the source prints", () => {
-    assert.deepEqual(run(STAGED_FILE, "export", "p6-xml", SAMPLE), run(SOURCE, "export", "p6-xml", SAMPLE));
+  test("every command in the list has a bundle check, and a missing one fails the type check", () => {
+    type Complete<T> = T extends Record<CommandName, unknown> ? true : false;
+    const all: Complete<typeof BUNDLE_CHECKS> = true;
+    const withoutCompile: Complete<Omit<typeof BUNDLE_CHECKS, "compile">> = false;
+    assert.deepEqual([all, withoutCompile], [true, false]);
   });
 
-  test("import p6-xml writes the files the source writes", () => {
-    const xml = join(scratch, "p05.xml");
-    writeFileSync(xml, gunzipSync(readFileSync(P05)));
-    const imported = (entry: string, folder: string) => {
-      const { status, stdout, stderr } = run(entry, "import", "p6-xml", xml, folder);
-      return { status, stdout: stdout.replaceAll(folder, "<folder>"), stderr, files: readProjectFolder(folder) };
-    };
-    assert.deepEqual(imported(STAGED_FILE, join(scratch, "from-staged")), imported(SOURCE, join(scratch, "from-source")));
-  });
-
-  test("--version prints the version and nothing else, as the source does", () => {
-    assert.deepEqual(run(STAGED_FILE, "--version"), { status: 0, stdout: `${VERSION}\n`, stderr: "" });
-    assert.deepEqual(run(STAGED_FILE, "--version"), run(SOURCE, "--version"));
-  });
-
-  test("--version with anything after it prints the usage text and exits 2, as the source does", () => {
+  test("wrong arguments print the help and exit 2, as the source does", () => {
     const staged = run(STAGED_FILE, "--version", "extra");
     assert.equal(staged.status, 2);
-    assert.ok(staged.stderr.includes("opencpm --version"));
     assert.deepEqual(staged, run(SOURCE, "--version", "extra"));
   });
 

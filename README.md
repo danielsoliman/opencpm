@@ -86,9 +86,33 @@ The open ends are warnings, the same ones P6 lists in its schedule log. A logic 
 
 `npx opencpm compile clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it.
 
-`npx opencpm import p6-xml <file.xml> <new-folder>` turns a P6 XML export into `.cpm` files and lists what it didn't bring in. `npx opencpm export p6-xml <folder>` writes the schedule back out for P6 to import.
-
 The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To use OpenCPM inside your own code, the package's [guide for coding agents](packages/opencpm/README.md) shows how to read a folder, compile it, and import and export P6 XML.
+
+## Import a P6 schedule
+
+1. In P6 Professional (File > Export) or Primavera Cloud, export one project as P6 XML. The import takes one project per file.
+2. Turn the XML into `.cpm` files in a new or empty folder:
+
+   ```sh
+   npx opencpm import p6-xml tower.xml tower
+   ```
+
+   The command lists what it didn't bring in, counted in P6 fields, and what it changed on the way in, such as a Resource Dependent activity that is now Task Dependent. [`LIMITATIONS.md`](LIMITATIONS.md) lists the P6 XML data the reader drops.
+3. Calculate the imported schedule:
+
+   ```sh
+   npx opencpm check tower
+   ```
+
+   OpenCPM calculates Progress Override only, so far. A schedule set to Retained Logic, P6's default, imports, but `check` shows no dates. To calculate it now, change the `out-of-sequence` line in `project.cpm` to `progress-override`. The dates then differ from P6's only where activities were progressed out of sequence.
+
+To take the schedule back to P6, save it as a P6 XML file:
+
+```sh
+npx opencpm export p6-xml tower > tower-out.xml
+```
+
+Then import `tower-out.xml` in P6 Professional (File > Import) or Primavera Cloud. The file carries the WBS, activities, logic, calendars and progress. P6 calculates its own dates when you schedule the project.
 
 ## How it works
 

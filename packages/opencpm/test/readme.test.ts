@@ -12,8 +12,8 @@ const shownFiles = [...README.matchAll(/^`([^`\n]+\.cpm)`\n\n```cpm\n([\s\S]*?)^
   .map(([, path = "", source = ""]) => ({ path, source }))
   .sort((a, b) => (a.path < b.path ? -1 : 1));
 
-const [, shownFolder = "", shownOutput = ""] = README.match(/^pnpm opencpm check (\S+)\n```\n\n```text\n([\s\S]*?)^```$/m) ?? [];
-const exampleFolder = join(ROOT, shownFolder);
+const [, shownFolder = "", shownOutput = ""] = README.match(/^npx opencpm check (\S+)\n```\n\n```text\n([\s\S]*?)^```$/m) ?? [];
+const exampleFolder = join(ROOT, "examples", shownFolder);
 
 test("every cpm block in README is labeled with its file name", () => {
   assert.ok(shownFiles.length > 0);

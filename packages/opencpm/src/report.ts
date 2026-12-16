@@ -28,7 +28,7 @@ function criticalPathLines(schedule: Schedule, compiled: Compiled): string[] {
     if (result?.result !== "scheduled" || hours === undefined) return [];
     return [[id, shown(result.earlyStart), shown(result.earlyFinish), signedWorkTime(result.totalFloatMinutes, hours)]];
   });
-  const table = [["ID", "Start", "Finish", "Float"], ...rows];
+  const table = [["ID", "Start", "Finish", "Total Float"], ...rows];
   const widths = table[0]!.map((_, column) => Math.max(...table.map((row) => row[column]!.length)));
   return ["Critical path:", ...table.map((row) => `  ${row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd()}`)];
 }

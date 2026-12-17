@@ -125,11 +125,18 @@ export function lineFor(change: Change): LineContent {
 export function parseChangelog(text: string): { readonly sections: readonly Section[]; readonly problems: readonly string[] } {
   const sections: Section[] = [];
   const problems: string[] = [];
-  type Open = { release: Release; number: number; lines: Line[]; notes?: { number: number; lines: string[] }; says?: "no change" | "first release"; subsection?: ApiSubsection };
+  type Open = { release: Release; number: number; lines: Line[]; notes?: { number: number; lines: string[] }; says?: "no change" | "first release"; subsection?: ApiSubsection; bareHeading?: number };
   let open: Open | undefined;
+
+  const reportBareHeading = () => {
+    if (open?.bareHeading === undefined) return;
+    problems.push(`line ${open.bareHeading}: a ### heading with nothing under it: write a line under it or delete it`);
+    open.bareHeading = undefined;
+  };
 
   const close = () => {
     if (open === undefined) return;
+    reportBareHeading();
     const { release, number, lines, notes, says } = open;
     const heading = `line ${number}, ## ${release}`;
     if (lines.length > 0 && says !== undefined) problems.push(`${heading}: lists changes, so it can't also say there are none`);
@@ -168,12 +175,17 @@ export function parseChangelog(text: string): { readonly sections: readonly Sect
       else if (subsection === undefined) problems.push(`line ${number}: ### ${subheading} isn't one of ${SUBSECTIONS.map((name) => `### ${name}`).join(", ")}`);
       else if (open.notes !== undefined || (open.subsection !== undefined && SUBSECTIONS.indexOf(subsection) <= SUBSECTIONS.indexOf(open.subsection)))
         problems.push(`line ${number}: ### ${subsection} is out of order: ${SUBSECTIONS.join(", ")}, each at most once`);
-      else if (subsection === "Notes") open.notes = { number, lines: [] };
-      else open.subsection = subsection;
+      else {
+        reportBareHeading();
+        open.bareHeading = number;
+        if (subsection === "Notes") open.notes = { number, lines: [] };
+        else open.subsection = subsection;
+      }
       return;
     }
 
     if (open === undefined) return;
+    if (open.subsection !== undefined || open.notes !== undefined) open.bareHeading = undefined;
     if (open.notes !== undefined) {
       open.notes.lines.push(line);
       return;
@@ -222,7 +234,7 @@ function coverage(lines: readonly Line[], changes: readonly Change[], { old, now
   const index = (items: readonly Item[]) => new Map(items.flatMap((item) => item.paths.map((path) => [path, item] as const)));
   const oldAt = index(old);
   const nowAt = index(now);
-  const samePlace = (shared: ApiPath, path: string) => [oldAt.get(shared), nowAt.get(shared)].some((item) => item?.paths.some((p) => p === path));
+  const samePlace = (shared: ApiPath, path: string) => [oldAt.get(shared), nowAt.get(shared)].every((item) => item?.paths.some((p) => p === path));
   const reaches = (change: Change, path: string) => (change.kind === "added" || change.kind === "removed") && change.paths.some((p) => p === path);
 
   const covers = (line: LineContent, change: Change): boolean => {
@@ -270,7 +282,7 @@ function account({ section, release, since, comparison, ...surfaces }: Accountin
   comparison.changes.forEach((change, i) => {
     const numbers = coveredBy[i]!;
     const line = lineFor(change);
-    if (numbers.length === 0) problems.push(`${where} is missing, under ### ${subsectionOf(line)}: ${formatLine(line)}: run pnpm changelog`);
+    if (numbers.length === 0) problems.push(`${where} is missing, under ### ${subsectionOf(line)}: ${formatLine(line)}${release === "Unreleased" ? ": run pnpm changelog" : ""}`);
     if (numbers.length > 1) problems.push(`${where} lists one change more than once, on lines ${numbers.join(", ")}: ${formatLine(line)}`);
   });
 

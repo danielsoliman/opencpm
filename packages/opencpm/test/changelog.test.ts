@@ -27,7 +27,8 @@ const versionOf = (text: string) => parseVersion(text) ?? assert.fail(`not a ver
 const version = versionOf(VERSION);
 const now = surfaceOf(committedReport());
 const tags = releaseTags().map((tag) => ({ version: tag, surface: surfaceOf(reportAt(`v${tag}`)) }));
-const releases = compareVersions(version, tags.at(-1)!.version) > 0 ? [...tags, { version, surface: now }] : tags;
+const newestTag = tags.at(-1);
+const releases = newestTag === undefined || compareVersions(version, newestTag.version) > 0 ? [...tags, { version, surface: now }] : tags;
 const last = releases.at(-1)!;
 const check = (overrides: Partial<Parameters<typeof checkChangelog>[0]>) => checkChangelog({ changelog, version, releases, now, ...overrides });
 
@@ -68,6 +69,12 @@ describe("CHANGELOG.md", () => {
     assert.deepEqual(checkChangelog({ changelog: broken, version, releases, now }), [`line ${number}: matches no line form for ### Added: - totalFloatHours`]);
   });
 
+  test("a ### heading with nothing under it fails, as when a release leaves one behind under Unreleased", () => {
+    const leftover = changelogWith("### Added\n\n");
+    const number = leftover.split("\n").indexOf("### Added") + 1;
+    assert.deepEqual(parseChangelog(leftover).problems, [`line ${number}: a ### heading with nothing under it: write a line under it or delete it`]);
+  });
+
   test("a released section that lists nothing must say so", () => {
     const silent = changelog.replace("## 0.1.2\n\nNo change to the public API.\n", "## 0.1.2\n");
     assert.match(parseChangelog(silent).problems.join("\n"), /## 0\.1\.2: lists no change: write "No change to the public API\."/);
@@ -98,6 +105,13 @@ describe("the changelog accounts for every change in the public API", () => {
     assert.deepEqual(check({ changelog: withLine }), [`## Unreleased, line ${number}: names no change since ${last.version}: - \`Diagnostic.code\` value \`"C0999"\``]);
   });
 
+  test("a retype is named by a path that changed: dataDate gaining a default retypes ScheduleInput's, not Schedule's", () => {
+    const withDefault = surfaceOf(reportEdits.M19(committedReport()));
+    const retype = (path: string) => changelogWith(formatLines([...unreleasedLines, { kind: "retyped", path, from: "string", to: "string | undefined" }]));
+    assert.deepEqual(check({ changelog: retype("ScheduleInput.project.dataDate"), now: withDefault }), []);
+    assert.ok(check({ changelog: retype("Schedule.project.dataDate"), now: withDefault }).some((problem) => problem.includes("names no change since")));
+  });
+
   test("a change listed twice fails", () => {
     const twice = changelogWith(formatLines([...unreleasedLines, valueLine, valueLine]));
     assert.match(check({ changelog: twice, now: withNewCode }).join("\n"), /## Unreleased lists one change more than once, on lines \d+, \d+: - `Diagnostic.code` value `"C0999"`/);
@@ -116,8 +130,8 @@ describe("the changelog accounts for every change in the public API", () => {
   test("history: a release section that drops its lines fails", () => {
     const dropped = changelog.replace(/## 0\.2\.0\n\n### Changed\n\n[^#]*/, "## 0.2.0\n\nNo change to the public API.\n\n");
     const problems = check({ changelog: dropped });
-    assert.ok(problems.includes("## 0.2.0 is missing, under ### Removed: - `ActivityResult.totalFloatMinutes`: run pnpm changelog"));
-    assert.ok(problems.includes("## 0.2.0 is missing, under ### Added: - `ActivityResult.totalFloatHours`: run pnpm changelog"));
+    assert.ok(problems.includes("## 0.2.0 is missing, under ### Removed: - `ActivityResult.totalFloatMinutes`"));
+    assert.ok(problems.includes("## 0.2.0 is missing, under ### Added: - `ActivityResult.totalFloatHours`"));
   });
 });
 

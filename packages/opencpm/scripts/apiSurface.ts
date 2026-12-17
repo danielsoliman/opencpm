@@ -201,7 +201,7 @@ export function compareSurfaces(old: readonly Item[], now: readonly Item[]): Com
 
   const isImplied = (change: Change) =>
     (change.kind === "added" || change.kind === "removed") && changes.some((other) => other.kind === change.kind && isUnder(change.item, other.item));
-  const byItem = new Map<string, { kind: "added" | "removed"; item: Item; paths: ApiPath[] }>();
+  const byItem = new Map<string, { kind: "added" | "removed"; paths: ApiPath[] }>();
   const others: Change[] = [];
   for (const change of changes.filter((c) => !isImplied(c))) {
     if (change.kind !== "added" && change.kind !== "removed") {
@@ -210,7 +210,7 @@ export function compareSurfaces(old: readonly Item[], now: readonly Item[]): Com
     }
     const item = (change.kind === "removed" ? oldByPath : nowByPath).get(change.item)!;
     const key = `${change.kind} ${item.name}`;
-    const group = byItem.get(key) ?? { kind: change.kind, item, paths: [] };
+    const group = byItem.get(key) ?? { kind: change.kind, paths: [] };
     group.paths.push(change.item);
     byItem.set(key, group);
   }

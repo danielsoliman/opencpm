@@ -137,7 +137,7 @@ The repository needs Node 24 and pnpm. Install with `pnpm install` and run the t
 | Package | Job |
 |---|---|
 | `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
-| `opencpm` | The one package on npm: the library and the `opencpm` command (`check`, `compile`, `import p6-xml`, `export p6-xml`, `--version`), built into one file with no imports |
+| `opencpm` | The one package on npm: the library and the `opencpm` command (`check`, `schedule`, `import p6-xml`, `export p6-xml`, `--version`), built into one file with no imports |
 | `@opencpm/p6-xml` | P6 XML import and export |
 
 ## Author

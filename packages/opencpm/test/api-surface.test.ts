@@ -13,8 +13,8 @@ describe("the surface of the committed API report", () => {
   test("paths that reach the same field are one item, named by the shortest", () => {
     const item = itemAt(committed, "ActivityResult.totalFloatHours");
     assert.equal(item?.name, "ActivityResult.totalFloatHours");
-    assert.ok(item.paths.includes("compile().activities[].totalFloatHours" as ApiPath));
-    assert.ok(item.paths.includes("Compiled.activities[].totalFloatHours" as ApiPath));
+    assert.ok(item.paths.includes("calculate().activities[].totalFloatHours" as ApiPath));
+    assert.ok(item.paths.includes("Calculated.activities[].totalFloatHours" as ApiPath));
   });
 
   test("the same field with two types is two items: a default makes ScheduleInput's optional", () => {

@@ -40,7 +40,7 @@ describe("the surface of the committed API report", () => {
   });
 
   test("a type built with & is walked: NotReadGroup's fields and P6ObjectId's brand", () => {
-    assert.equal(itemAt(committed, "NotReadGroup.elements")?.type, "array");
+    assert.equal(itemAt(committed, "NotReadGroup.elements")?.type, "readonly array");
     assert.deepEqual([...(itemAt(committed, "P6ObjectId.brand")?.values ?? [])], ['"P6ObjectId"']);
     assert.equal(itemAt(committed, "P6ObjectId")?.type, "string");
   });
@@ -199,6 +199,10 @@ describe("comparing a changed report with the committed one", () => {
 
   test("M19, dataDate gains a default: the retype is named after ScheduleInput, where it happened", () => {
     assert.deepEqual(edited("M19"), { lines: ["retyped ScheduleInput.project.dataDate: string -> string | undefined"], bump: "breaking" });
+  });
+
+  test("M20, parseProject's files lose readonly: a readonly list reads differently from a mutable one", () => {
+    assert.deepEqual(edited("M20"), { lines: ["retyped parseProject(0:files): readonly array -> array"], bump: "breaking" });
   });
 
   test("M14, a boolean with a default becomes a string: a retype on each side, no value lines", () => {

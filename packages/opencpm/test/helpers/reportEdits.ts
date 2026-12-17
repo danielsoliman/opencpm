@@ -50,4 +50,5 @@ export const reportEdits = {
   M17: (r) => once(r, "export const VERSION: string;", 'export const VERSION: "0.3.0";'),
   M18: (r) => once(r, 'const activityIdSchema: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;', 'const activityIdSchema: z.core.$ZodBranded<z.ZodString, "ActivityKey", "out">;'),
   M19: (r) => once(r, 'dataDate: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;\n        calendar:', 'dataDate: z.ZodDefault<z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">>;\n        calendar:'),
+  M20: (r) => once(r, "export function parseProject(files: readonly SourceFile[]): {", "export function parseProject(files: SourceFile[]): {"),
 } as const satisfies Record<string, ReportEdit>;

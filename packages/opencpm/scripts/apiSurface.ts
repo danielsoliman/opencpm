@@ -76,6 +76,7 @@ export function surfaceOf(report: string): Item[] {
   const membersOf = (types: readonly ts.Type[]) => [...new Set(types.flatMap((t) => (t.isUnion() ? t.types : [t])))];
   const objectFlags = (t: ts.Type) => (t.flags & ts.TypeFlags.Object ? (t as ts.ObjectType).objectFlags : 0);
   const isList = (t: ts.Type) => checker.isArrayType(t) || checker.isTupleType(t);
+  const isReadonlyList = (t: ts.Type) => (checker.isTupleType(t) ? ((t as ts.TypeReference).target as ts.TupleType).readonly : t.symbol?.name === "ReadonlyArray");
   const isBuiltIn = (t: ts.Type) =>
     !!(t.flags & ts.TypeFlags.Object) && !(objectFlags(t) & ts.ObjectFlags.Mapped) && !isList(t) && !!t.symbol?.declarations?.length && t.symbol.declarations.every(inLibrary);
   const isFunction = (t: ts.Type) => !isBuiltIn(t) && t.getCallSignatures().length > 0;
@@ -86,7 +87,7 @@ export function surfaceOf(report: string): Item[] {
 
   const describe = (t: ts.Type): string => {
     if (isLiteral(t)) return `${checker.typeToString(checker.getBaseTypeOfLiteralType(t))} literal`;
-    if (isList(t)) return "array";
+    if (isList(t)) return isReadonlyList(t) ? "readonly array" : "array";
     if (isBuiltIn(t)) return t.symbol.name;
     if (isFunction(t)) return "function";
     if (primitivesOf(t).length > 0) return primitivesOf(t).map(describe).sort().join(" & ");

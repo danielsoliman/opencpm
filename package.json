@@ -7,7 +7,8 @@
     "opencpm": "node packages/opencpm/src/index.ts",
     "bundle": "pnpm --filter ./packages/opencpm bundle",
     "docs:generate": "pnpm --filter docs generate",
-    "changelog": "node packages/opencpm/scripts/changelog.ts"
+    "changelog": "node packages/opencpm/scripts/changelog.ts",
+    "release": "node packages/opencpm/scripts/release.ts"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

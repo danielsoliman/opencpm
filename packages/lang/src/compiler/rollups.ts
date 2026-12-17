@@ -1,4 +1,5 @@
 import type { ActivityResult, WbsRollup } from "../schema/calculated.ts";
+import { wbsInDisplayOrder } from "../schema/displayOrder.ts";
 import type { ActivityId, WbsPath } from "../schema/ids.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
 import type { LocalDateTime } from "../schema/time.ts";
@@ -47,16 +48,9 @@ function merge(into: Dated, from: Dated): Dated {
 
 const withoutEmpty = (dated: Dated): Dated => Object.fromEntries(Object.entries(dated).filter(([, value]) => value !== undefined));
 
-function comparePaths(a: WbsPath, b: WbsPath): number {
-  for (let i = 0; i < Math.min(a.length, b.length); i++) {
-    if (a[i] !== b[i]) return a[i]! < b[i]! ? -1 : 1;
-  }
-  return a.length - b.length;
-}
-
 export function rollups(schedule: Schedule, results: "counts-only" | ReadonlyMap<ActivityId, ActivityResult>): WbsRollup[] {
   const key = (path: WbsPath) => JSON.stringify(path);
-  const totals = new Map(schedule.wbs.map((node) => [key(node.path), { path: node.path, activities: 0, dated: UNDATED }]));
+  const totals = new Map(wbsInDisplayOrder(schedule.wbs).map((node) => [key(node.path), { path: node.path, activities: 0, dated: UNDATED }]));
   for (const activity of schedule.activities) {
     const dated = results === "counts-only" ? UNDATED : datesOf(activity, results.get(activity.id));
     for (let depth = 1; depth <= activity.wbs.length; depth++) {
@@ -66,7 +60,5 @@ export function rollups(schedule: Schedule, results: "counts-only" | ReadonlyMap
       total.dated = merge(total.dated, dated);
     }
   }
-  return [...totals.values()]
-    .map((total) => ({ path: total.path, ...withoutEmpty(total.dated), activities: total.activities }))
-    .sort((a, b) => comparePaths(a.path, b.path));
+  return [...totals.values()].map((total) => ({ path: total.path, ...withoutEmpty(total.dated), activities: total.activities }));
 }

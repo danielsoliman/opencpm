@@ -54,3 +54,41 @@ describe("AC 60: WBS rollups on a three-level tree with a complete-only node and
     ]);
   });
 });
+
+describe("criterion 17: rollups come in display order", () => {
+  const schedule = scheduleOf(
+    withBasics({
+      "a.cpm": `wbs SITE "Site" sort-order 20
+
+wbs BLDG "Building" sort-order 10
+
+B1 "Slab" 2d
+
+wbs SITE.UTIL "Utilities"
+
+U1 "Trench" 1d
+
+wbs SITE.10 "Ten"
+
+wbs SITE.2 "Two"
+`,
+    }),
+  );
+
+  test("depth first, numbered siblings by sort order, unnumbered siblings by code", () => {
+    assert.deepEqual(rollups(schedule, "counts-only"), [
+      { path: ["BLDG"], activities: 1 },
+      { path: ["SITE"], activities: 1 },
+      { path: ["SITE", "2"], activities: 0 },
+      { path: ["SITE", "10"], activities: 0 },
+      { path: ["SITE", "UTIL"], activities: 1 },
+    ]);
+  });
+
+  test("calculate's wbs is the same order", () => {
+    assert.deepEqual(
+      calculate(schedule).wbs.map((rollup) => rollup.path),
+      [["BLDG"], ["SITE"], ["SITE", "2"], ["SITE", "10"], ["SITE", "UTIL"]],
+    );
+  });
+});

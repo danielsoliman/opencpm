@@ -1,5 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { calculate } from "../src/compiler/calculate.ts";
 import { parse, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const diagnosticsOf = (files: Files) => parse(withBasics(files)).diagnostics.map((d) => ({ code: d.code, where: d.where }));
@@ -56,5 +57,34 @@ describe("criterion 10: WBS sort order", () => {
       diagnosticsOf({ "a.cpm": 'wbs SITE "Sitework"\nwbs BLDG "Building"\nwbs SITE.UTIL "Utilities" sort-order 10\nwbs SITE.PAVE "Paving" sort-order 20\nwbs BLDG.A "A"\n' }),
       [],
     );
+  });
+});
+
+describe("criterion 11: display order of the WBS, through calculate", () => {
+  const calculatedOrder = (files: Files) => calculate(scheduleOf(withBasics(files))).wbs.map((rollup) => rollup.path.join("."));
+  const unnumbered = (...codes: string[]) => ({ "a.cpm": codes.map((code) => `wbs ${code} "${code}"\n`).join("") });
+
+  test("siblings C (sort-order 20), B (10) and A (10) list as A, B, C", () => {
+    assert.deepEqual(calculatedOrder({ "a.cpm": 'wbs C "C" sort-order 20\nwbs B "B" sort-order 10\nwbs A "A" sort-order 10\n' }), ["A", "B", "C"]);
+  });
+
+  test("unnumbered siblings written SITE then BLDG list as BLDG, SITE, in one file or in two", () => {
+    assert.deepEqual(calculatedOrder(unnumbered("SITE", "BLDG")), ["BLDG", "SITE"]);
+    assert.deepEqual(calculatedOrder({ "a.cpm": 'wbs SITE "Sitework"\n', "b.cpm": 'wbs BLDG "Building"\n' }), ["BLDG", "SITE"]);
+  });
+
+  test("unnumbered siblings list in code order", () => {
+    assert.deepEqual(calculatedOrder(unnumbered("10", "2", "1")), ["1", "2", "10"]);
+    assert.deepEqual(calculatedOrder(unnumbered("A10", "A2")), ["A2", "A10"]);
+    assert.deepEqual(calculatedOrder(unnumbered("1", "01")), ["01", "1"]);
+    assert.deepEqual(calculatedOrder(unnumbered("area", "Zone")), ["Zone", "area"]);
+    const short = "9".repeat(24);
+    const long = `1${"0".repeat(24)}`;
+    assert.deepEqual(calculatedOrder(unnumbered(long, short)), [short, long]);
+  });
+
+  test("depth first: each node, then its children", () => {
+    const files = { "a.cpm": 'wbs SITE "Sitework" sort-order 20\nwbs BLDG "Building" sort-order 10\nwbs SITE.UTIL "Utilities"\nwbs BLDG.B "B"\nwbs BLDG.A "A"\n' };
+    assert.deepEqual(calculatedOrder(files), ["BLDG", "BLDG.A", "BLDG.B", "SITE", "SITE.UTIL"]);
   });
 });

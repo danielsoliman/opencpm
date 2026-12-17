@@ -55,11 +55,11 @@ export const calculatedSchema = z.strictObject({
   diagnostics: z.array(diagnosticSchema),
 });
 
-/** What `calculate` returns, and what `opencpm schedule` prints as JSON. `format` names the shape and `opencpm` the version that made it. When `calculated` is `true`, it holds the project's finish (absent when nothing could be scheduled), one result per activity sorted by ID, a rollup per WBS node, the critical path when the critical setting is a float threshold, and the diagnostics. When `calculated` is `false`, `project.finish` is absent, the critical path is absent or empty, and `diagnostics` says why (see `calculate`). Rebuilt from the text, never edited. */
+/** What `calculate` returns, and what `opencpm schedule` prints as JSON. `format` names the shape and `opencpm` the version that made it. When `calculated` is `true`, it holds the project's finish (absent when nothing could be scheduled), one result per activity sorted by ID, a rollup per WBS node in display order, the critical path when the critical setting is a float threshold, and the diagnostics. When `calculated` is `false`, `project.finish` is absent, the critical path is absent or empty, and `diagnostics` says why (see `calculate`). Rebuilt from the text, never edited. */
 export type Calculated = z.output<typeof calculatedSchema>;
 /** One activity's result, by `result`: `scheduled` (early and late dates, total and free float in work hours, the same size on every calendar, whether it's critical, and its drivers), `complete` (actual dates), `late-only` (late dates only, for an `as-late-as-possible` activity) or `not-calculated`. */
 export type ActivityResult = Calculated["activities"][number];
 /** What sets a scheduled activity's early dates: a predecessor's relationship, its constraint, or the data date. */
 export type Driver = z.output<typeof driverSchema>;
-/** A WBS node's rollup: the earliest start and latest finish of the activities under it, their late dates, and how many there are. */
+/** A WBS node's rollup: the earliest start and latest finish of the activities under it, their late dates, and how many there are. Rollups come in display order: depth first, siblings by sort order, or by code when they have none. */
 export type WbsRollup = Calculated["wbs"][number];

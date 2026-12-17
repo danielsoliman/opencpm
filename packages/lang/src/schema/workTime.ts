@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { describeValue } from "./requireInput.ts";
 
 /** The shape of a `DurationMinutes`: a whole number of work minutes, zero or more. */
 export const durationMinutesSchema = z.number().int().nonnegative().brand<"DurationMinutes">();
@@ -32,8 +33,10 @@ export function minutesToParts(minutes: number, hoursPerDay: number): WorkTimePa
   return { days, hours: Math.floor(rest / 60), minutes: rest % 60 };
 }
 
-/** Spells work minutes the way `.cpm` writes them, such as `2d4h30m`, a `d` being `hoursPerDay` hours. Zero is `0d`; negative minutes, such as negative float, get a leading `-`. */
+/** Spells work minutes the way `.cpm` writes them, such as `2d4h30m`, a `d` being `hoursPerDay` hours. Zero is `0d`; negative minutes, such as negative float, get a leading `-`. Throws when `minutes` isn't a whole number or `hoursPerDay` isn't a number above 0: `.cpm` has no part minutes, so round hours × 60 first. */
 export function formatWorkTime(minutes: number, hoursPerDay: number): string {
+  if (!Number.isInteger(minutes)) throw new TypeError(`formatWorkTime needs whole minutes, not ${describeValue(minutes)}`);
+  if (!(Number.isFinite(hoursPerDay) && hoursPerDay > 0)) throw new TypeError(`formatWorkTime needs hours per day above 0, not ${describeValue(hoursPerDay)}`);
   const { days, hours, minutes: rest } = minutesToParts(Math.abs(minutes), hoursPerDay);
   const spelled = `${days > 0 ? `${days}d` : ""}${hours > 0 ? `${hours}h` : ""}${rest > 0 ? `${rest}m` : ""}`;
   return spelled === "" ? "0d" : `${minutes < 0 ? "-" : ""}${spelled}`;

@@ -1,3 +1,4 @@
+import { describeValue } from "@opencpm/lang";
 import type { NotRead } from "./fields.ts";
 import { RESOURCE_CALENDARS_ISSUE, type CpmIssue } from "./read.ts";
 
@@ -169,8 +170,12 @@ export type NotReadSummary = {
   unnamed: { path: string; fields: number }[];
 };
 
-/** Groups an import's `notRead` counts by what they are and why they weren't brought in, for a report a scheduler can read. Groups with nothing left out are dropped. */
+/** Groups an import's `notRead` counts by what they are and why they weren't brought in, for a report a scheduler can read. Groups with nothing left out are dropped. Throws when `report` isn't such counts. */
 export function summarizeNotRead(report: NotRead): NotReadSummary {
+  const needs = "summarizeNotRead needs the notRead counts importP6Xml returns";
+  if (Object.prototype.toString.call(report) !== "[object Object]") throw new TypeError(`${needs}, not ${describeValue(report)}`);
+  const bad = Object.entries(report).find(([, count]) => !Number.isInteger(count) || count < 0);
+  if (bad) throw new TypeError(`${needs}, not ${describeValue(bad[1])} for ${bad[0]}`);
   const fieldsIn = (paths: readonly string[]) => paths.reduce((sum, path) => sum + (report[path] ?? 0), 0);
   const named = new Set(NOT_READ_GROUPS.flatMap((group) => group.elements));
   return {

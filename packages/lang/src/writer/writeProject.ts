@@ -2,6 +2,7 @@ import type { SourceFile } from "../parser/lines.ts";
 import { periodsOn, type PeriodsOn } from "../parser/values.ts";
 import type { CalendarId } from "../schema/ids.ts";
 import { WEEKDAYS, type Weekday } from "../schema/keywords.ts";
+import { requireSchedule } from "../schema/readSchedule.ts";
 import { DEFAULTS, type Activity, type Calendar, type Period, type Project, type Schedule } from "../schema/schedule.ts";
 import { formatWorkTime } from "../schema/workTime.ts";
 import { planFiles, type Entry } from "./files.ts";
@@ -46,8 +47,7 @@ function calendarBlock(calendar: Calendar): string {
   ]);
 }
 
-/** Writes a schedule as `.cpm` files: the project file, one file per calendar, and files holding the WBS lines and activities. Values at their defaults are left out. Reading the files back with `parseProject` gives the same `Schedule`. Computed values are never written. */
-export function writeProject(schedule: Schedule): SourceFile[] {
+function writeChecked(schedule: Schedule): SourceFile[] {
   const { project } = schedule;
   const calendarById = new Map<string, Calendar>();
   for (const calendar of schedule.calendars) if (!calendarById.has(calendar.id)) calendarById.set(calendar.id, calendar);
@@ -131,4 +131,9 @@ export function writeProject(schedule: Schedule): SourceFile[] {
     const text = file.kind === "project" ? projectBlock(project) : file.kind === "calendar" ? calendarBlock(file.calendar) : file.entries.map(entryBlock).join("\n\n");
     return { path: file.path, source: `${text}\n` };
   });
+}
+
+/** Writes a schedule as `.cpm` files: the project file, one file per calendar, and files holding the WBS lines and activities. Values at their defaults are left out. Reading the files back with `parseProject` gives the same `Schedule`. Computed values are never written. Throws when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+export function writeProject(schedule: Schedule): SourceFile[] {
+  return writeChecked(requireSchedule(schedule, "writeProject"));
 }

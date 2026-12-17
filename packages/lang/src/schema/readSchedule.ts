@@ -1,13 +1,8 @@
 import type { z } from "zod";
 import type { Diagnostic } from "./diagnostic.ts";
 import { sortDiagnostics } from "./diagnostic.ts";
+import { dataPath, requireShape } from "./requireInput.ts";
 import { scheduleSchema, type Schedule } from "./schedule.ts";
-
-export function dataPath(path: readonly PropertyKey[]): string {
-  return path
-    .map((segment, i) => (typeof segment === "number" ? `[${segment}]` : i === 0 ? String(segment) : `.${String(segment)}`))
-    .join("");
-}
 
 function issueDiagnostics(issue: z.core.$ZodIssue): Diagnostic[] {
   if (issue.code === "unrecognized_keys") {
@@ -26,3 +21,5 @@ export function readSchedule(data: unknown): { schedule?: Schedule; diagnostics:
   if (result.success) return { schedule: result.data, diagnostics: [] };
   return { diagnostics: sortDiagnostics(result.error.issues.flatMap(issueDiagnostics)) };
 }
+
+export const requireSchedule = (data: unknown, caller: string): Schedule => requireShape(scheduleSchema, data, `${caller} needs a Schedule`);

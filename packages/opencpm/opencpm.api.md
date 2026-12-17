@@ -932,11 +932,16 @@ const scheduleSchema: z.ZodObject<{
     }, z.core.$strict>], "kind">>;
 }, z.core.$strict>;
 
+// Warning: (ae-forgotten-export) The symbol "sourceFilesSchema" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type SourceFile = {
-    path: string;
-    source: string;
-};
+export type SourceFile = z.output<typeof sourceFilesSchema>[number];
+
+// @public
+const sourceFilesSchema: z.ZodArray<z.ZodObject<{
+    path: z.ZodString;
+    source: z.ZodString;
+}, z.core.$strip>>;
 
 // @public
 export type StoredDates = {

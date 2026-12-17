@@ -12,6 +12,6 @@ test("docs check runs Mint's validate, which fails on a docs.json page Mint can'
 });
 
 test("CI runs the docs check on every pull request", () => {
-  assert.match(WORKFLOW, /^on:\n {2}pull_request:\n/m);
+  assert.match(WORKFLOW, /^on:\n {2}pull_request:\n(?! {4})/m);
   assert.match(WORKFLOW, /^ {6}- run: pnpm --filter docs check$/m);
 });

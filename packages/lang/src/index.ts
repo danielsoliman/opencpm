@@ -24,6 +24,7 @@ export type {
   Source,
   WbsNode,
 } from "./schema/schedule.ts";
+export { codeOrder, displayOrder, wbsInDisplayOrder } from "./schema/displayOrder.ts";
 export { readSchedule, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
 export { calculatedSchema } from "./schema/calculated.ts";

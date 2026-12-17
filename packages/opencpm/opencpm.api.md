@@ -781,6 +781,7 @@ const scheduleSchema: z.ZodObject<{
     wbs: z.ZodDefault<z.ZodArray<z.ZodObject<{
         path: z.ZodArray<z.core.$ZodBranded<z.ZodString, "WbsCode", "out">>;
         name: z.ZodString;
+        sortOrder: z.ZodOptional<z.ZodNumber>;
         source: z.ZodOptional<z.ZodObject<{
             file: z.ZodString;
             line: z.ZodNumber;

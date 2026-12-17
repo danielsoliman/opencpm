@@ -18,6 +18,7 @@ Every page of this site, as Markdown:
 - [commands/version](/commands/version.md)
 - [diagnostics](/diagnostics.md)
 - [limitations](/limitations.md)
+- [changelog](/changelog.md)
 
 ## The language
 

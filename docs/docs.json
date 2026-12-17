@@ -24,7 +24,8 @@
             "pages": ["commands/check", "commands/schedule", "commands/import-p6-xml", "commands/export-p6-xml", "commands/version"]
           },
           "diagnostics",
-          "limitations"
+          "limitations",
+          "changelog"
         ] }
     ]
   }

@@ -7,7 +7,7 @@ import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitatio
 import { COMMANDS, usageLine, type CommandName } from "opencpm/commands";
 import { commandPagePath, EXAMPLES, exampleLine } from "../gen/commandPages.ts";
 import { DOCS, GENERATE_COMMAND, generatedFiles } from "../gen/generate.ts";
-import { GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, navigationPages, REPO } from "../gen/pages.ts";
+import { CHANGELOG_FILE, GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, navigationPages, REPO } from "../gen/pages.ts";
 import { joinParts } from "../gen/parts.ts";
 import { STREAM_TITLES } from "../gen/run.ts";
 
@@ -106,6 +106,14 @@ test("limitations.md is the limitations report, its first heading as the title, 
   assert.equal(`# ${title}\n`, report.slice(0, report.indexOf("\n") + 1));
   assert.equal(body, withoutFirstLine(report));
   assert.equal(existsSync(join(REPO, "LIMITATIONS.md")), false);
+});
+
+test("changelog.mdx is CHANGELOG.md, titled Changelog, listed under Reference right after limitations", () => {
+  const { title, body } = frontMatterAndBody(page("changelog.mdx"));
+  assert.equal(title, "Changelog");
+  assert.equal(body, withoutFirstLine(readFileSync(CHANGELOG_FILE, "utf8")));
+  const pages = navigationPages();
+  assert.equal(pages[pages.indexOf("limitations") + 1], "changelog");
 });
 
 test("llms.txt starts with the site title and the language's first paragraph, links every page as Markdown, and holds LANGUAGE.md whole", () => {

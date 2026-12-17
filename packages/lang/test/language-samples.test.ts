@@ -25,6 +25,14 @@ test("every OpenCPM code block in LANGUAGE.md parses, together, as one project w
   assert.ok(schedule);
 });
 
+test("LANGUAGE.md's samples give a WBS node a sort-order", () => {
+  const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
+  assert.deepEqual(
+    schedule?.wbs.filter((node) => node.sortOrder !== undefined).map((node) => [node.path.join("."), node.sortOrder]),
+    [["SITE.UTIL", 10]],
+  );
+});
+
 test("LANGUAGE.md's 5day sample is a Global calendar, and its 6day sample a project calendar", () => {
   const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
   const scopes = Object.fromEntries((schedule?.calendars ?? []).map((calendar) => [calendar.id, calendar.scope]));

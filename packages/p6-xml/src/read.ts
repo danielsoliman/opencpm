@@ -355,11 +355,13 @@ export function importP6Xml(xml: string): ImportResult {
     const where = `Project.WBS[${i}]`;
     const parent = objectIdAt(element, "ParentObjectId");
     const code = text(element, "Code");
+    const sequenceNumber = text(element, "SequenceNumber");
     return {
       objectId: objectIdOf(element, where),
       ...(parent === undefined ? {} : { parent }),
       ...(code === undefined ? {} : { code }),
       name: text(element, "Name") ?? "",
+      ...(sequenceNumber === undefined ? {} : { sequenceNumber: Number(sequenceNumber) }),
       where: `${where}.Code`,
     };
   });
@@ -422,7 +424,11 @@ export function importP6Xml(xml: string): ImportResult {
       wbsSeparator: separator,
     },
     calendars: calendars.map((calendar) => calendarInput(calendar.element, calendar.id)),
-    wbs: wbsNodes.map((node) => ({ path: wbs.paths.get(node.objectId) ?? [], name: node.name })),
+    wbs: wbsNodes.map((node) => ({
+      path: wbs.paths.get(node.objectId) ?? [],
+      name: node.name,
+      ...(node.sequenceNumber === undefined ? {} : { sortOrder: node.sequenceNumber }),
+    })),
     activities: read.map((activity) => activity.input),
   };
 

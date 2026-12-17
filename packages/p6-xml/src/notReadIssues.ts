@@ -107,7 +107,6 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
       "Project/ActivityCodeType/Length",
       "Project/ActivityCodeType/Scope",
       "Project/ActivityCodeType/SequenceNumber",
-      "Project/WBS/SequenceNumber",
     ],
   },
   {

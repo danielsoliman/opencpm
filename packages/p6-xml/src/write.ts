@@ -1,4 +1,5 @@
 import {
+  displayOrder,
   requireSchedule,
   WEEKDAYS,
   whereOf,
@@ -12,6 +13,7 @@ import {
   type Period,
   type Project,
   type Schedule,
+  type WbsNode,
 } from "@opencpm/lang";
 import { ORDER, type FieldOf, type RecordKind } from "./order.ts";
 import { serialize, type PrintedElement } from "./print.ts";
@@ -113,14 +115,18 @@ function wbsInWritingOrder(wbs: Schedule["wbs"]): Schedule["wbs"] {
 const sequenceNumber = (position: number) => String((position + 1) * 10);
 
 function wbsSequenceNumbers(wbs: Schedule["wbs"]): Map<string, string> {
-  const siblingsSoFar = new Map<string, number>();
+  const siblings = new Map<string, WbsNode[]>();
+  for (const node of wbs) {
+    const parent = pathKey(node.path.slice(0, -1));
+    siblings.set(parent, [...(siblings.get(parent) ?? []), node]);
+  }
   return new Map(
-    wbs.map((node) => {
-      const parent = pathKey(node.path.slice(0, -1));
-      const position = siblingsSoFar.get(parent) ?? 0;
-      siblingsSoFar.set(parent, position + 1);
-      return [pathKey(node.path), sequenceNumber(position)];
-    }),
+    [...siblings.values()].flatMap((group) =>
+      displayOrder(group, (node) => node.path[node.path.length - 1]!).map((node, position) => [
+        pathKey(node.path),
+        node.sortOrder === undefined ? sequenceNumber(position) : String(node.sortOrder),
+      ]),
+    ),
   );
 }
 

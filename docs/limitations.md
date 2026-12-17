@@ -116,7 +116,6 @@ The reader skips these elements and names them in each file's not-read report.
 - `ActivityCodeType/Length`
 - `ActivityCodeType/Scope`
 - `ActivityCodeType/SequenceNumber`
-- `Project/WBS/SequenceNumber`
 
 ### Project settings OpenCPM doesn't model (CPM-55)
 

@@ -292,7 +292,7 @@ A2 "Two" 1d4h
   });
 });
 
-test("a WBS node never comes before its parent, each level in the schedule's order", () => {
+test("a WBS node never comes before its parent, each level in the schedule's order; unnumbered siblings are numbered by code", () => {
   const xml = exported(
     load(`wbs B "Bee"
 wbs B.X "Bee X"
@@ -304,8 +304,8 @@ A1 "One" 1d
 `),
   );
   assert.deepEqual(records(xml, "Project/WBS"), [
-    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
-    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></WBS>",
+    "<WBS><Code>B</Code><Name>Bee</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></WBS>",
+    "<WBS><Code>A</Code><Name>Ay</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
     "<WBS><Code>X</Code><Name>Bee X</Name><ObjectId>5</ObjectId><ParentObjectId>3</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
     "<WBS><Code>Y</Code><Name>Ay Y</Name><ObjectId>6</ObjectId><ParentObjectId>4</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
     "<WBS><Code>Z</Code><Name>Ay Y Z</Name><ObjectId>7</ObjectId><ParentObjectId>6</ParentObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></WBS>",
@@ -333,10 +333,10 @@ A2 "Two" 1d
   ]);
 });
 
-describe("sequence numbers count up by 10 within each group, in the order written", () => {
+describe("sequence numbers count up by 10 within each group", () => {
   const sequenceBy = (xml: string, path: string, key: string) => records(xml, path).map((record) => [field(record, key), field(record, "SequenceNumber")]);
 
-  test("WBS siblings under each parent, top-level nodes as one group, in the schedule's order", () => {
+  test("unnumbered WBS siblings under each parent, top-level nodes as one group, in display order", () => {
     const xml = exported(
       load(`wbs P "Pe"
 wbs Q "Queue"
@@ -352,9 +352,29 @@ A1 "One" 1d
       ["P", "10"],
       ["Q", "20"],
       ["R", "30"],
-      ["C", "10"],
-      ["A", "20"],
-      ["B", "30"],
+      ["C", "30"],
+      ["A", "10"],
+      ["B", "20"],
+    ]);
+  });
+
+  test("criterion 21: siblings written SITE then BLDG get BLDG 10 and SITE 20; a node's own sort-order is written as it is", () => {
+    const xml = exported(
+      load(`wbs SITE "Sitework"
+wbs BLDG "Building"
+wbs SITE.UTIL "Utilities" sort-order 35
+wbs SITE.PAVE "Paving" sort-order 5
+wbs SITE.FENCE "Fencing" sort-order 35
+
+A1 "One" 1d
+`),
+    );
+    assert.deepEqual(sequenceBy(xml, "Project/WBS", "Code"), [
+      ["SITE", "20"],
+      ["BLDG", "10"],
+      ["UTIL", "35"],
+      ["PAVE", "5"],
+      ["FENCE", "35"],
     ]);
   });
 
@@ -385,8 +405,8 @@ A3 "Three" 1d
   test("LANGUAGE.md's samples", () => {
     const xml = exported(languageSchedule());
     assert.deepEqual(sequenceBy(xml, "Project/WBS", "Code"), [
-      ["SITE", "10"],
-      ["BLDG A", "20"],
+      ["SITE", "20"],
+      ["BLDG A", "10"],
       ["UTIL", "10"],
       ["FDN", "10"],
     ]);

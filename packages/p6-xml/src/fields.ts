@@ -5,6 +5,7 @@ const WORK_TIME = "Delay Brief lib/schedule/core/schedule-calendar-work-time.ts"
 const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
 const IN_PROJECT = "P6 API schema p6apibo.xsd, ProjectType";
 const CALENDAR_TYPE = "P6 API schema p6apibo.xsd:2232-2240";
+const WBS_TYPE = "P6 API schema p6apibo.xsd, WBSType";
 const CLOUD_EXPORT = "a Primavera Cloud V18.8.1 export in the sample set, ScheduleOptions inside Project (V16.1's schema has the block only at the top level, p6apibo.xsd:110)";
 
 export const READ_FIELDS = {
@@ -29,6 +30,7 @@ export const READ_FIELDS = {
   "Project/WBS/ParentObjectId": `${P6_XML}:859`,
   "Project/WBS/Code": `${P6_XML}:861`,
   "Project/WBS/Name": `${P6_XML}:854`,
+  "Project/WBS/SequenceNumber": WBS_TYPE,
 
   "Project/Activity/ObjectId": `${P6_XML}:270`,
   "Project/Activity/Id": `${P6_XML}:269`,

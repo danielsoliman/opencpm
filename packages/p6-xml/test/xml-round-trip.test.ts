@@ -1,10 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import type { Schedule } from "@opencpm/lang";
+import { calculate, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "../src/write.ts";
-import { clinicSchedule, languageSchedule, P6_SCHEDULES } from "./fixtures.ts";
+import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES } from "./fixtures.ts";
 
 function exported(schedule: Schedule): string {
   const { xml, diagnostics } = exportP6Xml(schedule);
@@ -23,6 +23,8 @@ function readBack(xml: string): Schedule {
   return read.schedule;
 }
 
+const calculatedWbsOrder = (schedule: Schedule) => calculate(schedule).wbs.map((rollup) => rollup.path.join("."));
+
 function asReadBack(schedule: Schedule, again: Schedule): Schedule {
   const idByName = new Map(again.calendars.map((calendar) => [calendar.name, calendar.id]));
   const renamed = (id: Schedule["project"]["calendar"]) => {
@@ -32,7 +34,7 @@ function asReadBack(schedule: Schedule, again: Schedule): Schedule {
     return newId;
   };
   return {
-    ...schedule,
+    ...numberedAsP6Would(schedule),
     project: { ...schedule.project, calendar: renamed(schedule.project.calendar) },
     calendars: schedule.calendars.map((calendar) => ({
       ...calendar,
@@ -45,11 +47,12 @@ function asReadBack(schedule: Schedule, again: Schedule): Schedule {
 
 describe("each fixture, and the clinic as Primavera Cloud exported it", () => {
   for (const [name, read] of P6_SCHEDULES) {
-    test(`${name} reads, exports and reads back to the same schedule, and exports again to the same text`, () => {
+    test(`${name} reads, exports and reads back to the same schedule, its unnumbered WBS numbered as P6 would, and exports again to the same text`, () => {
       const { schedule } = read();
       const xml = exported(schedule);
       const again = readBack(xml);
-      assert.deepEqual(canonical(again), canonical(schedule));
+      assert.deepEqual(canonical(again), canonical(numberedAsP6Would(schedule)));
+      assert.deepEqual(calculatedWbsOrder(again), calculatedWbsOrder(schedule));
       assert.equal(exported(again), xml);
     });
   }
@@ -64,8 +67,21 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
       const schedule = load();
       const again = readBack(exported(schedule));
       assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)));
+      assert.deepEqual(calculatedWbsOrder(again), calculatedWbsOrder(schedule));
     });
   }
+
+  test("criterion 23: swapping two unnumbered WBS siblings' numbers in the read-back fails the comparison", () => {
+    const schedule = languageSchedule();
+    const again = readBack(exported(schedule));
+    const [first, second] = again.wbs.filter((node) => node.path.length === 1);
+    assert.ok(first?.sortOrder !== undefined && second?.sortOrder !== undefined && first.sortOrder !== second.sortOrder);
+    const swapped = {
+      ...again,
+      wbs: again.wbs.map((node) => (node === first ? { ...node, sortOrder: second.sortOrder } : node === second ? { ...node, sortOrder: first.sortOrder } : node)),
+    };
+    assert.notDeepEqual(canonical(swapped), canonical(asReadBack(schedule, again)));
+  });
 
   test("the clinic's calendar comes back as standard-5-day, its holiday with no name", () => {
     const again = readBack(exported(clinicSchedule()));

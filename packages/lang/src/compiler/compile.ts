@@ -119,8 +119,8 @@ export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compi
       earlyFinish: shown(e.finish),
       lateStart: shown(l.start),
       lateFinish: shown(l.finish),
-      totalFloatMinutes,
-      freeFloatMinutes: freeFloat(graph, i, early, finish),
+      totalFloatHours: totalFloatMinutes / 60,
+      freeFloatHours: freeFloat(graph, i, early, finish) / 60,
       ...(isOnPath === undefined ? {} : { critical: isOnPath }),
       drivenBy: role.kind === "scheduled" ? drivenBy(graph, i, role.shape, early) : [],
     };

@@ -5,9 +5,6 @@ export const diagnosticLine = ({ where, code, message }: Diagnostic) =>
 
 const shown = (moment: string) => moment.replace("T", " ");
 
-const signedWorkTime = (minutes: number, hoursPerDay: number) =>
-  `${minutes < 0 ? "-" : ""}${formatWorkTime(Math.abs(minutes), hoursPerDay)}`;
-
 function hoursPerDayByActivity(schedule: Schedule): Map<ActivityId, number> {
   const hoursByCalendar = new Map(schedule.calendars.map((calendar) => [calendar.id, calendar.hoursPerDay]));
   return new Map(
@@ -26,7 +23,7 @@ function criticalPathLines(schedule: Schedule, compiled: Compiled): string[] {
     const result = results.get(id);
     const hours = hoursPerDay.get(id);
     if (result?.result !== "scheduled" || hours === undefined) return [];
-    return [[id, shown(result.earlyStart), shown(result.earlyFinish), signedWorkTime(result.totalFloatMinutes, hours)]];
+    return [[id, shown(result.earlyStart), shown(result.earlyFinish), formatWorkTime(Math.round(result.totalFloatHours * 60), hours)]];
   });
   const table = [["ID", "Start", "Finish", "Total Float"], ...rows];
   const widths = table[0]!.map((_, column) => Math.max(...table.map((row) => row[column]!.length)));

@@ -32,9 +32,9 @@ export function minutesToParts(minutes: number, hoursPerDay: number): WorkTimePa
   return { days, hours: Math.floor(rest / 60), minutes: rest % 60 };
 }
 
-/** Spells work minutes the way `.cpm` writes them, such as `2d4h30m`, a `d` being `hoursPerDay` hours. Zero is `0d`. Expects minutes of zero or more; a caller showing negative float puts the sign in front itself. */
+/** Spells work minutes the way `.cpm` writes them, such as `2d4h30m`, a `d` being `hoursPerDay` hours. Zero is `0d`; negative minutes, such as negative float, get a leading `-`. */
 export function formatWorkTime(minutes: number, hoursPerDay: number): string {
-  const { days, hours, minutes: rest } = minutesToParts(minutes, hoursPerDay);
+  const { days, hours, minutes: rest } = minutesToParts(Math.abs(minutes), hoursPerDay);
   const spelled = `${days > 0 ? `${days}d` : ""}${hours > 0 ? `${hours}h` : ""}${rest > 0 ? `${rest}m` : ""}`;
-  return spelled === "" ? "0d" : spelled;
+  return spelled === "" ? "0d" : `${minutes < 0 ? "-" : ""}${spelled}`;
 }

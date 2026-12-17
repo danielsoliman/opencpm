@@ -42,7 +42,7 @@ console.log(compiled.calculated ? `Finish: ${compiled.project.finish}` : "Not ca
 
 ## 3. Print the critical path with total float
 
-Durations, lags and float are counted in work minutes. `formatWorkTime` spells a count of minutes the way `.cpm` writes it, such as `2d4h`, a day being the calendar's `hoursPerDay`.
+Durations and lags are counted in work minutes, and float in work hours. `formatWorkTime` spells a count of minutes the way `.cpm` writes it, such as `2d4h` or `-1d`, a day being the calendar's `hoursPerDay`.
 
 ```ts run
 import { compile, formatWorkTime, parseProject, readProjectFolder } from "opencpm";
@@ -59,8 +59,7 @@ for (const id of compiled.criticalPath ?? []) {
   const result = results.get(id);
   if (result?.result !== "scheduled") continue;
   const calendar = activities.get(id)?.calendar ?? schedule.project.calendar;
-  const float = result.totalFloatMinutes;
-  const shown = `${float < 0 ? "-" : ""}${formatWorkTime(Math.abs(float), hoursPerDay.get(calendar) ?? 8)}`;
+  const shown = formatWorkTime(Math.round(result.totalFloatHours * 60), hoursPerDay.get(calendar) ?? 8);
   console.log(`${id}  ${result.earlyStart}  ${result.earlyFinish}  ${shown}`);
 }
 ```

@@ -15,7 +15,7 @@ const passes = (activities: string, extra: Files = {}) => datesOf(compiled(activ
 
 function floatOf(activities: string, extra: Files = {}): Record<string, string> {
   return Object.fromEntries(
-    compiled(activities, extra).activities.map((r) => [r.id, r.result === "scheduled" ? `${r.totalFloatMinutes}${r.critical ? " critical" : ""}` : r.result]),
+    compiled(activities, extra).activities.map((r) => [r.id, r.result === "scheduled" ? `${r.totalFloatHours}${r.critical ? " critical" : ""}` : r.result]),
   );
 }
 
@@ -174,6 +174,14 @@ describe("AC 49: open ends and the anchor", () => {
     });
   });
 
+  test("float is in work hours on the activity's own calendar, whatever its hours-per-day, and part hours are decimals", () => {
+    const tens = { "calendars/tens.cpm": `calendar tens "Tens"\n    hours-per-day 10\n    mon-fri 07:00-17:00\n` };
+    const activities = `A "Short" 1d\n\nB "Long" 3d\n\nC "Half" 4h\n\nD "Ten-hour day" 1d\n    calendar tens\n\nE "Short of a day" 7h30m\n`;
+    assert.deepEqual(floatOf(activities, tens), { A: "16", B: "0 critical", C: "20", D: "19", E: "16.5" });
+    const open = compiled(activities, tens).activities.find((r) => r.id === "E");
+    assert.equal(open?.result === "scheduled" && open.freeFloatHours, 16.5);
+  });
+
   test("with finish-by, every late finish is at most that date, and float goes negative", () => {
     const activities = `A "First" 1d\n\nB "Second" 2d\n    preds A FS\n`;
     const finishBy = { "project.cpm": projectWith("    finish-by 2027-03-02\n") };
@@ -181,7 +189,7 @@ describe("AC 49: open ends and the anchor", () => {
       A: "2027-03-01T08:00 2027-03-01T16:00 / 2027-02-26T08:00 2027-02-26T16:00",
       B: "2027-03-02T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-02T16:00",
     });
-    assert.deepEqual(floatOf(activities, finishBy), { A: "-480 critical", B: "-480 critical" });
+    assert.deepEqual(floatOf(activities, finishBy), { A: "-8 critical", B: "-8 critical" });
   });
 
   test("with open-ends-critical yes, an open end's late finish is its early finish, snapped back: a finish milestone at Monday 08:00 gets Friday 16:00", () => {

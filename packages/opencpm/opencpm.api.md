@@ -130,6 +130,7 @@ const calculatedSchema: z.ZodObject<{
             C0507: "C0507";
             C0509: "C0509";
             C0510: "C0510";
+            C0516: "C0516";
             C0601: "C0601";
             C0602: "C0602";
             C0603: "C0603";
@@ -317,6 +318,9 @@ export const diagnosticCodes: {
     readonly C0510: {
         readonly summary: "Code type twice on one line";
     };
+    readonly C0516: {
+        readonly summary: "Siblings mix `sort-order` and no `sort-order`";
+    };
     readonly C0601: {
         readonly summary: "Unknown predecessor";
     };
@@ -463,6 +467,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0507: "C0507";
         C0509: "C0509";
         C0510: "C0510";
+        C0516: "C0516";
         C0601: "C0601";
         C0602: "C0602";
         C0603: "C0603";

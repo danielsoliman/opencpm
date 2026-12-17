@@ -45,6 +45,7 @@ export const diagnosticCodes = {
   C0508: { summary: "Zero-duration activity", severity: "warning" },
   C0509: { summary: "WBS code contains `.` or the `wbs-separator`" },
   C0510: { summary: "Code type twice on one line" },
+  C0516: { summary: "Siblings mix `sort-order` and no `sort-order`" },
   C0601: { summary: "Unknown predecessor" },
   C0602: { summary: "Activity is its own predecessor" },
   C0603: { summary: "Same predecessor and type twice" },

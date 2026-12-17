@@ -29,6 +29,8 @@ export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as con
 export const EXCEPTION_KINDS = ["holiday", "work"] as const;
 export const CALENDAR_SCOPES = ["global", "project"] as const;
 
+export const SORT_ORDER = "sort-order";
+
 export const RESERVED_WORDS = ["project", "calendar", "wbs"] as const;
 
 export const PROJECT_PROPERTIES = [

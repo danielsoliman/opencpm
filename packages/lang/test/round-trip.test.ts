@@ -82,8 +82,8 @@ const edgeCases: ScheduleInput = {
   ],
   wbs: [
     { path: ["SITE"], name: "Sitework" },
-    { path: ["SITE", "A B"], name: "Spaced" },
-    { path: ["SITE", "a b"], name: "Spaced, lower case" },
+    { path: ["SITE", "A B"], name: "Spaced", sortOrder: 20 },
+    { path: ["SITE", "a b"], name: "Spaced, lower case", sortOrder: -5 },
     { path: ["x/y"], name: "Slashed" },
     { path: [" lead "], name: "Spaced at both ends" },
     { path: ["EMPTY"], name: "" },
@@ -174,6 +174,16 @@ describe("writeProject is idempotent", () => {
       assert.deepEqual(writeProject(reparsed(build())), once);
     });
   }
+});
+
+test("moving a WBS naming line to another file still compares equal under canonical()", () => {
+  const basics = { "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY };
+  const naming = 'wbs SITE "Sitework" sort-order 20\nwbs BLDG "Building" sort-order 10\n';
+  const activities = 'wbs SITE\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "Building" 1d\n';
+  const together = scheduleOf({ ...basics, "a.cpm": `${naming}\n${activities}` });
+  const apart = scheduleOf({ ...basics, "names.cpm": naming, "a.cpm": activities });
+  assert.deepEqual(canonical(apart), canonical(together));
+  assert.notDeepEqual(canonical(scheduleOf({ ...basics, "a.cpm": `${naming.replace("20", "30")}\n${activities}` })), canonical(together));
 });
 
 test("a calendar whose scope changes between two reads isn't equal under canonical()", () => {

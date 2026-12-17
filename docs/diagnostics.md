@@ -47,6 +47,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0508 | warning | Zero-duration activity |
 | C0509 | error | WBS code contains `.` or the `wbs-separator` |
 | C0510 | error | Code type twice on one line |
+| C0516 | error | Siblings mix `sort-order` and no `sort-order` |
 | C0601 | error | Unknown predecessor |
 | C0602 | error | Activity is its own predecessor |
 | C0603 | error | Same predecessor and type twice |

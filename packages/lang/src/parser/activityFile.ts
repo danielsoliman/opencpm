@@ -4,6 +4,7 @@ import {
   ACTIVITY_PROPERTIES,
   CONSTRAINT_KINDS,
   RELATIONSHIP_TYPES,
+  SORT_ORDER,
   type DatedConstraintKind,
   type RelationshipType,
 } from "../schema/keywords.ts";
@@ -53,7 +54,7 @@ export type ParsedActivity = ParsedKind & {
   source: Source;
 };
 
-export type ParsedWbsNode = { path: string[]; name: string; source: Source };
+export type ParsedWbsNode = { path: string[]; name: string; sortOrder?: number; source: Source };
 export type ParsedWbsReference = { path: string[]; source: Source };
 export type ParsedActivityFile = { wbs: ParsedWbsNode[]; emptyReferences: ParsedWbsReference[]; activities: ParsedActivity[] };
 
@@ -298,15 +299,31 @@ function readWbsPath(word: Word | undefined, fail: Fail): string[] | undefined {
   return tokens.length % 2 === 1 ? codes : fail("C0204", problem);
 }
 
-function readWbsLine(line: Line, report: Report): { path: string[]; name?: string } | undefined {
+const WHOLE_NUMBER = /^-?\d+$/;
+
+function readSortOrder(word: Word | undefined, fail: Fail): number | undefined {
+  const text = written(word);
+  if (text !== undefined && WHOLE_NUMBER.test(text) && Number.isSafeInteger(Number(text))) return Number(text);
+  return fail("C0302", `${text ?? "Nothing"} isn't a sort order: write a whole number, like ${SORT_ORDER} 10`);
+}
+
+type WbsLine = { path: string[] } | { path: string[]; name: string; sortOrder?: number };
+
+function readWbsLine(line: Line, report: Report): WbsLine | undefined {
   const fail = failAt(report, line);
-  const [, pathWord, nameWord] = line.words;
+  const [, pathWord, nameWord, sortOrderWord, numberWord] = line.words;
   const path = readWbsPath(pathWord, fail);
   if (path === undefined || pathWord === undefined) return undefined;
   if (nameWord === undefined) return { path };
+  if (bareText(nameWord) === SORT_ORDER) return fail("C0105", `${SORT_ORDER} goes on the line that names ${pathWord.raw}`);
   const name = quotedText(nameWord);
   if (name === undefined) return fail("C0108", `Write the WBS name in quotes, like wbs ${pathWord.raw} "Sitework"`);
-  return expectEnd(line.words, 3, fail, "C0108") ? { path, name: checkLength(name, MAX_LENGTH.wbsName, "WBS name", fail, "C0108") } : undefined;
+  if (bareText(sortOrderWord) !== SORT_ORDER) {
+    return expectEnd(line.words, 3, fail, "C0108") ? { path, name: checkLength(name, MAX_LENGTH.wbsName, "WBS name", fail, "C0108") } : undefined;
+  }
+  const sortOrder = readSortOrder(numberWord, fail);
+  if (sortOrder === undefined || !expectEnd(line.words, 5, fail, "C0302")) return undefined;
+  return { path, name: checkLength(name, MAX_LENGTH.wbsName, "WBS name", fail, "C0108"), sortOrder };
 }
 
 const isProperty = (word: string) => ACTIVITY_PROPERTIES.some((property) => property === word);
@@ -329,7 +346,7 @@ export function parseActivityFile(file: LexedFile, report: Report, hoursPerDay: 
       if (node === undefined) continue;
       current = node.path;
       const source = { file: file.path, line: header.line };
-      if (node.name !== undefined) wbs.push({ path: node.path, name: node.name, source });
+      if ("name" in node) wbs.push({ ...node, source });
       else pending = { path: node.path, source };
       continue;
     }

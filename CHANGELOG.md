@@ -4,11 +4,20 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+## 0.3.1
+
 ### Added
 
 - `WbsNode.sortOrder`
 - `diagnosticCodes.C0516`
 - `Diagnostic.code` value `"C0516"`
+
+### Notes
+
+- A WBS line can carry a sort order: `wbs SITE.UTIL "Site Utilities" sort-order 10`. Siblings list by sort order, or by code when none has one, where `2` comes before `10`. C0516 reports siblings where only some have a sort order.
+- The calculated WBS rollups come in that order. Before, they came in plain text order, which put `10` before `2`.
+- The P6 XML import keeps the WBS `SequenceNumber` as the sort order, and the export writes it back, or 10, 20, 30 in display order for a group that has none.
+- The package ships this changelog as `CHANGELOG.md`.
 
 ## 0.3.0
 

@@ -16,6 +16,8 @@ function stepsUpToPnpmTest(workflow: string, job: string): string {
   return steps[1];
 }
 
+const withoutStep = (steps: string, name: string) => steps.replace(new RegExp(` {6}- name: ${name}\\n(?: {8}.*\\n)*`), "");
+
 const indexOf = (text: string) => {
   const at = WORKFLOW.indexOf(text);
   assert.notEqual(at, -1, `publish.yml has no ${JSON.stringify(text)}`);
@@ -53,9 +55,11 @@ test("publish.yml writes the forbidden-words list, checks the version, runs pnpm
   assert.equal(WORKFLOW.trimEnd().endsWith("- run: npm publish ./packages/opencpm/dist"), true);
 });
 
-test("a PR's CI sets up and runs pnpm test exactly as publish.yml does, less the version check", () => {
-  const publishSteps = stepsUpToPnpmTest(WORKFLOW, "publish").replace(new RegExp(` {6}- name: ${VERSION_CHECK}\\n {8}run: .+\\n`), "");
-  assert.equal(stepsUpToPnpmTest(readWorkflow("test.yml"), "test"), publishSteps);
+test("a PR's CI sets up and runs pnpm test exactly as publish.yml does, in today's state and in a release's", () => {
+  const publishSteps = withoutStep(stepsUpToPnpmTest(WORKFLOW, "publish"), VERSION_CHECK);
+  const testWorkflow = readWorkflow("test.yml");
+  assert.equal(stepsUpToPnpmTest(testWorkflow, "test"), publishSteps);
+  assert.equal(withoutStep(stepsUpToPnpmTest(testWorkflow, "release-state"), "Release the next version, uncommitted"), publishSteps);
 });
 
 test("the version check passes for the tag v + VERSION and fails for any other", () => {

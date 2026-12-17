@@ -5,7 +5,7 @@ import { CRITICAL_KINDS, LAG_CALENDARS, OUT_OF_SEQUENCE, SS_LAG_FROM, TOTAL_FLOA
 import { parseCalendarFile } from "../src/parser/calendarFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
 import { parseProjectFile } from "../src/parser/projectFile.ts";
-import { FIVE_DAY, PROJECT, compiledOf, parse, withBasics } from "./helpers/project.ts";
+import { FIVE_DAY, PROJECT, calculatedOf, parse, withBasics } from "./helpers/project.ts";
 
 function project(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
@@ -292,12 +292,12 @@ describe("project checks on text", () => {
 });
 
 describe("AC 16: the data date before the start", () => {
-  test("gives warning C0303, and the schedule still compiles", () => {
+  test("gives warning C0303, and the schedule still calculates", () => {
     const early = `project "Clinic"\n    id CLINIC\n    start 2027-03-15\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n`;
-    const compiled = compiledOf(withBasics({ "project.cpm": early }));
-    assert.equal(compiled.calculated, true);
+    const calculated = calculatedOf(withBasics({ "project.cpm": early }));
+    assert.equal(calculated.calculated, true);
     assert.deepEqual(
-      compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
+      calculated.diagnostics.map((d) => [d.code, d.severity, d.where]),
       [["C0303", "warning", { file: "project.cpm", line: 1 }]],
     );
   });

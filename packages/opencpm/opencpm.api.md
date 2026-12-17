@@ -18,30 +18,19 @@ export type ActivityId = z.infer<typeof activityIdSchema>;
 const activityIdSchema: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
 
 // @public
-export type ActivityResult = Compiled["activities"][number];
+export type ActivityResult = Calculated["activities"][number];
 
 // @public
-export type Calendar = Schedule["calendars"][number];
+export const calculate: (schedule: Schedule) => Calculated;
 
-// Warning: (ae-forgotten-export) The symbol "calendarIdSchema" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "calculatedSchema" needs to be exported by the entry point index.d.ts
 //
 // @public
-export type CalendarId = z.infer<typeof calendarIdSchema>;
+export type Calculated = z.output<typeof calculatedSchema>;
 
 // @public
-const calendarIdSchema: z.core.$ZodBranded<z.ZodString, "CalendarId", "out">;
-
-// @public
-export const compile: (schedule: Schedule) => Compiled;
-
-// Warning: (ae-forgotten-export) The symbol "compiledSchema" needs to be exported by the entry point index.d.ts
-//
-// @public
-export type Compiled = z.output<typeof compiledSchema>;
-
-// @public
-const compiledSchema: z.ZodObject<{
-    format: z.ZodLiteral<"opencpm-compiled/0">;
+const calculatedSchema: z.ZodObject<{
+    format: z.ZodLiteral<"opencpm-calculated/0">;
     opencpm: z.ZodString;
     calculated: z.ZodBoolean;
     project: z.ZodObject<{
@@ -196,6 +185,17 @@ const compiledSchema: z.ZodObject<{
         severity: z.ZodLiteral<"limitation">;
     }, z.core.$strict>]>>;
 }, z.core.$strict>;
+
+// @public
+export type Calendar = Schedule["calendars"][number];
+
+// Warning: (ae-forgotten-export) The symbol "calendarIdSchema" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type CalendarId = z.infer<typeof calendarIdSchema>;
+
+// @public
+const calendarIdSchema: z.core.$ZodBranded<z.ZodString, "CalendarId", "out">;
 
 // @public
 export type Constraint = NonNullable<Activity["constraint"]>;
@@ -974,7 +974,7 @@ const wbsCodeSchema: z.core.$ZodBranded<z.ZodString, "WbsCode", "out">;
 export type WbsNode = Schedule["wbs"][number];
 
 // @public
-export type WbsRollup = Compiled["wbs"][number];
+export type WbsRollup = Calculated["wbs"][number];
 
 // @public
 export function writeProject(schedule: Schedule): SourceFile[];

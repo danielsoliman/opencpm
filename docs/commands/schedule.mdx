@@ -1,13 +1,13 @@
 ---
-title: "opencpm compile"
+title: "opencpm schedule"
 ---
 
-OpenCPM's F9: the compiled JSON to standard output, diagnostics to standard error.
+OpenCPM's F9: the calculated JSON to standard output, diagnostics to standard error.
 
 ## Usage
 
 ```text
-opencpm compile <folder>
+opencpm schedule <folder>
 ```
 
 ## Example
@@ -15,7 +15,7 @@ opencpm compile <folder>
 Every example runs in the folder that holds `clinic`, the clinic schedule from the Quickstart.
 
 ```bash
-npx opencpm compile clinic
+npx opencpm schedule clinic
 ```
 
 ## What it prints
@@ -26,7 +26,7 @@ npx opencpm compile clinic
 
 ```text Output
 {
-  "format": "opencpm-compiled/0",
+  "format": "opencpm-calculated/0",
   "opencpm": "0.2.1",
   "calculated": true,
   "project": {

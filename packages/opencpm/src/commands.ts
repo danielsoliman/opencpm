@@ -1,4 +1,4 @@
-import { compile, parseProject, VERSION, type Diagnostic } from "@opencpm/lang";
+import { calculate, parseProject, VERSION, type Diagnostic } from "@opencpm/lang";
 import { nodeModules } from "./node.ts";
 import { runExportP6Xml, runImportP6Xml } from "./p6Xml.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
@@ -22,21 +22,21 @@ const command = <const Name extends string, const Args extends readonly Argument
 const isError = (diagnostic: Diagnostic) => diagnostic.severity === undefined;
 const linesOf = (lines: readonly string[]) => lines.map((line) => `${line}\n`).join("");
 
-function failWith(report: "check" | "compile", diagnostics: readonly Diagnostic[]): number {
+function failWith(report: "check" | "schedule", diagnostics: readonly Diagnostic[]): number {
   (report === "check" ? process.stdout : process.stderr).write(linesOf(diagnostics.map(diagnosticLine)));
   return 1;
 }
 
-function calculate(report: "check" | "compile", folder: string): number {
+function calculateFolder(report: "check" | "schedule", folder: string): number {
   const { schedule, diagnostics } = parseProject(readProjectFolder(folder));
   if (!schedule) return failWith(report, diagnostics);
-  const compiled = compile(schedule);
-  if (compiled.diagnostics.some(isError)) return failWith(report, compiled.diagnostics);
+  const calculated = calculate(schedule);
+  if (calculated.diagnostics.some(isError)) return failWith(report, calculated.diagnostics);
   if (report === "check") {
-    process.stdout.write(linesOf(checkReport(schedule, compiled)));
+    process.stdout.write(linesOf(checkReport(schedule, calculated)));
   } else {
-    process.stderr.write(linesOf(compiled.diagnostics.map(diagnosticLine)));
-    process.stdout.write(`${JSON.stringify(compiled, null, 2)}\n`);
+    process.stderr.write(linesOf(calculated.diagnostics.map(diagnosticLine)));
+    process.stdout.write(`${JSON.stringify(calculated, null, 2)}\n`);
   }
   return 0;
 }
@@ -46,13 +46,13 @@ export const COMMANDS = [
     name: "check",
     arguments: [{ name: "folder", kind: "existing-folder" }],
     summary: "check the schedule: diagnostics, finish, activity count and critical path",
-    run: (arg) => calculate("check", arg("folder")),
+    run: (arg) => calculateFolder("check", arg("folder")),
   }),
   command({
-    name: "compile",
+    name: "schedule",
     arguments: [{ name: "folder", kind: "existing-folder" }],
-    summary: "OpenCPM's F9: the compiled JSON to standard output, diagnostics to standard error",
-    run: (arg) => calculate("compile", arg("folder")),
+    summary: "OpenCPM's F9: the calculated JSON to standard output, diagnostics to standard error",
+    run: (arg) => calculateFolder("schedule", arg("folder")),
   }),
   command({
     name: "import p6-xml",

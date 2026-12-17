@@ -1,35 +1,35 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import type { Compiled } from "../src/schema/compiled.ts";
-import { compiledOf, withBasics } from "./helpers/project.ts";
+import type { Calculated } from "../src/schema/calculated.ts";
+import { calculatedOf, withBasics } from "./helpers/project.ts";
 
-const compiled = (activities: string, project?: string) =>
-  compiledOf(withBasics({ ...(project ? { "project.cpm": project } : {}), "activities.cpm": activities }));
-const resultOf = (c: Compiled, id: string) => c.activities.find((a) => a.id === id);
-const codes = (c: Compiled) => c.diagnostics.map((d) => d.code);
+const calculated = (activities: string, project?: string) =>
+  calculatedOf(withBasics({ ...(project ? { "project.cpm": project } : {}), "activities.cpm": activities }));
+const resultOf = (c: Calculated, id: string) => c.activities.find((a) => a.id === id);
+const codes = (c: Calculated) => c.diagnostics.map((d) => d.code);
 
 describe("AC 62: level of effort", () => {
   const WITH = `A "Start" 2d\n\nB "Work" 3d\n    preds A FS\n\nL "Supervision" level-of-effort\n    preds A SS\n\nC "Finish" 1d\n    preds B FS, L FF\n`;
   const WITHOUT = `A "Start" 2d\n\nB "Work" 3d\n    preds A FS\n\nC "Finish" 1d\n    preds B FS\n`;
 
   test("gets not-calculated and C0910", () => {
-    const c = compiled(WITH);
+    const c = calculated(WITH);
     assert.deepEqual(resultOf(c, "L"), { id: "L", result: "not-calculated" });
     assert.ok(codes(c).includes("C0910"));
   });
 
   test("every other activity's result is the same as without it, when each of its predecessors has another successor", () => {
     assert.deepEqual(
-      compiled(WITH).activities.filter((a) => a.id !== "L"),
-      compiled(WITHOUT).activities,
+      calculated(WITH).activities.filter((a) => a.id !== "L"),
+      calculated(WITHOUT).activities,
     );
   });
 });
 
 describe("AC 63: As Late As Possible", () => {
   const activities = (constraint: string) => `A "Start" 2d\n\nX "Late as possible" 1d\n    preds A FS${constraint}\n\nS "After" 1d\n    preds X FS\n\nB "Long" 10d\n`;
-  const withIt = compiled(activities("\n    constraint as-late-as-possible"));
-  const without = compiled(activities(""));
+  const withIt = calculated(activities("\n    constraint as-late-as-possible"));
+  const without = calculated(activities(""));
 
   test("gets late-only, with the late dates it would have anyway, and C0911", () => {
     const plain = resultOf(without, "X");
@@ -56,7 +56,7 @@ describe("AC 64: schedule-wide limitations", () => {
 
   for (const [code, project] of cases) {
     test(`${code}: nothing calculated, complete still complete, WBS counts only, no critical path`, () => {
-      const c = compiled(ACTIVITIES, project);
+      const c = calculated(ACTIVITIES, project);
       assert.ok(codes(c).includes(code));
       assert.equal(c.calculated, false);
       assert.deepEqual(c.activities, [

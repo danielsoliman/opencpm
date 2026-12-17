@@ -18,9 +18,9 @@ export const generatedFiles = (): Record<string, readonly Part[]> => ({
   ...commandPages(),
 });
 
-const COMPILED_EXAMPLE = "examples/clinic/compiled.json";
+const CALCULATED_EXAMPLE = "examples/clinic/calculated.json";
 
-const compiledExample = (): string => withRunFolder((folder) => runOpencpm(["compile", "clinic"], folder).stdout);
+const calculatedExample = (): string => withRunFolder((folder) => runOpencpm(["schedule", "clinic"], folder).stdout);
 
 if (import.meta.main) {
   for (const [path, parts] of Object.entries(generatedFiles())) {
@@ -28,6 +28,6 @@ if (import.meta.main) {
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, joinParts(parts));
   }
-  writeFileSync(join(REPO, COMPILED_EXAMPLE), compiledExample());
-  console.log(`Wrote the generated pages in ${DOCS}, and ${COMPILED_EXAMPLE}`);
+  writeFileSync(join(REPO, CALCULATED_EXAMPLE), calculatedExample());
+  console.log(`Wrote the generated pages in ${DOCS}, and ${CALCULATED_EXAMPLE}`);
 }

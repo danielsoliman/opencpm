@@ -1,17 +1,17 @@
-import type { Compiled } from "./schema/compiled.ts";
+import type { Calculated } from "./schema/calculated.ts";
 
 export { canonical } from "./schema/canonical.ts";
 export { calendarFor, momentFrom } from "./compiler/calendar.ts";
 export type { Moment, WorkCalendar } from "./compiler/calendar.ts";
-export { compileWith as compile } from "./compiler/compile.ts";
+export { calculateWith as calculate } from "./compiler/calculate.ts";
 export type { ActivityDates, Pin, Pins } from "./compiler/graph.ts";
 
-function comparable(compiled: Compiled): string {
-  const diagnostics = compiled.diagnostics.map(({ where: _where, text: _text, ...rest }) => JSON.stringify(rest)).sort();
-  return JSON.stringify({ ...compiled, diagnostics });
+function comparable(calculated: Calculated): string {
+  const diagnostics = calculated.diagnostics.map(({ where: _where, text: _text, ...rest }) => JSON.stringify(rest)).sort();
+  return JSON.stringify({ ...calculated, diagnostics });
 }
 
-export const sameCompiled = (a: Compiled, b: Compiled) => comparable(a) === comparable(b);
+export const sameCalculated = (a: Calculated, b: Calculated) => comparable(a) === comparable(b);
 
 const PAIRS = 5;
 

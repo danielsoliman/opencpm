@@ -34,7 +34,7 @@ const THROWS: Record<string, Bad[]> = {
     { args: [new Map([["Project/Foo", 3]])], message: /^summarizeNotRead needs the notRead counts importP6Xml returns, not an object$/ },
     { args: [{ "Project/Foo": "3" }], message: /^summarizeNotRead needs the notRead counts importP6Xml returns, not "3" for Project\/Foo$/ },
   ],
-  compile: notASchedule("compile"),
+  calculate: notASchedule("calculate"),
   writeProject: notASchedule("writeProject"),
   exportP6Xml: notASchedule("exportP6Xml"),
   parseProject: [

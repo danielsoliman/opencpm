@@ -1,4 +1,4 @@
-import type { Driver } from "../schema/compiled.ts";
+import type { Driver } from "../schema/calculated.ts";
 import { RELATIONSHIP_TYPES } from "../schema/keywords.ts";
 import { forwardBounds, forwardSnap } from "./forward.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";

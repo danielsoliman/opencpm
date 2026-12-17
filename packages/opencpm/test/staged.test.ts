@@ -9,7 +9,7 @@ import { describeProblem, readForbiddenList, wordProblems } from "../../p6-xml/s
 import { DIST, GUIDE, LANGUAGE, LICENSE, SCHEMAS, SOURCE_MANIFEST } from "../scripts/bundle.ts";
 
 const LANG_MANIFEST = join(import.meta.dirname, "../../lang/package.json");
-const SHIPPED = ["LANGUAGE.md", "LICENSE", "README.md", "opencpm.d.ts", "opencpm.mjs", "package.json", "schemas/compiled.schema.json", "schemas/schedule.schema.json"];
+const SHIPPED = ["LANGUAGE.md", "LICENSE", "README.md", "opencpm.d.ts", "opencpm.mjs", "package.json", "schemas/calculated.schema.json", "schemas/schedule.schema.json"];
 const MARKDOWN_MARK = `<!-- opencpm ${VERSION} -->\n`;
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -89,7 +89,7 @@ describe("the staged files", () => {
     assert.equal(read(staged("LICENSE")), read(LICENSE));
   });
 
-  for (const name of ["schedule.schema.json", "compiled.schema.json"]) {
+  for (const name of ["schedule.schema.json", "calculated.schema.json"]) {
     test(`schemas/${name} is the language's schema with the version as its $comment`, () => {
       const { $comment, ...schema } = json(staged(`schemas/${name}`));
       assert.equal($comment, `opencpm ${VERSION}`);

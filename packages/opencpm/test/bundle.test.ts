@@ -27,7 +27,7 @@ type BundleCheck = { kind: "prints"; args: readonly string[] } | { kind: "writes
 
 const BUNDLE_CHECKS = {
   check: { kind: "prints", args: ["check", SAMPLE] },
-  compile: { kind: "prints", args: ["compile", SAMPLE] },
+  schedule: { kind: "prints", args: ["schedule", SAMPLE] },
   "import p6-xml": { kind: "writes", args: (folder) => ["import", "p6-xml", P05_XML, folder] },
   "export p6-xml": { kind: "prints", args: ["export", "p6-xml", SAMPLE] },
   "--version": { kind: "prints", args: ["--version"] },
@@ -67,8 +67,8 @@ describe("the staged opencpm.mjs", () => {
   test("every command in the list has a bundle check, and a missing one fails the type check", () => {
     type Complete<T> = T extends Record<CommandName, unknown> ? true : false;
     const all: Complete<typeof BUNDLE_CHECKS> = true;
-    const withoutCompile: Complete<Omit<typeof BUNDLE_CHECKS, "compile">> = false;
-    assert.deepEqual([all, withoutCompile], [true, false]);
+    const withoutSchedule: Complete<Omit<typeof BUNDLE_CHECKS, "schedule">> = false;
+    assert.deepEqual([all, withoutSchedule], [true, false]);
   });
 
   test("wrong arguments print the help and exit 2, as the source does", () => {

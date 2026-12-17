@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { rollups } from "../src/compiler/rollups.ts";
-import { compile } from "../src/compiler/compile.ts";
+import { calculate } from "../src/compiler/calculate.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
 const ACTIVITIES = `R1 "At the root" 1d
@@ -35,7 +35,7 @@ describe("AC 60: WBS rollups on a three-level tree with a complete-only node and
   const schedule = scheduleOf(withBasics({ "activities.cpm": ACTIVITIES }));
 
   test("each node rolls up every activity below it; a field with nothing to roll up is left out", () => {
-    assert.deepEqual(rollups(schedule, new Map(compile(schedule).activities.map((result) => [result.id, result]))), [
+    assert.deepEqual(rollups(schedule, new Map(calculate(schedule).activities.map((result) => [result.id, result]))), [
       { path: ["SITE"], start: "2027-02-15T08:00", finish: "2027-03-08T16:00", lateStart: "2027-03-01T08:00", lateFinish: "2027-03-08T16:00", activities: 5 },
       { path: ["SITE", "DONE"], start: "2027-02-15T08:00", finish: "2027-02-16T16:00", activities: 1 },
       { path: ["SITE", "EMPTY"], activities: 0 },

@@ -1,13 +1,13 @@
 import { main } from "./main.ts";
 
-export { compile, diagnosticCodes, formatWorkTime, parseProject, readSchedule, VERSION, writeProject } from "@opencpm/lang";
+export { calculate, diagnosticCodes, formatWorkTime, parseProject, readSchedule, VERSION, writeProject } from "@opencpm/lang";
 export type {
   Activity,
   ActivityId,
   ActivityResult,
   Calendar,
   CalendarId,
-  Compiled,
+  Calculated,
   Constraint,
   Diagnostic,
   Driver,

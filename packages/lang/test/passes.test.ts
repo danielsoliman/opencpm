@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { writeProject } from "../src/writer/writeProject.ts";
-import { compiledOf, datesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
+import { calculatedOf, datesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const TWO_SHIFTS = `calendar shifts "Two shifts"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n`;
 const SEVEN_DAY = `calendar 7day "Seven"\n    hours-per-day 8\n    mon-sun 08:00-16:00\n`;
@@ -10,12 +10,12 @@ const projectWith = (lines: string) =>
   `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
 const OPEN_ENDS_CRITICAL = { "project.cpm": projectWith("    open-ends-critical yes\n") };
 
-const compiled = (activities: string, extra: Files = {}) => compiledOf(withBasics({ ...extra, "activities.cpm": activities }));
-const passes = (activities: string, extra: Files = {}) => datesOf(compiled(activities, extra));
+const calculated = (activities: string, extra: Files = {}) => calculatedOf(withBasics({ ...extra, "activities.cpm": activities }));
+const passes = (activities: string, extra: Files = {}) => datesOf(calculated(activities, extra));
 
 function floatOf(activities: string, extra: Files = {}): Record<string, string> {
   return Object.fromEntries(
-    compiled(activities, extra).activities.map((r) => [r.id, r.result === "scheduled" ? `${r.totalFloatHours}${r.critical ? " critical" : ""}` : r.result]),
+    calculated(activities, extra).activities.map((r) => [r.id, r.result === "scheduled" ? `${r.totalFloatHours}${r.critical ? " critical" : ""}` : r.result]),
   );
 }
 
@@ -178,7 +178,7 @@ describe("AC 49: open ends and the anchor", () => {
     const tens = { "calendars/tens.cpm": `calendar tens "Tens"\n    hours-per-day 10\n    mon-fri 07:00-17:00\n` };
     const activities = `A "Short" 1d\n\nB "Long" 3d\n\nC "Half" 4h\n\nD "Ten-hour day" 1d\n    calendar tens\n\nE "Short of a day" 7h30m\n`;
     assert.deepEqual(floatOf(activities, tens), { A: "16", B: "0 critical", C: "20", D: "19", E: "16.5" });
-    const open = compiled(activities, tens).activities.find((r) => r.id === "E");
+    const open = calculated(activities, tens).activities.find((r) => r.id === "E");
     assert.equal(open?.result === "scheduled" && open.freeFloatHours, 16.5);
   });
 
@@ -273,7 +273,7 @@ describe("AC 53: complete activities", () => {
 
   test("a complete level of effort, a complete As Late As Possible activity and a complete milestone are each complete, the milestone with its one date as both actuals", () => {
     const activities = `L "Supervision" level-of-effort\n    progress complete 2027-02-01 2027-02-12\n\nX "Late" 2d\n    constraint as-late-as-possible\n    progress complete 2027-02-15 2027-02-16\n\nM "Done" milestone finish\n    progress complete 2027-02-19\n\nA "Next" 1d\n    preds M FS\n`;
-    const result = compiled(activities);
+    const result = calculated(activities);
     assert.deepEqual(
       result.activities.filter((a) => a.id !== "A"),
       [

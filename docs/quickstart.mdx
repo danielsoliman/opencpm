@@ -94,13 +94,13 @@ Critical path:
 
 `check` is F9 and the schedule log in one. It lists each problem by file and line, then the finish, the activity count and the critical path. The two open ends are warnings, the same ones P6 lists, and the schedule still calculates. A logic loop would be an error, and nothing calculates until it's fixed. [Diagnostics](/diagnostics) lists every code.
 
-## 4. Compile it
+## 4. Schedule it
 
 ```bash
-npx opencpm compile clinic
+npx opencpm schedule clinic
 ```
 
-`compile` prints the full result for every activity: early and late dates, total and free float, whether it's critical, and what drives it. It's written as JSON, a text format other programs read, so a viewer, a report or your own code can pick it up. It's long; the [compile page](/commands/compile) shows it in full.
+`schedule` prints the full result for every activity: early and late dates, total and free float, whether it's critical, and what drives it. It's written as JSON, a text format other programs read, so a viewer, a report or your own code can pick it up. It's long; the [schedule page](/commands/schedule) shows it in full.
 
 ## Next
 

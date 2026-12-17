@@ -38,9 +38,9 @@ const wbsRollupSchema = z.strictObject({
   activities: z.number().int().nonnegative(),
 });
 
-/** The shape of the compiled JSON, `Compiled`, published as `schemas/compiled.schema.json`. */
-export const compiledSchema = z.strictObject({
-  format: z.literal("opencpm-compiled/0"),
+/** The shape of the calculated JSON, `Calculated`, published as `schemas/calculated.schema.json`. */
+export const calculatedSchema = z.strictObject({
+  format: z.literal("opencpm-calculated/0"),
   opencpm: z.string().regex(/^\d+\.\d+\.\d+$/),
   calculated: z.boolean(),
   project: z.strictObject({
@@ -55,11 +55,11 @@ export const compiledSchema = z.strictObject({
   diagnostics: z.array(diagnosticSchema),
 });
 
-/** What `compile` returns, and what `opencpm compile` prints as JSON. `format` names the shape and `opencpm` the version that made it. When `calculated` is `true`, it holds the project's finish (absent when nothing could be scheduled), one result per activity sorted by ID, a rollup per WBS node, the critical path when the critical setting is a float threshold, and the diagnostics. When `calculated` is `false`, `project.finish` is absent, the critical path is absent or empty, and `diagnostics` says why (see `compile`). Rebuilt from the text, never edited. */
-export type Compiled = z.output<typeof compiledSchema>;
+/** What `calculate` returns, and what `opencpm schedule` prints as JSON. `format` names the shape and `opencpm` the version that made it. When `calculated` is `true`, it holds the project's finish (absent when nothing could be scheduled), one result per activity sorted by ID, a rollup per WBS node, the critical path when the critical setting is a float threshold, and the diagnostics. When `calculated` is `false`, `project.finish` is absent, the critical path is absent or empty, and `diagnostics` says why (see `calculate`). Rebuilt from the text, never edited. */
+export type Calculated = z.output<typeof calculatedSchema>;
 /** One activity's result, by `result`: `scheduled` (early and late dates, total and free float in work hours, the same size on every calendar, whether it's critical, and its drivers), `complete` (actual dates), `late-only` (late dates only, for an `as-late-as-possible` activity) or `not-calculated`. */
-export type ActivityResult = Compiled["activities"][number];
+export type ActivityResult = Calculated["activities"][number];
 /** What sets a scheduled activity's early dates: a predecessor's relationship, its constraint, or the data date. */
 export type Driver = z.output<typeof driverSchema>;
 /** A WBS node's rollup: the earliest start and latest finish of the activities under it, their late dates, and how many there are. */
-export type WbsRollup = Compiled["wbs"][number];
+export type WbsRollup = Calculated["wbs"][number];

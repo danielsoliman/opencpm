@@ -163,7 +163,7 @@ export const scheduleSchema = z.strictObject({
   activities: z.array(activitySchema),
 });
 
-/** A whole schedule: the project, its calendars, its WBS and its activities, as authored. Holds nothing computed; `compile` computes from it. */
+/** A whole schedule: the project, its calendars, its WBS and its activities, as authored. Holds nothing computed; `calculate` computes from it. */
 export type Schedule = z.output<typeof scheduleSchema>;
 /** What `readSchedule` accepts: a `Schedule` in which fields with a default may be left out. */
 export type ScheduleInput = z.input<typeof scheduleSchema>;

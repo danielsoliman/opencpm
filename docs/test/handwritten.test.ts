@@ -76,12 +76,12 @@ describe("the Quickstart", () => {
     assert.ok(quickstart.includes(NODE_RANGE_IN_WORDS));
   });
 
-  test("checks the clinic with its output, then compiles it and links the compile page", () => {
-    assert.deepEqual(linesOf(quickstart), ["npx opencpm check clinic", "npx opencpm compile clinic"]);
-    const [check, compile] = commandsOf(quickstart);
+  test("checks the clinic with its output, then schedules it and links the schedule page", () => {
+    assert.deepEqual(linesOf(quickstart), ["npx opencpm check clinic", "npx opencpm schedule clinic"]);
+    const [check, schedule] = commandsOf(quickstart);
     assert.notEqual(check?.shown.output, undefined);
-    assert.deepEqual(compile?.shown, {});
-    assert.ok(linksTo(quickstart, "/commands/compile"));
+    assert.deepEqual(schedule?.shown, {});
+    assert.ok(linksTo(quickstart, "/commands/schedule"));
   });
 });
 

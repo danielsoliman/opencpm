@@ -20,7 +20,7 @@ export const diagnosticSchema = z.union([
   z.strictObject({ code: z.enum(LIMITATION_CODES), severity: z.literal("limitation"), ...base }),
 ]);
 
-/** A problem found in a schedule. `code` is stable (see `diagnosticCodes`). `severity` is absent for an error, which stops what reported it (loading, compiling or exporting), `warning` for a problem that doesn't, and `limitation` for something OpenCPM doesn't calculate yet. `where` is a file and line in `.cpm` text, or a path in the data. `suggestion`, when there is one, is a likely fix. */
+/** A problem found in a schedule. `code` is stable (see `diagnosticCodes`). `severity` is absent for an error, which stops what reported it (loading, calculating or exporting), `warning` for a problem that doesn't, and `limitation` for something OpenCPM doesn't calculate yet. `where` is a file and line in `.cpm` text, or a path in the data. `suggestion`, when there is one, is a likely fix. */
 export type Diagnostic = z.infer<typeof diagnosticSchema>;
 export type ErrorDiagnostic = Extract<Diagnostic, { severity?: never }>;
 export type Where = z.infer<typeof whereSchema>;

@@ -34,10 +34,10 @@ test("README's check output is what opencpm check prints for the example folder"
   assert.equal(stdout, shownOutput);
 });
 
-test("the example folder's compiled.json, which README links to, is what opencpm compile prints for it", () => {
-  const committed = join("examples", shownFolder, "compiled.json");
+test("the example folder's calculated.json, which README links to, is what opencpm schedule prints for it", () => {
+  const committed = join("examples", shownFolder, "calculated.json");
   assert.match(README, new RegExp(`\\]\\(${committed.replaceAll(".", "\\.")}\\)`));
-  const { status, stdout } = opencpm("compile", exampleFolder);
+  const { status, stdout } = opencpm("schedule", exampleFolder);
   assert.equal(status, 0);
   assert.equal(
     readFileSync(join(ROOT, committed), "utf8"),

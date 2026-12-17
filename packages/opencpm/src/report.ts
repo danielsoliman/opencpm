@@ -1,4 +1,4 @@
-import { formatWorkTime, type ActivityId, type Compiled, type Diagnostic, type Schedule } from "@opencpm/lang";
+import { formatWorkTime, type ActivityId, type Calculated, type Diagnostic, type Schedule } from "@opencpm/lang";
 
 export const diagnosticLine = ({ where, code, message }: Diagnostic) =>
   `${"file" in where ? `${where.file}:${where.line}` : where.path} ${code} ${message}`;
@@ -15,11 +15,11 @@ function hoursPerDayByActivity(schedule: Schedule): Map<ActivityId, number> {
   );
 }
 
-function criticalPathLines(schedule: Schedule, compiled: Compiled): string[] {
-  if (!compiled.criticalPath) return ["Critical path: not calculated"];
+function criticalPathLines(schedule: Schedule, calculated: Calculated): string[] {
+  if (!calculated.criticalPath) return ["Critical path: not calculated"];
   const hoursPerDay = hoursPerDayByActivity(schedule);
-  const results = new Map(compiled.activities.map((result) => [result.id, result]));
-  const rows = compiled.criticalPath.flatMap((id) => {
+  const results = new Map(calculated.activities.map((result) => [result.id, result]));
+  const rows = calculated.criticalPath.flatMap((id) => {
     const result = results.get(id);
     const hours = hoursPerDay.get(id);
     if (result?.result !== "scheduled" || hours === undefined) return [];
@@ -30,9 +30,9 @@ function criticalPathLines(schedule: Schedule, compiled: Compiled): string[] {
   return ["Critical path:", ...table.map((row) => `  ${row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd()}`)];
 }
 
-export const checkReport = (schedule: Schedule, compiled: Compiled): string[] => [
-  ...compiled.diagnostics.map(diagnosticLine),
-  `Finish: ${compiled.project.finish ? shown(compiled.project.finish) : "not calculated"}`,
-  `Activities: ${compiled.activities.length}`,
-  ...criticalPathLines(schedule, compiled),
+export const checkReport = (schedule: Schedule, calculated: Calculated): string[] => [
+  ...calculated.diagnostics.map(diagnosticLine),
+  `Finish: ${calculated.project.finish ? shown(calculated.project.finish) : "not calculated"}`,
+  `Activities: ${calculated.activities.length}`,
+  ...criticalPathLines(schedule, calculated),
 ];

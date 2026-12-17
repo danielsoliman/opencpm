@@ -6,7 +6,7 @@ import { DIST } from "../scripts/bundle.ts";
 import { criticalPathBlock, guideBlocks, runFromClinic, typeCheck, writeCheckConfig } from "./helpers/guide.ts";
 
 const GUIDE = readFileSync(join(DIST, "README.md"), "utf8");
-const PUBLIC_RUNTIME_NAMES = ["parseProject", "readProjectFolder", "compile", "writeProject", "readSchedule", "importP6Xml", "exportP6Xml", "summarizeNotRead", "formatWorkTime", "diagnosticCodes", "VERSION"];
+const PUBLIC_RUNTIME_NAMES = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "exportP6Xml", "summarizeNotRead", "formatWorkTime", "diagnosticCodes", "VERSION"];
 
 const folder = join(import.meta.dirname, "../../../.scratch/opencpm-guide");
 const tsBlocks = guideBlocks(GUIDE)

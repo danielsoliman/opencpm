@@ -8,7 +8,7 @@ export type Example = { readonly args: readonly string[]; readonly savesTo?: str
 
 export const EXAMPLES = {
   check: { args: ["check", "clinic"] },
-  compile: { args: ["compile", "clinic"] },
+  schedule: { args: ["schedule", "clinic"] },
   "import p6-xml": { args: ["import", "p6-xml", "clinic.xml", "clinic-from-p6"] },
   "export p6-xml": { args: ["export", "p6-xml", "clinic"], savesTo: "clinic.xml" },
   "--version": { args: ["--version"] },

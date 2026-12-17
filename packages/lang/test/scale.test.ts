@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
-import { compile } from "../src/compiler/compile.ts";
+import { calculate } from "../src/compiler/calculate.ts";
 import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
@@ -12,7 +12,7 @@ import { generate } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
 
 const WALK_BUDGET_MS = 2000;
-const COMPILE_BUDGET_MS = 10_000;
+const CALCULATE_BUDGET_MS = 10_000;
 
 test("a machine that gets twice as busy partway through the timing doesn't read as the work growing", () => {
   const BUSIER_FROM_RUN = 6;
@@ -95,17 +95,17 @@ test(
   },
 );
 
-test(`AC 70: 20,000 activities in 200 files compile in under ${COMPILE_BUDGET_MS / 1000} seconds, at most ${MAX_TIME_RATIO} times as long as 2,000`, () => {
+test(`AC 70: 20,000 activities in 200 files calculate in under ${CALCULATE_BUDGET_MS / 1000} seconds, at most ${MAX_TIME_RATIO} times as long as 2,000`, () => {
   const files = generate(20000);
   const big = scheduleOf(files);
   const small = scheduleOf(generate(2000));
   assert.equal(Object.keys(files).length - 3, 200);
   assert.ok(big.activities.some((a) => a.kind === "activity" && a.duration === 2000 * 480), "some activities last 2,000 days");
   const { smallMs, bigMs, ratio } = timeRatio(
-    () => assert.equal(compile(small).calculated, true),
-    () => assert.equal(compile(big).calculated, true),
+    () => assert.equal(calculate(small).calculated, true),
+    () => assert.equal(calculate(big).calculated, true),
     () => performance.now(),
   );
-  assert.ok(bigMs < COMPILE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
+  assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 });

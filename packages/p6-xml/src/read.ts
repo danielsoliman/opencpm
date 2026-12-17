@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import {
+  describeValue,
   projectIdSchema,
   readSchedule,
   type Diagnostic,
@@ -313,8 +314,9 @@ function recordOf(element: XmlElement, where: string): P6Activity {
   return { objectId: objectIdOf(element, where), limitations, stored };
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, or the project or an activity on a Resource calendar. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, or the project or an activity on a Resource calendar. Throws too when `xml` isn't text. */
 export function importP6Xml(xml: string): ImportResult {
+  if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   const original = parseXml(xml);
   const root = keepRead(original);
   const projects = children(root, "Project");

@@ -3,11 +3,12 @@ import { sortDiagnostics } from "../schema/diagnostic.ts";
 import type { CalendarId } from "../schema/ids.ts";
 import { projectChecks } from "../schema/projectChecks.ts";
 import { readSchedule } from "../schema/readSchedule.ts";
+import { requireShape } from "../schema/requireInput.ts";
 import type { Schedule, ScheduleInput } from "../schema/schedule.ts";
 import { partsToMinutes, type WorkTimeParts } from "../schema/workTime.ts";
 import { parseActivityFile, type ParsedActivity, type ParsedConstraint } from "./activityFile.ts";
 import { parseCalendarFile, type ParsedCalendar } from "./calendarFile.ts";
-import { readLines, reportInto, type LexedFile, type SourceFile } from "./lines.ts";
+import { readLines, reportInto, sourceFilesSchema, type LexedFile, type SourceFile } from "./lines.ts";
 import { parseProjectFile, type ParsedProject } from "./projectFile.ts";
 import { momentOf, periodsOn, type PeriodsOn, type TextMoment } from "./values.ts";
 
@@ -138,10 +139,10 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
   };
 }
 
-/** Reads a project's `.cpm` files into a `Schedule`. File names and folders carry no meaning; `path` only names a file in diagnostics. Returns a `schedule` only when nothing is wrong, with `diagnostics` empty; otherwise no `schedule` and every error found, sorted by code, then file and line. Never throws and never reads the disk. */
+/** Reads a project's `.cpm` files into a `Schedule`. File names and folders carry no meaning; `path` only names a file in diagnostics. Returns a `schedule` only when nothing is wrong, with `diagnostics` empty; otherwise no `schedule` and every error found, sorted by code, then file and line. Never reads the disk. Throws only when `files` isn't a list of `{ path, source }` text, naming the problem; a schedule's own problems come back as `diagnostics`. */
 export function parseProject(files: readonly SourceFile[]): { schedule?: Schedule; diagnostics: Diagnostic[] } {
   const errors: ErrorDiagnostic[] = [];
-  const lexed = files.map((file) => readLines(file, reportInto(errors, file.path)));
+  const lexed = requireShape(sourceFilesSchema, files, "parseProject needs a list of { path, source } files").map((file) => readLines(file, reportInto(errors, file.path)));
   const projectFile = checkProjectFiles(lexed, errors);
 
   const calendars = lexed

@@ -2,6 +2,7 @@ import type { ActivityResult, Compiled } from "../schema/compiled.ts";
 import { sortDiagnostics, whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { ActivityId } from "../schema/ids.ts";
 import { projectChecks } from "../schema/projectChecks.ts";
+import { requireSchedule } from "../schema/readSchedule.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
 import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
 import { backwardPass } from "./backward.ts";
@@ -138,5 +139,5 @@ export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compi
   };
 }
 
-/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never throws and never changes the `Schedule`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error leaves `activities` and `wbs` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
-export const compile = (schedule: Schedule): Compiled => compileWith(schedule, { pins: new Map() });
+/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error leaves `activities` and `wbs` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
+export const compile = (schedule: Schedule): Compiled => compileWith(requireSchedule(schedule, "compile"), { pins: new Map() });

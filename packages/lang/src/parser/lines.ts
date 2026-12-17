@@ -1,10 +1,14 @@
+import { z } from "zod";
 import type { ErrorCode } from "../schema/codes.ts";
 import type { ErrorDiagnostic } from "../schema/diagnostic.ts";
 import { diagnosticCodes } from "../schema/codes.ts";
 import { didYouMean } from "../schema/didYouMean.ts";
 
+/** The shape of the files `parseProject` takes: a list of `SourceFile`. */
+export const sourceFilesSchema = z.array(z.object({ path: z.string(), source: z.string() }));
+
 /** One `.cpm` file: `path` names it in diagnostics, `source` is its text. */
-export type SourceFile = { path: string; source: string };
+export type SourceFile = z.output<typeof sourceFilesSchema>[number];
 
 export type Part = { quoted: boolean; text: string };
 export type Word = { parts: readonly Part[]; raw: string };

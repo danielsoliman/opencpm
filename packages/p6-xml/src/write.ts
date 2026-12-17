@@ -1,4 +1,5 @@
 import {
+  requireSchedule,
   WEEKDAYS,
   whereOf,
   type Activity,
@@ -202,8 +203,7 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
   };
 }
 
-/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores, and returns no `xml` when a value doesn't fit P6, such as a code value too long. Expects a schedule that loaded without errors: throws when a calendar, predecessor or WBS path the schedule names isn't in it. */
-export function exportP6Xml(schedule: Schedule): ExportResult {
+function exportChecked(schedule: Schedule): ExportResult {
   const codeTypes = codesUsed(schedule.activities);
   const diagnostics = tooLong(codeTypes);
   if (diagnostics.length > 0) return { diagnostics };
@@ -317,4 +317,9 @@ export function exportP6Xml(schedule: Schedule): ExportResult {
   };
   const root: PrintedElement = { name: "APIBusinessObjects", text: "", attributes: { xmlns: NAMESPACE }, children: [projectList, ...calendarRecords("global"), projectRecord] };
   return { xml: serialize(root), diagnostics: ignoredByP6Professional(project) };
+}
+
+/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores, and returns no `xml` when a value doesn't fit P6, such as a code value too long. Expects a schedule that loaded without errors: throws when a calendar, predecessor or WBS path the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+export function exportP6Xml(schedule: Schedule): ExportResult {
+  return exportChecked(requireSchedule(schedule, "exportP6Xml"));
 }

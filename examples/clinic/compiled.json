@@ -1,6 +1,6 @@
 {
   "format": "opencpm-compiled/0",
-  "opencpm": "0.2.0",
+  "opencpm": "0.2.1",
   "calculated": true,
   "project": {
     "name": "Clinic Addition",

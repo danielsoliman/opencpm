@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, test } from "node:test";
 import { VERSION } from "@opencpm/lang";
+import { CHANGELOG } from "../scripts/bundle.ts";
 import { committedReport, compareSurfaces, reportAt, surfaceOf, type Item } from "../scripts/apiSurface.ts";
 import {
   NO_RELEASE_TAG,
@@ -19,7 +19,6 @@ import {
 } from "../scripts/changelog.ts";
 import { reportEdits } from "./helpers/reportEdits.ts";
 
-const CHANGELOG = join(import.meta.dirname, "../../../CHANGELOG.md");
 const changelog = readFileSync(CHANGELOG, "utf8");
 
 const versionOf = (text: string) => parseVersion(text) ?? assert.fail(`not a version: ${text}`);

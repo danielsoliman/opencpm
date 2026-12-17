@@ -179,9 +179,10 @@ console.log(VERSION);
 
 `npx opencpm --version` prints the same. Every calculated result records the version that made it, as its `opencpm` field.
 
-## 9. LANGUAGE.md and the JSON Schemas
+## 9. LANGUAGE.md, the changelog and the JSON Schemas
 
 - `node_modules/opencpm/LANGUAGE.md` is the `.cpm` language reference, written for agents that write schedules. Read it from disk; it isn't a module.
+- `node_modules/opencpm/CHANGELOG.md` lists what changed in the public API by version. Read it when a call that used to work fails.
 - `opencpm/schemas/schedule.schema.json` describes what `readSchedule` accepts.
 - `opencpm/schemas/calculated.schema.json` describes what `calculate` returns and `opencpm schedule` prints.
 

@@ -14,6 +14,7 @@ const BUILD = join(PACKAGE, "build");
 export const SOURCE_MANIFEST = join(PACKAGE, "package.json");
 export const GUIDE = join(PACKAGE, "README.md");
 export const LANGUAGE = join(REPO, "LANGUAGE.md");
+export const CHANGELOG = join(REPO, "CHANGELOG.md");
 export const LICENSE = join(REPO, "LICENSE");
 export const SCHEMAS = join(REPO, "packages/lang/schemas");
 export const STAGED_FILE = join(DIST, "opencpm.mjs");
@@ -77,6 +78,7 @@ function writeDist() {
   writeFileSync(join(DIST, "opencpm.d.ts"), `// opencpm ${VERSION}\n${readFileSync(JOINED_TYPES, "utf8")}`);
   writeFileSync(join(DIST, "README.md"), markdownMark + readFileSync(GUIDE, "utf8"));
   writeFileSync(join(DIST, "LANGUAGE.md"), markdownMark + readFileSync(LANGUAGE, "utf8"));
+  writeFileSync(join(DIST, "CHANGELOG.md"), markdownMark + readFileSync(CHANGELOG, "utf8"));
   copyFileSync(LICENSE, join(DIST, "LICENSE"));
   mkdirSync(join(DIST, "schemas"));
   for (const name of readdirSync(SCHEMAS).filter((name) => name.endsWith(".schema.json"))) {

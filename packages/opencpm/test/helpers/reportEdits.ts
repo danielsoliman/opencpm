@@ -1,4 +1,4 @@
-type ReportEdit = { readonly what: string; readonly apply: (report: string) => string };
+type ReportEdit = (report: string) => string;
 
 function once(report: string, from: string, to: string): string {
   const first = report.indexOf(from);
@@ -31,18 +31,23 @@ const levelOfEffortProgress = [
 ].join("\n");
 
 export const reportEdits = {
-  M1: { what: "NotRead holds text instead of numbers", apply: (r) => once(r, "export type NotRead = Record<string, number>;", "export type NotRead = Record<string, string>;") },
-  M2: { what: "NotReadGroup loses elements", apply: (r) => once(r, "    what: string;\n    elements: readonly string[];\n", "    what: string;\n") },
-  M3: { what: "P6ObjectId's brand is renamed", apply: (r) => once(r, 'readonly brand: "P6ObjectId";', 'readonly brand: "P6Id";') },
-  M4: { what: "C0999 joins the error codes", apply: (r) => once(r, firstCodeList, firstCodeList.replace('        C0101: "C0101";', '        C0999: "C0999";\n        C0101: "C0101";')) },
-  M5: { what: "C0102 leaves the error codes", apply: (r) => once(r, firstCodeList, firstCodeList.replace('\n        C0102: "C0102";', "")) },
-  M6: { what: "totalFloatHours becomes a string", apply: (r) => once(r, "totalFloatHours: z.ZodNumber;", "totalFloatHours: z.ZodString;") },
-  M7: { what: "RecordedLimitation's union is reordered", apply: (r) => once(r, '"resource-dependent" | "expected-finish" | "suspend-resume"', '"suspend-resume" | "resource-dependent" | "expected-finish"') },
-  M8: { what: "A shorter alias for ActivityResult", apply: (r) => withDeclaration(r, "export type A = ActivityResult;") },
-  M9: { what: "A self-referencing Tree type", apply: (r) => withDeclaration(r, "export type Tree = {\n    name: string;\n    children: Tree[];\n};") },
-  M10: { what: "wbsSeparator loses its default", apply: (r) => once(r, "wbsSeparator: z.ZodPrefault<z.ZodString>;", "wbsSeparator: z.ZodString;") },
-  M11: { what: "progress leaves level-of-effort only", apply: (r) => once(r, levelOfEffortProgress, '        kind: z.ZodLiteral<"level-of-effort">;\n') },
-  M12: { what: "C0999 joins every code list", apply: (r) => everywhere(r, 'C0101: "C0101";', 'C0101: "C0101";\n        C0999: "C0999";') },
-  M13: { what: "A type that names a missing type", apply: (r) => withDeclaration(r, "export type Broken = MissingType;") },
-  M14: { what: "openEndsCritical becomes a string", apply: (r) => once(r, "openEndsCritical: z.ZodDefault<z.ZodBoolean>;", "openEndsCritical: z.ZodDefault<z.ZodString>;") },
+  M1: (r) => once(r, "export type NotRead = Record<string, number>;", "export type NotRead = Record<string, string>;"),
+  M2: (r) => once(r, "    what: string;\n    elements: readonly string[];\n", "    what: string;\n"),
+  M3: (r) => once(r, 'readonly brand: "P6ObjectId";', 'readonly brand: "P6Id";'),
+  M4: (r) => once(r, firstCodeList, firstCodeList.replace('        C0101: "C0101";', '        C0999: "C0999";\n        C0101: "C0101";')),
+  M5: (r) => once(r, firstCodeList, firstCodeList.replace('\n        C0102: "C0102";', "")),
+  M6: (r) => once(r, "totalFloatHours: z.ZodNumber;", "totalFloatHours: z.ZodString;"),
+  M7: (r) => once(r, '"resource-dependent" | "expected-finish" | "suspend-resume"', '"suspend-resume" | "resource-dependent" | "expected-finish"'),
+  M8: (r) => withDeclaration(r, "export type A = ActivityResult;"),
+  M9: (r) => withDeclaration(r, "export type Tree = {\n    name: string;\n    children: Tree[];\n};"),
+  M10: (r) => once(r, "wbsSeparator: z.ZodPrefault<z.ZodString>;", "wbsSeparator: z.ZodString;"),
+  M11: (r) => once(r, levelOfEffortProgress, '        kind: z.ZodLiteral<"level-of-effort">;\n'),
+  M12: (r) => everywhere(r, 'C0101: "C0101";', 'C0101: "C0101";\n        C0999: "C0999";'),
+  M13: (r) => withDeclaration(r, "export type Broken = MissingType;"),
+  M14: (r) => once(r, "openEndsCritical: z.ZodDefault<z.ZodBoolean>;", "openEndsCritical: z.ZodDefault<z.ZodString>;"),
+  M15: (r) => once(once(r, '\n        C0303: "C0303";', ""), firstCodeList, firstCodeList.replace('        C0101: "C0101";', '        C0303: "C0303";\n        C0101: "C0101";')),
+  M16: (r) => once(r, "export const calculate: (schedule: Schedule) => Calculated;", "export const calculate: (schedule: Schedule) => {};"),
+  M17: (r) => once(r, "export const VERSION: string;", 'export const VERSION: "0.3.0";'),
+  M18: (r) => once(r, 'const activityIdSchema: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;', 'const activityIdSchema: z.core.$ZodBranded<z.ZodString, "ActivityKey", "out">;'),
+  M19: (r) => once(r, 'dataDate: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;\n        calendar:', 'dataDate: z.ZodDefault<z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">>;\n        calendar:'),
 } as const satisfies Record<string, ReportEdit>;

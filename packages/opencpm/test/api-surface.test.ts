@@ -67,12 +67,12 @@ describe("the surface of the committed API report", () => {
 
 describe("reading a changed report", () => {
   test("a type that refers to itself stops at the repeat (M9)", () => {
-    const tree = allPaths(surfaceOf(reportEdits.M9.apply(committedReport()))).filter((path) => path.startsWith("Tree"));
+    const tree = allPaths(surfaceOf(reportEdits.M9(committedReport()))).filter((path) => path.startsWith("Tree"));
     assert.deepEqual(tree.sort(), ["Tree", "Tree.children", "Tree.children[]", "Tree.name"]);
   });
 
   test("a report that doesn't type-check is an error naming TypeScript's message (M13)", () => {
-    assert.throws(() => surfaceOf(reportEdits.M13.apply(committedReport())), /doesn't compile: TS2304 Cannot find name 'MissingType'/);
+    assert.throws(() => surfaceOf(reportEdits.M13(committedReport())), /doesn't compile: TS2304 Cannot find name 'MissingType'/);
   });
 
   test("a report with no ts block is an error", () => {
@@ -96,7 +96,7 @@ const compare = (old: string, now: string) => {
   const { changes, bump } = compareSurfaces(surfaceOf(old), surfaceOf(now));
   return { lines: changes.map(line).sort(), bump };
 };
-const edited = (edit: keyof typeof reportEdits) => compare(committedReport(), reportEdits[edit].apply(committedReport()));
+const edited = (edit: keyof typeof reportEdits) => compare(committedReport(), reportEdits[edit](committedReport()));
 
 describe("comparing two releases", () => {
   test("0.1.1 to 0.1.2: no change", () => {
@@ -142,12 +142,12 @@ describe("comparing a changed report with the committed one", () => {
     assert.deepEqual(edited("M3"), { lines: ['value added "P6Id" on P6ObjectId.brand', 'value removed "P6ObjectId" on P6ObjectId.brand'], bump: "breaking" });
   });
 
-  test("M4, a new error code: one value line covering every list that gained it", () => {
-    assert.deepEqual(edited("M4"), { lines: ['value added "C0999" on Diagnostic.code, WarningDiagnostic.code'], bump: "addition" });
+  test("M4, a new error code: one value line, and the warning codes untouched", () => {
+    assert.deepEqual(edited("M4"), { lines: ['value added "C0999" on Diagnostic.code'], bump: "addition" });
   });
 
   test("M5, a retired error code: one value line, breaking", () => {
-    assert.deepEqual(edited("M5"), { lines: ['value removed "C0102" on Diagnostic.code, WarningDiagnostic.code'], bump: "breaking" });
+    assert.deepEqual(edited("M5"), { lines: ['value removed "C0102" on Diagnostic.code'], bump: "breaking" });
   });
 
   test("M6, totalFloatHours becomes a string: one retype, breaking", () => {
@@ -175,7 +175,30 @@ describe("comparing a changed report with the committed one", () => {
   });
 
   test("M12, a new code in every list in the report: one value line", () => {
-    assert.deepEqual(edited("M12"), { lines: ['value added "C0999" on Diagnostic.code, WarningDiagnostic.code, Calculated.diagnostics[].code'], bump: "addition" });
+    assert.deepEqual(edited("M12"), { lines: ['value added "C0999" on Diagnostic.code, Calculated.diagnostics[].code'], bump: "addition" });
+  });
+
+  test("M15, a warning code becomes an error code: the warnings lose it, breaking", () => {
+    assert.deepEqual(edited("M15"), { lines: ['value removed "C0303" on WarningDiagnostic.code'], bump: "breaking" });
+  });
+
+  test("M16, calculate returns nothing it used to: each route under it is removed, though Calculated still exists", () => {
+    const { lines, bump } = edited("M16");
+    assert.equal(bump, "breaking");
+    assert.ok(lines.includes("removed calculate().activities"));
+    assert.deepEqual(lines.filter((l) => !l.startsWith("removed calculate().")), []);
+  });
+
+  test("M17, VERSION narrowed from any string to one value: a retype, breaking", () => {
+    assert.deepEqual(edited("M17"), { lines: ["retyped VERSION: string -> string literal"], bump: "breaking" });
+  });
+
+  test("M18, ActivityId's zod brand renamed: the brand's name is seen", () => {
+    assert.deepEqual(edited("M18"), { lines: ["added ActivityId.[$brand].ActivityKey", "removed ActivityId.[$brand].ActivityId"], bump: "breaking" });
+  });
+
+  test("M19, dataDate gains a default: the retype is named after ScheduleInput, where it happened", () => {
+    assert.deepEqual(edited("M19"), { lines: ["retyped ScheduleInput.project.dataDate: string -> string | undefined"], bump: "breaking" });
   });
 
   test("M14, a boolean with a default becomes a string: a retype on each side, no value lines", () => {

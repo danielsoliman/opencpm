@@ -85,7 +85,7 @@ export function surfaceOf(report: string): Item[] {
   const typeArgumentsOf = (t: ts.Type) => t.aliasTypeArguments ?? (objectFlags(t) & ts.ObjectFlags.Reference ? checker.getTypeArguments(t as ts.TypeReference) : []);
 
   const describe = (t: ts.Type): string => {
-    if (isLiteral(t)) return checker.typeToString(checker.getBaseTypeOfLiteralType(t));
+    if (isLiteral(t)) return `${checker.typeToString(checker.getBaseTypeOfLiteralType(t))} literal`;
     if (isList(t)) return "array";
     if (isBuiltIn(t)) return t.symbol.name;
     if (isFunction(t)) return "function";
@@ -93,13 +93,17 @@ export function surfaceOf(report: string): Item[] {
     if (isShape(t)) return "object";
     return checker.typeToString(t);
   };
+  const isBothBooleans = (members: readonly ts.Type[]) => {
+    const booleans = new Set(members.filter((t) => t.flags & ts.TypeFlags.BooleanLiteral).map((t) => checker.typeToString(t)));
+    return booleans.has("true") && booleans.has("false");
+  };
+  const typeTextOf = (members: readonly ts.Type[]) => {
+    const boolean = isBothBooleans(members);
+    return [...new Set(members.map((t) => (boolean && t.flags & ts.TypeFlags.BooleanLiteral ? "boolean" : describe(t))))].sort().join(" | ");
+  };
   const valuesOf = (members: readonly ts.Type[]) => {
-    const values = new Set(members.filter(isLiteral).map((t) => checker.typeToString(t)));
-    if (values.has("true") && values.has("false")) {
-      values.delete("true");
-      values.delete("false");
-    }
-    return values;
+    const boolean = isBothBooleans(members);
+    return new Set(members.filter((t) => isLiteral(t) && !(boolean && t.flags & ts.TypeFlags.BooleanLiteral)).map((t) => checker.typeToString(t)));
   };
 
   type Entry = { readonly path: ApiPath; readonly declaration: string; readonly type: string; readonly values: ReadonlySet<string> };
@@ -107,7 +111,7 @@ export function surfaceOf(report: string): Item[] {
 
   const visit = (types: readonly ts.Type[], path: string, routeDeclaration: string, route: ReadonlySet<ts.Type>) => {
     const members = membersOf(types);
-    entries.push({ path: path as ApiPath, declaration: routeDeclaration, type: [...new Set(members.map(describe))].sort().join(" | "), values: valuesOf(members) });
+    entries.push({ path: path as ApiPath, declaration: routeDeclaration, type: typeTextOf(members), values: valuesOf(members) });
     const aliases = members.map((t) => t.aliasSymbol?.declarations?.[0]).filter((d): d is ts.Declaration => d !== undefined && !inLibrary(d));
     const declaration = members.length === 1 && aliases.length === 1 ? declarationId(aliases[0]!) : routeDeclaration;
     const unseen = members.filter((t) => !route.has(t));
@@ -123,15 +127,16 @@ export function surfaceOf(report: string): Item[] {
       visit([signature.getReturnType()], `${path}()`, `${declaration}()`, next);
     }
 
-    const properties = new Map<string, { types: ts.Type[]; declaration: string }>();
+    const properties = new Map<string, { types: ts.Type[]; declarations: Set<string> }>();
     const lookups = new Map<string, ts.Type[]>();
     for (const shape of unseen.filter(isShape)) {
       for (const property of checker.getPropertiesOfType(shape)) {
-        const [first] = property.declarations ?? [];
-        if (first === undefined || property.declarations!.every(inLibrary)) continue;
+        const declarations = property.declarations ?? [];
+        if (declarations.length > 0 && declarations.every(inLibrary)) continue;
         const name = checker.symbolToString(property);
-        const entry = properties.get(name) ?? { types: [], declaration: declarationId(first) };
+        const entry = properties.get(name) ?? { types: [], declarations: new Set<string>() };
         entry.types.push(checker.getTypeOfSymbol(property));
+        entry.declarations.add(declarations[0] === undefined ? `${declaration}.${name}` : declarationId(declarations[0]));
         properties.set(name, entry);
       }
       for (const info of checker.getIndexInfosOfType(shape)) {
@@ -140,7 +145,7 @@ export function surfaceOf(report: string): Item[] {
         lookups.set(key, [...(lookups.get(key) ?? []), info.type]);
       }
     }
-    for (const [name, property] of properties) visit(property.types, `${path}.${name}`, property.declaration, next);
+    for (const [name, property] of properties) visit(property.types, `${path}.${name}`, [...property.declarations].sort().join("+"), next);
     for (const [key, lookup] of lookups) visit(lookup, `${path}[${key}]`, `${declaration}[${key}]`, next);
   };
 
@@ -166,36 +171,54 @@ export function surfaceOf(report: string): Item[] {
     .sort((a, b) => byLength(a.name, b.name));
 }
 
-const matchesOf = (item: Item, byPath: ReadonlyMap<ApiPath, Item>) => [...new Set(item.paths.map((path) => byPath.get(path)).filter((match) => match !== undefined))];
-
 const isUnder = (path: string, parent: string) => path.length > parent.length && path.startsWith(parent) && ".[<(".includes(path[parent.length]!);
 
+const shortest = (paths: Iterable<ApiPath>) => [...paths].sort(byLength)[0]!;
+
 export function compareSurfaces(old: readonly Item[], now: readonly Item[]): Comparison {
+  const oldByPath = new Map(old.flatMap((item) => item.paths.map((path) => [path, item] as const)));
   const nowByPath = new Map(now.flatMap((item) => item.paths.map((path) => [path, item] as const)));
-  const matched = new Set<Item>();
   const changes: Change[] = [];
-  const values = new Map<string, { kind: "value added" | "value removed"; value: string; items: ApiPath[] }>();
-  const noteValue = (kind: "value added" | "value removed", value: string, item: Item) => {
-    const entry = values.get(`${kind} ${value}`) ?? { kind, value, items: [] };
-    entry.items.push(item.name);
+  const values = new Map<string, { kind: "value added" | "value removed"; value: string; items: Set<ApiPath> }>();
+  const noteValue = (kind: "value added" | "value removed", value: string, name: ApiPath) => {
+    const entry = values.get(`${kind} ${value}`) ?? { kind, value, items: new Set<ApiPath>() };
+    entry.items.add(name);
     values.set(`${kind} ${value}`, entry);
   };
+  for (const path of oldByPath.keys()) if (!nowByPath.has(path)) changes.push({ kind: "removed", item: path, paths: [path] });
+  for (const path of nowByPath.keys()) if (!oldByPath.has(path)) changes.push({ kind: "added", item: path, paths: [path] });
   for (const before of old) {
-    const matches = matchesOf(before, nowByPath);
-    if (matches.length === 0) changes.push({ kind: "removed", item: before.name, paths: before.paths });
-    for (const after of matches) {
-      matched.add(after);
-      if (after.type !== before.type) changes.push({ kind: "retyped", item: before.name, from: before.type, to: after.type });
-      for (const value of before.values) if (!after.values.has(value)) noteValue("value removed", value, after);
-      for (const value of after.values) if (!before.values.has(value)) noteValue("value added", value, after);
+    for (const after of new Set(before.paths.map((path) => nowByPath.get(path)).filter((match) => match !== undefined))) {
+      const name = shortest(before.paths.filter((path) => after.paths.includes(path)));
+      if (after.type !== before.type) {
+        changes.push({ kind: "retyped", item: name, from: before.type, to: after.type });
+        continue;
+      }
+      for (const value of before.values) if (!after.values.has(value)) noteValue("value removed", value, name);
+      for (const value of after.values) if (!before.values.has(value)) noteValue("value added", value, name);
     }
   }
-  for (const after of now) if (!matched.has(after)) changes.push({ kind: "added", item: after.name, paths: after.paths });
 
   const isImplied = (change: Change) =>
-    (change.kind === "added" || change.kind === "removed") &&
-    change.paths.every((path) => changes.some((other) => other !== change && other.kind === change.kind && other.paths.some((parent) => isUnder(path, parent))));
-  const reported = [...changes.filter((change) => !isImplied(change)), ...[...values.values()].map((entry) => ({ ...entry, items: entry.items.sort(byLength) }))];
+    (change.kind === "added" || change.kind === "removed") && changes.some((other) => other.kind === change.kind && isUnder(change.item, other.item));
+  const byItem = new Map<string, { kind: "added" | "removed"; item: Item; paths: ApiPath[] }>();
+  const others: Change[] = [];
+  for (const change of changes.filter((c) => !isImplied(c))) {
+    if (change.kind !== "added" && change.kind !== "removed") {
+      others.push(change);
+      continue;
+    }
+    const item = (change.kind === "removed" ? oldByPath : nowByPath).get(change.item)!;
+    const key = `${change.kind} ${item.name}`;
+    const group = byItem.get(key) ?? { kind: change.kind, item, paths: [] };
+    group.paths.push(change.item);
+    byItem.set(key, group);
+  }
+  const reported: Change[] = [
+    ...[...byItem.values()].map(({ kind, paths }) => ({ kind, item: shortest(paths), paths: paths.sort(byLength) })),
+    ...others,
+    ...[...values.values()].map(({ kind, value, items }) => ({ kind, value, items: [...items].sort(byLength) })),
+  ];
 
   const bump: Bump = reported.some((c) => c.kind === "removed" || c.kind === "retyped" || c.kind === "value removed") ? "breaking" : reported.length > 0 ? "addition" : "none";
   return { changes: reported, bump };

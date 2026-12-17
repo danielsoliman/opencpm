@@ -9,6 +9,7 @@ Every page of this site, as Markdown:
 - [index](/index.md)
 - [quickstart](/quickstart.md)
 - [importing-from-p6](/importing-from-p6.md)
+- [checking-against-p6](/checking-against-p6.md)
 - [library](/library.md)
 - [language](/language.md)
 - [commands/check](/commands/check.md)

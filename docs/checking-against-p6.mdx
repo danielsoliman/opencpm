@@ -1,0 +1,61 @@
+---
+title: "Checking against P6"
+description: "Run your own P6 schedule through OpenCPM and compare its dates with the ones P6 calculated."
+---
+
+OpenCPM gives you the dates P6 gives you on F9, to the minute. You don't have to take that on faith. This page runs one of your own P6 schedules through OpenCPM and lines its dates up against P6's. Pick a schedule you know well. Every command runs in your work folder, the one you installed OpenCPM in; the [Quickstart](/quickstart) covers the install.
+
+## 1. Schedule in P6, then export
+
+Open your project in P6 Professional and press F9. P6 keeps the dates from the last time it scheduled, so logic added since then isn't in them yet.
+
+In **Edit > User Preferences > Dates**, set **Time** to **24 hour** so P6 shows the time of day. In the Activities view, show the **Early Start**, **Early Finish**, **Late Start** and **Late Finish** columns.
+
+Then **File > Export**. Choose **Primavera PM - (XML)**, then **Project**, and save the file in your work folder. This page calls it `my-schedule.xml`; type your own file's name in its place.
+
+## 2. Import it
+
+```bash
+npx opencpm import p6-xml my-schedule.xml my-schedule
+```
+
+The last word names a new folder for the `.cpm` files.
+
+Read what the import prints. A "Changed on the way in" line names activities OpenCPM can't hold as P6 does yet, such as a Resource Dependent activity or an expected finish date. Those activities can differ from P6, and the import tells you which ones before you compare anything.
+
+## 3. Schedule it
+
+```bash
+npx opencpm check my-schedule
+```
+
+`check` prints the project finish, the activity count and the critical path, with each activity's start, finish and total float. Hold the finish and the critical path against P6. Start and Finish here are P6's Early Start and Early Finish.
+
+For every activity, with its late dates:
+
+```bash
+npx opencpm schedule my-schedule
+```
+
+The [schedule page](/commands/schedule) shows what it prints.
+
+## 4. Or have an AI compare every date
+
+A P6 XML file still holds the dates P6 calculated, and OpenCPM hands them back beside the schedule it imports. Give a coding assistant the [library guide](/library) and ask:
+
+“Import `my-schedule.xml` with OpenCPM and calculate it. List every activity whose early start, early finish, late start or late finish differs from the date P6 stored in the file.”
+
+An empty list means every date matches.
+
+## When a date differs
+
+- **OpenCPM named a limitation.** A line with a code from C0910 to C0916 says what isn't calculated yet. A schedule set to Retained Logic gets no dates, a level of effort gets no dates, and an As Late As Possible activity shows late dates only. [Limitations](/limitations) lists each one and what you see meanwhile.
+- **The import changed the activity.** It's on the "Changed on the way in" list from step 2.
+- **P6 hadn't scheduled since the last edit.** Press F9, export again and compare again.
+- **None of these.** That's a bug in OpenCPM. Open a GitHub issue with the Activity ID, P6's date and OpenCPM's date.
+
+## How OpenCPM is tested
+
+Every change to OpenCPM runs against real P6 exports. The test compares the early and late dates of every activity that isn't complete with the dates P6 stored, and fails when one is a minute off. A release can't be published while it fails.
+
+Two kinds of activity are left out of the comparison: those under a limitation named above, and those whose stored dates P6 hadn't recalculated after an edit.

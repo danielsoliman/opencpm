@@ -21,7 +21,7 @@ export function withRunFolder<T>(use: (folder: string) => T): T {
   const folder = mkdtempSync(join(scratch, "docs-run-"));
   try {
     cpSync(join(REPO, "examples/clinic"), join(folder, "clinic"), { recursive: true });
-    cpSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), join(folder, "clinic-p6.xml"));
+    for (const name of ["clinic-p6.xml", "my-schedule.xml"]) cpSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), join(folder, name));
     return use(folder);
   } finally {
     rmSync(folder, { recursive: true, force: true });

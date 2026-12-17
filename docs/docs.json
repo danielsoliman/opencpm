@@ -7,6 +7,7 @@
     "light": "#f26dd6",
     "dark": "#c2109e"
   },
+  "fonts": { "family": "Geist", "source": "/fonts/Geist-Variable.woff2", "format": "woff2" },
   "logo": {
     "light": "/logo/mark.svg",
     "dark": "/logo/mark.svg"
@@ -16,7 +17,7 @@
   },
   "navigation": {
     "groups": [
-      { "group": "Start here", "pages": ["index", "quickstart", "importing-from-p6", "library"] },
+      { "group": "Start here", "pages": ["index", "quickstart", "importing-from-p6", "checking-against-p6", "library"] },
       { "group": "Reference", "pages": [
           "language",
           {

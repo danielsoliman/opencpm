@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DOCS } from "../gen/generate.ts";
 import { runOpencpm, STREAM_TITLES, withRunFolder, type Run } from "../gen/run.ts";
 
-export const HANDWRITTEN = ["index.mdx", "quickstart.mdx", "importing-from-p6.mdx"] as const;
+export const HANDWRITTEN = ["index.mdx", "quickstart.mdx", "importing-from-p6.mdx", "checking-against-p6.mdx"] as const;
 export type Handwritten = (typeof HANDWRITTEN)[number];
 
 export const readPage = (path: Handwritten) => readFileSync(join(DOCS, path), "utf8");

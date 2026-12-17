@@ -20,7 +20,7 @@ export type ReleaseInput = ReleaseFiles & {
 
 export type ReleasePlan = { readonly kind: "release"; readonly files: ReleaseFiles } | { readonly kind: "refused"; readonly reason: string };
 
-export const notAbove = (version: Version, last: Version): string | undefined =>
+const notAbove = (version: Version, last: Version): string | undefined =>
   compareVersions(version, last) > 0 ? undefined : `${version} is not above the last release, ${last}.`;
 
 const VERSION_LINE = /^(export const VERSION: string = ")[^"]*(";)$/m;
@@ -49,8 +49,9 @@ export function planRelease({ changelog, versionFile, manifest, last, version, c
     const changes = formatLines(comparison.changes.map(lineFor));
     return { kind: "refused", reason: `${tooLow} The lowest allowed is ${lowest}.${changes ? `\n\nWhat changed since ${last}:\n\n${changes.trimEnd()}` : ""}` };
   }
-  if (parseChangelog(changelog).sections.some((section) => section.release === version))
-    return { kind: "refused", reason: `CHANGELOG.md already has ## ${version}. If pnpm release stopped partway, run pnpm docs:generate to finish it.` };
+  const pending = parseChangelog(changelog).sections.find((section) => section.release !== "Unreleased" && compareVersions(section.release, last) > 0);
+  if (pending !== undefined)
+    return { kind: "refused", reason: `CHANGELOG.md already has ## ${pending.release}, above the last release, ${last}. If pnpm release stopped partway, run pnpm docs:generate to finish it.` };
   return {
     kind: "release",
     files: {
@@ -100,6 +101,6 @@ if (import.meta.main) {
 
 Next:
 1. Review ## ${version} in CHANGELOG.md. Fold a removal and an addition into one rename line if that's what happened, and add Notes for behavior.
-2. pnpm test, then commit and merge.
+2. pnpm docs:generate if you edited CHANGELOG.md, then pnpm test, commit and merge.
 3. On main: git tag v${version} && git push origin v${version}. The publish workflow does the rest.`);
 }

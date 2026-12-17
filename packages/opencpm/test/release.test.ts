@@ -62,7 +62,7 @@ describe("planRelease", () => {
   test("a breaking change released as a patch refuses, naming the next minor and what changed", () => {
     const reason = refusal(plan(patch, renamedFloat));
     assert.ok(reason.startsWith(`${patch} is too small for what changed since ${last.version}. The lowest allowed is ${minor}.`), reason);
-    assert.ok(reason.includes("### Removed\n\n- `ActivityResult.totalFloatHours`"), reason);
+    assert.match(reason, /### Removed\n\n(?:- .*\n)*- `ActivityResult\.totalFloatHours`/);
   });
 
   test("the same change released as the next minor lists it, and the check passes", () => {
@@ -70,9 +70,10 @@ describe("planRelease", () => {
     assert.deepEqual(checkChangelog({ changelog: files.changelog, version: minor, releases, now: renamedFloat }), []);
   });
 
-  test("releasing twice refuses: CHANGELOG.md already has the section", () => {
+  test("releasing again before the tag refuses, at the same version or a higher one: CHANGELOG.md already has the section", () => {
     const once = released(plan(lowest));
-    assert.match(refusal(plan(lowest, now, once)), new RegExp(`^CHANGELOG\\.md already has ## ${lowest.replaceAll(".", "\\.")}\\.`));
+    for (const again of [lowest, minor])
+      assert.ok(refusal(plan(again, now, once)).startsWith(`CHANGELOG.md already has ## ${lowest}, above the last release, ${last.version}.`));
   });
 });
 

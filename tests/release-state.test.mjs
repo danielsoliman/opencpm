@@ -8,7 +8,7 @@ const REPO = join(import.meta.dirname, "..");
 const WORKFLOW = readFileSync(join(REPO, ".github/workflows/test.yml"), "utf8");
 const STEP = "- name: Release the next version, uncommitted\n";
 
-const job = WORKFLOW.slice(WORKFLOW.indexOf("\n  release-state:\n"), WORKFLOW.indexOf("\n  node-22:\n"));
+const job = WORKFLOW.split(/\n(?= {2}\S+:\n)/).find((block) => block.startsWith("  release-state:\n")) ?? "";
 const stepLines = job.slice(job.indexOf(STEP) + STEP.length).split("\n").slice(1);
 const step = stepLines
   .slice(0, stepLines.findIndex((line) => !line.startsWith(" ".repeat(10))))
@@ -30,7 +30,7 @@ describe("CI runs the suite in a release PR's state", () => {
   function runStep({ version, accepts }) {
     const dir = mkdtempSync(join(scratch, "release-state-"));
     try {
-      const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+      const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
       git("init", "-q");
       mkdirSync(join(dir, "packages/lang/src"), { recursive: true });
       writeFileSync(join(dir, "packages/lang/src/version.ts"), `export const VERSION: string = "${version}";\n`);

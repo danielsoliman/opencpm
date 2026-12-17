@@ -1,6 +1,8 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { compareSurfaces, type ApiPath, type Bump, type Change, type Comparison, type Item } from "./apiSurface.ts";
+import { CHANGELOG } from "./bundle.ts";
+import { committedReport, compareSurfaces, reportAt, surfaceOf, type ApiPath, type Bump, type Change, type Comparison, type Item } from "./apiSurface.ts";
 
 const REPO = join(import.meta.dirname, "../../..");
 
@@ -47,12 +49,13 @@ type Api =
 
 export type Release = Version | "Unreleased";
 
-export type Section = { readonly release: Release; readonly number: number; readonly api: Api; readonly notes: readonly string[] };
+type Notes = { readonly number: number; readonly lines: readonly string[] };
+
+export type Section = { readonly release: Release; readonly number: number; readonly api: Api; readonly notes: Notes | undefined };
 
 const SUBSECTIONS = ["Added", "Changed", "Removed", "Notes"] as const;
-type Subsection = (typeof SUBSECTIONS)[number];
-
 const API_SUBSECTIONS = ["Added", "Changed", "Removed"] as const;
+type ApiSubsection = (typeof API_SUBSECTIONS)[number];
 
 const SAYS = new Map<string, "no change" | "first release">([
   ["No change to the public API.", "no change"],
@@ -65,7 +68,7 @@ const VALUE_LINE = new RegExp(`^- ${CODE} value ${CODE}$`);
 const RENAME_LINE = new RegExp(`^- ${CODE} → ${CODE}$`);
 const RETYPE_LINE = new RegExp(`^- ${CODE}: ${CODE} → ${CODE}$`);
 
-function readLine(subsection: (typeof API_SUBSECTIONS)[number], text: string): LineContent | undefined {
+function readLine(subsection: ApiSubsection, text: string): LineContent | undefined {
   if (subsection === "Changed") {
     const retype = RETYPE_LINE.exec(text);
     if (retype) return { kind: "retyped", path: retype[1]!, from: retype[2]!, to: retype[3]! };
@@ -96,7 +99,7 @@ export function formatLine(line: LineContent): string {
   }
 }
 
-const subsectionOf = (line: LineContent): (typeof API_SUBSECTIONS)[number] =>
+const subsectionOf = (line: LineContent): ApiSubsection =>
   line.kind === "added" || line.kind === "value added" ? "Added" : line.kind === "removed" || line.kind === "value removed" ? "Removed" : "Changed";
 
 export function formatLines(lines: readonly LineContent[]): string {
@@ -122,7 +125,7 @@ export function lineFor(change: Change): LineContent {
 export function parseChangelog(text: string): { readonly sections: readonly Section[]; readonly problems: readonly string[] } {
   const sections: Section[] = [];
   const problems: string[] = [];
-  type Open = { release: Release; number: number; lines: Line[]; notes: string[]; says?: "no change" | "first release"; subsection?: Subsection };
+  type Open = { release: Release; number: number; lines: Line[]; notes?: { number: number; lines: string[] }; says?: "no change" | "first release"; subsection?: ApiSubsection };
   let open: Open | undefined;
 
   const close = () => {
@@ -154,7 +157,7 @@ export function parseChangelog(text: string): { readonly sections: readonly Sect
       else if (previous === undefined && release !== "Unreleased") problems.push(`line ${number}: the first section is ## Unreleased`);
       else if (previous !== undefined && (release === "Unreleased" || (previous !== "Unreleased" && compareVersions(release, previous) >= 0)))
         problems.push(`line ${number}: ## ${release} is out of order: newest first, below ## Unreleased`);
-      open = { release: release ?? "Unreleased", number, lines: [], notes: [] };
+      open = { release: release ?? "Unreleased", number, lines: [] };
       return;
     }
 
@@ -163,21 +166,22 @@ export function parseChangelog(text: string): { readonly sections: readonly Sect
       const subsection = SUBSECTIONS.find((name) => name === subheading);
       if (open === undefined) problems.push(`line ${number}: ### ${subheading} comes before any ## section`);
       else if (subsection === undefined) problems.push(`line ${number}: ### ${subheading} isn't one of ${SUBSECTIONS.map((name) => `### ${name}`).join(", ")}`);
-      else if (open.subsection !== undefined && SUBSECTIONS.indexOf(subsection) <= SUBSECTIONS.indexOf(open.subsection))
+      else if (open.notes !== undefined || (open.subsection !== undefined && SUBSECTIONS.indexOf(subsection) <= SUBSECTIONS.indexOf(open.subsection)))
         problems.push(`line ${number}: ### ${subsection} is out of order: ${SUBSECTIONS.join(", ")}, each at most once`);
+      else if (subsection === "Notes") open.notes = { number, lines: [] };
       else open.subsection = subsection;
       return;
     }
 
     if (open === undefined) return;
+    if (open.notes !== undefined) {
+      open.notes.lines.push(line);
+      return;
+    }
     if (open.subsection === undefined) {
       const says = SAYS.get(line);
       if (says === undefined || open.says !== undefined) problems.push(`line ${number}: expected "No change to the public API.", "First release." or a ### heading: ${line}`);
       else open.says = says;
-      return;
-    }
-    if (open.subsection === "Notes") {
-      open.notes.push(line);
       return;
     }
     const content = readLine(open.subsection, line);
@@ -204,21 +208,17 @@ export function releaseTags(): Version[] {
     .sort(compareVersions);
 }
 
+export function lastRelease(): Version {
+  const last = releaseTags().at(-1);
+  if (last === undefined) throw new Error(NO_RELEASE_TAG);
+  return last;
+}
+
 const BUMP_REASON: Record<Exclude<Bump, "none">, string> = { breaking: "something was removed or retyped", addition: "something was added" };
 
-type Accounting = {
-  readonly section: Section | undefined;
-  readonly release: Release;
-  readonly since: Version;
-  readonly comparison: Comparison;
-  readonly old: readonly Item[];
-  readonly now: readonly Item[];
-};
+type Surfaces = { readonly old: readonly Item[]; readonly now: readonly Item[] };
 
-function account({ section, release, since, comparison, old, now }: Accounting): string[] {
-  if (section === undefined) return [`CHANGELOG.md has no ## ${release} section`];
-  const problems: string[] = [];
-  const where = `## ${release}`;
+function coverage(lines: readonly Line[], changes: readonly Change[], { old, now }: Surfaces) {
   const index = (items: readonly Item[]) => new Map(items.flatMap((item) => item.paths.map((path) => [path, item] as const)));
   const oldAt = index(old);
   const nowAt = index(now);
@@ -240,18 +240,33 @@ function account({ section, release, since, comparison, old, now }: Accounting):
     }
   };
 
+  const matches = lines.map((line) => changes.filter((change) => covers(line, change)));
+  const coveredBy = changes.map((change) => lines.filter((_, i) => matches[i]!.includes(change)).map((line) => line.number));
+  return { matches, coveredBy };
+}
+
+type Accounting = Surfaces & {
+  readonly section: Section | undefined;
+  readonly release: Release;
+  readonly since: Version;
+  readonly comparison: Comparison;
+};
+
+function account({ section, release, since, comparison, ...surfaces }: Accounting): string[] {
+  if (section === undefined) return [`CHANGELOG.md has no ## ${release} section`];
+  const problems: string[] = [];
+  const where = `## ${release}`;
   const lines = section.api.kind === "lines" ? section.api.lines : [];
-  const coveredBy = comparison.changes.map((): number[] => []);
-  for (const line of lines) {
-    const matched = comparison.changes.flatMap((change, i) => (covers(line, change) ? [i] : []));
+  const { matches, coveredBy } = coverage(lines, comparison.changes, surfaces);
+  lines.forEach((line, i) => {
+    const matched = matches[i]!;
     if (line.kind === "renamed") {
-      if (!matched.some((i) => comparison.changes[i]!.kind === "removed")) problems.push(`${where}, line ${line.number}: the rename's old path ${tick(line.from)} is not a removed item: ${formatLine(line)}`);
-      if (!matched.some((i) => comparison.changes[i]!.kind === "added")) problems.push(`${where}, line ${line.number}: the rename's new path ${tick(line.to)} is not an added item: ${formatLine(line)}`);
+      if (!matched.some((change) => change.kind === "removed")) problems.push(`${where}, line ${line.number}: the rename's old path ${tick(line.from)} is not a removed item: ${formatLine(line)}`);
+      if (!matched.some((change) => change.kind === "added")) problems.push(`${where}, line ${line.number}: the rename's new path ${tick(line.to)} is not an added item: ${formatLine(line)}`);
     } else if (matched.length === 0) {
       problems.push(`${where}, line ${line.number}: names no change since ${since}: ${formatLine(line)}`);
     }
-    for (const i of matched) coveredBy[i]!.push(line.number);
-  }
+  });
   comparison.changes.forEach((change, i) => {
     const numbers = coveredBy[i]!;
     const line = lineFor(change);
@@ -306,8 +321,33 @@ export function checkChangelog({ changelog, version, releases, now }: ChangelogC
   } else {
     problems.push(...account({ ...current, section: sectionFor(version), release: version }));
     const unreleased = sectionFor("Unreleased");
-    if (unreleased !== undefined && (unreleased.api.kind !== "nothing" || unreleased.notes.length > 0))
+    if (unreleased !== undefined && (unreleased.api.kind !== "nothing" || unreleased.notes !== undefined))
       problems.push(`## Unreleased must be empty: VERSION ${version} is above the last release, ${last.version}, so its lines belong under ## ${version}`);
   }
   return problems;
+}
+
+export function fillUnreleased(changelog: string, comparison: Comparison, surfaces: Surfaces): string {
+  const { sections, problems } = parseChangelog(changelog);
+  if (problems.length > 0) throw new Error(`CHANGELOG.md has to be fixed by hand first:\n${problems.join("\n")}`);
+  const [unreleased, next] = sections;
+  const existing = unreleased!.api.kind === "lines" ? unreleased!.api.lines : [];
+  const { coveredBy } = coverage(existing, comparison.changes, surfaces);
+  const missing = comparison.changes.filter((_, i) => coveredBy[i]!.length === 0).map(lineFor);
+  if (missing.length === 0) return changelog;
+  const text = changelog.split("\n");
+  const apiEnd = (unreleased!.notes?.number ?? next?.number ?? text.length + 1) - 1;
+  const api = formatLines([...existing, ...missing]).split("\n").slice(0, -1);
+  return [...text.slice(0, unreleased!.number), "", ...api, ...text.slice(apiEnd)].join("\n");
+}
+
+if (import.meta.main) {
+  const since = lastRelease();
+  const old = surfaceOf(reportAt(`v${since}`));
+  const now = surfaceOf(committedReport());
+  const before = readFileSync(CHANGELOG, "utf8");
+  const after = fillUnreleased(before, compareSurfaces(old, now), { old, now });
+  writeFileSync(CHANGELOG, after);
+  execFileSync("pnpm", ["docs:generate"], { cwd: REPO, stdio: "inherit" });
+  console.log(after === before ? `CHANGELOG.md already accounts for every change since ${since}.` : `Wrote the changes since ${since} under ## Unreleased in CHANGELOG.md. Fold a removal and an addition into one rename line if that's what happened.`);
 }

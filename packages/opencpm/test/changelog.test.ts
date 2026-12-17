@@ -7,6 +7,7 @@ import { committedReport, compareSurfaces, reportAt, surfaceOf, type Item } from
 import {
   NO_RELEASE_TAG,
   checkChangelog,
+  fillUnreleased,
   formatLine,
   formatLines,
   lineFor,
@@ -36,6 +37,8 @@ const released = textLines.slice(sections[1]!.number - 1).join("\n");
 
 const changelogWith = (unreleased: string, release?: { readonly version: Version; readonly body: string }) =>
   `${intro}\n## Unreleased\n\n${unreleased}${release ? `## ${release.version}\n\n${release.body}` : ""}${released}`;
+
+const renamedFloat = committedReport().replace("totalFloatHours: z.ZodNumber;", "totalFloatWorkHours: z.ZodNumber;");
 
 const linesSinceLastRelease = (report: string) => compareSurfaces(last.surface, surfaceOf(report)).changes.map(lineFor);
 
@@ -100,7 +103,7 @@ describe("the changelog accounts for every change in the public API", () => {
   });
 
   test("a rename whose old path wasn't removed, or whose new path wasn't added, fails", () => {
-    const renamed = surfaceOf(committedReport().replace("totalFloatHours: z.ZodNumber;", "totalFloatWorkHours: z.ZodNumber;"));
+    const renamed = surfaceOf(renamedFloat);
     const rename = (from: string, to: string) => changelogWith(formatLines([...unreleasedLines, { kind: "renamed", from, to }]));
     assert.deepEqual(check({ changelog: rename("ActivityResult.totalFloatHours", "ActivityResult.totalFloatWorkHours"), now: renamed }), []);
     const wrongOld = check({ changelog: rename("ActivityResult.freeFloatHours", "ActivityResult.totalFloatWorkHours"), now: renamed });
@@ -162,5 +165,37 @@ describe("release day", () => {
   test("the tag commit passes: the new tag is the last release, and history checks its section", () => {
     const tagged: { version: Version; surface: readonly Item[] }[] = [...releases, { version: next, surface: now }];
     assert.deepEqual(check({ changelog: changelogWith("", releaseSection), version: next, releases: tagged }), []);
+  });
+});
+
+describe("pnpm changelog", () => {
+  const renamed = surfaceOf(renamedFloat);
+  const sinceLast = (surface: readonly Item[]) => ({ comparison: compareSurfaces(last.surface, surface), surfaces: { old: last.surface, now: surface } });
+
+  test("a renamed field with no line fails, naming the field and pnpm changelog", () => {
+    const problems = check({ now: renamed });
+    assert.ok(problems.includes("## Unreleased is missing, under ### Removed: - `ActivityResult.totalFloatHours`: run pnpm changelog"), problems.join("\n"));
+    assert.ok(problems.includes("## Unreleased is missing, under ### Added: - `ActivityResult.totalFloatWorkHours`: run pnpm changelog"), problems.join("\n"));
+  });
+
+  test("writes the missing lines into Unreleased, after which the check passes, and a second run changes nothing", () => {
+    const { comparison, surfaces } = sinceLast(renamed);
+    const filled = fillUnreleased(changelog, comparison, surfaces);
+    assert.deepEqual(checkChangelog({ changelog: filled, version, releases, now: renamed }), []);
+    assert.equal(fillUnreleased(filled, comparison, surfaces), filled);
+  });
+
+  test("keeps the lines already there and Unreleased's notes as written", () => {
+    const withNotes = changelogWith(`${formatLines(unreleasedLines)}### Notes\n\n- Kept as written.\n\n`);
+    const { comparison, surfaces } = sinceLast(renamed);
+    const filled = fillUnreleased(withNotes, comparison, surfaces);
+    assert.ok(filled.includes("### Notes\n\n- Kept as written.\n\n## "));
+    for (const line of unreleasedLines) assert.ok(filled.includes(`${formatLine(line)}\n`));
+    assert.deepEqual(checkChangelog({ changelog: filled, version, releases, now: renamed }), []);
+  });
+
+  test("with every change already listed, changes nothing", () => {
+    const { comparison, surfaces } = sinceLast(now);
+    assert.equal(fillUnreleased(changelog, comparison, surfaces), changelog);
   });
 });

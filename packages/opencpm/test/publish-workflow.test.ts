@@ -6,8 +6,15 @@ import { test } from "node:test";
 import { VERSION } from "@opencpm/lang";
 
 const REPO = join(import.meta.dirname, "../../..");
-const WORKFLOW = readFileSync(join(REPO, ".github/workflows/publish.yml"), "utf8");
+const readWorkflow = (name: string) => readFileSync(join(REPO, ".github/workflows", name), "utf8");
+const WORKFLOW = readWorkflow("publish.yml");
 const VERSION_CHECK = "The tag and the package version are VERSION";
+
+function stepsUpToPnpmTest(workflow: string, job: string): string {
+  const steps = new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n)*? {4}steps:\\n((?: {6}.*\\n)*? {6}- run: pnpm test\\n)`).exec(workflow);
+  assert.ok(steps?.[1], `no ${job} job that runs pnpm test`);
+  return steps[1];
+}
 
 const indexOf = (text: string) => {
   const at = WORKFLOW.indexOf(text);
@@ -44,6 +51,11 @@ test("publish.yml writes the forbidden-words list, checks the version, runs pnpm
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.equal(WORKFLOW.includes("pnpm bundle"), false);
   assert.equal(WORKFLOW.trimEnd().endsWith("- run: npm publish ./packages/opencpm/dist"), true);
+});
+
+test("a PR's CI sets up and runs pnpm test exactly as publish.yml does, less the version check", () => {
+  const publishSteps = stepsUpToPnpmTest(WORKFLOW, "publish").replace(new RegExp(` {6}- name: ${VERSION_CHECK}\\n {8}run: .+\\n`), "");
+  assert.equal(stepsUpToPnpmTest(readWorkflow("test.yml"), "test"), publishSteps);
 });
 
 test("the version check passes for the tag v + VERSION and fails for any other", () => {

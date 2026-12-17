@@ -74,7 +74,7 @@ describe("opencpm check", () => {
   });
 });
 
-describe("opencpm compile", () => {
+describe("opencpm schedule", () => {
   test("writes exactly what compile() returns for the same files, and the warnings to standard error", () => {
     const files = ["project.cpm", "calendars/5day.cpm", "activities.cpm"].map((path) => ({
       path,
@@ -82,16 +82,16 @@ describe("opencpm compile", () => {
     }));
     const { schedule } = parseProject(files);
     assert.ok(schedule);
-    const { status, stdout, stderr } = opencpm("compile", SAMPLE);
+    const { status, stdout, stderr } = opencpm("schedule", SAMPLE);
     assert.equal(stdout, `${JSON.stringify(compile(schedule), null, 2)}\n`);
     assert.equal(stderr, "activities.cpm:1 C0605 M1000 has no predecessors\nactivities.cpm:27 C0606 M1090 has no successors\n");
     assert.equal(status, 0);
   });
 
   test("with an error writes nothing to standard output, the diagnostics to standard error, and exits 1", () => {
-    const folder = sampleCopy("compile-error");
+    const folder = sampleCopy("schedule-error");
     writeFileSync(join(folder, "activities.cpm"), readFileSync(join(SAMPLE, "activities.cpm"), "utf8") + UNKNOWN_PREDECESSOR);
-    const { status, stdout, stderr } = opencpm("compile", folder);
+    const { status, stdout, stderr } = opencpm("schedule", folder);
     assert.equal(stdout, "");
     assert.equal(stderr, "activities.cpm:30 C0601 Unknown predecessor A9999\n");
     assert.equal(status, 1);

@@ -22,12 +22,12 @@ const command = <const Name extends string, const Args extends readonly Argument
 const isError = (diagnostic: Diagnostic) => diagnostic.severity === undefined;
 const linesOf = (lines: readonly string[]) => lines.map((line) => `${line}\n`).join("");
 
-function failWith(report: "check" | "compile", diagnostics: readonly Diagnostic[]): number {
+function failWith(report: "check" | "schedule", diagnostics: readonly Diagnostic[]): number {
   (report === "check" ? process.stdout : process.stderr).write(linesOf(diagnostics.map(diagnosticLine)));
   return 1;
 }
 
-function calculate(report: "check" | "compile", folder: string): number {
+function calculate(report: "check" | "schedule", folder: string): number {
   const { schedule, diagnostics } = parseProject(readProjectFolder(folder));
   if (!schedule) return failWith(report, diagnostics);
   const compiled = compile(schedule);
@@ -49,10 +49,10 @@ export const COMMANDS = [
     run: (arg) => calculate("check", arg("folder")),
   }),
   command({
-    name: "compile",
+    name: "schedule",
     arguments: [{ name: "folder", kind: "existing-folder" }],
     summary: "OpenCPM's F9: the compiled JSON to standard output, diagnostics to standard error",
-    run: (arg) => calculate("compile", arg("folder")),
+    run: (arg) => calculate("schedule", arg("folder")),
   }),
   command({
     name: "import p6-xml",

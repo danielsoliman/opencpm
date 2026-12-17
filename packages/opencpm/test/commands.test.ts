@@ -38,7 +38,7 @@ describe("the help", () => {
 describe("arguments the command line refuses", () => {
   const refused = {
     "no arguments": [],
-    "an unknown command": ["schedule", CLINIC],
+    "an unknown command": ["compile", CLINIC],
     "an unknown format": ["export", "xer", CLINIC],
     "too few arguments": ["check"],
     "too many arguments": ["--version", "extra"],
@@ -53,11 +53,11 @@ describe("arguments the command line refuses", () => {
   }
 });
 
-test("check, compile and export p6-xml refuse a path that isn't a folder", () => {
+test("check, schedule and export p6-xml refuse a path that isn't a folder", () => {
   const folderCommands = COMMANDS.filter((entry) => entry.arguments.some((argument) => argument.kind === "existing-folder"));
   assert.deepEqual(
     folderCommands.map((entry) => entry.name),
-    ["check", "compile", "export p6-xml"],
+    ["check", "schedule", "export p6-xml"],
   );
   for (const entry of folderCommands) {
     assert.deepEqual(opencpm(...entry.name.split(" "), A_FILE), { status: 2, stdout: "", stderr: `opencpm: ${A_FILE} is not a folder\n` }, entry.name);

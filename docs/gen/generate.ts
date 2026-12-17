@@ -20,7 +20,7 @@ export const generatedFiles = (): Record<string, readonly Part[]> => ({
 
 const COMPILED_EXAMPLE = "examples/clinic/compiled.json";
 
-const compiledExample = (): string => withRunFolder((folder) => runOpencpm(["compile", "clinic"], folder).stdout);
+const compiledExample = (): string => withRunFolder((folder) => runOpencpm(["schedule", "clinic"], folder).stdout);
 
 if (import.meta.main) {
   for (const [path, parts] of Object.entries(generatedFiles())) {

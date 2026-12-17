@@ -223,7 +223,7 @@ describe("opencpm import p6-xml", () => {
     for (const args of [["import", "p6-xml"], ["export", "p6-xml"], ["export", "xer", CLINIC]]) {
       const { status, stderr } = opencpm(...args);
       assert.equal(status, 2, JSON.stringify(args));
-      for (const command of ["opencpm check", "opencpm compile", "opencpm import p6-xml", "opencpm export p6-xml"]) assert.ok(stderr.includes(command), command);
+      for (const command of ["opencpm check", "opencpm schedule", "opencpm import p6-xml", "opencpm export p6-xml"]) assert.ok(stderr.includes(command), command);
     }
   });
 

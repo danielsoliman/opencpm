@@ -84,7 +84,7 @@ Critical path:
 
 The open ends are warnings, the same ones P6 lists in its schedule log. A logic loop is an error, and the schedule doesn't calculate until it's fixed.
 
-`npx opencpm compile clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it. [`examples/clinic/compiled.json`](examples/clinic/compiled.json) is the clinic's.
+`npx opencpm schedule clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it. [`examples/clinic/compiled.json`](examples/clinic/compiled.json) is the clinic's.
 
 The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To use OpenCPM inside your own code, the package's [guide for coding agents](packages/opencpm/README.md) shows how to read a folder, compile it, and import and export P6 XML.
 

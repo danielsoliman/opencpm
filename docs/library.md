@@ -16,12 +16,12 @@ It needs Node 22.18 or later on the 22 line, or Node 24.2 or later. The package 
 
 ```sh
 npx opencpm check <folder>
-npx opencpm compile <folder>
+npx opencpm schedule <folder>
 npx opencpm import p6-xml <file.xml> <new-folder>
 npx opencpm export p6-xml <folder>
 ```
 
-`check` prints the diagnostics, the finish, the activity count and the critical path. `compile` prints the compiled JSON, as P6's F9 would calculate it. `import p6-xml` turns a P6 XML file into `.cpm` files in a new or empty folder, and lists what it didn't bring in. `export p6-xml` prints the schedule as P6 XML for P6 to import and calculate.
+`check` prints the diagnostics, the finish, the activity count and the critical path. `schedule` prints the compiled JSON, as P6's F9 would calculate it. `import p6-xml` turns a P6 XML file into `.cpm` files in a new or empty folder, and lists what it didn't bring in. `export p6-xml` prints the schedule as P6 XML for P6 to import and calculate.
 
 ## 2. Read a folder and compile it
 
@@ -183,7 +183,7 @@ console.log(VERSION);
 
 - `node_modules/opencpm/LANGUAGE.md` is the `.cpm` language reference, written for agents that write schedules. Read it from disk; it isn't a module.
 - `opencpm/schemas/schedule.schema.json` describes what `readSchedule` accepts.
-- `opencpm/schemas/compiled.schema.json` describes what `compile` returns and `opencpm compile` prints.
+- `opencpm/schemas/compiled.schema.json` describes what `compile` returns and `opencpm schedule` prints.
 
 ## 10. Bundling opencpm into your own command
 

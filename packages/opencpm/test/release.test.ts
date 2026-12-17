@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { VERSION } from "@opencpm/lang";
@@ -79,7 +79,19 @@ describe("planRelease", () => {
 
 describe("pnpm release", () => {
   const gitStatus = () => execFileSync("git", ["status", "--porcelain"], { cwd: REPO, encoding: "utf8" });
-  const release = (...args: string[]) => spawnSync("pnpm", ["--silent", "release", ...args], { cwd: REPO, encoding: "utf8" });
+  const scratch = join(REPO, ".scratch/release-test");
+  const npmConfig = join(scratch, "npmrc");
+  mkdirSync(scratch, { recursive: true });
+  writeFileSync(npmConfig, "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n");
+  const { NODE_AUTH_TOKEN: _token, ...environment } = process.env;
+  const publishEnvironment = { ...environment, NPM_CONFIG_USERCONFIG: npmConfig };
+  const command = "packages/opencpm/scripts/release.ts";
+  const release = (...args: string[]) => spawnSync(process.execPath, [command, ...args], { cwd: REPO, encoding: "utf8", env: publishEnvironment });
+
+  test("the root script is the command", () => {
+    const manifest: { scripts: Record<string, string> } = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
+    assert.equal(manifest.scripts.release, `node ${command}`);
+  });
 
   test("the last release refuses before any other work and changes no file", () => {
     const before = gitStatus();

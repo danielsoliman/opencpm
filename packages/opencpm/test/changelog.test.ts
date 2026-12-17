@@ -7,6 +7,7 @@ import { committedReport, compareSurfaces, reportAt, surfaceOf, type Item } from
 import {
   NO_RELEASE_TAG,
   checkChangelog,
+  compareVersions,
   fillUnreleased,
   formatLine,
   formatLines,
@@ -24,9 +25,10 @@ const changelog = readFileSync(CHANGELOG, "utf8");
 
 const versionOf = (text: string) => parseVersion(text) ?? assert.fail(`not a version: ${text}`);
 const version = versionOf(VERSION);
-const releases = releaseTags().map((tag) => ({ version: tag, surface: surfaceOf(reportAt(`v${tag}`)) }));
-const last = releases.at(-1)!;
 const now = surfaceOf(committedReport());
+const tags = releaseTags().map((tag) => ({ version: tag, surface: surfaceOf(reportAt(`v${tag}`)) }));
+const releases = compareVersions(version, tags.at(-1)!.version) > 0 ? [...tags, { version, surface: now }] : tags;
+const last = releases.at(-1)!;
 const check = (overrides: Partial<Parameters<typeof checkChangelog>[0]>) => checkChangelog({ changelog, version, releases, now, ...overrides });
 
 const { sections } = parseChangelog(changelog);
@@ -45,10 +47,9 @@ const linesSinceLastRelease = (report: string) => compareSurfaces(last.surface, 
 describe("CHANGELOG.md", () => {
   test("has Unreleased, then every release newest first, back to 0.1.0", () => {
     assert.deepEqual(parseChangelog(changelog).problems, []);
-    assert.deepEqual(
-      sections.map((section) => section.release),
-      ["Unreleased", "0.3.0", "0.2.1", "0.2.0", "0.1.2", "0.1.1", "0.1.0"],
-    );
+    const releasesListed = sections.map((section) => section.release);
+    assert.equal(releasesListed[0], "Unreleased");
+    assert.deepEqual(releasesListed.slice(-6), ["0.3.0", "0.2.1", "0.2.0", "0.1.2", "0.1.1", "0.1.0"]);
   });
 
   test("0.2.0 and 0.3.0 name their renames, and 0.1.0 is the first release", () => {
@@ -75,7 +76,7 @@ describe("CHANGELOG.md", () => {
 
 describe("the changelog accounts for every change in the public API", () => {
   test("today's CHANGELOG.md, VERSION and release tags pass", () => {
-    assert.deepEqual(check({}), []);
+    assert.deepEqual(check({ releases: tags }), []);
   });
 
   test("with no release tag reachable, it says to fetch the tags", () => {

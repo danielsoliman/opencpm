@@ -1,6 +1,6 @@
 {
   "name": "opencpm",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Schedule as code: CPM schedules written as text, compiled to dates, float and the critical path, with P6 XML import and export.",
   "license": "Apache-2.0",

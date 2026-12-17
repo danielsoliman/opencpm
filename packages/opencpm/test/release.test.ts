@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
@@ -6,9 +7,9 @@ import { VERSION } from "@opencpm/lang";
 import { CHANGELOG, SOURCE_MANIFEST } from "../scripts/bundle.ts";
 import { committedReport, compareSurfaces, reportAt, surfaceOf, type Item } from "../scripts/apiSurface.ts";
 import { checkChangelog, compareVersions, lowestAllowed, parseChangelog, parseVersion, releaseTags, type Version } from "../scripts/changelog.ts";
-import { planRelease, type ReleaseFiles, type ReleasePlan } from "../scripts/release.ts";
+import { VERSION_FILE, planRelease, type ReleaseFiles, type ReleasePlan } from "../scripts/release.ts";
 
-const VERSION_FILE = join(import.meta.dirname, "../../lang/src/version.ts");
+const REPO = join(import.meta.dirname, "../../..");
 
 const today: ReleaseFiles = {
   changelog: readFileSync(CHANGELOG, "utf8"),
@@ -72,5 +73,27 @@ describe("planRelease", () => {
   test("releasing twice refuses: CHANGELOG.md already has the section", () => {
     const once = released(plan(lowest));
     assert.match(refusal(plan(lowest, now, once)), new RegExp(`^CHANGELOG\\.md already has ## ${lowest.replaceAll(".", "\\.")}\\.`));
+  });
+});
+
+describe("pnpm release", () => {
+  const gitStatus = () => execFileSync("git", ["status", "--porcelain"], { cwd: REPO, encoding: "utf8" });
+  const release = (...args: string[]) => spawnSync("pnpm", ["--silent", "release", ...args], { cwd: REPO, encoding: "utf8" });
+
+  test("the last release refuses before any other work and changes no file", () => {
+    const before = gitStatus();
+    const { status, stdout, stderr } = release(newestTag.version);
+    assert.equal(status, 1, stderr);
+    assert.equal(stdout, "");
+    assert.ok(stderr.startsWith(`${newestTag.version} is not above the last release, ${newestTag.version}.\n`), stderr);
+    assert.equal(gitStatus(), before);
+  });
+
+  test("anything but one version prints the usage and exits 2", () => {
+    for (const args of [[], ["next"], ["0.9.0", "0.9.1"]]) {
+      const { status, stderr } = release(...args);
+      assert.equal(status, 2, args.join(" "));
+      assert.match(stderr, /^usage: pnpm release <major\.minor\.patch>\n/);
+    }
   });
 });

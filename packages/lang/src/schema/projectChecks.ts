@@ -1,6 +1,6 @@
 import type { Diagnostic, ErrorDiagnostic, Where } from "./diagnostic.ts";
 import { sortDiagnostics, whereOf as at } from "./diagnostic.ts";
-import { WEEKDAYS } from "./keywords.ts";
+import { SORT_ORDER, WEEKDAYS } from "./keywords.ts";
 import type { Activity, Calendar, Period, Schedule, Source } from "./schedule.ts";
 import { clockMinutes } from "./time.ts";
 
@@ -181,6 +181,22 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
       report("C0504", at(node.source, `wbs[${i}].path`), `Parent WBS ${parent.join(".")} of ${node.path.join(".")} is never named`);
     }
   });
+  const siblingsOf = new Map<string, number[]>();
+  schedule.wbs.forEach((node, i) => {
+    const parent = pathKey(node.path.slice(0, -1));
+    siblingsOf.set(parent, [...(siblingsOf.get(parent) ?? []), i]);
+  });
+  for (const siblings of siblingsOf.values()) {
+    const numbered = siblings.find((i) => schedule.wbs[i]!.sortOrder !== undefined);
+    const unnumbered = siblings.find((i) => schedule.wbs[i]!.sortOrder === undefined);
+    if (numbered === undefined || unnumbered === undefined) continue;
+    const node = schedule.wbs[unnumbered]!;
+    report(
+      "C0516",
+      at(node.source, `wbs[${unnumbered}]`),
+      `WBS ${node.path.join(".")} has no ${SORT_ORDER}, but ${schedule.wbs[numbered]!.path.join(".")} beside it has one: siblings all have one or none do`,
+    );
+  }
 
   const activityAt = new Map<string, Where>();
   const indexOf = new Map<string, number>();

@@ -1,9 +1,9 @@
 import type { SourceFile } from "../parser/lines.ts";
 import { periodsOn, type PeriodsOn } from "../parser/values.ts";
 import type { CalendarId } from "../schema/ids.ts";
-import { WEEKDAYS, type Weekday } from "../schema/keywords.ts";
+import { SORT_ORDER, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
 import { requireSchedule } from "../schema/readSchedule.ts";
-import { DEFAULTS, type Activity, type Calendar, type Period, type Project, type Schedule } from "../schema/schedule.ts";
+import { DEFAULTS, type Activity, type Calendar, type Period, type Project, type Schedule, type WbsNode } from "../schema/schedule.ts";
 import { formatWorkTime } from "../schema/workTime.ts";
 import { planFiles, type Entry } from "./files.ts";
 import { quote, spellBare, spellLag, spellMoment, spellPath } from "./spell.ts";
@@ -124,8 +124,9 @@ function writeChecked(schedule: Schedule): SourceFile[] {
     ]);
   }
 
+  const naming = (node: WbsNode) => ` ${quote(node.name)}${node.sortOrder === undefined ? "" : ` ${SORT_ORDER} ${node.sortOrder}`}`;
   const entryBlock = (entry: Entry) =>
-    entry.kind === "activity" ? activityBlock(entry.activity) : `wbs ${spellPath(entry.path)}${entry.name === undefined ? "" : ` ${quote(entry.name)}`}`;
+    entry.kind === "activity" ? activityBlock(entry.activity) : `wbs ${spellPath(entry.path)}${entry.named === undefined ? "" : naming(entry.named)}`;
 
   return planFiles(schedule).map((file) => {
     const text = file.kind === "project" ? projectBlock(project) : file.kind === "calendar" ? calendarBlock(file.calendar) : file.entries.map(entryBlock).join("\n\n");

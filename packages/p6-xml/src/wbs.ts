@@ -1,7 +1,7 @@
 import type { Diagnostic } from "@opencpm/lang";
 import type { P6ObjectId } from "./read.ts";
 
-export type P6Wbs = { objectId: P6ObjectId; parent?: P6ObjectId; code?: string; name: string; where: string };
+export type P6Wbs = { objectId: P6ObjectId; parent?: P6ObjectId; code?: string; name: string; sequenceNumber?: number; where: string };
 
 type Coded = P6Wbs & { segment: string };
 

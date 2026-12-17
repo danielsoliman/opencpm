@@ -29,6 +29,8 @@ const sourceSchema = z.strictObject({ file: z.string(), line: z.number().int().p
 
 const wbsPathSchema = z.array(wbsCodeSchema);
 
+const sortOrderSchema = z.number().int();
+
 const periodSchema = z.strictObject({ start: periodStartSchema, end: periodEndSchema });
 const dayPeriods = z.array(periodSchema).default(() => []);
 
@@ -92,6 +94,7 @@ const projectSchema = z.strictObject({
 const wbsNodeSchema = z.strictObject({
   path: wbsPathSchema.min(1),
   name: z.string().max(MAX_LENGTH.wbsName),
+  sortOrder: sortOrderSchema.optional(),
   source: sourceSchema.optional(),
 });
 
@@ -174,7 +177,7 @@ export type Options = Project["options"];
 export type Calendar = Schedule["calendars"][number];
 export type Period = Calendar["week"]["mon"][number];
 export type CalendarException = Calendar["exceptions"][number];
-/** A named node of the WBS, by its path of codes from the top. */
+/** A named node of the WBS, by its path of codes from the top, with its sort order when it has one. */
 export type WbsNode = Schedule["wbs"][number];
 /** An activity, by `kind`: `activity` (P6's Task Dependent), `milestone` (start or finish, no duration) or `level-of-effort`. Carries its predecessors, at most one constraint, its calendar when not the project's, and its progress. */
 export type Activity = Schedule["activities"][number];

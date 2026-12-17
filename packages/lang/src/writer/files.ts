@@ -1,7 +1,7 @@
 import type { WbsPath } from "../schema/ids.ts";
 import type { Activity, Calendar, Schedule, Source, WbsNode } from "../schema/schedule.ts";
 
-export type Entry = { kind: "wbs"; path: WbsPath; name?: string } | { kind: "activity"; activity: Activity };
+export type Entry = { kind: "wbs"; path: WbsPath; named?: WbsNode } | { kind: "activity"; activity: Activity };
 
 export type PlannedFile = { path: string } & ({ kind: "project" } | { kind: "calendar"; calendar: Calendar } | { kind: "activities"; entries: Entry[] });
 
@@ -82,7 +82,7 @@ function sourcedEntries(nodes: readonly WbsNode[], activities: readonly Activity
   let current: WbsPath = [];
   for (const item of items) {
     if ("node" in item) {
-      entries.push({ kind: "wbs", path: item.node.path, name: item.node.name });
+      entries.push({ kind: "wbs", path: item.node.path, named: item.node });
       current = item.node.path;
       continue;
     }
@@ -168,7 +168,7 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     const named = nodes[0];
     files.push({
       path: claim(`${ROOT}/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}${EXTENSION}`),
-      entries: [{ kind: "wbs", path, ...(named && { name: named.name }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
+      entries: [{ kind: "wbs", path, ...(named && { named }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
       ...first(activities, nodes),
     });
   }

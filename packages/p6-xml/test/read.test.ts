@@ -58,8 +58,8 @@ const relationship = (predecessorObjectId: number, successorObjectId: number, ty
     Type: type,
   });
 
-const wbs = (objectId: string, code: string | undefined, name: string, parent?: string) =>
-  element("WBS", { Code: code, Name: name, ObjectId: objectId, ParentObjectId: parent, ProjectObjectId: "888", SequenceNumber: "1" });
+const wbs = (objectId: string, code: string | undefined, name: string, parent?: string, sequenceNumber: string | null = "1") =>
+  element("WBS", { Code: code, Name: name, ObjectId: objectId, ParentObjectId: parent, ProjectObjectId: "888", SequenceNumber: sequenceNumber ?? undefined });
 
 const PROJECT_DEFAULTS: Fields = {
   ActivityDefaultCalendarObjectId: "5",
@@ -286,9 +286,9 @@ describe("WBS", () => {
       }),
     );
     assert.deepEqual(schedule.wbs, [
-      { path: ["BLDG A"], name: "Building A" },
-      { path: ["BLDG A", "FDN"], name: "Foundations" },
-      { path: ["BLDG A", "STR"], name: "Structure" },
+      { path: ["BLDG A"], name: "Building A", sortOrder: 1 },
+      { path: ["BLDG A", "FDN"], name: "Foundations", sortOrder: 1 },
+      { path: ["BLDG A", "STR"], name: "Structure", sortOrder: 1 },
     ]);
     assert.deepEqual(activityOf(schedule, "A1").wbs, ["BLDG A", "FDN"]);
     assert.deepEqual(activityOf(schedule, "A2").wbs, []);
@@ -312,6 +312,28 @@ describe("WBS", () => {
       [["SITE"], ["SITE", "_1"], ["SITE", "_2"], ["SITE", "_3"], ["_1"]],
     );
     assert.deepEqual(activityOf(schedule, "A1").wbs, ["SITE", "_3"]);
+    roundTrips(schedule);
+  });
+
+  test("each node's SequenceNumber is its sort order; a node with none has none", () => {
+    const schedule = scheduleOf(
+      p6({
+        inside:
+          wbs("100", "SITE", "Sitework", undefined, "30") +
+          wbs("101", "BLDG", "Building", undefined, "-5") +
+          wbs("102", "UTIL", "Utilities", "100", null) +
+          activity("A1", { WBSObjectId: "102" }),
+      }),
+    );
+    assert.deepEqual(
+      schedule.wbs.map((node) => [node.path.join("."), node.sortOrder]),
+      [
+        ["SITE", 30],
+        ["BLDG", -5],
+        ["SITE.UTIL", undefined],
+      ],
+    );
+    assert.equal("sortOrder" in schedule.wbs[2]!, false);
     roundTrips(schedule);
   });
 
@@ -645,7 +667,6 @@ describe("fields", () => {
       "Project/Activity/AtCompletionDuration": 2,
       "Project/Activity/DurationType": 2,
       "Project/WBS/ProjectObjectId": 1,
-      "Project/WBS/SequenceNumber": 1,
       ProjectList: 1,
     });
     for (const path of Object.keys(notRead)) assert.equal(isKept(path), false, path);

@@ -152,7 +152,8 @@ describe("the anonymizer", () => {
   });
 
   test("keeps only the elements the reader reads", () => {
-    assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|AtCompletionDuration|Description|SequenceNumber|xmlns/);
+    assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|AtCompletionDuration|Description|xmlns/);
+    assert.match(fixture.xml, /<WBS>.*<SequenceNumber>2<\/SequenceNumber>/s);
     assert.deepEqual(checkFixture(fixture.xml, [], []), []);
   });
 
@@ -169,7 +170,6 @@ describe("the anonymizer", () => {
       "Project/Relationship/PredecessorProjectObjectId": 1,
       "Project/Relationship/SuccessorProjectObjectId": 1,
       "Project/WBS/ProjectObjectId": 2,
-      "Project/WBS/SequenceNumber": 2,
       ProjectList: 1,
       Resource: 1,
     });

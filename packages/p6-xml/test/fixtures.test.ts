@@ -1,9 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
+import { calculate, codeOrder, parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { elementPaths, isKept } from "../src/fields.ts";
-import { parseXml } from "../src/read.ts";
+import { parseXml, type XmlElement } from "../src/read.ts";
 import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../src/safety.ts";
 import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
 
@@ -38,8 +38,52 @@ test("p05's Level 8 pour E is written to activities/C1/T/SS/8/E/Level 8 Pour E.c
   assert.equal(node?.source?.file, "activities/C1/T/SS/8/E/Level 8 Pour E.cpm");
 });
 
+const childText = (element: XmlElement, name: string) => element.children.find((child) => child.name === name)?.text.trim();
+
+function xmlWbs(name: string) {
+  const project = parseXml(fixtureXml(name)).children.find((child) => child.name === "Project");
+  assert.ok(project);
+  return project.children
+    .filter((child) => child.name === "WBS")
+    .map((element) => ({
+      objectId: childText(element, "ObjectId"),
+      parent: childText(element, "ParentObjectId"),
+      code: childText(element, "Code") ?? "",
+      name: childText(element, "Name") ?? "",
+      sequenceNumber: Number(childText(element, "SequenceNumber")),
+    }));
+}
+
+function depthFirstBySequenceThenCode(nodes: ReturnType<typeof xmlWbs>): string[] {
+  const ids = new Set(nodes.map((node) => node.objectId));
+  const childrenOf = (parent: string | undefined) =>
+    nodes
+      .filter((node) => (parent === undefined ? node.parent === undefined || !ids.has(node.parent) : node.parent === parent))
+      .sort((a, b) => a.sequenceNumber - b.sequenceNumber || codeOrder(a.code, b.code));
+  const visit = (parent: string | undefined, depth: number): string[] =>
+    childrenOf(parent).flatMap((node) => [`${depth} ${node.name}`, ...visit(node.objectId, depth + 1)]);
+  return visit(undefined, 0);
+}
+
 describe("each fixture", () => {
   for (const name of FIXTURES) {
+    test(`${name}: criterion 14, every WBS node's sort order is its SequenceNumber, and no not-read report holds one`, () => {
+      const nodes = xmlWbs(name);
+      assert.ok(nodes.every((node) => Number.isInteger(node.sequenceNumber)));
+      assert.deepEqual(
+        readFixture(name).schedule.wbs.map((node) => node.sortOrder),
+        nodes.map((node) => node.sequenceNumber),
+      );
+      assert.equal("Project/WBS/SequenceNumber" in notReadReport(name), false);
+    });
+
+    test(`${name}: criterion 16, the calculated WBS is the XML's WBS depth first by SequenceNumber, then Code`, () => {
+      const { schedule } = readFixture(name);
+      const nameOf = new Map(schedule.wbs.map((node) => [JSON.stringify(node.path), node.name]));
+      const calculated = calculate(schedule).wbs.map((rollup) => `${rollup.path.length - 1} ${nameOf.get(JSON.stringify(rollup.path))}`);
+      assert.deepEqual(calculated, depthFirstBySequenceThenCode(xmlWbs(name)));
+    });
+
     test(`${name} reads, turns into OpenCPM text and parses back to the same schedule`, () => {
       const { schedule } = readFixture(name);
       assert.ok(scheduleSchema.safeParse(schedule).success);

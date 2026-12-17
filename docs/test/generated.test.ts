@@ -87,7 +87,7 @@ test("diagnostics.md has one row per code, in code order, with its kind, and the
   const rows = page("diagnostics.md")
     .split("\n")
     .filter((line) => /^\| (\[)?C\d{4}/.test(line));
-  assert.equal(rows.length, 58);
+  assert.equal(rows.length, 59);
   assert.deepEqual(
     rows.map((row) => /C\d{4}/.exec(row)?.[0]),
     Object.keys(diagnosticCodes),

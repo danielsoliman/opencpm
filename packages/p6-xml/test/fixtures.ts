@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { parseProject, type Schedule } from "@opencpm/lang";
+import { displayOrder, parseProject, type Schedule, type WbsNode } from "@opencpm/lang";
 import type { NotRead } from "../src/fields.ts";
 import { importP6Xml, type P6Read } from "../src/read.ts";
 
@@ -56,4 +56,18 @@ export function languageSchedule(): Schedule {
   const language = readFileSync(`${repo}LANGUAGE.md`, "utf8");
   const samples = [...language.matchAll(/^```cpm\n([\s\S]*?)^```$/gm)].map((match) => match[1] ?? "");
   return loadCpm(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
+}
+
+export function numberedAsP6Would(schedule: Schedule): Schedule {
+  const siblings = new Map<string, WbsNode[]>();
+  for (const node of schedule.wbs) {
+    const parent = JSON.stringify(node.path.slice(0, -1));
+    siblings.set(parent, [...(siblings.get(parent) ?? []), node]);
+  }
+  const numbers = new Map<WbsNode, number>();
+  for (const group of siblings.values()) {
+    if (group.some((node) => node.sortOrder !== undefined)) continue;
+    displayOrder(group, (node) => node.path[node.path.length - 1]!).forEach((node, i) => numbers.set(node, (i + 1) * 10));
+  }
+  return { ...schedule, wbs: schedule.wbs.map((node) => (numbers.has(node) ? { ...node, sortOrder: numbers.get(node)! } : node)) };
 }

@@ -303,6 +303,13 @@ describe("spellings", () => {
     assert.equal(writtenFrom({ ...basics, "calendars/5day.cpm": calendar })["calendars/5day.cpm"], calendar);
   });
 
+  test("a WBS node's sort-order follows its name on the line that names it, and nowhere else", () => {
+    const before = 'wbs SITE "Sitework" sort-order 30\n\nwbs SITE.UTIL "Utilities" sort-order -5\n\nwbs SITE\n\nA1 "x" 1d\n';
+    assert.equal(activityFile(before), before);
+    const out = written(fromData({ project: dataProject, calendars: [dataCalendar], wbs: [{ path: ["SITE"], name: "Sitework", sortOrder: 30 }], activities: [] }));
+    assert.equal(out["activities/SITE/Sitework.cpm"], 'wbs SITE "Sitework" sort-order 30\n');
+  });
+
   test("a named WBS node with no activities survives writeProject and parse", () => {
     const schedule = scheduleOf({ ...basics, "a.cpm": 'wbs EMPTY "Nothing here"\n' });
     const again = scheduleOf(written(schedule));

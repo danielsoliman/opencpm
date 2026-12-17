@@ -51,6 +51,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      typescript-6:
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
 
   packages/p6-xml:
     dependencies:

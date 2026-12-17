@@ -85,7 +85,13 @@ describe("pnpm release", () => {
   writeFileSync(npmConfig, "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}\n");
   const { NODE_AUTH_TOKEN: _token, ...environment } = process.env;
   const publishEnvironment = { ...environment, NPM_CONFIG_USERCONFIG: npmConfig };
-  const release = (...args: string[]) => spawnSync("pnpm", ["--silent", "release", ...args], { cwd: REPO, encoding: "utf8", env: publishEnvironment });
+  const command = "packages/opencpm/scripts/release.ts";
+  const release = (...args: string[]) => spawnSync(process.execPath, [command, ...args], { cwd: REPO, encoding: "utf8", env: publishEnvironment });
+
+  test("the root script is the command", () => {
+    const manifest: { scripts: Record<string, string> } = JSON.parse(readFileSync(join(REPO, "package.json"), "utf8"));
+    assert.equal(manifest.scripts.release, `node ${command}`);
+  });
 
   test("the last release refuses before any other work and changes no file", () => {
     const before = gitStatus();

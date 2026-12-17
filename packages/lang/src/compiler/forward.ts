@@ -1,4 +1,4 @@
-import type { Driver } from "../schema/compiled.ts";
+import type { Driver } from "../schema/calculated.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";
 import { counts, forwardBound, type Bound, type Side } from "./relationships.ts";

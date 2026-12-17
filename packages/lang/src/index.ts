@@ -26,10 +26,10 @@ export type {
 } from "./schema/schedule.ts";
 export { readSchedule, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
-export { compiledSchema } from "./schema/compiled.ts";
-export type { ActivityResult, Compiled, Driver, WbsRollup } from "./schema/compiled.ts";
+export { calculatedSchema } from "./schema/calculated.ts";
+export type { ActivityResult, Calculated, Driver, WbsRollup } from "./schema/calculated.ts";
 export { parseProject } from "./parser/parseProject.ts";
 export type { SourceFile } from "./parser/lines.ts";
 export { writeProject } from "./writer/writeProject.ts";
-export { compile } from "./compiler/compile.ts";
+export { calculate } from "./compiler/calculate.ts";
 export { VERSION } from "./version.ts";

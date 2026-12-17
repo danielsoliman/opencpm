@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import type { ErrorDiagnostic } from "../src/schema/diagnostic.ts";
 import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
-import { compile } from "../src/compiler/compile.ts";
-import { compiledSchema } from "../src/schema/compiled.ts";
+import { calculate } from "../src/compiler/calculate.ts";
+import { calculatedSchema } from "../src/schema/calculated.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
-import { PROJECT, codesOf, compiledOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
+import { PROJECT, codesOf, calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 
 function parsed(source: string) {
   const diagnostics: ErrorDiagnostic[] = [];
@@ -372,8 +372,8 @@ describe("progress order", () => {
   });
 });
 
-describe("AC 28: a logic loop stops the compile", () => {
-  test("compile returns calculated: false with empty activities, wbs and critical path", () => {
+describe("AC 28: a logic loop stops the calculate", () => {
+  test("calculate returns calculated: false with empty activities, wbs and critical path", () => {
     const base = scheduleOf(withBasics({}));
     const { schedule } = readSchedule({
       ...base,
@@ -384,21 +384,21 @@ describe("AC 28: a logic loop stops the compile", () => {
       ],
     });
     assert.ok(schedule);
-    const compiled = compile(schedule);
-    assert.ok(compiledSchema.safeParse(compiled).success);
+    const calculated = calculate(schedule);
+    assert.ok(calculatedSchema.safeParse(calculated).success);
     assert.deepEqual(
-      { calculated: compiled.calculated, activities: compiled.activities, wbs: compiled.wbs, criticalPath: compiled.criticalPath, codes: compiled.diagnostics.map((d) => d.code) },
+      { calculated: calculated.calculated, activities: calculated.activities, wbs: calculated.wbs, criticalPath: calculated.criticalPath, codes: calculated.diagnostics.map((d) => d.code) },
       { calculated: false, activities: [], wbs: [], criticalPath: [], codes: ["C0604"] },
     );
   });
 });
 
-describe("AC 29 and AC 30: warnings still compile", () => {
+describe("AC 29 and AC 30: warnings still calculate", () => {
   test("no predecessors gives C0605, no successors C0606, and a zero duration C0508", () => {
-    const compiled = compiledOf(withBasics({ "a.cpm": 'A1 "x" 1d\n\nA2 "y" 0d\n    preds A1 FS' }));
-    assert.equal(compiled.calculated, true);
+    const calculated = calculatedOf(withBasics({ "a.cpm": 'A1 "x" 1d\n\nA2 "y" 0d\n    preds A1 FS' }));
+    assert.equal(calculated.calculated, true);
     assert.deepEqual(
-      compiled.diagnostics.map((d) => [d.code, d.severity, d.where]),
+      calculated.diagnostics.map((d) => [d.code, d.severity, d.where]),
       [
         ["C0508", "warning", { file: "a.cpm", line: 3 }],
         ["C0605", "warning", { file: "a.cpm", line: 1 }],
@@ -408,10 +408,10 @@ describe("AC 29 and AC 30: warnings still compile", () => {
   });
 
   test("an actual date after the data date gives C0703", () => {
-    const compiled = compiledOf(withBasics({ "a.cpm": 'A0 "x" 1d\n\nA1 "y" 5d\n    preds A0 FS\n    progress started 2027-03-03 remaining 2d\n\nA2 "z" 1d\n    preds A1 FS' }));
-    assert.equal(compiled.calculated, true);
+    const calculated = calculatedOf(withBasics({ "a.cpm": 'A0 "x" 1d\n\nA1 "y" 5d\n    preds A0 FS\n    progress started 2027-03-03 remaining 2d\n\nA2 "z" 1d\n    preds A1 FS' }));
+    assert.equal(calculated.calculated, true);
     assert.deepEqual(
-      compiled.diagnostics.filter((d) => d.code !== "C0605" && d.code !== "C0606").map((d) => [d.code, d.severity, d.where]),
+      calculated.diagnostics.filter((d) => d.code !== "C0605" && d.code !== "C0606").map((d) => [d.code, d.severity, d.where]),
       [["C0703", "warning", { file: "a.cpm", line: 3 }]],
     );
   });

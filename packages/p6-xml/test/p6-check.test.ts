@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { compiledSchema } from "@opencpm/lang";
+import { calculatedSchema } from "@opencpm/lang";
 import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
 import { FIXTURES, P6_SCHEDULES, readFixture } from "./fixtures.ts";
 
@@ -19,7 +19,7 @@ describe("AC 68 and AC 35: the P6 check", () => {
       t.diagnostic(summary(name, result));
       assert.deepEqual(result.differences, []);
       assert.deepEqual(result.counts, committedCounts(name));
-      assert.ok(compiledSchema.safeParse(result.compiled).success, "AC 35: the compiled JSON matches compiledSchema");
+      assert.ok(calculatedSchema.safeParse(result.calculated).success, "AC 35: the calculated JSON matches calculatedSchema");
     });
   }
 

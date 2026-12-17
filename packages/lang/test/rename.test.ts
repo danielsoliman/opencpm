@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compile } from "../src/compiler/compile.ts";
+import { calculate } from "../src/compiler/calculate.ts";
 import { canonical } from "../src/schema/canonical.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
-import { sameCompiled } from "../src/testing.ts";
+import { sameCalculated } from "../src/testing.ts";
 import { FIVE_DAY, PROJECT, scheduleOf } from "./helpers/project.ts";
 
 const day = [{ start: "08:00", end: "16:00" }];
@@ -120,10 +120,10 @@ test("renaming or moving any file leaves canonical(schedule) identical", () => {
   assert.notDeepEqual(moved.activities[0]?.source, original.activities[0]?.source);
 });
 
-test("renaming or moving any file leaves the compiled JSON identical, apart from diagnostic locations and order", () => {
-  const original = compile(scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "site.cpm": SITE, "building.cpm": BUILDING }));
-  const moved = compile(scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "5day.cpm": FIVE_DAY }));
+test("renaming or moving any file leaves the calculated JSON identical, apart from diagnostic locations and order", () => {
+  const original = calculate(scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "site.cpm": SITE, "building.cpm": BUILDING }));
+  const moved = calculate(scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "5day.cpm": FIVE_DAY }));
   assert.equal(original.calculated, true);
   assert.notDeepEqual(moved.diagnostics, original.diagnostics);
-  assert.ok(sameCompiled(moved, original));
+  assert.ok(sameCalculated(moved, original));
 });

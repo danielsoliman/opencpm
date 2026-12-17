@@ -1,4 +1,4 @@
-import type { ActivityResult, Compiled } from "../schema/compiled.ts";
+import type { ActivityResult, Calculated } from "../schema/calculated.ts";
 import { sortDiagnostics, whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { ActivityId } from "../schema/ids.ts";
 import { projectChecks } from "../schema/projectChecks.ts";
@@ -13,7 +13,7 @@ import { buildGraph, type Pins } from "./graph.ts";
 import { rollups } from "./rollups.ts";
 import { VERSION } from "../version.ts";
 
-const FORMAT = "opencpm-compiled/0";
+const FORMAT = "opencpm-calculated/0";
 const shown = localDateTimeFromMinutes;
 
 function actualDates(activity: Activity): LocalDateTime[] {
@@ -83,7 +83,7 @@ function completeResult(activity: Activity): ActivityResult | undefined {
 
 const byId = (a: { id: ActivityId }, b: { id: ActivityId }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
-export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compiled {
+export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Calculated {
   const { name, dataDate, finishBy } = schedule.project;
   const project = { name, dataDate, ...(finishBy === undefined ? {} : { finishBy }) };
   const problems = projectChecks(schedule);
@@ -140,4 +140,4 @@ export function compileWith(schedule: Schedule, { pins }: { pins: Pins }): Compi
 }
 
 /** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error leaves `activities` and `wbs` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
-export const compile = (schedule: Schedule): Compiled => compileWith(requireSchedule(schedule, "compile"), { pins: new Map() });
+export const calculate = (schedule: Schedule): Calculated => calculateWith(requireSchedule(schedule, "calculate"), { pins: new Map() });

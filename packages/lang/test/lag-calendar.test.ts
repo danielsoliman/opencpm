@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { activityOf, compiledOf, datesOf, scheduleOf, withBasics } from "./helpers/project.ts";
+import { activityOf, calculatedOf, datesOf, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const projectWith = (lagCalendarLine: string) => `project "Clinic"
     id CLINIC
@@ -18,7 +18,7 @@ const FILES = {
 
 const filesWith = (lagCalendarLine: string) => withBasics({ ...FILES, "project.cpm": projectWith(lagCalendarLine) });
 const scheduleWith = (lagCalendarLine: string) => scheduleOf(filesWith(lagCalendarLine));
-const datesWith = (lagCalendarLine: string) => datesOf(compiledOf(filesWith(lagCalendarLine)));
+const datesWith = (lagCalendarLine: string) => datesOf(calculatedOf(filesWith(lagCalendarLine)));
 
 const P_EARLY = "2027-03-01T07:00 2027-03-01T17:00";
 

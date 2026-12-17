@@ -3,7 +3,7 @@ import { createContext, runInContext, SourceTextModule } from "node:vm";
 
 const EXERCISE = `(() => {
   if (typeof process !== "undefined") throw new Error("this context has process");
-  const { compile, exportP6Xml, importP6Xml, parseProject, readProjectFolder } = opencpm;
+  const { calculate, exportP6Xml, importP6Xml, parseProject, readProjectFolder } = opencpm;
   const { schedule } = parseProject(JSON.parse(files));
   const { xml } = exportP6Xml(schedule);
   let folderError;
@@ -12,7 +12,7 @@ const EXERCISE = `(() => {
   } catch (error) {
     folderError = error.message;
   }
-  return JSON.stringify({ compiled: compile(schedule), xml, schedule: importP6Xml(xml).read.schedule, folderError });
+  return JSON.stringify({ calculated: calculate(schedule), xml, schedule: importP6Xml(xml).read.schedule, folderError });
 })()`;
 
 const [staged] = process.argv.slice(2);

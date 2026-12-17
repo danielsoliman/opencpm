@@ -6,12 +6,12 @@ import {
   type Activity,
   type ActivityId,
   type ActivityResult,
-  type Compiled,
+  type Calculated,
   type LocalDateTime,
   type RelationshipType,
   type Schedule,
 } from "@opencpm/lang";
-import { calendarFor, compile, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testing";
+import { calendarFor, calculate, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testing";
 import { LIMITATION_ISSUES, type CpmIssue, type P6Read, type RecordedLimitation, type StoredDates } from "./read.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
@@ -27,7 +27,7 @@ export type CheckCounts = {
 };
 
 export type CheckResult = {
-  compiled: Compiled;
+  calculated: Calculated;
   counts: CheckCounts;
   pins: ReadonlyMap<ActivityId, PinCause>;
   dropped: Relationship[];
@@ -201,8 +201,8 @@ export function checkFixture(read: P6Read, droppedByHand: readonly DroppedByHand
   }
 
   const dropped = [...byStaleRule, ...droppedByHand.map((entry) => listedRelationship(schedule, entry))];
-  const compiled = compile(withoutRelationships(schedule, dropped), { pins: pinDates });
-  const results = new Map(compiled.activities.map((result) => [result.id, result]));
+  const calculated = calculate(withoutRelationships(schedule, dropped), { pins: pinDates });
+  const results = new Map(calculated.activities.map((result) => [result.id, result]));
 
   const compared: Record<DateField, number> = { earlyStart: 0, earlyFinish: 0, lateStart: 0, lateFinish: 0 };
   const differences: Difference[] = [];
@@ -221,7 +221,7 @@ export function checkFixture(read: P6Read, droppedByHand: readonly DroppedByHand
 
   const pinCounts: Partial<Record<PinCause, number>> = {};
   for (const cause of pins.values()) pinCounts[cause] = (pinCounts[cause] ?? 0) + 1;
-  return { compiled, counts: { compared, pins: pinCounts, dropped: dropped.length }, pins, dropped, differences };
+  return { calculated, counts: { compared, pins: pinCounts, dropped: dropped.length }, pins, dropped, differences };
 }
 
 export function summary(name: string, result: CheckResult): string {

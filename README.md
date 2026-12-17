@@ -84,9 +84,9 @@ Critical path:
 
 The open ends are warnings, the same ones P6 lists in its schedule log. A logic loop is an error, and the schedule doesn't calculate until it's fixed.
 
-`npx opencpm schedule clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it. [`examples/clinic/compiled.json`](examples/clinic/compiled.json) is the clinic's.
+`npx opencpm schedule clinic` writes the full result as JSON: every activity's early and late dates, total and free float, whether it's critical, and what drives it. [`examples/clinic/calculated.json`](examples/clinic/calculated.json) is the clinic's.
 
-The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To use OpenCPM inside your own code, the package's [guide for coding agents](packages/opencpm/README.md) shows how to read a folder, compile it, and import and export P6 XML.
+The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To use OpenCPM inside your own code, the package's [guide for coding agents](packages/opencpm/README.md) shows how to read a folder, calculate it, and import and export P6 XML.
 
 ## Import a P6 schedule
 
@@ -117,10 +117,10 @@ Then import `tower-out.xml` in P6 Professional (File > Import) or Primavera Clou
 ## How it works
 
 ```text
-.cpm text  →  parse  →  Schedule  →  compile  →  dates, float, critical path (JSON)
+.cpm text  →  parse  →  Schedule  →  calculate  →  dates, float, critical path (JSON)
 ```
 
-The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the compiled JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. P6 Professional ignores the schedule options in an imported file and keeps its own. The export warns about each option P6 won't keep, so you can set it again in Schedule Options.
+The text holds only what a scheduler decides: activities, durations, logic, calendars, constraints, progress. Computed dates never go back into the text. Viewers and reports read the calculated JSON. The P6 XML export reads the schedule itself, because P6 calculates its own dates. P6 Professional ignores the schedule options in an imported file and keeps its own. The export warns about each option P6 won't keep, so you can set it again in Schedule Options.
 
 ## Checked against P6
 

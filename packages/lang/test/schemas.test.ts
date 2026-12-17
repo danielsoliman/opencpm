@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SCHEMAS_FOLDER, publishedSchemas } from "../scripts/generate-schemas.ts";
-import { compiledSchema } from "../src/schema/compiled.ts";
+import { calculatedSchema } from "../src/schema/calculated.ts";
 
 for (const [name, generated] of Object.entries(publishedSchemas())) {
   test(`the committed ${name} is what the zod schema generates (run pnpm --filter @opencpm/lang generate)`, () => {
@@ -29,8 +29,8 @@ const scheduled = {
   drivenBy: [{ kind: "relationship", predecessor: "M1", type: "FS" }, { kind: "constraint" }, { kind: "data-date" }],
 };
 
-const compiled = (activities: unknown[], changes: Record<string, unknown> = {}) => ({
-  format: "opencpm-compiled/0",
+const calculated = (activities: unknown[], changes: Record<string, unknown> = {}) => ({
+  format: "opencpm-calculated/0",
   opencpm: "0.1.0",
   calculated: true,
   project: { name: "Clinic", dataDate: "2027-03-01T00:00", finish: "2027-03-08T16:00" },
@@ -41,9 +41,9 @@ const compiled = (activities: unknown[], changes: Record<string, unknown> = {}) 
   ...changes,
 });
 
-test("compiledSchema accepts each activity result", () => {
-  const result = compiledSchema.safeParse(
-    compiled([
+test("calculatedSchema accepts each activity result", () => {
+  const result = calculatedSchema.safeParse(
+    calculated([
       scheduled,
       { id: "A2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00" },
       { id: "A3", result: "late-only", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00" },
@@ -53,31 +53,31 @@ test("compiledSchema accepts each activity result", () => {
   assert.deepEqual(result.error?.issues, undefined);
 });
 
-test("compiledSchema rejects early dates on a late-only result, and a scheduled result without float", () => {
+test("calculatedSchema rejects early dates on a late-only result, and a scheduled result without float", () => {
   const { totalFloatHours: _dropped, ...withoutFloat } = scheduled;
   for (const bad of [
     { id: "A3", result: "late-only", earlyStart: "2027-03-01T08:00", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00" },
     withoutFloat,
   ]) {
-    assert.equal(compiledSchema.safeParse(compiled([bad])).success, false);
+    assert.equal(calculatedSchema.safeParse(calculated([bad])).success, false);
   }
 });
 
-test("compiledSchema rejects another format and a mislabeled warning", () => {
-  assert.equal(compiledSchema.safeParse(compiled([], { format: "opencpm-compiled/1" })).success, false);
+test("calculatedSchema rejects another format and a mislabeled warning", () => {
+  assert.equal(calculatedSchema.safeParse(calculated([], { format: "opencpm-calculated/1" })).success, false);
   assert.equal(
-    compiledSchema.safeParse(compiled([], { diagnostics: [{ code: "C0605", where: { path: "activities[0]" }, message: "No predecessors" }] })).success,
+    calculatedSchema.safeParse(calculated([], { diagnostics: [{ code: "C0605", where: { path: "activities[0]" }, message: "No predecessors" }] })).success,
     false,
   );
 });
 
-test("compiledSchema requires the opencpm version as major.minor.patch", () => {
-  const { opencpm: _dropped, ...withoutVersion } = compiled([]);
-  assert.equal(compiledSchema.safeParse(compiled([], { opencpm: "latest" })).success, false);
-  assert.equal(compiledSchema.safeParse(withoutVersion).success, false);
+test("calculatedSchema requires the opencpm version as major.minor.patch", () => {
+  const { opencpm: _dropped, ...withoutVersion } = calculated([]);
+  assert.equal(calculatedSchema.safeParse(calculated([], { opencpm: "latest" })).success, false);
+  assert.equal(calculatedSchema.safeParse(withoutVersion).success, false);
 });
 
-test("the compiled schema's JSON Schema requires opencpm", () => {
-  const schema = JSON.parse(readFileSync(join(SCHEMAS_FOLDER, "compiled.schema.json"), "utf8"));
+test("the calculated schema's JSON Schema requires opencpm", () => {
+  const schema = JSON.parse(readFileSync(join(SCHEMAS_FOLDER, "calculated.schema.json"), "utf8"));
   assert.ok(schema.required.includes("opencpm"));
 });

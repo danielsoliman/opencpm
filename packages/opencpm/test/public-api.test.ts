@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import * as opencpm from "../src/index.ts";
 
-const FUNCTIONS = ["parseProject", "readProjectFolder", "compile", "writeProject", "readSchedule", "importP6Xml", "exportP6Xml", "summarizeNotRead", "formatWorkTime"];
+const FUNCTIONS = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "exportP6Xml", "summarizeNotRead", "formatWorkTime"];
 const VALUES = ["diagnosticCodes", "VERSION"];
 const TYPES = [
   ...["SourceFile", "Schedule", "ScheduleInput", "Project", "Activity", "Predecessor", "Constraint", "Calendar", "WbsNode"],
-  ...["Compiled", "ActivityResult", "Driver", "WbsRollup"],
+  ...["Calculated", "ActivityResult", "Driver", "WbsRollup"],
   "Diagnostic",
   ...["ActivityId", "WbsCode", "CalendarId", "LocalDate", "LocalDateTime", "DurationMinutes", "LagMinutes"],
   ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "P6ObjectId", "RecordedLimitation", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],

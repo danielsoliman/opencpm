@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { compile, parseProject } from "@opencpm/lang";
+import { calculate, parseProject } from "@opencpm/lang";
 
 const MAIN = join(import.meta.dirname, "../src/index.ts");
 const SAMPLE = join(import.meta.dirname, "sample");
@@ -75,7 +75,7 @@ describe("opencpm check", () => {
 });
 
 describe("opencpm schedule", () => {
-  test("writes exactly what compile() returns for the same files, and the warnings to standard error", () => {
+  test("writes exactly what calculate() returns for the same files, and the warnings to standard error", () => {
     const files = ["project.cpm", "calendars/5day.cpm", "activities.cpm"].map((path) => ({
       path,
       source: readFileSync(join(SAMPLE, path), "utf8"),
@@ -83,7 +83,7 @@ describe("opencpm schedule", () => {
     const { schedule } = parseProject(files);
     assert.ok(schedule);
     const { status, stdout, stderr } = opencpm("schedule", SAMPLE);
-    assert.equal(stdout, `${JSON.stringify(compile(schedule), null, 2)}\n`);
+    assert.equal(stdout, `${JSON.stringify(calculate(schedule), null, 2)}\n`);
     assert.equal(stderr, "activities.cpm:1 C0605 M1000 has no predecessors\nactivities.cpm:27 C0606 M1090 has no successors\n");
     assert.equal(status, 0);
   });

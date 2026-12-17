@@ -15,7 +15,7 @@ function issueDiagnostics(issue: z.core.$ZodIssue): Diagnostic[] {
   return [{ code: "C0801", where: { path: dataPath(issue.path) }, message: issue.message }];
 }
 
-/** Checks data built in code or loaded from JSON against the `Schedule` shape and fills in defaults. Returns a `schedule` when the data fits, otherwise no `schedule` and one `C0801` diagnostic per problem, located by its path in the data. Checks shape only: run `compile` for logic problems such as loops. */
+/** Checks data built in code or loaded from JSON against the `Schedule` shape and fills in defaults. Returns a `schedule` when the data fits, otherwise no `schedule` and one `C0801` diagnostic per problem, located by its path in the data. Checks shape only: run `calculate` for logic problems such as loops. */
 export function readSchedule(data: unknown): { schedule?: Schedule; diagnostics: Diagnostic[] } {
   const result = scheduleSchema.safeParse(data);
   if (result.success) return { schedule: result.data, diagnostics: [] };

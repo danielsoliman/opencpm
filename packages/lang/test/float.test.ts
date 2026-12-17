@@ -6,7 +6,7 @@ import { calendarIdSchema } from "../src/schema/ids.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
 import { calendarFor } from "../src/testing.ts";
 import { generate } from "./helpers/generate.ts";
-import { compiledOf, passesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
+import { calculatedOf, passesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const at = (text: string) => momentFrom(localDateTimeSchema.parse(text));
 const projectWith = (lines: string) =>
@@ -78,12 +78,12 @@ describe("AC 57 and AC 58: critical", () => {
     assert.equal(isCritical(0, schedule.project.options.critical), undefined);
   });
 
-  test("longest-path compiles with dates, without critical or the critical path, and with limitation C0913", () => {
-    const compiled = compiledOf(withBasics({ "project.cpm": projectWith("    critical longest-path\n"), "activities.cpm": ACTIVITIES }));
-    assert.ok(compiled.activities.every((a) => a.result === "scheduled" && !("critical" in a)));
-    assert.equal("criticalPath" in compiled, false);
+  test("longest-path calculates with dates, without critical or the critical path, and with limitation C0913", () => {
+    const calculated = calculatedOf(withBasics({ "project.cpm": projectWith("    critical longest-path\n"), "activities.cpm": ACTIVITIES }));
+    assert.ok(calculated.activities.every((a) => a.result === "scheduled" && !("critical" in a)));
+    assert.equal("criticalPath" in calculated, false);
     assert.deepEqual(
-      compiled.diagnostics.filter((d) => d.severity === "limitation").map((d) => d.code),
+      calculated.diagnostics.filter((d) => d.severity === "limitation").map((d) => d.code),
       ["C0913"],
     );
   });

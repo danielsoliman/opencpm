@@ -21,14 +21,14 @@ npx opencpm import p6-xml <file.xml> <new-folder>
 npx opencpm export p6-xml <folder>
 ```
 
-`check` prints the diagnostics, the finish, the activity count and the critical path. `schedule` prints the compiled JSON, as P6's F9 would calculate it. `import p6-xml` turns a P6 XML file into `.cpm` files in a new or empty folder, and lists what it didn't bring in. `export p6-xml` prints the schedule as P6 XML for P6 to import and calculate.
+`check` prints the diagnostics, the finish, the activity count and the critical path. `schedule` prints the calculated JSON, as P6's F9 would calculate it. `import p6-xml` turns a P6 XML file into `.cpm` files in a new or empty folder, and lists what it didn't bring in. `export p6-xml` prints the schedule as P6 XML for P6 to import and calculate.
 
-## 2. Read a folder and compile it
+## 2. Read a folder and calculate it
 
-A project is a folder of `.cpm` files. `readProjectFolder` reads them (it needs Node). `parseProject` turns them into a `Schedule`, and `compile` calculates it. Neither throws on a bad schedule: problems come back as diagnostics, each with a stable code you can look up in `diagnosticCodes`.
+A project is a folder of `.cpm` files. `readProjectFolder` reads them (it needs Node). `parseProject` turns them into a `Schedule`, and `calculate` works out its dates, float and critical path. Neither throws on a bad schedule: problems come back as diagnostics, each with a stable code you can look up in `diagnosticCodes`.
 
 ```ts
-import { compile, diagnosticCodes, parseProject, readProjectFolder } from "opencpm";
+import { calculate, diagnosticCodes, parseProject, readProjectFolder } from "opencpm";
 
 const { schedule, diagnostics } = parseProject(readProjectFolder("."));
 for (const diagnostic of diagnostics) {
@@ -36,28 +36,28 @@ for (const diagnostic of diagnostics) {
 }
 if (!schedule) process.exit(1);
 
-const compiled = compile(schedule);
-console.log(compiled.calculated ? `Finish: ${compiled.project.finish}` : "Not calculated");
+const dates = calculate(schedule);
+console.log(dates.calculated ? `Finish: ${dates.project.finish}` : "Not calculated");
 ```
 
-`parseProject` returns a `schedule` only when nothing is wrong. Otherwise it returns every error it found, each located by file and line, or by a path in the data when no single line holds it. `compile` adds warnings, such as open ends, and limitations: things OpenCPM doesn't calculate yet. When `calculated` is `false`, its diagnostics say why.
+`parseProject` returns a `schedule` only when nothing is wrong. Otherwise it returns every error it found, each located by file and line, or by a path in the data when no single line holds it. `calculate` adds warnings, such as open ends, and limitations: things OpenCPM doesn't calculate yet. When `calculated` is `false`, its diagnostics say why.
 
 ## 3. Print the critical path with total float
 
 Durations and lags are counted in work minutes, and float in work hours. `formatWorkTime` spells a count of minutes the way `.cpm` writes it, such as `2d4h` or `-1d`, a day being the calendar's `hoursPerDay`.
 
 ```ts
-import { compile, formatWorkTime, parseProject, readProjectFolder } from "opencpm";
+import { calculate, formatWorkTime, parseProject, readProjectFolder } from "opencpm";
 
 const { schedule, diagnostics } = parseProject(readProjectFolder("."));
 if (!schedule) throw new Error(diagnostics.map((diagnostic) => diagnostic.message).join("\n"));
 
-const compiled = compile(schedule);
+const dates = calculate(schedule);
 const hoursPerDay = new Map(schedule.calendars.map((calendar) => [calendar.id, calendar.hoursPerDay]));
 const activities = new Map(schedule.activities.map((activity) => [activity.id, activity]));
-const results = new Map(compiled.activities.map((result) => [result.id, result]));
+const results = new Map(dates.activities.map((result) => [result.id, result]));
 
-for (const id of compiled.criticalPath ?? []) {
+for (const id of dates.criticalPath ?? []) {
   const result = results.get(id);
   if (result?.result !== "scheduled") continue;
   const calendar = activities.get(id)?.calendar ?? schedule.project.calendar;
@@ -73,7 +73,7 @@ for (const id of compiled.criticalPath ?? []) {
 `readSchedule` checks data built in code, or loaded from JSON, against the `Schedule` shape, and fills in defaults. `ScheduleInput` types that data, and `schemas/schedule.schema.json` describes the same shape as JSON Schema.
 
 ```ts
-import { compile, readSchedule, type ScheduleInput } from "opencpm";
+import { calculate, readSchedule, type ScheduleInput } from "opencpm";
 
 const workday = [
   { start: "07:00", end: "11:00" },
@@ -102,13 +102,13 @@ const { schedule, diagnostics } = readSchedule(input);
 for (const diagnostic of diagnostics) console.error(diagnostic.code, diagnostic.message);
 if (!schedule) process.exit(1);
 
-const compiled = compile(schedule);
-for (const diagnostic of compiled.diagnostics) console.error(diagnostic.code, diagnostic.message);
-if (!compiled.calculated) process.exit(1);
-console.log(`Finish: ${compiled.project.finish}`);
+const dates = calculate(schedule);
+for (const diagnostic of dates.diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!dates.calculated) process.exit(1);
+console.log(`Finish: ${dates.project.finish}`);
 ```
 
-Durations here are in work minutes: 960 is 2 days of 8 hours. `readSchedule` checks shape only. `compile` finds logic problems, such as a link to an activity that doesn't exist, or a loop.
+Durations here are in work minutes: 960 is 2 days of 8 hours. `readSchedule` checks shape only. `calculate` finds logic problems, such as a link to an activity that doesn't exist, or a loop.
 
 ## 5. Write .cpm
 
@@ -155,7 +155,7 @@ The library is one file with no imports, so a page can load it straight from jsD
 
 ```html
 <script type="module">
-  import { compile, parseProject } from "https://cdn.jsdelivr.net/npm/opencpm/opencpm.mjs";
+  import { calculate, parseProject } from "https://cdn.jsdelivr.net/npm/opencpm/opencpm.mjs";
 
   const files = [
     { path: "project.cpm", source: "..." },
@@ -163,7 +163,7 @@ The library is one file with no imports, so a page can load it straight from jsD
     { path: "activities.cpm", source: "..." },
   ];
   const { schedule, diagnostics } = parseProject(files);
-  console.log(schedule ? compile(schedule) : diagnostics);
+  console.log(schedule ? calculate(schedule) : diagnostics);
 </script>
 ```
 
@@ -177,13 +177,13 @@ import { VERSION } from "opencpm";
 console.log(VERSION);
 ```
 
-`npx opencpm --version` prints the same. Every compiled result records the version that made it, as its `opencpm` field.
+`npx opencpm --version` prints the same. Every calculated result records the version that made it, as its `opencpm` field.
 
 ## 9. LANGUAGE.md and the JSON Schemas
 
 - `node_modules/opencpm/LANGUAGE.md` is the `.cpm` language reference, written for agents that write schedules. Read it from disk; it isn't a module.
 - `opencpm/schemas/schedule.schema.json` describes what `readSchedule` accepts.
-- `opencpm/schemas/compiled.schema.json` describes what `compile` returns and `opencpm schedule` prints.
+- `opencpm/schemas/calculated.schema.json` describes what `calculate` returns and `opencpm schedule` prints.
 
 ## 10. Bundling opencpm into your own command
 

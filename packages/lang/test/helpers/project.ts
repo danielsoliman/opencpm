@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { backwardPass } from "../../src/compiler/backward.ts";
 import { forwardPass } from "../../src/compiler/forward.ts";
-import { compile } from "../../src/compiler/compile.ts";
+import { calculate } from "../../src/compiler/calculate.ts";
 import { buildGraph } from "../../src/compiler/graph.ts";
-import { compiledSchema, type Compiled } from "../../src/schema/compiled.ts";
+import { calculatedSchema, type Calculated } from "../../src/schema/calculated.ts";
 import { parseProject } from "../../src/parser/parseProject.ts";
 import type { SourceFile } from "../../src/parser/lines.ts";
 import type { Schedule } from "../../src/schema/schedule.ts";
@@ -58,14 +58,14 @@ export function passesOf(files: Files) {
   return { schedule, graph, early, late, finish, indexOf };
 }
 
-export function compiledOf(files: Files): Compiled {
-  const compiled = compile(scheduleOf(files));
-  assert.ok(compiledSchema.safeParse(compiled).success, "the compiled JSON doesn't match compiledSchema");
-  return compiled;
+export function calculatedOf(files: Files): Calculated {
+  const calculated = calculate(scheduleOf(files));
+  assert.ok(calculatedSchema.safeParse(calculated).success, "the calculated JSON doesn't match calculatedSchema");
+  return calculated;
 }
 
-export function datesOf(compiled: Compiled): Record<string, string> {
+export function datesOf(calculated: Calculated): Record<string, string> {
   return Object.fromEntries(
-    compiled.activities.map((r) => [r.id, r.result === "scheduled" ? `${r.earlyStart} ${r.earlyFinish} / ${r.lateStart} ${r.lateFinish}` : "none"]),
+    calculated.activities.map((r) => [r.id, r.result === "scheduled" ? `${r.earlyStart} ${r.earlyFinish} / ${r.lateStart} ${r.lateFinish}` : "none"]),
   );
 }

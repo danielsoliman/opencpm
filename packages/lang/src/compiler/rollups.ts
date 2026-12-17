@@ -1,4 +1,4 @@
-import type { ActivityResult, WbsRollup } from "../schema/compiled.ts";
+import type { ActivityResult, WbsRollup } from "../schema/calculated.ts";
 import type { ActivityId, WbsPath } from "../schema/ids.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
 import type { LocalDateTime } from "../schema/time.ts";

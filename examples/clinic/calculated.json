@@ -1,5 +1,5 @@
 {
-  "format": "opencpm-compiled/0",
+  "format": "opencpm-calculated/0",
   "opencpm": "0.2.1",
   "calculated": true,
   "project": {

@@ -38,7 +38,7 @@ describe("the help", () => {
 describe("arguments the command line refuses", () => {
   const refused = {
     "no arguments": [],
-    "an unknown command": ["compile", CLINIC],
+    "an unknown command": ["calculate", CLINIC],
     "an unknown format": ["export", "xer", CLINIC],
     "too few arguments": ["check"],
     "too many arguments": ["--version", "extra"],

@@ -31,6 +31,7 @@ const THROWS: Record<string, Bad[]> = {
   ],
   summarizeNotRead: [
     ...[undefined, NaN, "x"].map((value) => ({ args: [value], message: /^summarizeNotRead needs the notRead counts importP6Xml returns, not / })),
+    { args: [new Map([["Project/Foo", 3]])], message: /^summarizeNotRead needs the notRead counts importP6Xml returns, not an object$/ },
     { args: [{ "Project/Foo": "3" }], message: /^summarizeNotRead needs the notRead counts importP6Xml returns, not "3" for Project\/Foo$/ },
   ],
   compile: notASchedule("compile"),
@@ -52,7 +53,7 @@ const THROWS: Record<string, Bad[]> = {
 const DIAGNOSED: Record<string, unknown[][]> = { readSchedule: NOT_VALUES.map((value) => [value]) };
 
 const functions = new Map(Object.entries(opencpm).flatMap(([name, value]) => (typeof value === "function" ? [[name, value as (...args: unknown[]) => unknown] as const] : [])));
-const shown = (args: unknown[]) => args.map((arg) => (typeof arg === "number" ? String(arg) : arg === undefined ? "undefined" : arg === withoutDuration ? "<schedule without a duration>" : JSON.stringify(arg))).join(", ");
+const shown = (args: unknown[]) => args.map((arg) => (typeof arg === "number" ? String(arg) : arg === undefined ? "undefined" : arg === withoutDuration ? "<schedule without a duration>" : arg instanceof Map ? "<a Map>" : JSON.stringify(arg))).join(", ");
 const sorted = (names: Iterable<string>) => [...names].sort();
 
 test("every public function has bad inputs listed here", () => {

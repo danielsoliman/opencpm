@@ -7,12 +7,15 @@ import { copied, frontMatter, own, splitFirstHeading, titledByFirstHeading, type
 export const REPO = join(import.meta.dirname, "../..");
 export const LANGUAGE_FILE = join(REPO, "LANGUAGE.md");
 export const GUIDE_FILE = join(REPO, "packages/opencpm/README.md");
+export const CHANGELOG_FILE = join(REPO, "CHANGELOG.md");
 export const MARK_FILE = join(REPO, "brand/mark.svg");
 export const DOCS_JSON = join(REPO, "docs/docs.json");
 
 const read = (file: string) => readFileSync(file, "utf8");
 
 export const languagePage = (): Part[] => titledByFirstHeading(read(LANGUAGE_FILE));
+
+export const changelogPage = (): Part[] => titledByFirstHeading(read(CHANGELOG_FILE));
 
 export function libraryPage(): Part[] {
   const { rest } = splitFirstHeading(read(GUIDE_FILE));

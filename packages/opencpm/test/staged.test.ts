@@ -6,10 +6,10 @@ import { describe, test } from "node:test";
 import { z } from "zod";
 import { VERSION } from "@opencpm/lang";
 import { describeProblem, readForbiddenList, wordProblems } from "../../p6-xml/src/safety.ts";
-import { DIST, GUIDE, LANGUAGE, LICENSE, SCHEMAS, SOURCE_MANIFEST } from "../scripts/bundle.ts";
+import { CHANGELOG, DIST, GUIDE, LANGUAGE, LICENSE, SCHEMAS, SOURCE_MANIFEST } from "../scripts/bundle.ts";
 
 const LANG_MANIFEST = join(import.meta.dirname, "../../lang/package.json");
-const SHIPPED = ["LANGUAGE.md", "LICENSE", "README.md", "opencpm.d.ts", "opencpm.mjs", "package.json", "schemas/calculated.schema.json", "schemas/schedule.schema.json"];
+const SHIPPED = ["CHANGELOG.md", "LANGUAGE.md", "LICENSE", "README.md", "opencpm.d.ts", "opencpm.mjs", "package.json", "schemas/calculated.schema.json", "schemas/schedule.schema.json"];
 const MARKDOWN_MARK = `<!-- opencpm ${VERSION} -->\n`;
 
 const read = (path: string) => readFileSync(path, "utf8");
@@ -67,11 +67,11 @@ describe("the staged package.json", () => {
 });
 
 describe("the staged files", () => {
-  test("are exactly the eight the package ships", () => {
+  test("are exactly the nine the package ships", () => {
     assert.deepEqual(filesUnder(DIST), SHIPPED);
   });
 
-  test("npm pack would publish exactly those eight", () => {
+  test("npm pack would publish exactly those nine", () => {
     const [packed] = packOutput.parse(JSON.parse(execFileSync("npm", ["pack", "--dry-run", "--json"], { cwd: DIST, encoding: "utf8" })));
     assert.deepEqual(packed.files.map((file) => file.path).sort(), SHIPPED);
   });
@@ -80,9 +80,10 @@ describe("the staged files", () => {
     assert.equal(read(staged("opencpm.d.ts")).split("\n")[0], `// opencpm ${VERSION}`);
   });
 
-  test("the guide and LANGUAGE.md are their sources with the version line on top", () => {
+  test("the guide, LANGUAGE.md and CHANGELOG.md are their sources with the version line on top", () => {
     assert.equal(read(staged("README.md")), MARKDOWN_MARK + read(GUIDE));
     assert.equal(read(staged("LANGUAGE.md")), MARKDOWN_MARK + read(LANGUAGE));
+    assert.equal(read(staged("CHANGELOG.md")), MARKDOWN_MARK + read(CHANGELOG));
   });
 
   test("LICENSE is the repo's, unchanged", () => {

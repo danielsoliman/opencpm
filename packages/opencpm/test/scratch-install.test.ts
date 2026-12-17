@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, before, describe, test } from "node:test";
@@ -43,6 +43,10 @@ describe("the packed package, installed in a clean folder", { skip: offlineSkip 
     const [{ filename }] = packOutput.parse(JSON.parse(packed.stdout));
     const installed = run("npm", ["install", "--no-audit", "--no-fund", join(folder, filename)], folder);
     assert.equal(installed.status, 0, installed.stderr);
+  });
+
+  test("the changelog is beside the guide in node_modules/opencpm", () => {
+    assert.ok(existsSync(join(folder, "node_modules/opencpm/CHANGELOG.md")));
   });
 
   test("npx opencpm --version prints the version", () => {

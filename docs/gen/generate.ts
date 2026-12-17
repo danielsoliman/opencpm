@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { commandPages } from "./commandPages.ts";
 import { joinParts, type Part } from "./parts.ts";
-import { diagnosticsPage, languagePage, libraryPage, limitationsPage, llmsText, logo, REPO } from "./pages.ts";
+import { changelogPage, diagnosticsPage, languagePage, libraryPage, limitationsPage, llmsText, logo, REPO } from "./pages.ts";
 import { runOpencpm, withRunFolder } from "./run.ts";
 
 export const DOCS = join(import.meta.dirname, "..");
@@ -13,6 +13,7 @@ export const generatedFiles = (): Record<string, readonly Part[]> => ({
   "library.md": libraryPage(),
   "diagnostics.md": diagnosticsPage(),
   "limitations.md": limitationsPage(),
+  "changelog.mdx": changelogPage(),
   "logo/mark.svg": logo(),
   "llms.txt": llmsText(),
   ...commandPages(),

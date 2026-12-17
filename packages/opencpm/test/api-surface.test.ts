@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { committedReport, surfaceOf, type ApiPath, type Item } from "../scripts/apiSurface.ts";
+import { committedReport, compareSurfaces, reportAt, surfaceOf, type ApiPath, type Change, type Item } from "../scripts/apiSurface.ts";
 import { reportEdits } from "./helpers/reportEdits.ts";
 
 const committed = surfaceOf(committedReport());
@@ -77,6 +77,112 @@ describe("reading a changed report", () => {
 
   test("a report with no ts block is an error", () => {
     assert.throws(() => surfaceOf("# opencpm\n"), /no ts block/);
+  });
+});
+
+const line = (change: Change) => {
+  switch (change.kind) {
+    case "added":
+    case "removed":
+      return `${change.kind} ${change.item}`;
+    case "retyped":
+      return `retyped ${change.item}: ${change.from} -> ${change.to}`;
+    case "value added":
+    case "value removed":
+      return `${change.kind} ${change.value} on ${change.items.join(", ")}`;
+  }
+};
+const compare = (old: string, now: string) => {
+  const { changes, bump } = compareSurfaces(surfaceOf(old), surfaceOf(now));
+  return { lines: changes.map(line).sort(), bump };
+};
+const edited = (edit: keyof typeof reportEdits) => compare(committedReport(), reportEdits[edit].apply(committedReport()));
+
+describe("comparing two releases", () => {
+  test("0.1.1 to 0.1.2: no change", () => {
+    assert.deepEqual(compare(reportAt("v0.1.1"), reportAt("v0.1.2")), { lines: [], bump: "none" });
+  });
+
+  test("0.1.2 to 0.2.0: the two float fields renamed, breaking", () => {
+    assert.deepEqual(compare(reportAt("v0.1.2"), reportAt("v0.2.0")), {
+      lines: ["added ActivityResult.freeFloatHours", "added ActivityResult.totalFloatHours", "removed ActivityResult.freeFloatMinutes", "removed ActivityResult.totalFloatMinutes"],
+      bump: "breaking",
+    });
+  });
+
+  test("0.2.0 to 0.2.1: no change, though SourceFile's 13 report lines were rewritten", () => {
+    assert.deepEqual(compare(reportAt("v0.2.0"), reportAt("v0.2.1")), { lines: [], bump: "none" });
+  });
+
+  test("0.2.1 to CPM-115's merge: compile renamed to calculate, and the fields under it unchanged", () => {
+    assert.deepEqual(compare(reportAt("v0.2.1"), reportAt("a3a93b8")), {
+      lines: ["added Calculated", "added calculate", "removed Compiled", "removed compile"],
+      bump: "breaking",
+    });
+  });
+
+  test("parseProject's files read the same before and after SourceFile was rebuilt from a schema", () => {
+    const filesIn = (tag: string) => surfaceOf(reportAt(tag)).filter((item) => item.paths.some((path) => path.startsWith("parseProject(0:files)")));
+    const view = (items: readonly Item[]) => items.map(({ name, type, values }) => ({ name, type, values: [...values] })).sort((a, b) => (a.name < b.name ? -1 : 1));
+    assert.ok(filesIn("v0.2.0").length > 0);
+    assert.deepEqual(view(filesIn("v0.2.0")), view(filesIn("v0.2.1")));
+  });
+});
+
+describe("comparing a changed report with the committed one", () => {
+  test("M1, NotRead holds text: one retyped lookup value, breaking", () => {
+    assert.deepEqual(edited("M1"), { lines: ["retyped NotRead[string]: number -> string"], bump: "breaking" });
+  });
+
+  test("M2, NotReadGroup loses elements: one removal, its children implied", () => {
+    assert.deepEqual(edited("M2"), { lines: ["removed NotReadGroup.elements"], bump: "breaking" });
+  });
+
+  test("M3, P6ObjectId's brand renamed: one value out, one in, breaking", () => {
+    assert.deepEqual(edited("M3"), { lines: ['value added "P6Id" on P6ObjectId.brand', 'value removed "P6ObjectId" on P6ObjectId.brand'], bump: "breaking" });
+  });
+
+  test("M4, a new error code: one value line covering every list that gained it", () => {
+    assert.deepEqual(edited("M4"), { lines: ['value added "C0999" on Diagnostic.code, WarningDiagnostic.code'], bump: "addition" });
+  });
+
+  test("M5, a retired error code: one value line, breaking", () => {
+    assert.deepEqual(edited("M5"), { lines: ['value removed "C0102" on Diagnostic.code, WarningDiagnostic.code'], bump: "breaking" });
+  });
+
+  test("M6, totalFloatHours becomes a string: one retype, breaking", () => {
+    assert.deepEqual(edited("M6"), { lines: ["retyped ActivityResult.totalFloatHours: number -> string"], bump: "breaking" });
+  });
+
+  test("M7, a union reordered: no change", () => {
+    assert.deepEqual(edited("M7"), { lines: [], bump: "none" });
+  });
+
+  test("M8, a shorter alias for ActivityResult: one addition, nothing removed", () => {
+    assert.deepEqual(edited("M8"), { lines: ["added A"], bump: "addition" });
+  });
+
+  test("M9, a self-referencing type: one addition", () => {
+    assert.deepEqual(edited("M9"), { lines: ["added Tree"], bump: "addition" });
+  });
+
+  test("M10, wbsSeparator loses its default: ScheduleInput's field retyped, Schedule's unchanged", () => {
+    assert.deepEqual(edited("M10"), { lines: ["retyped ScheduleInput.project.wbsSeparator: string | undefined -> string"], bump: "breaking" });
+  });
+
+  test("M11, progress leaves level-of-effort only: no change, the blind spot CPM-114 is filed to close", () => {
+    assert.deepEqual(edited("M11"), { lines: [], bump: "none" });
+  });
+
+  test("M12, a new code in every list in the report: one value line", () => {
+    assert.deepEqual(edited("M12"), { lines: ['value added "C0999" on Diagnostic.code, WarningDiagnostic.code, Calculated.diagnostics[].code'], bump: "addition" });
+  });
+
+  test("M14, a boolean with a default becomes a string: a retype on each side, no value lines", () => {
+    assert.deepEqual(edited("M14"), {
+      lines: ["retyped Project.options.openEndsCritical: boolean -> string", "retyped ScheduleInput.project.options.openEndsCritical: boolean | undefined -> string | undefined"],
+      bump: "breaking",
+    });
   });
 });
 

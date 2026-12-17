@@ -165,3 +165,38 @@ export function surfaceOf(report: string): Item[] {
     })
     .sort((a, b) => byLength(a.name, b.name));
 }
+
+const matchesOf = (item: Item, byPath: ReadonlyMap<ApiPath, Item>) => [...new Set(item.paths.map((path) => byPath.get(path)).filter((match) => match !== undefined))];
+
+const isUnder = (path: string, parent: string) => path.length > parent.length && path.startsWith(parent) && ".[<(".includes(path[parent.length]!);
+
+export function compareSurfaces(old: readonly Item[], now: readonly Item[]): Comparison {
+  const nowByPath = new Map(now.flatMap((item) => item.paths.map((path) => [path, item] as const)));
+  const matched = new Set<Item>();
+  const changes: Change[] = [];
+  const values = new Map<string, { kind: "value added" | "value removed"; value: string; items: ApiPath[] }>();
+  const noteValue = (kind: "value added" | "value removed", value: string, item: Item) => {
+    const entry = values.get(`${kind} ${value}`) ?? { kind, value, items: [] };
+    entry.items.push(item.name);
+    values.set(`${kind} ${value}`, entry);
+  };
+  for (const before of old) {
+    const matches = matchesOf(before, nowByPath);
+    if (matches.length === 0) changes.push({ kind: "removed", item: before.name, paths: before.paths });
+    for (const after of matches) {
+      matched.add(after);
+      if (after.type !== before.type) changes.push({ kind: "retyped", item: before.name, from: before.type, to: after.type });
+      for (const value of before.values) if (!after.values.has(value)) noteValue("value removed", value, after);
+      for (const value of after.values) if (!before.values.has(value)) noteValue("value added", value, after);
+    }
+  }
+  for (const after of now) if (!matched.has(after)) changes.push({ kind: "added", item: after.name, paths: after.paths });
+
+  const isImplied = (change: Change) =>
+    (change.kind === "added" || change.kind === "removed") &&
+    change.paths.every((path) => changes.some((other) => other !== change && other.kind === change.kind && other.paths.some((parent) => isUnder(path, parent))));
+  const reported = [...changes.filter((change) => !isImplied(change)), ...[...values.values()].map((entry) => ({ ...entry, items: entry.items.sort(byLength) }))];
+
+  const bump: Bump = reported.some((c) => c.kind === "removed" || c.kind === "retyped" || c.kind === "value removed") ? "breaking" : reported.length > 0 ? "addition" : "none";
+  return { changes: reported, bump };
+}

@@ -44,4 +44,5 @@ export const reportEdits = {
   M11: { what: "progress leaves level-of-effort only", apply: (r) => once(r, levelOfEffortProgress, '        kind: z.ZodLiteral<"level-of-effort">;\n') },
   M12: { what: "C0999 joins every code list", apply: (r) => everywhere(r, 'C0101: "C0101";', 'C0101: "C0101";\n        C0999: "C0999";') },
   M13: { what: "A type that names a missing type", apply: (r) => withDeclaration(r, "export type Broken = MissingType;") },
+  M14: { what: "openEndsCritical becomes a string", apply: (r) => once(r, "openEndsCritical: z.ZodDefault<z.ZodBoolean>;", "openEndsCritical: z.ZodDefault<z.ZodString>;") },
 } as const satisfies Record<string, ReportEdit>;

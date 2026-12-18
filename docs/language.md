@@ -124,7 +124,7 @@ M9000 "Foundations Complete" milestone finish
 
 ## Activities
 
-The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 40 characters. `project`, `calendar` and `wbs` are reserved. The name is at most 120 characters, P6's limit.
+The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 40 characters. `project`, `calendar`, `code` and `wbs` are reserved. The name is at most 120 characters, P6's limit.
 
 | Type | Written as | Notes |
 |---|---|---|

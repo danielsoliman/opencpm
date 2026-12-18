@@ -58,6 +58,23 @@ describe("P6's length limits in text", () => {
   });
 });
 
+describe("P6's length limits in a code file", () => {
+  test("a code name of 40 characters loads; 41 gives C0204 on the code line", () => {
+    assert.deepEqual(errorsOf({ "codes/a.cpm": `code ${x(40)}\n` }), { loaded: true, errors: [] });
+    assert.deepEqual(errorsOf({ "codes/a.cpm": `code ${x(41)}\n` }), { loaded: false, errors: [{ code: "C0204", where: { file: "codes/a.cpm", line: 1 } }] });
+  });
+
+  test("a value of 60 characters loads; 61 gives C0204 on the value line", () => {
+    assert.deepEqual(errorsOf({ "codes/a.cpm": `code Area\n    value ${x(60)}\n` }), { loaded: true, errors: [] });
+    assert.deepEqual(errorsOf({ "codes/a.cpm": `code Area\n    value ${x(61)}\n` }), { loaded: false, errors: [{ code: "C0204", where: { file: "codes/a.cpm", line: 2 } }] });
+  });
+
+  test("a value's description of 120 characters loads; 121 gives C0108 on the value line", () => {
+    assert.deepEqual(errorsOf({ "codes/a.cpm": `code Area\n    value N "${x(120)}"\n` }), { loaded: true, errors: [] });
+    assert.deepEqual(errorsOf({ "codes/a.cpm": `code Area\n    value N "${x(121)}"\n` }), { loaded: false, errors: [{ code: "C0108", where: { file: "codes/a.cpm", line: 2 } }] });
+  });
+});
+
 describe("P6's half-hour calendar periods in text", () => {
   const calendar = (lines: string) => ({ "calendars/5day.cpm": `calendar 5day "Standard"\n    hours-per-day 8\n${lines}` });
 

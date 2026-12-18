@@ -26,7 +26,7 @@
         "calendar": {
           "type": "string",
           "maxLength": 40,
-          "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+          "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
         },
         "finishBy": {
           "type": "string",
@@ -162,7 +162,7 @@
           "id": {
             "type": "string",
             "maxLength": 40,
-            "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+            "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
           },
           "name": {
             "type": "string",
@@ -612,7 +612,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "name": {
                 "type": "string",
@@ -630,7 +630,7 @@
               "calendar": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
               },
               "constraint": {
                 "oneOf": [
@@ -683,7 +683,7 @@
                     "id": {
                       "type": "string",
                       "maxLength": 40,
-                      "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                      "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
                     },
                     "type": {
                       "type": "string",
@@ -841,7 +841,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "name": {
                 "type": "string",
@@ -859,7 +859,7 @@
               "calendar": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
               },
               "constraint": {
                 "oneOf": [
@@ -912,7 +912,7 @@
                     "id": {
                       "type": "string",
                       "maxLength": 40,
-                      "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                      "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
                     },
                     "type": {
                       "type": "string",
@@ -1043,7 +1043,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "name": {
                 "type": "string",
@@ -1061,7 +1061,7 @@
               "calendar": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9_-]*$"
               },
               "constraint": {
                 "oneOf": [
@@ -1114,7 +1114,7 @@
                     "id": {
                       "type": "string",
                       "maxLength": 40,
-                      "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                      "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
                     },
                     "type": {
                       "type": "string",

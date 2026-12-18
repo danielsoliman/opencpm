@@ -34,6 +34,12 @@ test("the first word decides the kind, never the file's name or folder", () => {
   assert.deepEqual(schedule.activities.map((a) => a.id), ["A1"]);
 });
 
+test("criterion 3: a file named calendars/x.cpm that starts with code is a code file", () => {
+  const schedule = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "calendars/x.cpm": "code Phase\n    value Site\n" });
+  assert.deepEqual(schedule.codes.map((code) => code.name), ["Phase"]);
+  assert.deepEqual(schedule.calendars.map((c) => c.id), ["5day"]);
+});
+
 test("an empty file adds nothing", () => {
   const schedule = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "empty.cpm": "", "blank.cpm": "\n\n" });
   assert.deepEqual(schedule.activities, []);

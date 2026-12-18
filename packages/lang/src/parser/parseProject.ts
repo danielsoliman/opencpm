@@ -8,6 +8,7 @@ import type { Schedule, ScheduleInput } from "../schema/schedule.ts";
 import { partsToMinutes, type WorkTimeParts } from "../schema/workTime.ts";
 import { parseActivityFile, type ParsedActivity, type ParsedConstraint } from "./activityFile.ts";
 import { parseCalendarFile, type ParsedCalendar } from "./calendarFile.ts";
+import { parseCodeFile } from "./codeFile.ts";
 import { readLines, reportInto, sourceFilesSchema, type LexedFile, type SourceFile } from "./lines.ts";
 import { parseProjectFile, type ParsedProject } from "./projectFile.ts";
 import { momentOf, periodsOn, type PeriodsOn, type TextMoment } from "./values.ts";
@@ -149,6 +150,10 @@ export function parseProject(files: readonly SourceFile[]): { schedule?: Schedul
     .filter((file) => file.kind === "calendar")
     .map((file) => parseCalendarFile(file, reportInto(errors, file.path)))
     .filter((calendar) => calendar !== undefined);
+  const codes = lexed
+    .filter((file) => file.kind === "code")
+    .map((file) => parseCodeFile(file, reportInto(errors, file.path)))
+    .filter((code) => code !== undefined);
   const hoursById = new Map<string, number>();
   for (const calendar of calendars) if (!hoursById.has(calendar.id)) hoursById.set(calendar.id, calendar.hoursPerDay);
 
@@ -160,7 +165,7 @@ export function parseProject(files: readonly SourceFile[]): { schedule?: Schedul
   if (errors.length > 0 || !project || !projectFile) return { diagnostics: sortDiagnostics(errors) };
 
   const resolved = resolve(project, calendars, activityFiles.flatMap((file) => file.activities), projectFile.path);
-  const read = readSchedule({ ...resolved, wbs: activityFiles.flatMap((file) => file.wbs) });
+  const read = readSchedule({ ...resolved, codes, wbs: activityFiles.flatMap((file) => file.wbs) });
   if (!read.schedule) return read;
   const named = new Set(read.schedule.wbs.map((node) => JSON.stringify(node.path)));
   const neverNamed = activityFiles

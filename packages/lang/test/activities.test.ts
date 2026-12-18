@@ -114,6 +114,12 @@ describe("structure", () => {
     assert.deepEqual(parsed('A1 "x" 1d\ncalendar "x" 1d').codes, ["C0204"]);
   });
 
+  test("criterion 9: an activity code \"x\" 1d gives C0204, and CODE \"x\" 1d loads", () => {
+    const { diagnostics } = parsed('A1 "x" 1d\ncode "x" 1d');
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.message]), [["C0204", "code is reserved and can't be an Activity ID"]]);
+    assert.deepEqual(parsed('A1 "x" 1d\nCODE "x" 1d\nCode "y" 1d').activities.map((a) => a.id), ["A1", "CODE", "Code"]);
+  });
+
   test("a wbs line takes no property lines", () => {
     assert.deepEqual(parsed('wbs SITE "Sitework"\n    preds A0 FS').codes, ["C0110"]);
   });

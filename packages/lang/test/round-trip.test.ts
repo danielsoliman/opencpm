@@ -80,6 +80,10 @@ const edgeCases: ScheduleInput = {
     { id: "short", name: "Seven and a half", scope: "global", hoursPerDay: 7.5, week: { mon: shifts, wed: shifts, fri: shifts, sat: [{ start: "08:00", end: "12:00" }] } },
     { id: "always", name: "24 hours", hoursPerDay: 24, week: { mon: allDay, tue: allDay, wed: allDay, thu: allDay, fri: allDay, sat: allDay, sun: allDay } },
   ],
+  codes: [
+    { name: "Phase", scope: "eps", secure: true, maxLength: 4, values: [{ value: "Site", description: 'Site "work"', color: "00ff00" }] },
+    { name: "Work Area", scope: "global", values: [{ value: 'North "Lot"' }, { value: "Unused", description: "Nobody uses it" }] },
+  ],
   wbs: [
     { path: ["SITE"], name: "Sitework" },
     { path: ["SITE", "A B"], name: "Spaced", sortOrder: 20 },
@@ -159,7 +163,14 @@ const textBuilt: Record<string, () => Schedule> = {
   "the clinic": () =>
     scheduleOf(Object.fromEntries(readdirSync(clinicFolder, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".cpm")).map((path) => [path, readFileSync(join(clinicFolder, path), "utf8")]))),
   "the spec's activity file": () =>
-    scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"), "site.cpm": SPEC_ACTIVITIES }),
+    scheduleOf({
+      "project.cpm": PROJECT,
+      "calendars/5day.cpm": FIVE_DAY,
+      "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"),
+      "codes/Phase.cpm": "code Phase\n    value Site\n",
+      "codes/Area.cpm": 'code Area\n    value "North Lot"\n',
+      "site.cpm": SPEC_ACTIVITIES,
+    }),
   "LANGUAGE.md's samples": () => scheduleOf(Object.fromEntries(languageSamples.map((sample, i) => [`language-${i}.cpm`, sample]))),
 };
 

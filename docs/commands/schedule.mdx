@@ -21,7 +21,7 @@ npx opencpm schedule clinic
 
 **Output** is what the command prints to standard output: the result, to read on screen or save in a file. **Messages** is what it prints to standard error: warnings and errors, kept apart so they never end up in a saved file.
 
-<Accordion title="Output, 161 lines">
+<Accordion title="Output, 175 lines">
 
 ```text Output
 {
@@ -156,7 +156,21 @@ npx opencpm schedule clinic
       "activities": 5
     }
   ],
-  "codes": [],
+  "codes": [
+    {
+      "name": "Trade",
+      "values": [
+        {
+          "value": "CON",
+          "description": "Concrete"
+        },
+        {
+          "value": "PLM",
+          "description": "Plumbing"
+        }
+      ]
+    }
+  ],
   "criticalPath": [
     "M1000",
     "A1010",
@@ -179,7 +193,7 @@ npx opencpm schedule clinic
       "severity": "warning",
       "where": {
         "file": "foundations.cpm",
-        "line": 17
+        "line": 20
       },
       "message": "M1090 has no successors"
     }
@@ -191,7 +205,7 @@ npx opencpm schedule clinic
 
 ```text Messages
 foundations.cpm:1 C0605 M1000 has no predecessors
-foundations.cpm:17 C0606 M1090 has no successors
+foundations.cpm:20 C0606 M1090 has no successors
 ```
 
 ## Exit code

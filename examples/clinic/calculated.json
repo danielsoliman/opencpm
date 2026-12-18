@@ -130,7 +130,21 @@
       "activities": 5
     }
   ],
-  "codes": [],
+  "codes": [
+    {
+      "name": "Trade",
+      "values": [
+        {
+          "value": "CON",
+          "description": "Concrete"
+        },
+        {
+          "value": "PLM",
+          "description": "Plumbing"
+        }
+      ]
+    }
+  ],
   "criticalPath": [
     "M1000",
     "A1010",
@@ -153,7 +167,7 @@
       "severity": "warning",
       "where": {
         "file": "foundations.cpm",
-        "line": 17
+        "line": 20
       },
       "message": "M1090 has no successors"
     }

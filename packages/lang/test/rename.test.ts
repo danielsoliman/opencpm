@@ -28,6 +28,10 @@ const written: ScheduleInput = {
     { ...fiveDay, exceptions: [memorial, july], source: { file: "calendars/5day.cpm", line: 1 } },
     { ...sixDay, source: { file: "calendars/6day.cpm", line: 1 } },
   ],
+  codes: [
+    { name: "Phase", values: [{ value: "Site", source: { file: "codes/phase.cpm", line: 2 } }], source: { file: "codes/phase.cpm", line: 1 } },
+    { name: "Area", values: [{ value: "North" }] },
+  ],
   wbs: [
     { path: ["SITE"], name: "Sitework", source: { file: "site.cpm", line: 1 } },
     { path: ["SITE", "UTIL"], name: "Utilities", source: { file: "site.cpm", line: 9 } },
@@ -52,6 +56,7 @@ const written: ScheduleInput = {
 const reordered: ScheduleInput = {
   project,
   calendars: [sixDay, { ...fiveDay, exceptions: [july, memorial] }],
+  codes: [{ name: "Area", values: [{ value: "North" }] }, { name: "Phase", values: [{ value: "Site" }] }],
   wbs: [
     { path: ["SITE", "UTIL"], name: "Utilities" },
     { path: ["SITE"], name: "Sitework" },
@@ -105,6 +110,10 @@ A1 "Mobilize" 5d
     preds M1 FS
 `;
 
+const PHASE = `code Phase
+    value Fdn "Foundations"
+`;
+
 const BUILDING = `wbs "BLDG A" "Building A"
 wbs "BLDG A".FDN "Foundations"
 
@@ -114,15 +123,15 @@ A2 "Footings" 1d4h
 `;
 
 test("renaming or moving any file leaves canonical(schedule) identical", () => {
-  const original = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "site.cpm": SITE, "building.cpm": BUILDING });
-  const moved = scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "5day.cpm": FIVE_DAY });
+  const original = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "codes/Phase.cpm": PHASE, "site.cpm": SITE, "building.cpm": BUILDING });
+  const moved = scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "phase-code.cpm": PHASE, "5day.cpm": FIVE_DAY });
   assert.deepEqual(canonical(moved), canonical(original));
   assert.notDeepEqual(moved.activities[0]?.source, original.activities[0]?.source);
 });
 
 test("renaming or moving any file leaves the calculated JSON identical, apart from diagnostic locations and order", () => {
-  const original = calculate(scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "site.cpm": SITE, "building.cpm": BUILDING }));
-  const moved = calculate(scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "5day.cpm": FIVE_DAY }));
+  const original = calculate(scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "codes/Phase.cpm": PHASE, "site.cpm": SITE, "building.cpm": BUILDING }));
+  const moved = calculate(scheduleOf({ "z/b.cpm": BUILDING, "settings.cpm": PROJECT, "deep/er/a.cpm": SITE, "phase-code.cpm": PHASE, "5day.cpm": FIVE_DAY }));
   assert.equal(original.calculated, true);
   assert.notDeepEqual(moved.diagnostics, original.diagnostics);
   assert.ok(sameCalculated(moved, original));

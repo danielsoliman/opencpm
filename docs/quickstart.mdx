@@ -21,7 +21,7 @@ npm install opencpm
 
 ## 2. Write the schedule
 
-A project is a folder of `.cpm` files. Make a folder named `clinic` inside your work folder and save these three files in it, the calendar in a `calendars` folder of its own. Any text editor will do.
+A project is a folder of `.cpm` files. Make a folder named `clinic` inside your work folder and save these four files in it, the calendar in a `calendars` folder and the code in a `codes` folder of its own. Any text editor will do.
 
 `project.cpm`
 
@@ -47,6 +47,16 @@ calendar 5day "Standard 5-Day"
 
 The calendar: 8-hour days, Monday to Friday with an hour for lunch, and one holiday.
 
+`codes/Trade.cpm`
+
+```cpm
+code Trade
+    value CON "Concrete" sort-order 10
+    value PLM "Plumbing" sort-order 20
+```
+
+The activity code Trade, P6's activity code type, and its two values, each with its description and sort order. An activity can only use a code and value declared like this.
+
 `foundations.cpm`
 
 ```cpm
@@ -59,18 +69,21 @@ A1010 "Excavate Footings" 4d
 
 A1020 "Form and Pour Footings" 6d
     preds A1010 SS+2d
+    codes Trade=CON
 
 A1030 "Underground Plumbing" 5d
     preds A1010 FS
+    codes Trade=PLM
 
 A1040 "Pour Slab on Grade" 3d
     preds A1020 FS, A1030 FS
+    codes Trade=CON
 
 M1090 "Foundations Complete" milestone finish
     preds A1040 FS
 ```
 
-The activities, under one WBS node. `preds` lists an activity's predecessors with the relationship type and any lag, as P6's Predecessors tab does.
+The activities, under one WBS node. `preds` lists an activity's predecessors with the relationship type and any lag, as P6's Predecessors tab does, and `codes` assigns each activity its Trade.
 
 ## 3. Check it
 
@@ -80,7 +93,7 @@ npx opencpm check clinic
 
 ```text Output
 foundations.cpm:1 C0605 M1000 has no predecessors
-foundations.cpm:17 C0606 M1090 has no successors
+foundations.cpm:20 C0606 M1090 has no successors
 Finish: 2027-01-20 16:00
 Activities: 6
 Critical path:

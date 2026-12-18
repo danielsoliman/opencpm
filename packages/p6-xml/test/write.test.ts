@@ -407,8 +407,10 @@ describe("criterion 21: the code dictionary", () => {
     assert.deepEqual(importP6Xml(xml).diagnostics.map((d) => d.code), ["C0514"]);
   });
 
-  test("a schedule that uses a code it doesn't declare is refused by name", () => {
-    assert.throws(() => exportP6Xml(load(`A1 "One" 1d\n    codes Phase=Site\n`)), { message: "The schedule names a code it doesn't hold: Phase" });
+  test("a schedule built in code that uses a code it doesn't declare is refused by name", () => {
+    const { schedule } = readSchedule({ ...load(`A1 "One" 1d\n`), activities: [{ kind: "activity", id: "A1", name: "One", duration: 480, codes: [{ type: "Phase", value: "Site" }] }] });
+    assert.ok(schedule);
+    assert.throws(() => exportP6Xml(schedule), { message: "The schedule names a code it doesn't hold: Phase" });
   });
 });
 

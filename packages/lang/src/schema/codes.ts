@@ -45,6 +45,8 @@ export const diagnosticCodes = {
   C0508: { summary: "Zero-duration activity", severity: "warning" },
   C0509: { summary: "WBS code contains `.` or the `wbs-separator`" },
   C0510: { summary: "Code type twice on one line" },
+  C0511: { summary: "Unknown code type on an activity" },
+  C0512: { summary: "Unknown code value on an activity" },
   C0513: { summary: "Code value longer than its code's `max-length`" },
   C0514: { summary: "Code defined twice" },
   C0515: { summary: "Value defined twice in one code" },

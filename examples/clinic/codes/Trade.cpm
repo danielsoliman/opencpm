@@ -1,0 +1,3 @@
+code Trade
+    value CON "Concrete" sort-order 10
+    value PLM "Plumbing" sort-order 20

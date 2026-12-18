@@ -128,3 +128,22 @@ describe("criteria 7 and 8 from text", () => {
     assert.deepEqual(diagnosticsOf({ "codes/a.cpm": "code Area\n    sort-order 1\n", "codes/b.cpm": "code Zone\n" }), [["C0516", { file: "codes/b.cpm", line: 1 }]]);
   });
 });
+
+describe("criterion 6: declare before use", () => {
+  test("codes Phase=Site with no code Phase gives C0511 on the activity, suggesting a declared code", () => {
+    const { diagnostics } = parse(withBasics({ "codes/phase.cpm": "code phase\n    value Site\n", "a.cpm": 'A1 "x" 1d\n    codes Phase=Site\n' }));
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where, d.message, d.suggestion]), [
+      ["C0511", { file: "a.cpm", line: 1 }, "Code Phase isn't declared: no code file starts code Phase", "phase"],
+    ]);
+  });
+
+  test("with code Phase but no value Site, codes Phase=Stie gives C0512, suggesting Site", () => {
+    const { diagnostics } = parse(withBasics({ "codes/phase.cpm": "code Phase\n    value Site\n", "a.cpm": 'A1 "x" 1d\n    codes Phase=Stie\n' }));
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where, d.message, d.suggestion]), [["C0512", { file: "a.cpm", line: 1 }, "Code Phase has no value Stie", "Site"]]);
+  });
+
+  test("a declared code and value load", () => {
+    const schedule = scheduleOf(withBasics({ "codes/phase.cpm": "code Phase\n    value Site\n", "a.cpm": 'A1 "x" 1d\n    codes Phase=Site\n' }));
+    assert.deepEqual(schedule.activities[0]?.codes, [{ type: "Phase", value: "Site" }]);
+  });
+});

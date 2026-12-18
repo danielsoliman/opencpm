@@ -1,5 +1,6 @@
 import type { Diagnostic, ErrorDiagnostic, Where } from "./diagnostic.ts";
 import { sortDiagnostics, whereOf as at } from "./diagnostic.ts";
+import { didYouMean } from "./didYouMean.ts";
 import { SORT_ORDER, WEEKDAYS } from "./keywords.ts";
 import type { Activity, Calendar, Period, Schedule, Source } from "./schedule.ts";
 import { clockMinutes } from "./time.ts";
@@ -95,7 +96,7 @@ export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
 function activityChecks(
   activity: Activity,
   i: number,
-  known: { calendars: ReadonlySet<string>; activities: ReadonlyMap<string, number>; wbsPaths: ReadonlySet<string> },
+  known: { calendars: ReadonlySet<string>; activities: ReadonlyMap<string, number>; wbsPaths: ReadonlySet<string>; codes: ReadonlyMap<string, readonly string[]> },
 ): ErrorDiagnostic[] {
   const path = `activities[${i}]`;
   const where = (field: string) => at(activity.source, `${path}${field}`);
@@ -114,6 +115,16 @@ function activityChecks(
       problems.push({ code: "C0510", where: where(`.codes[${k}].type`), message: `Code type ${code.type} is given twice` });
     }
     codeTypes.add(code.type);
+    const values = known.codes.get(code.type);
+    const suggest = (word: string, among: readonly string[]) => {
+      const suggestion = didYouMean(word, among);
+      return suggestion === undefined ? {} : { suggestion };
+    };
+    if (values === undefined) {
+      problems.push({ code: "C0511", where: where(`.codes[${k}].type`), message: `Code ${code.type} isn't declared: no code file starts code ${code.type}`, ...suggest(code.type, [...known.codes.keys()]) });
+    } else if (!values.includes(code.value)) {
+      problems.push({ code: "C0512", where: where(`.codes[${k}].value`), message: `Code ${code.type} has no value ${code.value}`, ...suggest(code.value, values) });
+    }
   });
 
   const links = new Set<string>();
@@ -262,7 +273,8 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
     }
   });
 
-  const known = { calendars: new Set(calendarAt.keys()), activities: indexOf, wbsPaths: new Set(wbsAt.keys()) };
+  const codes = new Map(schedule.codes.map((code) => [code.name, code.values.map((value) => value.value)]));
+  const known = { calendars: new Set(calendarAt.keys()), activities: indexOf, wbsPaths: new Set(wbsAt.keys()), codes };
   schedule.activities.forEach((activity, i) => problems.push(...activityChecks(activity, i, known)));
 
   for (const loop of logicLoops(schedule.activities, indexOf)) {

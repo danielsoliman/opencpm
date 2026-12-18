@@ -138,6 +138,8 @@ const calculatedSchema: z.ZodObject<{
             C0507: "C0507";
             C0509: "C0509";
             C0510: "C0510";
+            C0511: "C0511";
+            C0512: "C0512";
             C0513: "C0513";
             C0514: "C0514";
             C0515: "C0515";
@@ -328,6 +330,12 @@ export const diagnosticCodes: {
     readonly C0510: {
         readonly summary: "Code type twice on one line";
     };
+    readonly C0511: {
+        readonly summary: "Unknown code type on an activity";
+    };
+    readonly C0512: {
+        readonly summary: "Unknown code value on an activity";
+    };
     readonly C0513: {
         readonly summary: "Code value longer than its code's `max-length`";
     };
@@ -481,6 +489,8 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0507: "C0507";
         C0509: "C0509";
         C0510: "C0510";
+        C0511: "C0511";
+        C0512: "C0512";
         C0513: "C0513";
         C0514: "C0514";
         C0515: "C0515";

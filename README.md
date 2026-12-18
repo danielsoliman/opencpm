@@ -39,6 +39,14 @@ calendar 5day "Standard 5-Day"
     holiday 2027-01-18 "MLK Day"
 ```
 
+`codes/Trade.cpm`
+
+```cpm
+code Trade
+    value CON "Concrete" sort-order 10
+    value PLM "Plumbing" sort-order 20
+```
+
 `foundations.cpm`
 
 ```cpm
@@ -51,12 +59,15 @@ A1010 "Excavate Footings" 4d
 
 A1020 "Form and Pour Footings" 6d
     preds A1010 SS+2d
+    codes Trade=CON
 
 A1030 "Underground Plumbing" 5d
     preds A1010 FS
+    codes Trade=PLM
 
 A1040 "Pour Slab on Grade" 3d
     preds A1020 FS, A1030 FS
+    codes Trade=CON
 
 M1090 "Foundations Complete" milestone finish
     preds A1040 FS
@@ -64,7 +75,7 @@ M1090 "Foundations Complete" milestone finish
 
 ## Run it
 
-Save the three files above in a folder named `clinic` and run:
+Save the four files above in a folder named `clinic` and run:
 
 ```sh
 npx opencpm check clinic
@@ -72,7 +83,7 @@ npx opencpm check clinic
 
 ```text
 foundations.cpm:1 C0605 M1000 has no predecessors
-foundations.cpm:17 C0606 M1090 has no successors
+foundations.cpm:20 C0606 M1090 has no successors
 Finish: 2027-01-20 16:00
 Activities: 6
 Critical path:

@@ -169,7 +169,7 @@ Property lines, each at most once per activity, in this order:
 | Milestone | not allowed | `progress complete <date>` |
 | Level of effort | `progress started <date>` | `progress complete <start> <finish>` |
 
-- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`.
+- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`. Each code and value must be declared in a code file: an undeclared code gives C0511, an undeclared value C0512.
 
 Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, and comments.
 

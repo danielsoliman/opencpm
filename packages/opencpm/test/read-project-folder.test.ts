@@ -7,7 +7,7 @@ import { readProjectFolder } from "../src/readProjectFolder.ts";
 const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 
 test("readProjectFolder returns every .cpm file under the folder, sorted by path, with its text", () => {
-  const paths = ["calendars/5day.cpm", "foundations.cpm", "project.cpm"];
+  const paths = ["calendars/5day.cpm", "codes/Trade.cpm", "foundations.cpm", "project.cpm"];
   assert.deepEqual(
     readProjectFolder(CLINIC),
     paths.map((path) => ({ path, source: readFileSync(join(CLINIC, path), "utf8") })),

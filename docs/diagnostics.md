@@ -48,6 +48,8 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0508 | warning | Zero-duration activity |
 | C0509 | error | WBS code contains `.` or the `wbs-separator` |
 | C0510 | error | Code type twice on one line |
+| C0511 | error | Unknown code type on an activity |
+| C0512 | error | Unknown code value on an activity |
 | C0513 | error | Code value longer than its code's `max-length` |
 | C0514 | error | Code defined twice |
 | C0515 | error | Value defined twice in one code |

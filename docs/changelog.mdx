@@ -22,6 +22,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `Calculated.codes`
 - `diagnosticCodes.C1003`
 - `Diagnostic.code` value `"C1003"`
+- `diagnosticCodes.C0511`
+- `diagnosticCodes.C0512`
+- `Diagnostic.code` value `"C0511"`
+- `Diagnostic.code` value `"C0512"`
 
 ### Changed
 
@@ -89,6 +93,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 - The P6 XML import reads an open activity's remaining early and late dates when it has no early or late date, as in an export from P6 Professional, which writes only the remaining ones. Its stored dates were empty before. The remaining dates no longer count as not read.
 - A schedule carries its activity code dictionary in `codes`: each code's scope, max length, secure flag, sort order and values, each value with its description, sort order and color. C0513, C0514 and C0515 report a value over its code's max length, a code defined twice and a value defined twice.
+- An activity can only use a code and value declared in a code file: an undeclared code gives C0511 and an undeclared value C0512, each with a suggestion when a declared one is close. A schedule that used activity codes before must declare them.
 - A code type is at most 40 characters and a value 1 to 60, as in P6. An empty value, like `Phase=""`, no longer loads.
 - A file that starts with `code` declares one activity code and its values; `writeProject` writes each code to its own file under `codes/`. `code` is now a reserved word, so it can't be an Activity ID or a calendar ID.
 - The calculated JSON lists the activity codes in display order, each value with its description and color, so a Gantt can group by code without reading the text.

@@ -303,8 +303,8 @@ describe("spellings", () => {
   });
 
   test("WBS codes, code types and code values are quoted only when they aren't bare words", () => {
-    const before = 'wbs "SITE" "Sitework"\nwbs "SITE"."A B" "Spaced"\n\nA1 "x" 1d\n    codes "Phase"="Site" "Work Area"="North Lot" Empty=""\n';
-    const after = 'wbs SITE "Sitework"\n\nwbs SITE."A B" "Spaced"\n\nA1 "x" 1d\n    codes Phase=Site "Work Area"="North Lot" Empty=""\n';
+    const before = 'wbs "SITE" "Sitework"\nwbs "SITE"."A B" "Spaced"\n\nA1 "x" 1d\n    codes "Phase"="Site" "Work Area"="North Lot"\n';
+    const after = 'wbs SITE "Sitework"\n\nwbs SITE."A B" "Spaced"\n\nA1 "x" 1d\n    codes Phase=Site "Work Area"="North Lot"\n';
     assert.equal(activityFile(before), after);
   });
 

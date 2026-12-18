@@ -7,9 +7,87 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Added
+
+- `Schedule.codes`
+- `Activity.codes[].value.[$brand]`
+- `ScheduleInput.codes`
+- `diagnosticCodes.C0513`
+- `diagnosticCodes.C0514`
+- `diagnosticCodes.C0515`
+- `Diagnostic.code` value `"C0513"`
+- `Diagnostic.code` value `"C0514"`
+- `Diagnostic.code` value `"C0515"`
+- `diagnosticCodes.C0104.summary` value `"A project, calendar or code file holds a second block"`
+
+### Changed
+
+- `ExportResult.xml`: `string | undefined` → `string`
+- `ExportResult.diagnostics[].severity`: `string literal | undefined` → `string literal`
+
+### Removed
+
+- `diagnosticCodes.C1001`
+- `Diagnostic.code` value `"C1001"`
+- `ExportResult.diagnostics[].code` value `"C0101"`
+- `ExportResult.diagnostics[].code` value `"C0102"`
+- `ExportResult.diagnostics[].code` value `"C0103"`
+- `ExportResult.diagnostics[].code` value `"C0104"`
+- `ExportResult.diagnostics[].code` value `"C0105"`
+- `ExportResult.diagnostics[].code` value `"C0106"`
+- `ExportResult.diagnostics[].code` value `"C0107"`
+- `ExportResult.diagnostics[].code` value `"C0108"`
+- `ExportResult.diagnostics[].code` value `"C0109"`
+- `ExportResult.diagnostics[].code` value `"C0110"`
+- `ExportResult.diagnostics[].code` value `"C0201"`
+- `ExportResult.diagnostics[].code` value `"C0202"`
+- `ExportResult.diagnostics[].code` value `"C0203"`
+- `ExportResult.diagnostics[].code` value `"C0204"`
+- `ExportResult.diagnostics[].code` value `"C0301"`
+- `ExportResult.diagnostics[].code` value `"C0302"`
+- `ExportResult.diagnostics[].code` value `"C0401"`
+- `ExportResult.diagnostics[].code` value `"C0402"`
+- `ExportResult.diagnostics[].code` value `"C0403"`
+- `ExportResult.diagnostics[].code` value `"C0404"`
+- `ExportResult.diagnostics[].code` value `"C0405"`
+- `ExportResult.diagnostics[].code` value `"C0406"`
+- `ExportResult.diagnostics[].code` value `"C0407"`
+- `ExportResult.diagnostics[].code` value `"C0408"`
+- `ExportResult.diagnostics[].code` value `"C0501"`
+- `ExportResult.diagnostics[].code` value `"C0502"`
+- `ExportResult.diagnostics[].code` value `"C0503"`
+- `ExportResult.diagnostics[].code` value `"C0504"`
+- `ExportResult.diagnostics[].code` value `"C0505"`
+- `ExportResult.diagnostics[].code` value `"C0506"`
+- `ExportResult.diagnostics[].code` value `"C0507"`
+- `ExportResult.diagnostics[].code` value `"C0509"`
+- `ExportResult.diagnostics[].code` value `"C0510"`
+- `ExportResult.diagnostics[].code` value `"C0516"`
+- `ExportResult.diagnostics[].code` value `"C0601"`
+- `ExportResult.diagnostics[].code` value `"C0602"`
+- `ExportResult.diagnostics[].code` value `"C0603"`
+- `ExportResult.diagnostics[].code` value `"C0604"`
+- `ExportResult.diagnostics[].code` value `"C0607"`
+- `ExportResult.diagnostics[].code` value `"C0701"`
+- `ExportResult.diagnostics[].code` value `"C0702"`
+- `ExportResult.diagnostics[].code` value `"C0801"`
+- `ExportResult.diagnostics[].code` value `"C0901"`
+- `ExportResult.diagnostics[].code` value `"C0902"`
+- `ExportResult.diagnostics[].code` value `"C0903"`
+- `ExportResult.diagnostics[].code` value `"C0904"`
+- `ExportResult.diagnostics[].code` value `"C0910"`
+- `ExportResult.diagnostics[].code` value `"C0911"`
+- `ExportResult.diagnostics[].code` value `"C0913"`
+- `ExportResult.diagnostics[].code` value `"C0915"`
+- `ExportResult.diagnostics[].code` value `"C0916"`
+- `diagnosticCodes.C0104.summary` value `"A project or calendar file holds a second block"`
+
 ### Notes
 
 - The P6 XML import reads an open activity's remaining early and late dates when it has no early or late date, as in an export from P6 Professional, which writes only the remaining ones. Its stored dates were empty before. The remaining dates no longer count as not read.
+- A schedule carries its activity code dictionary in `codes`: each code's scope, max length, secure flag, sort order and values, each value with its description, sort order and color. C0513, C0514 and C0515 report a value over its code's max length, a code defined twice and a value defined twice.
+- A code type is at most 40 characters and a value 1 to 60, as in P6. An empty value, like `Phase=""`, no longer loads.
+- `exportP6Xml` always returns XML. C1001 is gone: the language now holds a code to P6's lengths, so there is nothing left for the export to refuse.
 
 ## 0.4.0
 

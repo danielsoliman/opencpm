@@ -1,7 +1,7 @@
 export * from "./schema/keywords.ts";
 export { projectIdSchema } from "./schema/ids.ts";
 export { MAX_LENGTH } from "./schema/limits.ts";
-export type { ActivityId, CalendarId, CodeType, ProjectId, WbsCode, WbsPath } from "./schema/ids.ts";
+export type { ActivityId, CalendarId, CodeType, CodeValue, ProjectId, WbsCode, WbsPath } from "./schema/ids.ts";
 export type { LocalDate, LocalDateTime } from "./schema/time.ts";
 export type { DurationMinutes, LagMinutes, WorkTimeParts } from "./schema/workTime.ts";
 export { formatWorkTime } from "./schema/workTime.ts";
@@ -14,6 +14,8 @@ export type {
   Activity,
   Calendar,
   CalendarException,
+  CodeDefinition,
+  CodeValueEntry,
   Constraint,
   Options,
   Period,
@@ -24,7 +26,8 @@ export type {
   Source,
   WbsNode,
 } from "./schema/schedule.ts";
-export { codeOrder, displayOrder, wbsInDisplayOrder } from "./schema/displayOrder.ts";
+export { codeOrder, codesInDisplayOrder, displayOrder, valuesInDisplayOrder, wbsInDisplayOrder } from "./schema/displayOrder.ts";
+export { codeChecks } from "./schema/projectChecks.ts";
 export { readSchedule, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
 export { calculatedSchema } from "./schema/calculated.ts";

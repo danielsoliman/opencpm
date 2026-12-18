@@ -13,7 +13,7 @@ export const diagnosticCodes = {
   C0101: { summary: "Line doesn't start with `wbs` or an Activity ID" },
   C0102: { summary: "No project file" },
   C0103: { summary: "More than one project file" },
-  C0104: { summary: "A project or calendar file holds a second block" },
+  C0104: { summary: "A project, calendar or code file holds a second block" },
   C0105: { summary: "Unknown property" },
   C0106: { summary: "Property written twice" },
   C0107: { summary: "Indent isn't 4 spaces" },
@@ -45,6 +45,9 @@ export const diagnosticCodes = {
   C0508: { summary: "Zero-duration activity", severity: "warning" },
   C0509: { summary: "WBS code contains `.` or the `wbs-separator`" },
   C0510: { summary: "Code type twice on one line" },
+  C0513: { summary: "Code value longer than its code's `max-length`" },
+  C0514: { summary: "Code defined twice" },
+  C0515: { summary: "Value defined twice in one code" },
   C0516: { summary: "Siblings mix `sort-order` and no `sort-order`" },
   C0601: { summary: "Unknown predecessor" },
   C0602: { summary: "Activity is its own predecessor" },
@@ -81,7 +84,6 @@ export const diagnosticCodes = {
   },
   C0915: { summary: "Actual Dates scheduling", severity: "limitation", issue: "CPM-28", whatYouSee: NOTHING_CALCULATED },
   C0916: { summary: "SS lag from the actual start", severity: "limitation", issue: "CPM-29", whatYouSee: NOTHING_CALCULATED },
-  C1001: { summary: "Too long for P6" },
   C1002: { summary: "Ignored by P6 Professional", severity: "warning" },
 } as const satisfies Record<`C${number}`, CodeEntry>;
 

@@ -1,9 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { readSchedule, type Schedule } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
 import { parseXml, importP6Xml, type XmlElement } from "../src/read.ts";
-import { P6_CODE_LIMITS, exportP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "../src/write.ts";
 import { loadCpm, readFixture, languageSchedule } from "./fixtures.ts";
 
 const PROJECT = `project "Test"
@@ -483,56 +483,10 @@ describe("defaults are written, not assumed", () => {
   });
 });
 
-describe("C1001: a code too long for P6", () => {
-  const TYPE = "T".repeat(P6_CODE_LIMITS.codeType + 1);
-  const VALUE = "V".repeat(P6_CODE_LIMITS.codeValue + 1);
-
-  test("a 41-character code type and a 61-character value used by 3 activities each give one C1001 at its first use, no XML and no C1002, though two options are away from P6 Professional's", () => {
-    const schedule = load(`A1 "One" 1d
-    codes Phase=${VALUE}
-
-A2 "Two" 1d
-    codes ${TYPE}=X Phase=${VALUE}
-
-A3 "Three" 1d
-    codes Phase=${VALUE}
-`);
-    assert.deepEqual(exportP6Xml(schedule), {
-      diagnostics: [
-        {
-          code: "C1001",
-          where: { file: "activities.cpm", line: 1 },
-          message: `The code value "${VALUE}" is 61 characters; P6 holds at most 60`,
-        },
-        {
-          code: "C1001",
-          where: { file: "activities.cpm", line: 4 },
-          message: `The code type "${TYPE}" is 41 characters; P6 holds at most 40`,
-        },
-      ],
-    });
-  });
-
-  test("a code type of 40 and a value of 60 export", () => {
+describe("codes at P6's limits", () => {
+  test("a code type of 40 characters and a value of 60 export", () => {
     const schedule = load(`A1 "One" 1d\n    codes ${"T".repeat(40)}=${"V".repeat(60)}\n`);
-    assert.ok(exportP6Xml(schedule).xml);
-  });
-
-  test("a schedule built in code points at the code's place", () => {
-    const input: ScheduleInput = {
-      project: { name: "Test", id: "T1", start: "2027-01-04T07:00", dataDate: "2027-01-04T07:00", calendar: "std", options: { outOfSequence: "progress-override" } },
-      calendars: [{ id: "std", name: "Standard", hoursPerDay: 8, week: { mon: [{ start: "07:00", end: "15:00" }] } }],
-      activities: [
-        { kind: "activity", id: "A1", name: "One", duration: 480 },
-        { kind: "activity", id: "A2", name: "Two", duration: 480, codes: [{ type: "Phase", value: "Site" }, { type: TYPE, value: "X" }] },
-      ],
-    };
-    const { schedule } = readSchedule(input);
-    assert.ok(schedule);
-    assert.deepEqual(
-      exportP6Xml(schedule).diagnostics.map((diagnostic) => diagnostic.where),
-      [{ path: "activities[1].codes[1]" }],
-    );
+    assert.ok(exportP6Xml(schedule).xml.includes(`<CodeValue>${"V".repeat(60)}</CodeValue>`));
   });
 });
 

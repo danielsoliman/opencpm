@@ -1,7 +1,8 @@
 import { z } from "zod";
-import { activityIdSchema, calendarIdSchema, codeTypeSchema, projectIdSchema, wbsCodeSchema } from "./ids.ts";
+import { activityIdSchema, calendarIdSchema, codeTypeSchema, codeValueSchema, projectIdSchema, wbsCodeSchema } from "./ids.ts";
 import {
   CALENDAR_SCOPES,
+  CODE_SCOPES,
   DATED_CONSTRAINT_KINDS,
   LAG_CALENDARS,
   MILESTONE_EDGES,
@@ -16,6 +17,7 @@ import { durationMinutesSchema, lagMinutesSchema } from "./workTime.ts";
 
 export const DEFAULTS = {
   calendarScope: "project",
+  codeScope: "project",
   lagCalendar: "successor",
   ssLagFrom: "early-start",
   totalFloat: "finish",
@@ -91,6 +93,26 @@ const projectSchema = z.strictObject({
   source: sourceSchema.optional(),
 });
 
+const colorSchema = z.string().regex(/^[0-9A-Fa-f]{6}$/);
+
+const codeValueEntrySchema = z.strictObject({
+  value: codeValueSchema,
+  description: z.string().max(MAX_LENGTH.codeDescription).default(""),
+  sortOrder: sortOrderSchema.optional(),
+  color: colorSchema.optional(),
+  source: sourceSchema.optional(),
+});
+
+const codeDefinitionSchema = z.strictObject({
+  name: codeTypeSchema,
+  scope: z.enum(CODE_SCOPES).default(DEFAULTS.codeScope),
+  maxLength: z.number().int().min(1).max(MAX_LENGTH.codeValue).optional(),
+  secure: z.boolean().default(false),
+  sortOrder: sortOrderSchema.optional(),
+  values: z.array(codeValueEntrySchema).default(() => []),
+  source: sourceSchema.optional(),
+});
+
 const wbsNodeSchema = z.strictObject({
   path: wbsPathSchema.min(1),
   name: z.string().max(MAX_LENGTH.wbsName),
@@ -109,7 +131,7 @@ const predecessorSchema = z.strictObject({
   lag: lagMinutesSchema.prefault(DEFAULTS.lag),
 });
 
-const codeSchema = z.strictObject({ type: codeTypeSchema, value: z.string() });
+const codeSchema = z.strictObject({ type: codeTypeSchema, value: codeValueSchema });
 
 const common = {
   id: activityIdSchema,
@@ -162,11 +184,12 @@ const activitySchema = z.discriminatedUnion("kind", [
 export const scheduleSchema = z.strictObject({
   project: projectSchema,
   calendars: z.array(calendarSchema),
+  codes: z.array(codeDefinitionSchema).default(() => []),
   wbs: z.array(wbsNodeSchema).default(() => []),
   activities: z.array(activitySchema),
 });
 
-/** A whole schedule: the project, its calendars, its WBS and its activities, as authored. Holds nothing computed; `calculate` computes from it. */
+/** A whole schedule: the project, its calendars, its activity codes, its WBS and its activities, as authored. Holds nothing computed; `calculate` computes from it. */
 export type Schedule = z.output<typeof scheduleSchema>;
 /** What `readSchedule` accepts: a `Schedule` in which fields with a default may be left out. */
 export type ScheduleInput = z.input<typeof scheduleSchema>;
@@ -177,6 +200,8 @@ export type Options = Project["options"];
 export type Calendar = Schedule["calendars"][number];
 export type Period = Calendar["week"]["mon"][number];
 export type CalendarException = Calendar["exceptions"][number];
+export type CodeDefinition = Schedule["codes"][number];
+export type CodeValueEntry = CodeDefinition["values"][number];
 /** A named node of the WBS, by its path of codes from the top, with its sort order when it has one. */
 export type WbsNode = Schedule["wbs"][number];
 /** An activity, by `kind`: `activity` (P6's Task Dependent), `milestone` (start or finish, no duration) or `level-of-effort`. Carries its predecessors, at most one constraint, its calendar when not the project's, and its progress. */

@@ -102,7 +102,7 @@ const edgeCases: ScheduleInput = {
       predecessors: [{ id: "A1", type: "FF", lag: 1 }, { id: "A1", type: "SF", lag: -1440 }],
       constraint: { kind: "finish-on-or-before", at: "2027-03-08T00:00" },
       progress: { status: "in-progress", actualStart: "2027-02-26T13:15", remaining: 1441 },
-      codes: [{ type: "Phase", value: "Site" }, { type: "Work Area", value: 'North "Lot"' }, { type: "Empty", value: "" }],
+      codes: [{ type: "Phase", value: "Site" }, { type: "Work Area", value: 'North "Lot"' }],
     },
     { id: "A3", name: "Done", kind: "activity", duration: 0, wbs: ["x/y"], progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-08T08:00" }, calendar: "5day" },
     { id: "A4", name: "Done late", kind: "activity", duration: 960, wbs: ["x/y"], progress: { status: "complete", actualStart: "2027-03-06T07:00", actualFinish: "2027-03-09T00:00" } },
@@ -202,4 +202,17 @@ test("the mixed schedule puts each item where it can go", () => {
   assert.equal(files["site.cpm"], 'R1 "Root, written after a wbs line" 1d\n\nwbs SITE "Sitework"\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "In an unsourced node" 1d\n');
   assert.equal(files["activities/BLDG/Building.cpm"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');
   assert.equal(files["activities/activities.cpm"], 'P1 "Pointed at the project\'s file" 1d\n');
+});
+
+test("canonical sorts code types by name, drops their sources and keeps each code's values in list order", () => {
+  const schedule = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY });
+  const withCodes = (codes: ScheduleInput["codes"]) => fromData({ ...schedule, codes });
+  const zone = { name: "Zone", values: [{ value: "Z" }, { value: "A" }], source: { file: "z.cpm", line: 1 } };
+  const area = { name: "Area", source: { file: "a.cpm", line: 1 } };
+  const sorted = canonical(withCodes([zone, area])).codes;
+  assert.deepEqual(sorted.map((code) => code.name), ["Area", "Zone"]);
+  assert.deepEqual(sorted[1]?.values.map((value) => value.value), ["Z", "A"]);
+  assert.ok(sorted.every((code) => !("source" in code)));
+  assert.deepEqual(canonical(withCodes([zone, area])), canonical(withCodes([area, { ...zone, source: { file: "other.cpm", line: 9 } }])));
+  assert.notDeepEqual(canonical(withCodes([zone])), canonical(withCodes([{ ...zone, values: [{ value: "A" }, { value: "Z" }] }])));
 });

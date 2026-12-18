@@ -279,14 +279,6 @@ describe("opencpm export p6-xml", () => {
     });
   });
 
-  test("a code value too long for P6 is reported, and nothing is printed", () => {
-    const folder = scratchFolder("export-refused", `A1 "One" 1d\n    codes Phase="${"y".repeat(61)}"\n`);
-    const { status, stdout, stderr } = opencpm("export", "p6-xml", folder);
-    assert.equal(status, 1);
-    assert.equal(stdout, "");
-    assert.equal(stderr, `activities.cpm:1 C1001 The code value "${"y".repeat(61)}" is 61 characters; P6 holds at most 60\n`);
-  });
-
   test("a folder that doesn't exist is refused", () => {
     const folder = join(scratch, "no-such-folder");
     assert.deepEqual(opencpm("export", "p6-xml", folder), { status: 2, stdout: "", stderr: `opencpm: ${folder} is not a folder\n` });

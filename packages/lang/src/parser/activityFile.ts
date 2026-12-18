@@ -157,10 +157,13 @@ function readCode(word: Word, fail: Fail): ParsedCode | undefined {
   }
   const type = codeWord(left);
   const value = codeWord(right);
-  if (!seenEquals || type === undefined || type === "" || value === undefined) {
+  if (!seenEquals || type === undefined || type === "" || value === undefined || value === "") {
     return fail("C0204", `${word.raw} isn't a code: write type=value, quoting anything that isn't letters, digits, _ and -, like Area="North Lot"`);
   }
-  return { type, value };
+  return {
+    type: checkLength(type, MAX_LENGTH.codeType, `code ${type}`, fail, "C0204"),
+    value: checkLength(value, MAX_LENGTH.codeValue, `value ${value}`, fail, "C0204"),
+  };
 }
 
 function readCodes(line: Line, fail: Fail): ParsedCode[] | undefined {

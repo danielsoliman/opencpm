@@ -16,7 +16,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0101 | error | Line doesn't start with `wbs` or an Activity ID |
 | C0102 | error | No project file |
 | C0103 | error | More than one project file |
-| C0104 | error | A project or calendar file holds a second block |
+| C0104 | error | A project, calendar or code file holds a second block |
 | C0105 | error | Unknown property |
 | C0106 | error | Property written twice |
 | C0107 | error | Indent isn't 4 spaces |
@@ -48,6 +48,9 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0508 | warning | Zero-duration activity |
 | C0509 | error | WBS code contains `.` or the `wbs-separator` |
 | C0510 | error | Code type twice on one line |
+| C0513 | error | Code value longer than its code's `max-length` |
+| C0514 | error | Code defined twice |
+| C0515 | error | Value defined twice in one code |
 | C0516 | error | Siblings mix `sort-order` and no `sort-order` |
 | C0601 | error | Unknown predecessor |
 | C0602 | error | Activity is its own predecessor |
@@ -69,5 +72,4 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | [C0913](/limitations) | limitation | Longest Path critical activities |
 | [C0915](/limitations) | limitation | Actual Dates scheduling |
 | [C0916](/limitations) | limitation | SS lag from the actual start |
-| C1001 | error | Too long for P6 |
 | C1002 | warning | Ignored by P6 Professional |

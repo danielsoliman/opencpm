@@ -1,8 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { codeOrder, displayOrder, wbsInDisplayOrder } from "../src/schema/displayOrder.ts";
-import type { WbsCode } from "../src/schema/ids.ts";
-import type { WbsNode } from "../src/schema/schedule.ts";
+import { codeOrder, codesInDisplayOrder, displayOrder, valuesInDisplayOrder, wbsInDisplayOrder } from "../src/schema/displayOrder.ts";
+import type { CodeType, CodeValue, WbsCode } from "../src/schema/ids.ts";
+import type { CodeDefinition, CodeValueEntry, WbsNode } from "../src/schema/schedule.ts";
 
 const sorted = (codes: readonly string[]) => [...codes].sort(codeOrder);
 
@@ -94,5 +94,39 @@ describe("the WBS in display order", () => {
   test("a node whose parent is never named still comes out", () => {
     const wbs = [node("SITE.UTIL"), node("BLDG")];
     assert.deepEqual(wbsInDisplayOrder(wbs).map((n) => n.path.join(".")), ["BLDG", "SITE.UTIL"]);
+  });
+});
+
+describe("codes and their values in display order", () => {
+  const value = (text: string, sortOrder?: number): CodeValueEntry => ({
+    value: text as CodeValue,
+    description: "",
+    ...(sortOrder === undefined ? {} : { sortOrder }),
+  });
+  const code = (name: string, values: CodeValueEntry[] = [], sortOrder?: number): CodeDefinition => ({
+    name: name as CodeType,
+    scope: "project",
+    secure: false,
+    values,
+    ...(sortOrder === undefined ? {} : { sortOrder }),
+  });
+  const texts = (values: readonly CodeValueEntry[]) => values.map((v) => v.value);
+
+  test("unnumbered values stay in the order written", () => {
+    assert.deepEqual(texts(valuesInDisplayOrder([value("Z"), value("A"), value("10"), value("2")])), ["Z", "A", "10", "2"]);
+  });
+
+  test("numbered values go by sort order, a tie broken by code order", () => {
+    assert.deepEqual(texts(valuesInDisplayOrder([value("C", 20), value("B", 10), value("A", 10)])), ["A", "B", "C"]);
+  });
+
+  test("unnumbered codes go by name in code order; numbered ones by sort order", () => {
+    assert.deepEqual(codesInDisplayOrder([code("Zone"), code("Area"), code("area")]).map((c) => c.name), ["Area", "Zone", "area"]);
+    assert.deepEqual(codesInDisplayOrder([code("Area", [], 2), code("Zone", [], 1)]).map((c) => c.name), ["Zone", "Area"]);
+  });
+
+  test("each code's values come in display order too", () => {
+    const [phase] = codesInDisplayOrder([code("Phase", [value("B", 20), value("A", 30)])]);
+    assert.deepEqual(texts(phase!.values), ["B", "A"]);
   });
 });

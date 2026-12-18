@@ -134,7 +134,6 @@ if (!schedule) process.exit(1);
 
 const exported = exportP6Xml(schedule);
 for (const diagnostic of exported.diagnostics) console.error(diagnostic.code, diagnostic.message);
-if (exported.xml === undefined) process.exit(1);
 
 const imported = importP6Xml(exported.xml);
 if (!imported.read) process.exit(1);

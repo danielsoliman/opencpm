@@ -1,4 +1,4 @@
-import type { WbsNode } from "./schedule.ts";
+import type { CodeDefinition, CodeValueEntry, WbsNode } from "./schedule.ts";
 
 type Sibling = { code: string; sortOrder?: number | undefined };
 
@@ -48,4 +48,12 @@ export function wbsInDisplayOrder(wbs: readonly WbsNode[]): WbsNode[] {
     }
     return a.path.length - b.path.length;
   });
+}
+
+export function valuesInDisplayOrder(values: readonly CodeValueEntry[]): CodeValueEntry[] {
+  return values.some((value) => value.sortOrder !== undefined) ? displayOrder(values, (value) => value.value) : [...values];
+}
+
+export function codesInDisplayOrder(codes: readonly CodeDefinition[]): CodeDefinition[] {
+  return displayOrder(codes, (code) => code.name).map((code) => ({ ...code, values: valuesInDisplayOrder(code.values) }));
 }

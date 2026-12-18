@@ -147,6 +147,36 @@ const probes: Record<string, Probe> = {
     fails: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "Phase", value: "B" }]),
     path: "activities[1].codes[1].type",
   },
+  "code value longer than its max-length": {
+    code: "C0513",
+    passes: (s) => void (s.codes = [{ name: "Area", maxLength: 2, values: [{ value: "AB" }] }]),
+    fails: (s) => void (s.codes = [{ name: "Area", maxLength: 2, values: [{ value: "AB" }, { value: "ABC" }] }]),
+    path: "codes[0].values[1].value",
+  },
+  "code defined twice": {
+    code: "C0514",
+    passes: (s) => void (s.codes = [{ name: "Area" }, { name: "area" }]),
+    fails: (s) => void (s.codes = [{ name: "Area" }, { name: "Phase" }, { name: "Area" }]),
+    path: "codes[2].name",
+  },
+  "value defined twice in one code": {
+    code: "C0515",
+    passes: (s) => void (s.codes = [{ name: "Area", values: [{ value: "N" }, { value: "n" }] }, { name: "Zone", values: [{ value: "N" }] }]),
+    fails: (s) => void (s.codes = [{ name: "Area", values: [{ value: "N" }, { value: "S" }, { value: "N" }] }]),
+    path: "codes[0].values[2].value",
+  },
+  "codes mixing sort-order and none": {
+    code: "C0516",
+    passes: (s) => void (s.codes = [{ name: "Area", sortOrder: 1 }, { name: "Zone", sortOrder: 1 }]),
+    fails: (s) => void (s.codes = [{ name: "Area", sortOrder: 1 }, { name: "Zone" }]),
+    path: "codes[1]",
+  },
+  "values mixing sort-order and none": {
+    code: "C0516",
+    passes: (s) => void (s.codes = [{ name: "Area", values: [{ value: "N" }, { value: "S" }] }, { name: "Zone", values: [{ value: "1", sortOrder: 10 }] }]),
+    fails: (s) => void (s.codes = [{ name: "Area", values: [{ value: "N", sortOrder: 10 }, { value: "S" }] }]),
+    path: "codes[0].values[1]",
+  },
   "unknown predecessor": {
     code: "C0601",
     passes: (s) => void activity(s, "A3").predecessors?.push({ id: "M1", type: "FS" }),

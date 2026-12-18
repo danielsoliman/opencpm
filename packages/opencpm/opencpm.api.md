@@ -130,6 +130,9 @@ const calculatedSchema: z.ZodObject<{
             C0507: "C0507";
             C0509: "C0509";
             C0510: "C0510";
+            C0513: "C0513";
+            C0514: "C0514";
+            C0515: "C0515";
             C0516: "C0516";
             C0601: "C0601";
             C0602: "C0602";
@@ -143,7 +146,6 @@ const calculatedSchema: z.ZodObject<{
             C0902: "C0902";
             C0903: "C0903";
             C0904: "C0904";
-            C1001: "C1001";
         }>;
         severity: z.ZodOptional<z.ZodNever>;
     }, z.core.$strict>, z.ZodObject<{
@@ -220,7 +222,7 @@ export const diagnosticCodes: {
         readonly summary: "More than one project file";
     };
     readonly C0104: {
-        readonly summary: "A project or calendar file holds a second block";
+        readonly summary: "A project, calendar or code file holds a second block";
     };
     readonly C0105: {
         readonly summary: "Unknown property";
@@ -317,6 +319,15 @@ export const diagnosticCodes: {
     readonly C0510: {
         readonly summary: "Code type twice on one line";
     };
+    readonly C0513: {
+        readonly summary: "Code value longer than its code's `max-length`";
+    };
+    readonly C0514: {
+        readonly summary: "Code defined twice";
+    };
+    readonly C0515: {
+        readonly summary: "Value defined twice in one code";
+    };
     readonly C0516: {
         readonly summary: "Siblings mix `sort-order` and no `sort-order`";
     };
@@ -406,9 +417,6 @@ export const diagnosticCodes: {
         readonly issue: "CPM-29";
         readonly whatYouSee: "No dates are calculated (`calculated: false`). Complete activities still show their actual dates.";
     };
-    readonly C1001: {
-        readonly summary: "Too long for P6";
-    };
     readonly C1002: {
         readonly summary: "Ignored by P6 Professional";
         readonly severity: "warning";
@@ -460,6 +468,9 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0507: "C0507";
         C0509: "C0509";
         C0510: "C0510";
+        C0513: "C0513";
+        C0514: "C0514";
+        C0515: "C0515";
         C0516: "C0516";
         C0601: "C0601";
         C0602: "C0602";
@@ -473,7 +484,6 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0902: "C0902";
         C0903: "C0903";
         C0904: "C0904";
-        C1001: "C1001";
     }>;
     severity: z.ZodOptional<z.ZodNever>;
 }, z.core.$strict>, z.ZodObject<{
@@ -551,9 +561,6 @@ export function exportP6Xml(schedule: Schedule): ExportResult;
 export type ExportResult = {
     xml: string;
     diagnostics: WarningDiagnostic[];
-} | {
-    xml?: never;
-    diagnostics: Diagnostic[];
 };
 
 // @public
@@ -775,6 +782,31 @@ const scheduleSchema: z.ZodObject<{
             line: z.ZodNumber;
         }, z.core.$strict>>;
     }, z.core.$strict>>;
+    codes: z.ZodDefault<z.ZodArray<z.ZodObject<{
+        name: z.core.$ZodBranded<z.ZodString, "CodeType", "out">;
+        scope: z.ZodDefault<z.ZodEnum<{
+            eps: "eps";
+            global: "global";
+            project: "project";
+        }>>;
+        maxLength: z.ZodOptional<z.ZodNumber>;
+        secure: z.ZodDefault<z.ZodBoolean>;
+        sortOrder: z.ZodOptional<z.ZodNumber>;
+        values: z.ZodDefault<z.ZodArray<z.ZodObject<{
+            value: z.core.$ZodBranded<z.ZodString, "CodeValue", "out">;
+            description: z.ZodDefault<z.ZodString>;
+            sortOrder: z.ZodOptional<z.ZodNumber>;
+            color: z.ZodOptional<z.ZodString>;
+            source: z.ZodOptional<z.ZodObject<{
+                file: z.ZodString;
+                line: z.ZodNumber;
+            }, z.core.$strict>>;
+        }, z.core.$strict>>>;
+        source: z.ZodOptional<z.ZodObject<{
+            file: z.ZodString;
+            line: z.ZodNumber;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>>;
     wbs: z.ZodDefault<z.ZodArray<z.ZodObject<{
         path: z.ZodArray<z.core.$ZodBranded<z.ZodString, "WbsCode", "out">>;
         name: z.ZodString;
@@ -814,7 +846,7 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         codes: z.ZodDefault<z.ZodArray<z.ZodObject<{
             type: z.core.$ZodBranded<z.ZodString, "CodeType", "out">;
-            value: z.ZodString;
+            value: z.core.$ZodBranded<z.ZodString, "CodeValue", "out">;
         }, z.core.$strict>>>;
         source: z.ZodOptional<z.ZodObject<{
             file: z.ZodString;
@@ -863,7 +895,7 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         codes: z.ZodDefault<z.ZodArray<z.ZodObject<{
             type: z.core.$ZodBranded<z.ZodString, "CodeType", "out">;
-            value: z.ZodString;
+            value: z.core.$ZodBranded<z.ZodString, "CodeValue", "out">;
         }, z.core.$strict>>>;
         source: z.ZodOptional<z.ZodObject<{
             file: z.ZodString;
@@ -910,7 +942,7 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>>>;
         codes: z.ZodDefault<z.ZodArray<z.ZodObject<{
             type: z.core.$ZodBranded<z.ZodString, "CodeType", "out">;
-            value: z.ZodString;
+            value: z.core.$ZodBranded<z.ZodString, "CodeValue", "out">;
         }, z.core.$strict>>>;
         source: z.ZodOptional<z.ZodObject<{
             file: z.ZodString;

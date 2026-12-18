@@ -28,6 +28,7 @@ export const PROGRESS_WORDS = ["started", "remaining", "complete"] as const;
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const EXCEPTION_KINDS = ["holiday", "work"] as const;
 export const CALENDAR_SCOPES = ["global", "project"] as const;
+export const CODE_SCOPES = ["global", "eps", "project"] as const;
 
 export const SORT_ORDER = "sort-order";
 
@@ -48,6 +49,7 @@ export const PROJECT_PROPERTIES = [
   "wbs-separator",
 ] as const;
 export const CALENDAR_PROPERTIES = ["scope", "hours-per-day", ...EXCEPTION_KINDS] as const;
+export const CODE_PROPERTIES = ["scope", "max-length", "secure", SORT_ORDER, "value"] as const;
 export const ACTIVITY_PROPERTIES = ["preds", "constraint", "calendar", "progress", "codes"] as const;
 
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];

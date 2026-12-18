@@ -27,7 +27,8 @@ export const projectIdSchema = z
 
 /** The shape of a `WbsCode`. */
 export const wbsCodeSchema = z.string().min(1).max(MAX_LENGTH.wbsCode).brand<"WbsCode">();
-export const codeTypeSchema = z.string().min(1).brand<"CodeType">();
+export const codeTypeSchema = z.string().min(1).max(MAX_LENGTH.codeType).brand<"CodeType">();
+export const codeValueSchema = z.string().min(1).max(MAX_LENGTH.codeValue).brand<"CodeValue">();
 
 /** An Activity ID, as P6 shows it: a letter or digit, then letters, digits, `.`, `_` or `-`, and not a word `.cpm` reserves. Activities link by it. */
 export type ActivityId = z.infer<typeof activityIdSchema>;
@@ -37,4 +38,6 @@ export type ProjectId = z.infer<typeof projectIdSchema>;
 /** One level's code in a WBS path, as P6 shows it. */
 export type WbsCode = z.infer<typeof wbsCodeSchema>;
 export type CodeType = z.infer<typeof codeTypeSchema>;
+/** An activity code value, as P6 shows it: 1 to 60 characters. */
+export type CodeValue = z.infer<typeof codeValueSchema>;
 export type WbsPath = WbsCode[];

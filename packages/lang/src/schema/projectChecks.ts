@@ -42,6 +42,56 @@ function calendarChecks(calendar: Calendar, i: number): ErrorDiagnostic[] {
   return problems;
 }
 
+function unnumberedBesideNumbered(sortOrders: readonly (number | undefined)[]): { numbered: number; unnumbered: number } | undefined {
+  const numbered = sortOrders.findIndex((sortOrder) => sortOrder !== undefined);
+  const unnumbered = sortOrders.findIndex((sortOrder) => sortOrder === undefined);
+  return numbered === -1 || unnumbered === -1 ? undefined : { numbered, unnumbered };
+}
+
+const MIXED = "siblings all have one or none do";
+
+export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
+  const problems: ErrorDiagnostic[] = [];
+  const report = (code: ErrorDiagnostic["code"], where: Where, message: string) => problems.push({ code, where, message });
+
+  const codeAt = new Map<string, Where>();
+  schedule.codes.forEach((code, i) => {
+    const path = `codes[${i}]`;
+    const where = at(code.source, `${path}.name`);
+    const first = codeAt.get(code.name);
+    if (first) report("C0514", where, `Code ${code.name} is also defined at ${describeWhere(first)}`);
+    else codeAt.set(code.name, where);
+
+    const valueAt = new Map<string, Where>();
+    code.values.forEach((value, k) => {
+      const valueWhere = at(value.source, `${path}.values[${k}].value`);
+      const firstValue = valueAt.get(value.value);
+      if (firstValue) report("C0515", valueWhere, `Value ${value.value} of code ${code.name} is also defined at ${describeWhere(firstValue)}`);
+      else valueAt.set(value.value, valueWhere);
+      if (code.maxLength !== undefined && value.value.length > code.maxLength) {
+        report("C0513", valueWhere, `Value ${value.value} is ${value.value.length} characters long; code ${code.name} has max-length ${code.maxLength}`);
+      }
+    });
+
+    const mixedValues = unnumberedBesideNumbered(code.values.map((value) => value.sortOrder));
+    if (mixedValues) {
+      const value = code.values[mixedValues.unnumbered]!;
+      report(
+        "C0516",
+        at(value.source, `${path}.values[${mixedValues.unnumbered}]`),
+        `Value ${value.value} of code ${code.name} has no ${SORT_ORDER}, but ${code.values[mixedValues.numbered]!.value} has one: ${MIXED}`,
+      );
+    }
+  });
+
+  const mixedCodes = unnumberedBesideNumbered(schedule.codes.map((code) => code.sortOrder));
+  if (mixedCodes) {
+    const code = schedule.codes[mixedCodes.unnumbered]!;
+    report("C0516", at(code.source, `codes[${mixedCodes.unnumbered}]`), `Code ${code.name} has no ${SORT_ORDER}, but code ${schedule.codes[mixedCodes.numbered]!.name} has one: ${MIXED}`);
+  }
+  return problems;
+}
+
 function activityChecks(
   activity: Activity,
   i: number,
@@ -187,16 +237,18 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
     siblingsOf.set(parent, [...(siblingsOf.get(parent) ?? []), i]);
   });
   for (const siblings of siblingsOf.values()) {
-    const numbered = siblings.find((i) => schedule.wbs[i]!.sortOrder !== undefined);
-    const unnumbered = siblings.find((i) => schedule.wbs[i]!.sortOrder === undefined);
-    if (numbered === undefined || unnumbered === undefined) continue;
+    const mixed = unnumberedBesideNumbered(siblings.map((i) => schedule.wbs[i]!.sortOrder));
+    if (!mixed) continue;
+    const unnumbered = siblings[mixed.unnumbered]!;
     const node = schedule.wbs[unnumbered]!;
     report(
       "C0516",
       at(node.source, `wbs[${unnumbered}]`),
-      `WBS ${node.path.join(".")} has no ${SORT_ORDER}, but ${schedule.wbs[numbered]!.path.join(".")} beside it has one: siblings all have one or none do`,
+      `WBS ${node.path.join(".")} has no ${SORT_ORDER}, but ${schedule.wbs[siblings[mixed.numbered]!]!.path.join(".")} beside it has one: ${MIXED}`,
     );
   }
+
+  problems.push(...codeChecks(schedule));
 
   const activityAt = new Map<string, Where>();
   const indexOf = new Map<string, number>();

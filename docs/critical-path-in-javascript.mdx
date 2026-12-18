@@ -1,0 +1,119 @@
+---
+title: "Calculate the critical path in JavaScript"
+description: "Calculate a CPM (critical path method) schedule in JavaScript or TypeScript with the opencpm package: early and late dates, total float and the critical path."
+---
+
+`opencpm` is an open-source CPM scheduling engine on npm. Give `calculate` a calendar, activities and their relationships, and it returns each activity's early and late dates, its total and free float, and the critical path. It schedules the way P6 does on F9: on work calendars, to the minute, with FS, SS, FF and SF relationships and lags. Its dates are tested against the dates P6 calculated in real exports; [Checking against P6](/checking-against-p6) says how.
+
+## 1. Install
+
+```bash
+npm install opencpm
+```
+
+The [Quickstart](/quickstart) names the Node versions it needs.
+
+## 2. Write the schedule and calculate it
+
+This is the clinic from the Quickstart, six activities on a 5-day calendar, written as data. Save it as `critical-path.mjs`:
+
+```js critical-path.mjs
+import { calculate, formatWorkTime, readSchedule } from "opencpm";
+
+const workday = [
+  { start: "07:00", end: "11:00" },
+  { start: "12:00", end: "16:00" },
+];
+const day = 8 * 60;
+
+const { schedule, diagnostics } = readSchedule({
+  project: {
+    name: "Clinic Addition",
+    id: "CLINIC",
+    start: "2027-01-04T00:00",
+    dataDate: "2027-01-04T00:00",
+    calendar: "5day",
+    options: { outOfSequence: "progress-override" },
+  },
+  calendars: [
+    {
+      id: "5day",
+      name: "Standard 5-Day",
+      hoursPerDay: 8,
+      week: { mon: workday, tue: workday, wed: workday, thu: workday, fri: workday },
+      exceptions: [{ date: "2027-01-18", kind: "holiday" }],
+    },
+  ],
+  activities: [
+    { id: "M1000", name: "Notice to Proceed", kind: "milestone", edge: "start" },
+    { id: "A1010", name: "Excavate Footings", kind: "activity", duration: 4 * day, predecessors: [{ id: "M1000", type: "FS" }] },
+    { id: "A1020", name: "Form and Pour Footings", kind: "activity", duration: 6 * day, predecessors: [{ id: "A1010", type: "SS", lag: 2 * day }] },
+    { id: "A1030", name: "Underground Plumbing", kind: "activity", duration: 5 * day, predecessors: [{ id: "A1010", type: "FS" }] },
+    { id: "A1040", name: "Pour Slab on Grade", kind: "activity", duration: 3 * day, predecessors: [{ id: "A1020", type: "FS" }, { id: "A1030", type: "FS" }] },
+    { id: "M1090", name: "Foundations Complete", kind: "milestone", edge: "finish", predecessors: [{ id: "A1040", type: "FS" }] },
+  ],
+});
+for (const diagnostic of diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!schedule) process.exit(1);
+
+const dates = calculate(schedule);
+for (const diagnostic of dates.diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!dates.calculated) process.exit(1);
+
+console.log(`Finish: ${dates.project.finish}`);
+console.log(`Critical path: ${dates.criticalPath?.join(", ")}`);
+for (const activity of dates.activities) {
+  if (activity.result !== "scheduled") continue;
+  const { id, earlyStart, earlyFinish, lateStart, lateFinish, totalFloatHours } = activity;
+  console.log(`${id}  ${earlyStart}  ${earlyFinish}  ${lateStart}  ${lateFinish}  ${formatWorkTime(totalFloatHours * 60, 8)}`);
+}
+```
+
+```bash
+node critical-path.mjs
+```
+
+```text Output
+Finish: 2027-01-20T16:00
+Critical path: M1000, A1010, A1030, A1040, M1090
+A1010  2027-01-04T07:00  2027-01-07T16:00  2027-01-04T07:00  2027-01-07T16:00  0d
+A1020  2027-01-06T07:00  2027-01-13T16:00  2027-01-07T07:00  2027-01-14T16:00  1d
+A1030  2027-01-08T07:00  2027-01-14T16:00  2027-01-08T07:00  2027-01-14T16:00  0d
+A1040  2027-01-15T07:00  2027-01-20T16:00  2027-01-15T07:00  2027-01-20T16:00  0d
+M1000  2027-01-04T07:00  2027-01-04T07:00  2027-01-04T07:00  2027-01-04T07:00  0d
+M1090  2027-01-20T16:00  2027-01-20T16:00  2027-01-20T16:00  2027-01-20T16:00  0d
+```
+
+After each Activity ID come its early start, early finish, late start, late finish and total float. Form and Pour Footings, A1020, has one workday of total float; every other activity is critical. January 18 is a holiday on the calendar, so the 3-day slab pour that starts Friday the 15th finishes Wednesday the 20th.
+
+The terminal also shows two warnings:
+
+```text Messages
+C0605 M1000 has no predecessors
+C0606 M1090 has no successors
+```
+
+These are the open ends P6's schedule log reports. The first and last milestone of a schedule always have them.
+
+## What goes in
+
+- **Durations and lags** are work minutes. `4 * day` is 4 days on an 8-hour calendar.
+- **Relationships** are written on the successor, by Activity ID, with a type and an optional lag.
+- **Calendars** hold the work week, the shifts in each day, and holidays. An activity without a calendar of its own uses the project's.
+- **`outOfSequence`** is set to Progress Override because OpenCPM doesn't calculate Retained Logic yet. [Limitations](/limitations) lists what else it doesn't.
+
+The [language reference](/language) covers everything a schedule can hold, constraints and progress included.
+
+## What comes back
+
+- **`dates.project.finish`** and **`dates.criticalPath`**, the Activity IDs in order.
+- **`dates.activities`**, one result per activity: the four dates, `totalFloatHours`, `freeFloatHours`, `critical`, and `drivenBy`, what holds its early dates where they are: a relationship, a constraint or the data date.
+- **`dates.diagnostics`**, the warnings and limitations. `calculate` doesn't throw on a bad schedule. A logic loop is an error, and `dates.calculated` comes back `false` with the reason.
+
+The [schedule page](/commands/schedule) shows the whole result as JSON.
+
+## Next
+
+- **Start from a P6 schedule.** [Read a P6 XML file in JavaScript](/read-p6-xml-in-javascript) imports an export and calculates it.
+- **Start from `.cpm` files.** [Using OpenCPM in code](/library) reads a project folder, and shows the same library loaded in a browser.
+- **Use TypeScript.** The package carries its own types, and the script on this page is valid TypeScript as written.

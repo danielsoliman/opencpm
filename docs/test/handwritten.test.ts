@@ -1,12 +1,24 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { calculate, importP6Xml, parseProject, readProjectFolder } from "opencpm";
-import { readFileSync } from "node:fs";
+import { calculate, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
+import { readFileSync, writeFileSync } from "node:fs";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
 import { REPO } from "../gen/pages.ts";
-import { bashLines, commandsOf, cpmBlockCount, HANDWRITTEN, readPage, runInOrder, shownFiles } from "./samples.ts";
+import { run, withRunFolder } from "../gen/run.ts";
+import {
+  bashLines,
+  commandsOf,
+  cpmBlockCount,
+  HANDWRITTEN,
+  readPage,
+  runInOrder,
+  scriptBlockCount,
+  shownFiles,
+  shownScripts,
+  typeCheckAsTypeScript,
+} from "./samples.ts";
 
 const CLINIC = readProjectFolder(join(REPO, "examples/clinic"));
 const INSTALL = "npm install opencpm";
@@ -17,6 +29,7 @@ for (const path of HANDWRITTEN) {
   describe(path, () => {
     const page = readPage(path);
     const commands = commandsOf(page);
+    const scripts = shownScripts(page);
 
     test("every cpm block is labeled with a clinic file and equals it", () => {
       const files = shownFiles(page);
@@ -24,12 +37,21 @@ for (const path of HANDWRITTEN) {
       for (const file of files) assert.deepEqual(file, CLINIC.find((clinicFile) => clinicFile.path === file.path), file.path);
     });
 
-    test("every command line starts npx opencpm", () => {
-      for (const line of bashLines(page)) assert.ok(line === INSTALL || line.startsWith("npx opencpm "), line);
+    test("every js block is a script named by its .mjs file, run with node, with its output shown", () => {
+      assert.equal(scripts.length, scriptBlockCount(page));
+      for (const script of scripts) {
+        const ran = commands.find((command) => command.line === `node ${script.path}`);
+        assert.notEqual(ran?.shown.output, undefined, script.path);
+      }
+    });
+
+    test("every command line is the install, an opencpm command, or node running a script the page shows", () => {
+      const allowed = new Set([INSTALL, ...scripts.map((script) => `node ${script.path}`)]);
+      for (const line of bashLines(page)) assert.ok(allowed.has(line) || line.startsWith("npx opencpm "), line);
     });
 
     test("every command exits 0 and prints what the page shows", () => {
-      const runs = runInOrder(commands);
+      const runs = runInOrder(commands, scripts);
       commands.forEach((command, index) => {
         const run = runs[index];
         assert.ok(run, command.line);
@@ -40,6 +62,14 @@ for (const path of HANDWRITTEN) {
     });
   });
 }
+
+test("every script on the hand-written pages has a name of its own and type-checks as TypeScript", () => {
+  const scripts = HANDWRITTEN.flatMap((path) => shownScripts(readPage(path)));
+  assert.ok(scripts.length > 0);
+  assert.equal(new Set(scripts.map((script) => script.path)).size, scripts.length);
+  const { status, stdout, stderr } = typeCheckAsTypeScript(scripts);
+  assert.equal(status, 0, stdout + stderr);
+});
 
 const linesOf = (page: string) => commandsOf(page).map((command) => command.line);
 
@@ -226,5 +256,91 @@ describe("Checking against P6", () => {
       return fields.filter((field) => stored[field] !== activity[field]).map((field) => `${activity.id} ${field}`);
     });
     assert.deepEqual(differing, []);
+  });
+});
+
+describe("Read a P6 XML file in JavaScript", () => {
+  const reading = readPage("read-p6-xml-in-javascript.mdx");
+
+  test("installs with npm, reads the clinic's P6 export, then calculates it and compares it with P6", () => {
+    assert.ok(bashLines(reading).includes(INSTALL));
+    assert.deepEqual(linesOf(reading), ["node read-p6.mjs", "node compare-with-p6.mjs"]);
+    for (const script of shownScripts(reading)) assert.ok(script.source.includes('importP6Xml(readFileSync("clinic-p6.xml", "utf8"))'), script.path);
+  });
+
+  test("the comparison shows every clinic activity with the same dates as P6", () => {
+    const { read } = importP6Xml(readFileSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), "utf8"));
+    assert.ok(read);
+    const rows = commandsOf(reading).at(-1)?.shown.output?.trimEnd().split("\n").slice(1);
+    assert.equal(rows?.length, read.schedule.activities.length);
+    for (const row of rows) assert.match(row, / {2}same as P6$/);
+  });
+
+  test("the comparison marks an activity P6 stored no dates for, and never calls it the same", () => {
+    const script = shownScripts(reading).find(({ path }) => path === "compare-with-p6.mjs");
+    assert.ok(script);
+    const { status, stdout, stderr } = withRunFolder((folder) => {
+      const exportFile = join(folder, "clinic-p6.xml");
+      const withoutDates = readFileSync(exportFile, "utf8").replace(
+        /(<Activity>(?:(?!<\/Activity>)[\s\S])*?<Id>A1020<\/Id>(?:(?!<\/Activity>)[\s\S])*?<\/Activity>)/,
+        (activity) => activity.replaceAll(/ *<(Early|Late)(Start|Finish)Date>[^<]*<\/\1\2Date>\n/g, ""),
+      );
+      assert.equal(withoutDates.match(/<(Early|Late)(Start|Finish)Date>/g)?.length, 20);
+      writeFileSync(exportFile, withoutDates);
+      writeFileSync(join(folder, script.path), script.source);
+      return run("node", [script.path], folder);
+    });
+    assert.equal(status, 0, stderr);
+    const verdicts = Object.fromEntries(stdout.trimEnd().split("\n").slice(1).map((row) => [row.slice(0, 5), row.split("  ").at(-1)]));
+    assert.deepEqual(verdicts, {
+      A1010: "same as P6",
+      A1020: "no dates from P6",
+      A1030: "same as P6",
+      A1040: "same as P6",
+      M1000: "same as P6",
+      M1090: "same as P6",
+    });
+  });
+
+  test("the imported schedule saves as JSON and readSchedule reads it back", () => {
+    const { read } = importP6Xml(readFileSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), "utf8"));
+    assert.ok(read);
+    assert.deepEqual(readSchedule(JSON.parse(JSON.stringify(read.schedule))), { schedule: read.schedule, diagnostics: [] });
+  });
+
+  test("links the Quickstart, Importing from P6, Checking against P6, the other how-to, the library guide and Limitations", () => {
+    for (const path of ["/quickstart", "/importing-from-p6", "/checking-against-p6", "/critical-path-in-javascript", "/library", "/limitations"]) {
+      assert.ok(linksTo(reading, path), path);
+    }
+  });
+});
+
+describe("Calculate the critical path in JavaScript", () => {
+  const calculating = readPage("critical-path-in-javascript.mdx");
+
+  test("installs with npm and runs one script, a schedule written as data", () => {
+    assert.ok(bashLines(calculating).includes(INSTALL));
+    assert.deepEqual(linesOf(calculating), ["node critical-path.mjs"]);
+    const [script] = shownScripts(calculating);
+    assert.ok(script);
+    assert.ok(script.source.includes("readSchedule({"));
+    assert.ok(!script.source.includes("readFileSync"));
+  });
+
+  test("shows the clinic's finish, critical path and warnings as the Quickstart's files calculate them", () => {
+    const { schedule } = parseProject(CLINIC);
+    assert.ok(schedule);
+    const dates = calculate(schedule);
+    assert.ok(dates.calculated && dates.criticalPath);
+    const [ran] = commandsOf(calculating);
+    assert.ok(ran);
+    assert.ok(ran.shown.output?.startsWith(`Finish: ${dates.project.finish}\nCritical path: ${dates.criticalPath.join(", ")}\n`));
+    assert.equal(ran.shown.messages, dates.diagnostics.map((diagnostic) => `${diagnostic.code} ${diagnostic.message}\n`).join(""));
+  });
+
+  test("links the Quickstart, Checking against P6, the other how-to, the language, the schedule page, the library guide and Limitations", () => {
+    for (const path of ["/quickstart", "/checking-against-p6", "/read-p6-xml-in-javascript", "/language", "/commands/schedule", "/library", "/limitations"]) {
+      assert.ok(linksTo(calculating, path), path);
+    }
   });
 });

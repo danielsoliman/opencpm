@@ -1,9 +1,18 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DOCS } from "../gen/generate.ts";
-import { runOpencpm, STREAM_TITLES, withRunFolder, type Run } from "../gen/run.ts";
+import { REPO } from "../gen/pages.ts";
+import { run, STREAM_TITLES, withRunFolder, type Program, type Run } from "../gen/run.ts";
 
-export const HANDWRITTEN = ["index.mdx", "quickstart.mdx", "importing-from-p6.mdx", "checking-against-p6.mdx"] as const;
+export const HANDWRITTEN = [
+  "index.mdx",
+  "quickstart.mdx",
+  "importing-from-p6.mdx",
+  "checking-against-p6.mdx",
+  "read-p6-xml-in-javascript.mdx",
+  "critical-path-in-javascript.mdx",
+] as const;
 export type Handwritten = (typeof HANDWRITTEN)[number];
 
 export const readPage = (path: Handwritten) => readFileSync(join(DOCS, path), "utf8");
@@ -14,12 +23,17 @@ type Stream = keyof typeof STREAM_TITLES;
 export type ShownFile = { readonly path: string; readonly source: string };
 export type Command = {
   readonly line: string;
+  readonly program: Program;
   readonly args: readonly string[];
   readonly shown: Partial<Record<Stream, string>>;
 };
 
 const FENCE = /^```(\S*)(?: (.*))?\n([\s\S]*?)^```$/gm;
-const COMMAND = "npx opencpm ";
+const PROGRAMS = [
+  { program: "opencpm", typed: "npx opencpm " },
+  { program: "node", typed: "node " },
+] as const satisfies readonly { program: Program; typed: string }[];
+const TSC = join(REPO, "node_modules/.bin/tsc");
 const SAVED_EXPORT = /^(npx opencpm export p6-xml \S+) > clinic\.xml$/;
 const NOTHING = "(nothing)\n";
 
@@ -33,6 +47,13 @@ export const shownFiles = (page: string): ShownFile[] =>
   [...page.matchAll(/^`([^`\n]+\.cpm)`\n\n```cpm\n([\s\S]*?)^```$/gm)]
     .map(([, path = "", source = ""]) => ({ path, source }))
     .sort((a, b) => (a.path < b.path ? -1 : 1));
+
+export const scriptBlockCount = (page: string) => blocksOf(page).filter((block) => block.lang === "js").length;
+
+export const shownScripts = (page: string): ShownFile[] =>
+  blocksOf(page)
+    .filter((block) => block.lang === "js" && /^[\w-]+\.mjs$/.test(block.title))
+    .map(({ title, body }) => ({ path: title, source: body }));
 
 export const bashLines = (page: string) => blocksOf(page).filter((block) => block.lang === "bash").map((block) => block.body.trimEnd());
 
@@ -62,12 +83,25 @@ export function commandsOf(page: string): Command[] {
     }
     expecting = [];
     const line = block.body.trimEnd();
-    if (block.lang !== "bash" || !line.startsWith(COMMAND)) continue;
-    commands.push({ line, args: commandLine(line).slice(COMMAND.length).split(" "), shown: {} });
+    const typed = block.lang === "bash" ? PROGRAMS.find((entry) => line.startsWith(entry.typed)) : undefined;
+    if (!typed) continue;
+    commands.push({ line, program: typed.program, args: commandLine(line).slice(typed.typed.length).split(" "), shown: {} });
     expecting = ["output", "messages"];
   }
   return commands;
 }
 
-export const runInOrder = (commands: readonly Command[]): Run[] =>
-  withRunFolder((folder) => commands.map((command) => runOpencpm(command.args, folder)));
+export const runInOrder = (commands: readonly Command[], scripts: readonly ShownFile[]): Run[] =>
+  withRunFolder((folder) => {
+    for (const { path, source } of scripts) writeFileSync(join(folder, path), source);
+    return commands.map((command) => run(command.program, command.args, folder));
+  });
+
+export const typeCheckAsTypeScript = (scripts: readonly ShownFile[]): Run =>
+  withRunFolder((folder) => {
+    for (const { path, source } of scripts) writeFileSync(join(folder, path.replace(/\.mjs$/, ".ts")), source);
+    writeFileSync(join(folder, "tsconfig.json"), JSON.stringify({ extends: join(DOCS, "tsconfig.json"), include: ["*.ts"] }));
+    const { status, stdout, stderr, error } = spawnSync(TSC, ["-p", folder], { encoding: "utf8" });
+    if (status === null) throw error ?? new Error("tsc was stopped before it finished");
+    return { status, stdout, stderr };
+  });

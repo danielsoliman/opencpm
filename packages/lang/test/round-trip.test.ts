@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../src/schema/canonical.ts";
 import { projectChecks } from "../src/schema/projectChecks.ts";
@@ -134,7 +134,30 @@ const mixedSources: ScheduleInput = {
   ],
 };
 
+const WORK_AREA = `code "Work Area"
+    scope global
+    max-length 10
+    secure yes
+    sort-order 2
+    value N "North Lot" sort-order 10 color 9999FF
+    value "S 1" "South Lot" sort-order 20
+    value X sort-order 30
+`;
+
+const codeBasics = { "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY };
+
+const clinicFolder = join(import.meta.dirname, "..", "..", "..", "examples", "clinic");
+
 const textBuilt: Record<string, () => Schedule> = {
+  "criterion 1's code": () => scheduleOf({ ...codeBasics, "codes/Work Area.cpm": WORK_AREA }),
+  "criterion 11's codes and values": () =>
+    scheduleOf({
+      ...codeBasics,
+      "zone.cpm": "code Zone\n    value Z\n    value A\n",
+      "area.cpm": "code Area\n    value C sort-order 20\n    value B sort-order 10\n    value A sort-order 10\n",
+    }),
+  "the clinic": () =>
+    scheduleOf(Object.fromEntries(readdirSync(clinicFolder, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".cpm")).map((path) => [path, readFileSync(join(clinicFolder, path), "utf8")]))),
   "the spec's activity file": () =>
     scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"), "site.cpm": SPEC_ACTIVITIES }),
   "LANGUAGE.md's samples": () => scheduleOf(Object.fromEntries(languageSamples.map((sample, i) => [`language-${i}.cpm`, sample]))),
@@ -204,7 +227,7 @@ test("the mixed schedule puts each item where it can go", () => {
   assert.equal(files["activities/activities.cpm"], 'P1 "Pointed at the project\'s file" 1d\n');
 });
 
-test("canonical sorts code types by name, drops their sources and keeps each code's values in list order", () => {
+test("canonical sorts code types by name, drops their sources and keeps unnumbered values in the order written", () => {
   const schedule = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY });
   const withCodes = (codes: ScheduleInput["codes"]) => fromData({ ...schedule, codes });
   const zone = { name: "Zone", values: [{ value: "Z" }, { value: "A" }], source: { file: "z.cpm", line: 1 } };
@@ -215,4 +238,15 @@ test("canonical sorts code types by name, drops their sources and keeps each cod
   assert.ok(sorted.every((code) => !("source" in code)));
   assert.deepEqual(canonical(withCodes([zone, area])), canonical(withCodes([area, { ...zone, source: { file: "other.cpm", line: 9 } }])));
   assert.notDeepEqual(canonical(withCodes([zone])), canonical(withCodes([{ ...zone, values: [{ value: "A" }, { value: "Z" }] }])));
+});
+
+test("criterion 13: swapping two unnumbered value lines fails the comparison; swapping numbered ones doesn't", () => {
+  const unnumbered = (values: string) => canonical(scheduleOf({ ...codeBasics, "zone.cpm": `code Zone\n${values}` }));
+  assert.notDeepEqual(unnumbered("    value Z\n    value A\n"), unnumbered("    value A\n    value Z\n"));
+  assert.deepEqual(unnumbered("    value Z sort-order 1\n    value A sort-order 2\n"), unnumbered("    value A sort-order 2\n    value Z sort-order 1\n"));
+});
+
+test("a code read from a file goes back to that file", () => {
+  const files = Object.fromEntries(writeProject(scheduleOf({ ...codeBasics, "dictionary/area.cpm": "code Area\n    value N\n" })).map((file) => [file.path, file.source]));
+  assert.equal(files["dictionary/area.cpm"], "code Area\n    value N\n");
 });

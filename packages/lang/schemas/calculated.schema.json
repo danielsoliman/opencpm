@@ -278,6 +278,49 @@
         "additionalProperties": false
       }
     },
+    "codes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "description": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^[0-9A-Fa-f]{6}$"
+                }
+              },
+              "required": [
+                "value",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
     "criticalPath": {
       "type": "array",
       "items": {
@@ -551,6 +594,7 @@
     "project",
     "activities",
     "wbs",
+    "codes",
     "diagnostics"
   ],
   "additionalProperties": false

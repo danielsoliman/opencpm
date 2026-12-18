@@ -1,6 +1,7 @@
 import type { ActivityResult, Calculated } from "../schema/calculated.ts";
 import { sortDiagnostics, whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { ActivityId } from "../schema/ids.ts";
+import { codesInDisplayOrder } from "../schema/displayOrder.ts";
 import { projectChecks } from "../schema/projectChecks.ts";
 import { requireSchedule } from "../schema/readSchedule.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
@@ -90,18 +91,24 @@ function completeResult(activity: Activity): ActivityResult | undefined {
     : { id: activity.id, result: "complete", actualStart: progress.actualStart, actualFinish: progress.actualFinish };
 }
 
+const codesOf = (schedule: Schedule): Calculated["codes"] =>
+  codesInDisplayOrder(schedule.codes).map(({ name, values }) => ({
+    name,
+    values: values.map(({ value, description, color }) => ({ value, description, ...(color === undefined ? {} : { color }) })),
+  }));
+
 const byId = (a: { id: ActivityId }, b: { id: ActivityId }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Calculated {
   const { name, dataDate, finishBy } = schedule.project;
   const project = { name, dataDate, ...(finishBy === undefined ? {} : { finishBy }) };
   const problems = projectChecks(schedule);
-  if (problems.length > 0) return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: [], wbs: [], criticalPath: [], diagnostics: problems };
+  if (problems.length > 0) return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: [], wbs: [], codes: [], criticalPath: [], diagnostics: problems };
 
   const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule)]);
   if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
     const activities = schedule.activities.map((activity): ActivityResult => completeResult(activity) ?? { id: activity.id, result: "not-calculated" });
-    return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), diagnostics };
+    return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), codes: codesOf(schedule), diagnostics };
   }
 
   const graph = buildGraph(schedule, pins);
@@ -143,10 +150,11 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
     project: { ...project, ...(finish === undefined ? {} : { finish: shown(finish) }) },
     activities: [...activities].sort(byId),
     wbs: rollups(schedule, new Map(activities.map((result) => [result.id, result]))),
+    codes: codesOf(schedule),
     ...(critical.kind === "float-at-most" ? { criticalPath: criticalPath(onPath) } : {}),
     diagnostics,
   };
 }
 
-/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error leaves `activities` and `wbs` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
+/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error leaves `activities`, `wbs` and `codes` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
 export const calculate = (schedule: Schedule): Calculated => calculateWith(requireSchedule(schedule, "calculate"), { pins: new Map() });

@@ -339,3 +339,55 @@ describe("spellings", () => {
     assert.deepEqual(canonical(again).wbs, [{ path: ["EMPTY"], name: "Nothing here" }]);
   });
 });
+
+describe("criterion 12: code files", () => {
+  const WORK_AREA = `code "Work Area"
+    scope global
+    max-length 10
+    secure yes
+    sort-order 2
+    value N "North Lot" sort-order 10 color 9999FF
+    value "S 1" "South Lot" sort-order 20
+    value X sort-order 30
+`;
+  const fromCode = (codes: ScheduleInput["codes"]) => written(fromData({ project: dataProject, calendars: [dataCalendar], codes, activities: [] }));
+
+  test("criterion 1's code built in code is written to codes/Work Area.cpm byte for byte", () => {
+    const files = fromCode([
+      {
+        name: "Work Area",
+        scope: "global",
+        maxLength: 10,
+        secure: true,
+        sortOrder: 2,
+        values: [
+          { value: "N", description: "North Lot", sortOrder: 10, color: "9999FF" },
+          { value: "S 1", description: "South Lot", sortOrder: 20 },
+          { value: "X", sortOrder: 30 },
+        ],
+      },
+    ]);
+    assert.equal(files["codes/Work Area.cpm"], WORK_AREA);
+  });
+
+  test("code Phase with every default is the single line code Phase", () => {
+    assert.equal(fromCode([{ name: "Phase" }])["codes/Phase.cpm"], "code Phase\n");
+  });
+
+  test("files come out project, calendars, codes, activities; code file names are claimed like any other", () => {
+    const schedule = fromData({
+      project: dataProject,
+      calendars: [dataCalendar],
+      codes: [{ name: "Phase" }, { name: "a/b" }, { name: "PHASE" }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480 }],
+    });
+    assert.deepEqual(Object.keys(written(schedule)), ["project.cpm", "calendars/5day.cpm", "codes/Phase.cpm", "codes/a-b.cpm", "codes/PHASE-2.cpm", "activities/activities.cpm"]);
+  });
+
+  test("numbered values are written in display order; unnumbered ones as listed", () => {
+    const numbered = fromCode([{ name: "Area", values: [{ value: "C", sortOrder: 20 }, { value: "B", sortOrder: 10 }, { value: "A", sortOrder: 10 }] }]);
+    assert.equal(numbered["codes/Area.cpm"], "code Area\n    value A sort-order 10\n    value B sort-order 10\n    value C sort-order 20\n");
+    const unnumbered = fromCode([{ name: "Zone", values: [{ value: "Z" }, { value: "A", description: 'say "hi"' }] }]);
+    assert.equal(unnumbered["codes/Zone.cpm"], 'code Zone\n    value Z\n    value A "say \\"hi\\""\n');
+  });
+});

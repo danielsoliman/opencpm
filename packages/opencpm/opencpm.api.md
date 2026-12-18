@@ -85,6 +85,14 @@ const calculatedSchema: z.ZodObject<{
         lateFinish: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">>;
         activities: z.ZodNumber;
     }, z.core.$strict>>;
+    codes: z.ZodArray<z.ZodObject<{
+        name: z.core.$ZodBranded<z.ZodString, "CodeType", "out">;
+        values: z.ZodArray<z.ZodObject<{
+            value: z.core.$ZodBranded<z.ZodString, "CodeValue", "out">;
+            description: z.ZodString;
+            color: z.ZodOptional<z.ZodString>;
+        }, z.core.$strict>>;
+    }, z.core.$strict>>;
     criticalPath: z.ZodOptional<z.ZodArray<z.core.$ZodBranded<z.ZodString, "ActivityId", "out">>>;
     diagnostics: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
         where: z.ZodUnion<readonly [z.ZodObject<{

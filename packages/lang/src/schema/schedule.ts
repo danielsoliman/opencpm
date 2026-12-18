@@ -93,7 +93,7 @@ const projectSchema = z.strictObject({
   source: sourceSchema.optional(),
 });
 
-const colorSchema = z.string().regex(/^[0-9A-Fa-f]{6}$/);
+export const colorSchema = z.string().regex(/^[0-9A-Fa-f]{6}$/);
 
 const codeValueEntrySchema = z.strictObject({
   value: codeValueSchema,

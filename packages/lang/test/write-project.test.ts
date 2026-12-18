@@ -143,6 +143,29 @@ describe("files", () => {
     );
   });
 
+  test("a WBS name is cut, whole characters at a time, so its file name fits in 255 bytes", () => {
+    const nodes = [
+      { path: ["A"], name: "東".repeat(100) },
+      { path: ["B"], name: `${"東".repeat(83)}😀` },
+      { path: ["C"], name: `${"東".repeat(83)} 東` },
+    ];
+    assert.deepEqual(wbsFiles(nodes), [`activities/A/${"東".repeat(83)}.cpm`, `activities/B/${"東".repeat(83)}.cpm`, `activities/C/${"東".repeat(83)}-.cpm`]);
+  });
+
+  test("a file name pushed past 255 bytes by -2 is cut to fit", () => {
+    const name = `${"東".repeat(83)}ab`;
+    const schedule = fromData({
+      project: dataProject,
+      calendars: [dataCalendar],
+      wbs: [{ path: ["SITE"], name }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, source: { file: `activities/SITE/${name}.cpm`, line: 1 } }],
+    });
+    assert.deepEqual(
+      Object.keys(written(schedule)).filter((path) => path.startsWith("activities/")),
+      [`activities/SITE/${name}.cpm`, `activities/SITE/${"東".repeat(83)}-2.cpm`],
+    );
+  });
+
   test("a node named in a written file names the default file that holds its new activities", () => {
     const schedule = fromData({
       project: dataProject,

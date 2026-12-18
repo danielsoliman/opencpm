@@ -93,7 +93,7 @@ describe("each fixture", () => {
       assert.deepEqual(canonical(again), canonical(schedule));
     });
 
-    test(`${name} writes one file per WBS node, inside the node's own folder under activities/, every path at most 100 characters`, () => {
+    test(`${name} writes one file per WBS node, inside the node's own folder under activities/, every file and folder name at most 255 bytes`, () => {
       const files = writeProject(readFixture(name).schedule);
       const { schedule } = parseProject(files);
       assert.ok(schedule);
@@ -101,7 +101,7 @@ describe("each fixture", () => {
       assert.equal(new Set(nodeFiles).size, schedule.wbs.length);
       assert.deepEqual(files.filter((file) => file.path.startsWith("activities/")).map((file) => file.path).sort(), [...nodeFiles].sort());
       schedule.wbs.forEach((node, i) => assert.equal(nodeFiles[i]!.split("/").length, node.path.length + 2, nodeFiles[i]));
-      for (const { path } of files) assert.ok(path.length <= 100, path);
+      for (const { path } of files) for (const name of path.split("/")) assert.ok(Buffer.byteLength(name) <= 255, path);
       assert.deepEqual(files.filter(({ path }) => path !== "project.cpm" && !path.startsWith("calendars/") && !path.startsWith("activities/")), []);
     });
 

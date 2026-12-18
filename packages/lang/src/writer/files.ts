@@ -10,6 +10,7 @@ type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; fir
 const EXTENSION = ".cpm";
 const ROOT = "activities";
 const UNSAFE = /[/\\:*?"<>|\u0000-\u001f\u007f]/g;
+const NAME_BYTES = 255;
 
 export const safeName = (code: string) => code.replace(UNSAFE, "-").replace(/^[ .]/, "-").replace(/[ .]$/, "-");
 
@@ -26,8 +27,29 @@ const lowest = (values: Iterable<number>) => {
   return min;
 };
 
+const utf8Length = (character: string) => {
+  const point = character.codePointAt(0) ?? 0;
+  return point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
+};
+
+function fitted(stem: string, suffix: string): string {
+  let budget = NAME_BYTES - [...suffix].reduce((total, character) => total + utf8Length(character), 0);
+  let kept = "";
+  for (const character of stem) {
+    budget -= utf8Length(character);
+    if (budget < 0) break;
+    kept += character;
+  }
+  return safeName(kept) + suffix;
+}
+
 function fileNameOf(name: string | undefined, path: WbsPath): string {
-  return safeName(name === undefined || name.trim() === "" ? path[path.length - 1]! : name);
+  return fitted(name === undefined || name.trim() === "" ? path[path.length - 1]! : name, EXTENSION);
+}
+
+function suffixed(path: string, n: number): string {
+  const folder = path.lastIndexOf("/") + 1;
+  return path.slice(0, folder) + fitted(path.slice(folder, -EXTENSION.length), `-${n}${EXTENSION}`);
 }
 
 function grouped<T>(map: Map<string, T[]>, key: string, item: T) {
@@ -97,7 +119,7 @@ function sourcedEntries(nodes: readonly WbsNode[], activities: readonly Activity
 
 export function planFiles(schedule: Schedule): PlannedFile[] {
   const paths = caseInsensitiveNames();
-  const claim = (path: string) => paths.claim(path, (n) => `${path.slice(0, -EXTENSION.length)}-${n}${EXTENSION}`);
+  const claim = (path: string) => paths.claim(path, (n) => suffixed(path, n));
 
   const projectSource = schedule.project.source?.file;
   if (projectSource !== undefined) paths.take(projectSource);
@@ -167,7 +189,7 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     const activities = [...(activitiesByPath.get(key) ?? [])].sort(byId);
     const named = nodes[0];
     files.push({
-      path: claim(`${ROOT}/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}${EXTENSION}`),
+      path: claim(`${ROOT}/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}`),
       entries: [{ kind: "wbs", path, ...(named && { named }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
       ...first(activities, nodes),
     });

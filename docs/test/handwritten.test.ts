@@ -5,7 +5,7 @@ import { calculate, importP6Xml, parseProject, readProjectFolder, readSchedule }
 import { readFileSync, writeFileSync } from "node:fs";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
-import { REPO } from "../gen/pages.ts";
+import { PACKAGE_MANIFEST, REPO } from "../gen/pages.ts";
 import { run, withRunFolder } from "../gen/run.ts";
 import {
   bashLines,
@@ -75,6 +75,15 @@ const linesOf = (page: string) => commandsOf(page).map((command) => command.line
 
 describe("the landing page", () => {
   const landing = readPage("index.mdx");
+
+  test("links to the published package's source and names its license", () => {
+    const { repository, license }: { repository: { url: string }; license: string } =
+      JSON.parse(readFileSync(PACKAGE_MANIFEST, "utf8"));
+    const source = repository.url.replace(/^git\+/, "").replace(/\.git$/, "");
+    assert.ok(landing.includes(`href="${source}"`));
+    assert.equal(license, "Apache-2.0");
+    assert.ok(landing.includes("Apache 2.0."));
+  });
 
   test("shows foundations.cpm beside check's output", () => {
     assert.deepEqual(

@@ -11,6 +11,8 @@ Every page of this site, as Markdown:
 - [Importing from P6](https://opencpm.dev/importing-from-p6.md): Bring a P6 schedule into OpenCPM, check it, and send it back to P6.
 - [Checking against P6](https://opencpm.dev/checking-against-p6.md): Run your own P6 schedule through OpenCPM and compare its dates with the ones P6 calculated.
 - [Using OpenCPM in code](https://opencpm.dev/library.md): Install the opencpm package and call it from JavaScript or TypeScript: read a schedule, calculate it, and import and export P6 XML.
+- [Read a P6 XML file in JavaScript](https://opencpm.dev/read-p6-xml-in-javascript.md): Parse a Primavera P6 XML export in Node or TypeScript with the opencpm package: activities, relationships, calendars and the dates P6 calculated, as plain data.
+- [Calculate the critical path in JavaScript](https://opencpm.dev/critical-path-in-javascript.md): Calculate a CPM (critical path method) schedule in JavaScript or TypeScript with the opencpm package: early and late dates, total float and the critical path.
 - [Writing OpenCPM schedules](https://opencpm.dev/language.md): The language reference for .cpm files: the project, calendars, WBS, activities, relationships, constraints and progress.
 - [opencpm check](https://opencpm.dev/commands/check.md): Check the schedule: diagnostics, finish, activity count and critical path.
 - [opencpm schedule](https://opencpm.dev/commands/schedule.md): OpenCPM's F9: the calculated JSON to standard output, diagnostics to standard error.

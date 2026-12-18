@@ -1,0 +1,117 @@
+---
+title: "Read a P6 XML file in JavaScript"
+description: "Parse a Primavera P6 XML export in Node or TypeScript with the opencpm package: activities, relationships, calendars and the dates P6 calculated, as plain data."
+---
+
+`opencpm` is an open-source npm package that reads a Primavera P6 XML export in one call. `importP6Xml` takes the file's text and hands back the project, its calendars, WBS, activities and relationships as plain data, with the early and late dates P6 stored in the file beside them. It runs in Node, in a browser and in any JavaScript sandbox.
+
+## 1. Install
+
+```bash
+npm install opencpm
+```
+
+The [Quickstart](/quickstart) names the Node versions it needs.
+
+## 2. Export XML from P6
+
+In P6 Professional, **File > Export**, choose **Primavera PM - (XML)**, then **Project**, and save the file beside your script. This page reads `clinic-p6.xml`, the clinic from [Importing from P6](/importing-from-p6); put your own file's name in its place.
+
+## 3. Read it
+
+Save this as `read-p6.mjs`:
+
+```js read-p6.mjs
+import { readFileSync } from "node:fs";
+import { importP6Xml } from "opencpm";
+
+const { read, diagnostics } = importP6Xml(readFileSync("clinic-p6.xml", "utf8"));
+for (const diagnostic of diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!read) process.exit(1);
+
+const { project, activities } = read.schedule;
+console.log(`${project.name}, data date ${project.dataDate}, ${activities.length} activities`);
+
+for (const activity of activities) {
+  const duration = activity.kind === "activity" ? `${activity.duration / 60}h` : activity.kind;
+  const logic = activity.predecessors.map(({ id, type, lag }) => `${id} ${type} lag ${lag / 60}h`).join(", ");
+  console.log(`${activity.id}  ${activity.name.padEnd(22)}  ${duration.padEnd(9)}  ${logic}`.trimEnd());
+}
+```
+
+```bash
+node read-p6.mjs
+```
+
+```text Output
+Clinic Addition, data date 2027-01-04T00:00, 6 activities
+A1010  Excavate Footings       32h        M1000 FS lag 0h
+A1020  Form and Pour Footings  48h        A1010 SS lag 16h
+A1030  Underground Plumbing    40h        A1010 FS lag 0h
+A1040  Pour Slab on Grade      24h        A1020 FS lag 0h, A1030 FS lag 0h
+M1000  Notice to Proceed       milestone
+M1090  Foundations Complete    milestone  A1040 FS lag 0h
+```
+
+`read.schedule` is the whole project: `project`, `calendars`, `wbs` and `activities`. Each activity carries its Activity ID, name, WBS, calendar, type, duration, constraint, progress and predecessors. Relationships link by Activity ID, never by P6's ObjectId.
+
+Durations and lags are counted in work minutes. The script divides by 60 to show hours, the unit P6 XML stores them in.
+
+## 4. Calculate it and compare with P6
+
+A P6 XML file still holds the dates P6 calculated the last time it scheduled. `read.activities` hands them back by Activity ID, so you can calculate the schedule yourself and hold each date against P6's:
+
+```js compare-with-p6.mjs
+import { readFileSync } from "node:fs";
+import { calculate, importP6Xml } from "opencpm";
+
+const { read } = importP6Xml(readFileSync("clinic-p6.xml", "utf8"));
+if (!read) process.exit(1);
+
+const dates = calculate(read.schedule);
+if (!dates.calculated) process.exit(1);
+console.log(`Finish: ${dates.project.finish}`);
+
+for (const activity of dates.activities) {
+  const p6 = read.activities.get(activity.id)?.stored;
+  if (!p6 || activity.result !== "scheduled") continue;
+  const pairs = [
+    [p6.earlyStart, activity.earlyStart],
+    [p6.earlyFinish, activity.earlyFinish],
+    [p6.lateStart, activity.lateStart],
+    [p6.lateFinish, activity.lateFinish],
+  ];
+  const differs = pairs.some(([stored, calculated]) => stored !== undefined && stored !== calculated);
+  console.log(`${activity.id}  ${activity.earlyStart}  ${activity.earlyFinish}  ${activity.lateStart}  ${activity.lateFinish}  ${differs ? "differs from P6" : "same as P6"}`);
+}
+```
+
+```bash
+node compare-with-p6.mjs
+```
+
+```text Output
+Finish: 2027-01-20T16:00
+A1010  2027-01-04T07:00  2027-01-07T16:00  2027-01-04T07:00  2027-01-07T16:00  same as P6
+A1020  2027-01-06T07:00  2027-01-13T16:00  2027-01-07T07:00  2027-01-14T16:00  same as P6
+A1030  2027-01-08T07:00  2027-01-14T16:00  2027-01-08T07:00  2027-01-14T16:00  same as P6
+A1040  2027-01-15T07:00  2027-01-20T16:00  2027-01-15T07:00  2027-01-20T16:00  same as P6
+M1000  2027-01-04T07:00  2027-01-04T07:00  2027-01-04T07:00  2027-01-04T07:00  same as P6
+M1090  2027-01-20T16:00  2027-01-20T16:00  2027-01-20T16:00  2027-01-20T16:00  same as P6
+```
+
+The four dates are early start, early finish, late start and late finish. [Calculate the critical path in JavaScript](/critical-path-in-javascript) shows what else `calculate` returns, and [Checking against P6](/checking-against-p6) says where to look when a date differs.
+
+## What the import leaves out
+
+- **Fields OpenCPM doesn't model yet.** They're counted by name in `read.notRead`, never dropped without a word, and `summarizeNotRead` groups the counts for a report. [Limitations](/limitations) lists them.
+- **A schedule OpenCPM can't hold**, such as one with a mandatory constraint. `importP6Xml` returns diagnostics and no `read`.
+- **A file that isn't a P6 project.** `importP6Xml` throws.
+- **XER files.** OpenCPM doesn't read XER yet. Export XML from P6 instead.
+
+## Next
+
+- **Save it as JSON.** `JSON.stringify(read.schedule)` is the whole schedule as JSON, and `readSchedule` reads it back.
+- **Write it as text or back to P6.** `writeProject` turns the schedule into `.cpm` files and `exportP6Xml` writes P6 XML. [Using OpenCPM in code](/library) shows both.
+- **Use TypeScript.** The package carries its own types, and each script on this page is valid TypeScript as written.
+- **Skip the code.** [Importing from P6](/importing-from-p6) does the same from the command line.

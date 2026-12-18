@@ -12,6 +12,13 @@
     "light": "/logo/mark.svg",
     "dark": "/logo/mark.svg"
   },
+  "footer": {
+    "socials": {
+      "linkedin": "https://www.linkedin.com/in/dfahmi",
+      "x": "https://x.com/danielfsoliman",
+      "website": "https://danny.miami"
+    }
+  },
   "contextual": {
     "options": ["copy", "view", "claude", "chatgpt"]
   },

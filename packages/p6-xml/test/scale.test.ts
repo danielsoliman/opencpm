@@ -23,6 +23,7 @@ function generated(count: number): Schedule {
       { id: "5day", name: "Five day", hoursPerDay: 8, week: { mon: workday, tue: workday, wed: workday, thu: workday, fri: workday } },
       { id: "6day", name: "Six day", hoursPerDay: 8, week: { mon: workday, tue: workday, wed: workday, thu: workday, fri: workday, sat: workday } },
     ],
+    codes: [{ name: "Phase", values: Array.from({ length: 10 }, (_, n) => ({ value: `P${n}` })) }],
     wbs: [
       { path: ["SITE"], name: "Site" },
       ...Array.from({ length: areas }, (_, area) => ({ path: ["SITE", `A${area}`], name: `Area ${area}` })),

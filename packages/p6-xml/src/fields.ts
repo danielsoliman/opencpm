@@ -6,6 +6,8 @@ const XSD = "P6 API schema p6apibo.xsd (Delay Brief reads no activity codes)";
 const IN_PROJECT = "P6 API schema p6apibo.xsd, ProjectType";
 const CALENDAR_TYPE = "P6 API schema p6apibo.xsd:2232-2240";
 const WBS_TYPE = "P6 API schema p6apibo.xsd, WBSType";
+const CODE_TYPE = "P6 API schema p6apibo.xsd:708-735, ActivityCodeTypeType";
+const CODE_VALUE = "P6 API schema p6apibo.xsd:557-607, ActivityCodeType";
 const CLOUD_EXPORT = "a Primavera Cloud V18.8.1 export in the sample set, ScheduleOptions inside Project (V16.1's schema has the block only at the top level, p6apibo.xsd:110)";
 
 export const READ_FIELDS = {
@@ -79,8 +81,17 @@ export const READ_FIELDS = {
 
   "ActivityCodeType/ObjectId": XSD,
   "ActivityCodeType/Name": XSD,
+  "ActivityCodeType/Scope": CODE_TYPE,
+  "ActivityCodeType/Length": CODE_TYPE,
+  "ActivityCodeType/IsSecureCode": CODE_TYPE,
+  "ActivityCodeType/SequenceNumber": CODE_TYPE,
   "ActivityCode/ObjectId": XSD,
+  "ActivityCode/CodeTypeObjectId": CODE_VALUE,
   "ActivityCode/CodeValue": XSD,
+  "ActivityCode/Description": CODE_VALUE,
+  "ActivityCode/SequenceNumber": CODE_VALUE,
+  "ActivityCode/Color": CODE_VALUE,
+  "ActivityCode/ParentObjectId": `${CODE_VALUE} (read to refuse a value under another value)`,
 
   "Project/Calendar/ObjectId": `${IN_PROJECT}:4626`,
   "Project/Calendar/Name": `${IN_PROJECT}:4626`,
@@ -94,8 +105,17 @@ export const READ_FIELDS = {
   "Project/Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Finish": `${IN_PROJECT}:4626`,
   "Project/ActivityCodeType/ObjectId": `${IN_PROJECT}:4636`,
   "Project/ActivityCodeType/Name": `${IN_PROJECT}:4636`,
+  "Project/ActivityCodeType/Scope": `${IN_PROJECT}:4636`,
+  "Project/ActivityCodeType/Length": `${IN_PROJECT}:4636`,
+  "Project/ActivityCodeType/IsSecureCode": `${IN_PROJECT}:4636`,
+  "Project/ActivityCodeType/SequenceNumber": `${IN_PROJECT}:4636`,
   "Project/ActivityCode/ObjectId": `${IN_PROJECT}:4637`,
+  "Project/ActivityCode/CodeTypeObjectId": `${IN_PROJECT}:4637`,
   "Project/ActivityCode/CodeValue": `${IN_PROJECT}:4637`,
+  "Project/ActivityCode/Description": `${IN_PROJECT}:4637`,
+  "Project/ActivityCode/SequenceNumber": `${IN_PROJECT}:4637`,
+  "Project/ActivityCode/Color": `${IN_PROJECT}:4637`,
+  "Project/ActivityCode/ParentObjectId": `${IN_PROJECT}:4637 (read to refuse a value under another value)`,
 
   "Project/ScheduleOptions/OutOfSequenceScheduleType": `${CLOUD_EXPORT}:347824`,
   "Project/ScheduleOptions/CriticalActivityPathType": `${CLOUD_EXPORT}:347812`,

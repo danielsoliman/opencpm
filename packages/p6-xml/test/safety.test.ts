@@ -124,6 +124,25 @@ describe("the anonymizer", () => {
     ]);
   });
 
+  test("criterion 20: rewrites a code value's description, inside the project too", () => {
+    const [area] = scheduleOf(fixture.xml).codes;
+    assert.deepEqual(area?.values.map(({ value, description }) => [value, description]), [["Name01 North", "Name02 north wing"]]);
+    const inProject = ORIGINAL.replace("<Project>\n", "<Project>\n<ActivityCodeType><Name>Phase</Name><ObjectId>81</ObjectId><ProjectObjectId>888</ProjectObjectId><Scope>Project</Scope></ActivityCodeType><ActivityCode><CodeTypeObjectId>81</CodeTypeObjectId><CodeValue>S</CodeValue><Description>Okafor site</Description><ObjectId>810</ObjectId><ProjectObjectId>888</ProjectObjectId></ActivityCode>");
+    const anonymized = anonymize(inProject, 3, FORBIDDEN).xml;
+    assert.deepEqual(checkFixture(anonymized, FORBIDDEN, []), []);
+    assert.equal(scheduleOf(anonymized).codes.find((code) => code.name === "Phase")?.values[0]?.description, "Name03 site");
+  });
+
+  test("cuts a code type name to 40 characters, a description to 120, and a value to its type's Length or 60, so the fixture loads", () => {
+    const long = (word: string, length: number) => `HVMC ${word.repeat(length)}`;
+    const original = ORIGINAL.replace("<Name>Area</Name>", `<Name>${long("t", 35)}</Name><Length>12</Length>`)
+      .replace("<CodeValue>hvmc North</CodeValue>", "<CodeValue>hvmc Northwest</CodeValue>")
+      .replace("<Description>Harbor north wing</Description>", `<Description>${long("d", 115)}</Description>`);
+    const [code] = scheduleOf(anonymize(original, 3, FORBIDDEN).xml).codes;
+    assert.equal(code?.name, `Name01 ${"t".repeat(33)}`);
+    assert.deepEqual(code?.values.map(({ value, description }) => [value, description]), [["Name01 North", `Name01 ${"d".repeat(113)}`]]);
+  });
+
   test("cuts an activity name to P6's 120 characters, dropping spaces left at the end, so the fixture loads", () => {
     const nameAfter = (name: string) => scheduleOf(anonymize(ORIGINAL.replace("Pour &amp; finish &lt;slab&gt;", name), 3, FORBIDDEN).xml).activities[1]?.name;
     const long = `Pour footings ${"x".repeat(134)}`;
@@ -152,16 +171,13 @@ describe("the anonymizer", () => {
   });
 
   test("keeps only the elements the reader reads", () => {
-    assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|AtCompletionDuration|Description|xmlns/);
+    assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|AtCompletionDuration|xmlns/);
     assert.match(fixture.xml, /<WBS>.*<SequenceNumber>2<\/SequenceNumber>/s);
     assert.deepEqual(checkFixture(fixture.xml, [], []), []);
   });
 
   test("writes the not-read report from the original, element paths and counts only", () => {
     assert.deepEqual(fixture.notRead, {
-      "ActivityCode/CodeTypeObjectId": 1,
-      "ActivityCode/Description": 1,
-      "ActivityCodeType/Scope": 1,
       Currency: 1,
       "Project/ObjectId": 1,
       "Project/UDF": 1,

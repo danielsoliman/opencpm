@@ -73,3 +73,4 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | [C0915](/limitations) | limitation | Actual Dates scheduling |
 | [C0916](/limitations) | limitation | SS lag from the actual start |
 | C1002 | warning | Ignored by P6 Professional |
+| C1003 | warning | Written as a Project code |

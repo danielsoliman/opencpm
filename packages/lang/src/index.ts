@@ -7,7 +7,7 @@ export type { DurationMinutes, LagMinutes, WorkTimeParts } from "./schema/workTi
 export { formatWorkTime } from "./schema/workTime.ts";
 export { diagnosticCodes } from "./schema/codes.ts";
 export type { DiagnosticCode, ErrorCode, LimitationCode, WarningCode } from "./schema/codes.ts";
-export { whereOf } from "./schema/diagnostic.ts";
+export { sortDiagnostics, whereOf } from "./schema/diagnostic.ts";
 export type { Diagnostic, Where } from "./schema/diagnostic.ts";
 export { DEFAULTS, scheduleSchema } from "./schema/schedule.ts";
 export type {

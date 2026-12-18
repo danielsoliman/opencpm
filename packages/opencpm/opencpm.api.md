@@ -173,6 +173,7 @@ const calculatedSchema: z.ZodObject<{
             C0606: "C0606";
             C0703: "C0703";
             C1002: "C1002";
+            C1003: "C1003";
         }>;
         severity: z.ZodLiteral<"warning">;
     }, z.core.$strict>, z.ZodObject<{
@@ -429,6 +430,10 @@ export const diagnosticCodes: {
         readonly summary: "Ignored by P6 Professional";
         readonly severity: "warning";
     };
+    readonly C1003: {
+        readonly summary: "Written as a Project code";
+        readonly severity: "warning";
+    };
 };
 
 // @public
@@ -511,6 +516,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0606: "C0606";
         C0703: "C0703";
         C1002: "C1002";
+        C1003: "C1003";
     }>;
     severity: z.ZodLiteral<"warning">;
 }, z.core.$strict>, z.ZodObject<{

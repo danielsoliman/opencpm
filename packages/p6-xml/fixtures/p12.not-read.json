@@ -1,9 +1,4 @@
 {
-  "ActivityCode/CodeTypeObjectId": 33,
-  "ActivityCode/Description": 33,
-  "ActivityCode/SequenceNumber": 33,
-  "ActivityCodeType/Length": 1,
-  "ActivityCodeType/Scope": 1,
   "BaselineProject": 20,
   "Calendar/HoursPerMonth": 3,
   "Calendar/HoursPerWeek": 3,

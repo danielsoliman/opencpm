@@ -79,6 +79,25 @@ describe("each fixture", () => {
       assert.equal("Project/WBS/SequenceNumber" in notReadReport(name), false);
     });
 
+    test(`${name}: criterion 14, every code type and value in the XML is in the schedule, used or not, with its sort order, and no not-read report holds a code detail`, () => {
+      const root = parseXml(fixtureXml(name));
+      const project = root.children.find((child) => child.name === "Project");
+      const inFile = (kind: string) => [...root.children, ...(project?.children ?? [])].filter((child) => child.name === kind);
+      const { codes } = readFixture(name).schedule;
+      assert.deepEqual(
+        codes.map((code) => [code.name, code.sortOrder]),
+        inFile("ActivityCodeType").map((type) => [childText(type, "Name"), childText(type, "SequenceNumber") === undefined ? undefined : Number(childText(type, "SequenceNumber"))]),
+      );
+      const nameOf = new Map(inFile("ActivityCodeType").map((type) => [childText(type, "ObjectId"), childText(type, "Name")]));
+      const sorted = (rows: unknown[][]) => rows.map((row) => JSON.stringify(row)).sort();
+      assert.deepEqual(
+        sorted(codes.flatMap((code) => code.values.map((value) => [code.name, value.value, value.description, value.sortOrder]))),
+        sorted(inFile("ActivityCode").map((value) => [nameOf.get(childText(value, "CodeTypeObjectId")), childText(value, "CodeValue"), childText(value, "Description") ?? "", Number(childText(value, "SequenceNumber"))])),
+      );
+      const details = ["Description", "SequenceNumber", "IsSecureCode", "Length", "Scope", "CodeTypeObjectId", "Color"];
+      assert.deepEqual(Object.keys(notReadReport(name)).filter((path) => /ActivityCode/.test(path) && details.some((detail) => path.endsWith(`/${detail}`))), []);
+    });
+
     test(`${name}: criterion 16, the calculated WBS is the XML's WBS depth first by SequenceNumber, then Code`, () => {
       const { schedule } = readFixture(name);
       const nameOf = new Map(schedule.wbs.map((node) => [JSON.stringify(node.path), node.name]));
@@ -105,7 +124,7 @@ describe("each fixture", () => {
       assert.deepEqual(files.filter((file) => file.path.startsWith("activities/")).map((file) => file.path).sort(), [...nodeFiles, ...rootFile].sort());
       schedule.wbs.forEach((node, i) => assert.equal(nodeFiles[i]!.split("/").length, node.path.length + 2, nodeFiles[i]));
       for (const { path } of files) for (const name of path.split("/")) assert.ok(Buffer.byteLength(name) <= 255, path);
-      assert.deepEqual(files.filter(({ path }) => path !== "project.cpm" && !path.startsWith("calendars/") && !path.startsWith("activities/")), []);
+      assert.deepEqual(files.filter(({ path }) => path !== "project.cpm" && !path.startsWith("calendars/") && !path.startsWith("codes/") && !path.startsWith("activities/")), []);
     });
 
     test(`${name} holds no owner's name and no element the reader doesn't read`, () => {

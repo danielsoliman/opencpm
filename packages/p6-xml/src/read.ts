@@ -1,8 +1,10 @@
 import { XMLParser } from "fast-xml-parser";
 import {
+  codeChecks,
   describeValue,
   projectIdSchema,
   readSchedule,
+  sortDiagnostics,
   type Diagnostic,
   type LocalDateTime,
   type ProjectId,
@@ -15,12 +17,14 @@ import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
   CALENDAR_SCOPE,
+  CODE_SCOPE,
   CONSTRAINT,
   CRITICAL,
   fromP6,
   LAG_CALENDAR,
   OUT_OF_SEQUENCE,
   RELATIONSHIP_TYPE,
+  SECURE,
   SS_LAG_FROM,
   TOTAL_FLOAT,
   WEEKDAY,
@@ -45,6 +49,8 @@ export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
 };
 
 export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
+
+export const HIERARCHICAL_CODES_ISSUE: CpmIssue = "CPM-65";
 
 const RESOURCE_CALENDAR_TYPE = "Resource";
 
@@ -190,6 +196,46 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
   };
 }
 
+type CodeInput = NonNullable<ScheduleInput["codes"]>[number];
+type Located = { element: XmlElement; where: string };
+
+const optionalNumber = (element: XmlElement, name: string) => {
+  const raw = text(element, name);
+  return raw === undefined ? undefined : Number(raw);
+};
+
+type CodeValueInput = NonNullable<CodeInput["values"]>[number];
+
+function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
+  const scope = text(element, "Scope");
+  const maxLength = optionalNumber(element, "Length");
+  const secure = text(element, "IsSecureCode");
+  const sortOrder = optionalNumber(element, "SequenceNumber");
+  return {
+    name: required(element, "Name", where),
+    ...(scope === undefined ? {} : { scope: fromP6(CODE_SCOPE, scope, "code type Scope") }),
+    ...(maxLength === undefined ? {} : { maxLength }),
+    ...(secure === undefined ? {} : { secure: fromP6(SECURE, secure, "IsSecureCode") === "yes" }),
+    ...(sortOrder === undefined ? {} : { sortOrder }),
+  };
+}
+
+function codeValueInput({ element, where }: Located): CodeValueInput {
+  const value = required(element, "CodeValue", where);
+  if (text(element, "ParentObjectId") !== undefined) {
+    throw new Error(`${where}: the code value ${value} sits under another value, which OpenCPM doesn't bring in yet (${HIERARCHICAL_CODES_ISSUE})`);
+  }
+  const description = text(element, "Description");
+  const sortOrder = optionalNumber(element, "SequenceNumber");
+  const color = text(element, "Color")?.replace(/^#/, "");
+  return {
+    value,
+    ...(description === undefined ? {} : { description }),
+    ...(sortOrder === undefined ? {} : { sortOrder }),
+    ...(color === undefined || color === "" ? {} : { color }),
+  };
+}
+
 const MANDATORY_CONSTRAINTS = new Set(["Mandatory Start", "Mandatory Finish"]);
 
 type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/ScheduleOptions/${infer Field}` ? Field : never) : never;
@@ -326,7 +372,7 @@ function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates
   return stored;
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, or the project or an activity on a Resource calendar. Throws too when `xml` isn't text. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514). Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, or a code value under another value. Throws too when `xml` isn't text. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   const original = parseXml(xml);
@@ -387,15 +433,26 @@ export function importP6Xml(xml: string): ImportResult {
     return path;
   };
 
-  const codeTypes = new Map(topThenProject("ActivityCodeType").map(({ element, where }) => [objectIdOf(element, where), required(element, "Name", where)]));
-  const codeTypeNames = [...codeTypes.values()];
-  const repeated = codeTypeNames.find((name, i) => codeTypeNames.indexOf(name) !== i);
-  if (repeated !== undefined) throw new Error(`Two activity code types are named ${repeated}`);
-  const codeValues = new Map(topThenProject("ActivityCode").map(({ element, where }) => [objectIdOf(element, where), required(element, "CodeValue", where)]));
+  const codeTypes = new Map(topThenProject("ActivityCodeType").map((located) => [objectIdOf(located.element, located.where), codeTypeInput(located)]));
+  const valuesByType = new Map<P6ObjectId, CodeValueInput[]>();
+  const codeValues = new Map(
+    topThenProject("ActivityCode").map((located) => {
+      const { element, where } = located;
+      const objectId = objectIdOf(element, where);
+      const typeObjectId = objectIdAt(element, "CodeTypeObjectId");
+      if (typeObjectId === undefined || !codeTypes.has(typeObjectId)) throw new Error(`${where}: its CodeTypeObjectId ${typeObjectId ?? "(missing)"} matches no activity code type`);
+      const value = codeValueInput(located);
+      const values = valuesByType.get(typeObjectId);
+      if (values) values.push(value);
+      else valuesByType.set(typeObjectId, [value]);
+      return [objectId, value.value];
+    }),
+  );
+  const codes: CodeInput[] = [...codeTypes].map(([objectId, type]) => ({ ...type, values: valuesByType.get(objectId) ?? [] }));
   const codeOf = (code: XmlElement, where: string) => {
     const typeObjectId = objectIdAt(code, "TypeObjectId");
     const valueObjectId = objectIdAt(code, "ValueObjectId");
-    const type = typeObjectId === undefined ? undefined : codeTypes.get(typeObjectId);
+    const type = typeObjectId === undefined ? undefined : codeTypes.get(typeObjectId)?.name;
     const value = valueObjectId === undefined ? undefined : codeValues.get(valueObjectId);
     if (type === undefined || value === undefined) throw new Error(`${where}: activity code points at an unknown code type or value`);
     return { type, value };
@@ -436,6 +493,7 @@ export function importP6Xml(xml: string): ImportResult {
       wbsSeparator: separator,
     },
     calendars: calendars.map((calendar) => calendarInput(calendar.element, calendar.id)),
+    codes,
     wbs: wbsNodes.map((node) => ({
       path: wbs.paths.get(node.objectId) ?? [],
       name: node.name,
@@ -446,6 +504,8 @@ export function importP6Xml(xml: string): ImportResult {
 
   const { schedule, diagnostics: shapeDiagnostics } = readSchedule(input);
   if (!schedule) return { diagnostics: shapeDiagnostics };
+  const codeProblems = codeChecks(schedule);
+  if (codeProblems.length > 0) return { diagnostics: sortDiagnostics(codeProblems) };
   return {
     read: {
       schedule,

@@ -1,4 +1,5 @@
 import {
+  codesInDisplayOrder,
   displayOrder,
   requireSchedule,
   WEEKDAYS,
@@ -7,6 +8,7 @@ import {
   type ActivityType,
   type Calendar,
   type CalendarException,
+  type CodeDefinition,
   type Diagnostic,
   type LocalDateTime,
   type Options,
@@ -21,11 +23,13 @@ import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
   CALENDAR_SCOPE,
+  CODE_SCOPE,
   CONSTRAINT,
   CRITICAL,
   LAG_CALENDAR,
   OUT_OF_SEQUENCE,
   RELATIONSHIP_TYPE,
+  SECURE,
   SS_LAG_FROM,
   TOTAL_FLOAT,
   WEEKDAY,
@@ -128,19 +132,28 @@ function wbsSequenceNumbers(wbs: Schedule["wbs"]): Map<string, string> {
   );
 }
 
-type CodeTypeUse = { name: string; values: Set<string> };
+export type GlobalCodes = "global" | "project";
 
-function codesUsed(activities: readonly Activity[]): CodeTypeUse[] {
-  const types = new Map<string, CodeTypeUse>();
-  for (const activity of activities) {
-    for (const code of activity.codes) {
-      const type = types.get(code.type) ?? { name: code.type, values: new Set() };
-      types.set(code.type, type);
-      type.values.add(code.value);
-    }
-  }
-  return [...types.values()].sort((a, b) => compareText(a.name, b.name));
+export const GLOBAL_CODES: GlobalCodes = "global";
+
+const writtenAtTop = (code: CodeDefinition, globalCodes: GlobalCodes) => code.scope === "global" && globalCodes === "global";
+
+function writtenAsProjectCodes(codes: readonly CodeDefinition[], globalCodes: GlobalCodes): WarningDiagnostic[] {
+  return codes.flatMap((code, i): WarningDiagnostic[] =>
+    code.scope === "project" || writtenAtTop(code, globalCodes)
+      ? []
+      : [
+          {
+            code: "C1003",
+            severity: "warning",
+            where: whereOf(code.source, `codes[${i}]`),
+            message: `"${code.name}" is ${code.scope === "eps" ? "an" : "a"} ${CODE_SCOPE[code.scope]} code; the export writes it as a Project code`,
+          },
+        ],
+  );
 }
+
+const ownOrNext = (sortOrder: number | undefined, position: number) => (sortOrder === undefined ? sequenceNumber(position) : String(sortOrder));
 
 const floatAtMost = (hoursText: string) => `Total Float less than or equal to ${hoursText}h`;
 
@@ -191,9 +204,7 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
   };
 }
 
-function exportChecked(schedule: Schedule): ExportResult {
-  const codeTypes = codesUsed(schedule.activities);
-
+function exportChecked(schedule: Schedule, globalCodes: GlobalCodes): ExportResult {
   let lastObjectId = Number(PROJECT_OBJECT_ID);
   const nextObjectId = () => String(++lastObjectId);
 
@@ -206,11 +217,40 @@ function exportChecked(schedule: Schedule): ExportResult {
   const wbsObjectId = lookup("WBS path", new Map(wbs.map((node) => [pathKey(node.path), nextObjectId()])));
   const wbsSequenceNumber = lookup("WBS path", wbsSequenceNumbers(wbs));
 
-  const codeTypeObjectId = lookup("code type", new Map(codeTypes.map((type) => [type.name, nextObjectId()])));
-  const codeValues = codeTypes.flatMap((type) =>
-    [...type.values].sort(compareText).map((value, position) => ({ type: type.name, value, objectId: nextObjectId(), position })),
+  const codes = codesInDisplayOrder(schedule.codes).map((code, position) => ({ code, objectId: nextObjectId(), sequenceNumber: ownOrNext(code.sortOrder, position) }));
+  const codeValues = codes.flatMap(({ code, objectId: typeObjectId }) =>
+    code.values.map((value, position) => ({ code, typeObjectId, value, objectId: nextObjectId(), sequenceNumber: ownOrNext(value.sortOrder, position) })),
   );
-  const codeValueObjectId = lookup("code value", new Map(codeValues.map(({ type, value, objectId }) => [pathKey([type, value]), objectId])));
+  const codeTypeObjectId = lookup("code", new Map(codes.map(({ code, objectId }) => [code.name, objectId])));
+  const codeValueObjectId = lookup("code value", new Map(codeValues.map(({ code, value, objectId }) => [pathKey([code.name, value.value]), objectId])));
+  const codeTypeRecords = (atTop: boolean) =>
+    codes
+      .filter(({ code }) => writtenAtTop(code, globalCodes) === atTop)
+      .map(({ code, objectId, sequenceNumber: position }) =>
+        record("codeType", {
+          IsSecureCode: SECURE[code.secure ? "yes" : "no"],
+          Length: code.maxLength === undefined ? undefined : String(code.maxLength),
+          Name: code.name,
+          ObjectId: objectId,
+          ProjectObjectId: atTop ? undefined : PROJECT_OBJECT_ID,
+          Scope: CODE_SCOPE[atTop ? code.scope : "project"],
+          SequenceNumber: position,
+        }),
+      );
+  const codeValueRecords = (atTop: boolean) =>
+    codeValues
+      .filter(({ code }) => writtenAtTop(code, globalCodes) === atTop)
+      .map(({ typeObjectId, value, objectId, sequenceNumber: position }) =>
+        record("codeValue", {
+          CodeTypeObjectId: typeObjectId,
+          CodeValue: value.value,
+          Color: value.color === undefined ? undefined : `#${value.color}`,
+          Description: value.description,
+          ObjectId: objectId,
+          ProjectObjectId: atTop ? undefined : PROJECT_OBJECT_ID,
+          SequenceNumber: position,
+        }),
+      );
 
   const activityObjectId = lookup("activity", new Map(schedule.activities.map((activity) => [activity.id, nextObjectId()])));
 
@@ -255,25 +295,8 @@ function exportChecked(schedule: Schedule): ExportResult {
         SequenceNumber: wbsSequenceNumber(pathKey(node.path)),
       }),
     ),
-    ActivityCodeType: codeTypes.map((type, position) =>
-      record("codeType", {
-        Length: String(Math.max(...[...type.values].map((value) => value.length))),
-        Name: type.name,
-        ObjectId: codeTypeObjectId(type.name),
-        ProjectObjectId: PROJECT_OBJECT_ID,
-        Scope: "Project",
-        SequenceNumber: sequenceNumber(position),
-      }),
-    ),
-    ActivityCode: codeValues.map(({ type, value, objectId, position }) =>
-      record("codeValue", {
-        CodeTypeObjectId: codeTypeObjectId(type),
-        CodeValue: value,
-        ObjectId: objectId,
-        ProjectObjectId: PROJECT_OBJECT_ID,
-        SequenceNumber: sequenceNumber(position),
-      }),
-    ),
+    ActivityCodeType: codeTypeRecords(false),
+    ActivityCode: codeValueRecords(false),
     Activity: schedule.activities.map((activity) =>
       record("activity", {
         ...actualDates(activity),
@@ -301,11 +324,19 @@ function exportChecked(schedule: Schedule): ExportResult {
     text: "",
     children: [record("projectListEntry", { Id: project.id, Name: project.name }, { ObjectId: PROJECT_OBJECT_ID })],
   };
-  const root: PrintedElement = { name: "APIBusinessObjects", text: "", attributes: { xmlns: NAMESPACE }, children: [projectList, ...calendarRecords("global"), projectRecord] };
-  return { xml: serialize(root), diagnostics: ignoredByP6Professional(project) };
+  const root: PrintedElement = {
+    name: "APIBusinessObjects",
+    text: "",
+    attributes: { xmlns: NAMESPACE },
+    children: [projectList, ...calendarRecords("global"), ...codeTypeRecords(true), ...codeValueRecords(true), projectRecord],
+  };
+  return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes, globalCodes)] };
 }
 
-/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Expects a schedule that loaded without errors: throws when a calendar, predecessor or WBS path the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
 export function exportP6Xml(schedule: Schedule): ExportResult {
-  return exportChecked(requireSchedule(schedule, "exportP6Xml"));
+  return exportChecked(requireSchedule(schedule, "exportP6Xml"), GLOBAL_CODES);
 }
+
+export const exportP6XmlWith = (schedule: Schedule, { globalCodes }: { globalCodes: GlobalCodes }): ExportResult =>
+  exportChecked(requireSchedule(schedule, "exportP6Xml"), globalCodes);

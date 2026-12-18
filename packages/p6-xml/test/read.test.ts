@@ -624,11 +624,11 @@ describe("calendars and codes inside the project", () => {
     assert.deepEqual(activityOf(schedule, "A2").codes, [{ type: "Phase", value: "Site" }]);
   });
 
-  test("two code types with the same name are refused, also when their scopes differ", () => {
+  test("two code types with the same name give C0514, also when their scopes differ", () => {
     const global = element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" });
     const inside = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
-    assert.throws(() => importP6Xml(p6({ codes: global, inside })), { message: "Two activity code types are named TRADES" });
-    assert.throws(() => importP6Xml(p6({ codes: global + global.replace("71", "72") })), { message: "Two activity code types are named TRADES" });
+    assert.deepEqual(importP6Xml(p6({ codes: global, inside })).diagnostics.map((d) => [d.code, d.where]), [["C0514", { path: "codes[1].name" }]]);
+    assert.deepEqual(codesOf(p6({ codes: global + global.replace("71", "72") })), ["C0514"]);
   });
 
   test("code types inside a BaselineProject aren't read", () => {
@@ -677,6 +677,73 @@ describe("codes", () => {
       const inside = `${wbs("100", "SITE", "Sitework")}${activity("A1").replace("</Activity>", `${code}</Activity>`)}`;
       assert.throws(() => importP6Xml(p6({ codes, inside })), error);
     }
+  });
+});
+
+describe("criterion 15: the code dictionary", () => {
+  const codeType = (fields: Fields) => element("ActivityCodeType", { Name: "Area", ObjectId: "71", Scope: "Global", ...fields });
+  const codeValue = (fields: Fields) => element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "N", ObjectId: "710", ...fields });
+  const codesFrom = (codes: string, inside?: string) => scheduleOf(p6({ codes, ...(inside === undefined ? {} : { inside: `${inside}${wbs("100", "SITE", "Sitework")}${activity("A1")}` }) })).codes;
+  const strip = <T extends { source?: unknown }>({ source: _source, ...rest }: T) => rest;
+
+  test("every field: scope, max length, secure flag and sort order on the type; description, sort order and color on each value", () => {
+    const codes = codesFrom(
+      codeType({ IsSecureCode: "1", Length: "4", SequenceNumber: "2" }) +
+        codeValue({ Color: "#9999ff", Description: "North Lot", SequenceNumber: "20" }) +
+        codeValue({ CodeValue: "S", Color: "", ObjectId: "711", SequenceNumber: "10" }),
+    );
+    assert.deepEqual(codes.map(strip), [
+      {
+        name: "Area",
+        scope: "global",
+        maxLength: 4,
+        secure: true,
+        sortOrder: 2,
+        values: [
+          { value: "N", description: "North Lot", sortOrder: 20, color: "9999ff" },
+          { value: "S", description: "", sortOrder: 10 },
+        ],
+      },
+    ]);
+  });
+
+  test("a code type with no Length, IsSecureCode or SequenceNumber takes the defaults, and values nobody uses are kept", () => {
+    assert.deepEqual(codesFrom(element("ActivityCodeType", { Name: "Area", ObjectId: "71" }) + codeValue({})).map(strip), [
+      { name: "Area", scope: "project", secure: false, values: [{ value: "N", description: "" }] },
+    ]);
+  });
+
+  test("a Project-scope code type inside the project loads as project, and EPS as eps", () => {
+    const inside = element("ActivityCodeType", { Name: "Zone", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" });
+    assert.deepEqual(
+      codesFrom(codeType({ Scope: "EPS" }), inside).map(({ name, scope }) => [name, scope]),
+      [
+        ["Area", "eps"],
+        ["Zone", "project"],
+      ],
+    );
+  });
+
+  test("a value longer than its type's Length gives C0513", () => {
+    assert.deepEqual(codesOf(p6({ codes: codeType({ Length: "2" }) + codeValue({ CodeValue: "ABC" }) })), ["C0513"]);
+  });
+
+  test("a value under another value stops the load, naming CPM-65", () => {
+    assert.throws(() => importP6Xml(p6({ codes: codeType({}) + codeValue({ ParentObjectId: "700" }) })), /ActivityCode\[0\]: the code value N sits under another value, which OpenCPM doesn't bring in yet \(CPM-65\)/);
+  });
+
+  test("a value whose code type isn't in the file stops the load", () => {
+    assert.throws(() => importP6Xml(p6({ codes: codeType({}) + codeValue({ CodeTypeObjectId: "99" }) })), /ActivityCode\[0\]: its CodeTypeObjectId 99 matches no activity code type/);
+  });
+
+  test("a scope or secure flag P6 doesn't write is refused by name", () => {
+    assert.throws(() => importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), { message: 'Unknown code type Scope "Company"' });
+    assert.throws(() => importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), { message: 'Unknown IsSecureCode "2"' });
+  });
+
+  test("none of the dictionary's fields is left in the not-read report", () => {
+    const { notRead } = read(p6({ codes: codeType({ IsSecureCode: "0", Length: "4", SequenceNumber: "1" }) + codeValue({ Color: "#000000", Description: "x", SequenceNumber: "1" }) }));
+    assert.deepEqual(Object.keys(notRead).filter((path) => path.includes("ActivityCode")), []);
   });
 });
 

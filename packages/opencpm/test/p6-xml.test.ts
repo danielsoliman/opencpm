@@ -115,7 +115,7 @@ describe("opencpm import p6-xml", () => {
     const imported = opencpm("import", "p6-xml", file, folder);
     assert.deepEqual(imported, {
       status: 0,
-      stdout: `Wrote 157 .cpm files to ${folder}\nChanged on the way in:\n  5 expected finish dates dropped (CPM-25)\n`,
+      stdout: `Wrote 158 .cpm files to ${folder}\nChanged on the way in:\n  5 expected finish dates dropped (CPM-25)\n`,
       stderr: "",
     });
     assert.equal(opencpm("check", folder).status, 0);
@@ -129,14 +129,13 @@ describe("opencpm import p6-xml", () => {
     assert.equal(
       stdout,
       [
-        `Wrote 4 .cpm files to ${folder}`,
+        `Wrote 5 .cpm files to ${folder}`,
         "Not brought in (counted in P6 fields; one activity's planned cost is one field):",
         "  Dates and durations P6 calculates, and P6's internal IDs (never read): 2 fields",
         "  Costs and units (CPM-49): 2 fields",
         "  Resources and resource assignments (CPM-50): 2 fields",
         "  User-defined fields (CPM-51): 2 fields",
         "  Percent complete and duration types (CPM-52): 2 fields",
-        "  Activity code and WBS details: descriptions, order and scope (CPM-53): 2 fields",
         "  Project settings OpenCPM doesn't model (CPM-55): 2 fields",
         "  Global calendars shared across projects (CPM-72): 2 fields",
         "  Calendar details: hours per week, month and year, the personal flag, the parent calendar (CPM-80): 2 fields",
@@ -277,6 +276,15 @@ describe("opencpm export p6-xml", () => {
       stdout: "",
       stderr: "activities.cpm:1 C0108 The WBS name is 101 characters long; P6 holds at most 100\n",
     });
+  });
+
+  test("criterion 25: an EPS code is written as a Project code, with C1003 on standard error, and the export exits 0", () => {
+    const folder = scratchFolder("export-eps", `A1 "One" 1d\n    codes Zone=N\n`, "    out-of-sequence retained-logic\n    lag-calendar predecessor\n");
+    writeFileSync(join(folder, "zone.cpm"), "code Zone\n    scope eps\n    value N\n");
+    const { status, stdout, stderr } = opencpm("export", "p6-xml", folder);
+    assert.equal(stderr, 'zone.cpm:1 C1003 "Zone" is an EPS code; the export writes it as a Project code\n');
+    assert.equal(status, 0);
+    assert.equal(importP6Xml(stdout).read?.schedule.codes[0]?.scope, "project");
   });
 
   test("a folder that doesn't exist is refused", () => {

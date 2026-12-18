@@ -17,6 +17,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `Diagnostic.code` value `"C0515"`
 - `diagnosticCodes.C0104.summary` value `"A project, calendar or code file holds a second block"`
 - `Calculated.codes`
+- `diagnosticCodes.C1003`
+- `Diagnostic.code` value `"C1003"`
 
 ### Changed
 
@@ -87,6 +89,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - A code type is at most 40 characters and a value 1 to 60, as in P6. An empty value, like `Phase=""`, no longer loads.
 - A file that starts with `code` declares one activity code and its values; `writeProject` writes each code to its own file under `codes/`. `code` is now a reserved word, so it can't be an Activity ID or a calendar ID.
 - The calculated JSON lists the activity codes in display order, each value with its description and color, so a Gantt can group by code without reading the text.
+- The P6 XML import keeps every activity code type and value, used or not, with its scope, max length, secure flag, sort order, description and color. A value under another value stops the import (CPM-65).
+- The P6 XML export writes every declared code type and value in display order, numbering any without a sort order 10, 20, 30. A Global code goes at the top of the file; an EPS code goes inside the project as a Project code, with the warning C1003.
 - `exportP6Xml` always returns XML. C1001 is gone: the language now holds a code to P6's lengths, so there is nothing left for the export to refuse.
 
 ## 0.4.0

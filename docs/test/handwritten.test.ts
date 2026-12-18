@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { calculate, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
 import { REPO } from "../gen/pages.ts";
+import { run, withRunFolder } from "../gen/run.ts";
 import {
   bashLines,
   commandsOf,
@@ -273,6 +274,32 @@ describe("Read a P6 XML file in JavaScript", () => {
     const rows = commandsOf(reading).at(-1)?.shown.output?.trimEnd().split("\n").slice(1);
     assert.equal(rows?.length, read.schedule.activities.length);
     for (const row of rows) assert.match(row, / {2}same as P6$/);
+  });
+
+  test("the comparison marks an activity P6 stored no dates for, and never calls it the same", () => {
+    const script = shownScripts(reading).find(({ path }) => path === "compare-with-p6.mjs");
+    assert.ok(script);
+    const { status, stdout, stderr } = withRunFolder((folder) => {
+      const exportFile = join(folder, "clinic-p6.xml");
+      const withoutDates = readFileSync(exportFile, "utf8").replace(
+        /(<Activity>(?:(?!<\/Activity>)[\s\S])*?<Id>A1020<\/Id>(?:(?!<\/Activity>)[\s\S])*?<\/Activity>)/,
+        (activity) => activity.replaceAll(/ *<(Early|Late)(Start|Finish)Date>[^<]*<\/\1\2Date>\n/g, ""),
+      );
+      assert.equal(withoutDates.match(/<(Early|Late)(Start|Finish)Date>/g)?.length, 20);
+      writeFileSync(exportFile, withoutDates);
+      writeFileSync(join(folder, script.path), script.source);
+      return run("node", [script.path], folder);
+    });
+    assert.equal(status, 0, stderr);
+    const verdicts = Object.fromEntries(stdout.trimEnd().split("\n").slice(1).map((row) => [row.slice(0, 5), row.split("  ").at(-1)]));
+    assert.deepEqual(verdicts, {
+      A1010: "same as P6",
+      A1020: "no dates from P6",
+      A1030: "same as P6",
+      A1040: "same as P6",
+      M1000: "same as P6",
+      M1090: "same as P6",
+    });
   });
 
   test("the imported schedule saves as JSON and readSchedule reads it back", () => {

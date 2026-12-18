@@ -75,14 +75,15 @@ console.log(`Finish: ${dates.project.finish}`);
 for (const activity of dates.activities) {
   const p6 = read.activities.get(activity.id)?.stored;
   if (!p6 || activity.result !== "scheduled") continue;
-  const pairs = [
+  const compared = [
     [p6.earlyStart, activity.earlyStart],
     [p6.earlyFinish, activity.earlyFinish],
     [p6.lateStart, activity.lateStart],
     [p6.lateFinish, activity.lateFinish],
-  ];
-  const differs = pairs.some(([stored, calculated]) => stored !== undefined && stored !== calculated);
-  console.log(`${activity.id}  ${activity.earlyStart}  ${activity.earlyFinish}  ${activity.lateStart}  ${activity.lateFinish}  ${differs ? "differs from P6" : "same as P6"}`);
+  ].filter(([stored]) => stored !== undefined);
+  const differs = compared.some(([stored, calculated]) => stored !== calculated);
+  const verdict = compared.length === 0 ? "no dates from P6" : differs ? "differs from P6" : "same as P6";
+  console.log(`${activity.id}  ${activity.earlyStart}  ${activity.earlyFinish}  ${activity.lateStart}  ${activity.lateFinish}  ${verdict}`);
 }
 ```
 
@@ -100,7 +101,9 @@ M1000  2027-01-04T07:00  2027-01-04T07:00  2027-01-04T07:00  2027-01-04T07:00  s
 M1090  2027-01-20T16:00  2027-01-20T16:00  2027-01-20T16:00  2027-01-20T16:00  same as P6
 ```
 
-The four dates are early start, early finish, late start and late finish. [Calculate the critical path in JavaScript](/critical-path-in-javascript) shows what else `calculate` returns, and [Checking against P6](/checking-against-p6) says where to look when a date differs.
+The four dates are early start, early finish, late start and late finish. An activity the file holds no dates for is marked `no dates from P6`, since nothing was compared.
+
+[Calculate the critical path in JavaScript](/critical-path-in-javascript) shows what else `calculate` returns, and [Checking against P6](/checking-against-p6) says where to look when a date differs.
 
 ## What the import leaves out
 

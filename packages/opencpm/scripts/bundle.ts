@@ -32,6 +32,8 @@ const sourceManifestSchema = z.object({
   name: z.string(),
   version: z.string(),
   description: z.string(),
+  keywords: z.array(z.string()),
+  homepage: z.url(),
   license: z.string(),
   author: z.string(),
   repository: z.object({ type: z.string(), url: z.string() }),
@@ -56,11 +58,13 @@ function joinTypes() {
 }
 
 function stagedManifest() {
-  const { name, version, description, license, author, repository, dependencies } = sourceManifestSchema.parse(JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")));
+  const { name, version, description, keywords, homepage, license, author, repository, dependencies } = sourceManifestSchema.parse(JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")));
   return {
     name,
     version,
     description,
+    keywords,
+    homepage,
     license,
     author,
     repository,

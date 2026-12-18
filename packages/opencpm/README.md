@@ -2,7 +2,7 @@
 
 Schedule as code. `opencpm` reads CPM schedules written as `.cpm` text and calculates them the way P6 does: early and late dates, total and free float, and the critical path. It writes schedules back as text, and imports and exports P6 XML. One package holds the library, its types and the `opencpm` command. The library runs in Node, in a browser, and in any JavaScript sandbox.
 
-This guide is written for coding agents. The language itself is described in `LANGUAGE.md`, next to this file (section 9). Read it before writing `.cpm`.
+This guide is written for coding agents. The language itself is described in `LANGUAGE.md`, next to this file (section 9). Read it before writing `.cpm`. The docs are at https://opencpm.dev.
 
 ## 1. Install
 

@@ -2,22 +2,23 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { commandPages } from "./commandPages.ts";
 import { joinParts, type Part } from "./parts.ts";
-import { changelogPage, diagnosticsPage, languagePage, libraryPage, limitationsPage, llmsText, logo, REPO } from "./pages.ts";
+import { changelogPage, diagnosticsPage, DOCS, languagePage, libraryPage, limitationsPage, llmsText, logo, REPO } from "./pages.ts";
 import { runOpencpm, withRunFolder } from "./run.ts";
 
-export const DOCS = join(import.meta.dirname, "..");
+export { DOCS };
 export const GENERATE_COMMAND = "pnpm docs:generate";
 
-export const generatedFiles = (): Record<string, readonly Part[]> => ({
-  "language.md": languagePage(),
-  "library.md": libraryPage(),
-  "diagnostics.md": diagnosticsPage(),
-  "limitations.md": limitationsPage(),
-  "changelog.mdx": changelogPage(),
-  "logo/mark.svg": logo(),
-  "llms.txt": llmsText(),
-  ...commandPages(),
-});
+export function generatedFiles(): Record<string, readonly Part[]> {
+  const pages: Record<string, readonly Part[]> = {
+    "language.md": languagePage(),
+    "library.md": libraryPage(),
+    "diagnostics.md": diagnosticsPage(),
+    "limitations.md": limitationsPage(),
+    "changelog.mdx": changelogPage(),
+    ...commandPages(),
+  };
+  return { ...pages, "logo/mark.svg": logo(), "llms.txt": llmsText(pages) };
+}
 
 const CALCULATED_EXAMPLE = "examples/clinic/calculated.json";
 

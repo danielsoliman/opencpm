@@ -1,5 +1,6 @@
 ---
 title: "Diagnostics"
+description: "Every code OpenCPM reports about a schedule: the errors, warnings and limitations, and what each one means."
 ---
 
 Every message OpenCPM gives about a schedule carries one of these codes.

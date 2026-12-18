@@ -2,7 +2,19 @@
   "name": "opencpm",
   "version": "0.3.1",
   "private": true,
-  "description": "Schedule as code: CPM schedules written as text, calculated to dates, float and the critical path, with P6 XML import and export.",
+  "description": "OpenCPM is an open-source CPM (critical path method) scheduling engine for AI agents and apps. It calculates early and late dates, float and the critical path, with dates that match Primavera P6 to the minute, and it reads and writes P6 XML.",
+  "keywords": [
+    "cpm",
+    "critical-path",
+    "critical-path-method",
+    "scheduling",
+    "construction",
+    "primavera",
+    "p6",
+    "p6-xml",
+    "gantt"
+  ],
+  "homepage": "https://opencpm.dev",
   "license": "Apache-2.0",
   "author": "Daniel Soliman",
   "repository": {

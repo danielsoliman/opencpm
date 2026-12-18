@@ -1,25 +1,25 @@
 # OpenCPM
 
-> OpenCPM is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6. Schedule files use the `.cpm` extension. The format is data, never a program.
+> OpenCPM is an open-source CPM (critical path method) scheduling engine for AI agents and apps. It calculates early and late dates, float and the critical path, with dates that match Primavera P6 to the minute, and it reads and writes P6 XML.
 
 ## Pages
 
 Every page of this site, as Markdown:
 
-- [index](/index.md)
-- [quickstart](/quickstart.md)
-- [importing-from-p6](/importing-from-p6.md)
-- [checking-against-p6](/checking-against-p6.md)
-- [library](/library.md)
-- [language](/language.md)
-- [commands/check](/commands/check.md)
-- [commands/schedule](/commands/schedule.md)
-- [commands/import-p6-xml](/commands/import-p6-xml.md)
-- [commands/export-p6-xml](/commands/export-p6-xml.md)
-- [commands/version](/commands/version.md)
-- [diagnostics](/diagnostics.md)
-- [limitations](/limitations.md)
-- [changelog](/changelog.md)
+- [The CPM scheduling engine for AI and apps](https://opencpm.dev/index.md): OpenCPM is an open-source CPM (critical path method) scheduling engine for AI agents and apps. It calculates early and late dates, float and the critical path, with dates that match Primavera P6 to the minute, and it reads and writes P6 XML.
+- [Quickstart](https://opencpm.dev/quickstart.md): Install OpenCPM, write a small schedule and calculate it.
+- [Importing from P6](https://opencpm.dev/importing-from-p6.md): Bring a P6 schedule into OpenCPM, check it, and send it back to P6.
+- [Checking against P6](https://opencpm.dev/checking-against-p6.md): Run your own P6 schedule through OpenCPM and compare its dates with the ones P6 calculated.
+- [Using OpenCPM in code](https://opencpm.dev/library.md): Install the opencpm package and call it from JavaScript or TypeScript: read a schedule, calculate it, and import and export P6 XML.
+- [Writing OpenCPM schedules](https://opencpm.dev/language.md): The language reference for .cpm files: the project, calendars, WBS, activities, relationships, constraints and progress.
+- [opencpm check](https://opencpm.dev/commands/check.md): Check the schedule: diagnostics, finish, activity count and critical path.
+- [opencpm schedule](https://opencpm.dev/commands/schedule.md): OpenCPM's F9: the calculated JSON to standard output, diagnostics to standard error.
+- [opencpm import p6-xml](https://opencpm.dev/commands/import-p6-xml.md): Turn a P6 XML file into .cpm files in a new or empty folder, and list what didn't come in.
+- [opencpm export p6-xml](https://opencpm.dev/commands/export-p6-xml.md): The schedule as a P6 XML file to standard output, for P6 to import and calculate.
+- [opencpm --version](https://opencpm.dev/commands/version.md): The version of this file.
+- [Diagnostics](https://opencpm.dev/diagnostics.md): Every code OpenCPM reports about a schedule: the errors, warnings and limitations, and what each one means.
+- [Limitations](https://opencpm.dev/limitations.md): What OpenCPM doesn't calculate yet, what the P6 XML import leaves out, and what you see meanwhile.
+- [Changelog](https://opencpm.dev/changelog.md): What changed in OpenCPM's public API, release by release.
 
 ## The language
 
@@ -27,7 +27,7 @@ The whole of the language reference, so this file alone is enough to write `.cpm
 
 # Writing OpenCPM schedules
 
-OpenCPM is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6. Schedule files use the `.cpm` extension. The format is data, never a program.
+OpenCPM is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and reads and writes Primavera P6 XML. Schedule files use the `.cpm` extension. The format is data, never a program.
 
 ## The one rule
 

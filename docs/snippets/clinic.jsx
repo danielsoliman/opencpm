@@ -10,6 +10,7 @@ export const Clinic = ({ rows, request, question, followUp, answer, children }) 
   const followUpAt = questionAt + typingMs + question.split(" ").length * wordMs + 450
 
   const answerAt = followUpAt + 1250
+  const holdMs = 4000
 
   // The first message gives the start and excavation. The second supplies
   // the other durations. Reveal the finish as the assistant says January 20.
@@ -39,6 +40,12 @@ export const Clinic = ({ rows, request, question, followUp, answer, children }) 
       setPlayback("playing")
     }
   }
+
+  useEffect(() => {
+    if (playback !== "holding") return
+    const timer = setTimeout(() => setPlayback("playing"), holdMs)
+    return () => clearTimeout(timer)
+  }, [playback])
 
   // Either pane can be the first one in view on a phone.
   useEffect(() => {
@@ -74,7 +81,7 @@ export const Clinic = ({ rows, request, question, followUp, answer, children }) 
                 key={i}
                 className="cpm-word"
                 style={{ "--word-delay": (delay + typingMs + i * wordMs) + "ms" }}
-                onAnimationEnd={last && i === words.length - 1 ? () => setPlayback("done") : undefined}
+                onAnimationEnd={last && i === words.length - 1 ? () => setPlayback("holding") : undefined}
               >{word} </span>
             ))}
           </span>
@@ -157,7 +164,7 @@ export const Clinic = ({ rows, request, question, followUp, answer, children }) 
               style={{ "--reveal-at": revealAt[row.id] + "ms" }}
               aria-label={row.name + " · " + detail(row)}
               aria-pressed={selected?.id === row.id}
-              onClick={() => setSelected(selected?.id === row.id ? null : row)}
+              onClick={() => { setSelected(selected?.id === row.id ? null : row); setPlayback("done") }}
             >
               <span
                 className={row.start === row.finish ? "cpm-milestone" : row.float ? "cpm-bar cpm-float" : "cpm-bar"}

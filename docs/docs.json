@@ -3,9 +3,9 @@
   "theme": "mint",
   "name": "OpenCPM",
   "colors": {
-    "primary": "#c2109e",
-    "light": "#f26dd6",
-    "dark": "#c2109e"
+    "primary": "#262626",
+    "light": "#e5e5e5",
+    "dark": "#262626"
   },
   "fonts": { "family": "Geist", "source": "/fonts/Geist-Variable.woff2", "format": "woff2" },
   "logo": {

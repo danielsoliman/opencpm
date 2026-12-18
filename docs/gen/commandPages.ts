@@ -49,8 +49,8 @@ function streamBlock(title: string, text: string): Part[] {
 function commandPage(entry: (typeof COMMANDS)[number], run: Run): Part[] {
   const example = exampleOf(entry.name);
   return [
-    ...frontMatter(copied(`opencpm ${entry.name}`)),
-    own(`\n${sentence(entry.summary)}\n\n## Usage\n\n\`\`\`text\n`),
+    ...frontMatter(copied(`opencpm ${entry.name}`), copied(sentence(entry.summary))),
+    own("\n## Usage\n\n```text\n"),
     copied(usageLine(entry)),
     own("\n```\n\n## Example\n\nEvery example runs in the folder that holds `clinic`, the clinic schedule from the Quickstart.\n\n```bash\n"),
     copied(exampleLine(example)),

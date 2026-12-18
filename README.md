@@ -6,7 +6,9 @@
 
 <p align="center"><a href="https://www.npmjs.com/package/opencpm"><img src="https://img.shields.io/npm/v/opencpm" alt="opencpm on npm"></a></p>
 
-OpenCPM is a text format for CPM schedules. You write activities, logic and calendars in plain text files. The compiler works out early and late dates, float and the critical path, the way P6 does when you press F9.
+OpenCPM is an open-source CPM (critical path method) scheduling engine for AI agents and apps. It calculates early and late dates, float and the critical path, with dates that match Primavera P6 to the minute, and it reads and writes P6 XML.
+
+You write activities, logic and calendars in plain text files, and the compiler does the CPM math, the way P6 does when you press F9. The docs are at [opencpm.dev](https://opencpm.dev).
 
 - **Agents can write it.** [`LANGUAGE.md`](LANGUAGE.md) teaches the syntax to an AI agent, and `opencpm check` hands each problem back by file and line.
 - **It runs anywhere.** `npm install opencpm` gives you a typed library and the `opencpm` command. The library is one file, `opencpm.mjs`, that runs in Node or a browser page with no server and no P6 login, so it can be the engine inside your own app.

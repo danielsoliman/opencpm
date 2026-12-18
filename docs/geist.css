@@ -1,0 +1,13 @@
+@font-feature-values Geist {
+  @styleset {
+    no-tail-a: 1;
+    alt-l: 3;
+    alt-r: 4;
+    alt-g: 6;
+    round-dot: 8;
+  }
+}
+
+html {
+  font-variant-alternates: styleset(no-tail-a, alt-l, alt-r, alt-g, round-dot);
+}

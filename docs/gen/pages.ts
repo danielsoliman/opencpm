@@ -2,24 +2,41 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { diagnosticCodes } from "@opencpm/lang";
 import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitations";
-import { copied, frontMatter, own, splitFirstHeading, titledByFirstHeading, type Part } from "./parts.ts";
+import { copied, frontMatter, joinParts, own, readFrontMatter, splitFirstHeading, titledByFirstHeading, type Part } from "./parts.ts";
 
 export const REPO = join(import.meta.dirname, "../..");
 export const LANGUAGE_FILE = join(REPO, "LANGUAGE.md");
 export const GUIDE_FILE = join(REPO, "packages/opencpm/README.md");
 export const CHANGELOG_FILE = join(REPO, "CHANGELOG.md");
 export const MARK_FILE = join(REPO, "brand/mark.svg");
-export const DOCS_JSON = join(REPO, "docs/docs.json");
+export const DOCS = join(REPO, "docs");
+export const DOCS_JSON = join(DOCS, "docs.json");
+export const PACKAGE_MANIFEST = join(REPO, "packages/opencpm/package.json");
 
 const read = (file: string) => readFileSync(file, "utf8");
 
-export const languagePage = (): Part[] => titledByFirstHeading(read(LANGUAGE_FILE));
+export function published(): { readonly description: string; readonly homepage: string } {
+  const manifest: unknown = JSON.parse(read(PACKAGE_MANIFEST));
+  if (typeof manifest !== "object" || manifest === null) throw new Error("packages/opencpm/package.json is not an object");
+  if (!("description" in manifest) || typeof manifest.description !== "string") throw new Error("packages/opencpm/package.json has no description");
+  if (!("homepage" in manifest) || typeof manifest.homepage !== "string") throw new Error("packages/opencpm/package.json has no homepage");
+  return { description: manifest.description, homepage: manifest.homepage };
+}
 
-export const changelogPage = (): Part[] => titledByFirstHeading(read(CHANGELOG_FILE));
+export const languagePage = (): Part[] =>
+  titledByFirstHeading(read(LANGUAGE_FILE), "The language reference for .cpm files: the project, calendars, WBS, activities, relationships, constraints and progress.");
+
+export const changelogPage = (): Part[] => titledByFirstHeading(read(CHANGELOG_FILE), "What changed in OpenCPM's public API, release by release.");
 
 export function libraryPage(): Part[] {
   const { rest } = splitFirstHeading(read(GUIDE_FILE));
-  return [...frontMatter(own("Using OpenCPM in code")), copied(rest.replaceAll(/^```ts run$/gm, "```ts"))];
+  return [
+    ...frontMatter(
+      own("Using OpenCPM in code"),
+      own("Install the opencpm package and call it from JavaScript or TypeScript: read a schedule, calculate it, and import and export P6 XML."),
+    ),
+    copied(rest.replaceAll(/^```ts run$/gm, "```ts")),
+  ];
 }
 
 export function diagnosticsPage(): Part[] {
@@ -29,7 +46,7 @@ export function diagnosticsPage(): Part[] {
     return [own("| "), copied(shownCode), own(` | ${kind} | `), copied(entry.summary), own(" |\n")];
   });
   return [
-    ...frontMatter(own("Diagnostics")),
+    ...frontMatter(own("Diagnostics"), own("Every code OpenCPM reports about a schedule: the errors, warnings and limitations, and what each one means.")),
     own(`
 Every message OpenCPM gives about a schedule carries one of these codes.
 
@@ -46,7 +63,8 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
   ];
 }
 
-export const limitationsPage = (): Part[] => titledByFirstHeading(limitationsMarkdown(committedReports()));
+export const limitationsPage = (): Part[] =>
+  titledByFirstHeading(limitationsMarkdown(committedReports()), "What OpenCPM doesn't calculate yet, what the P6 XML import leaves out, and what you see meanwhile.");
 
 function pagesOf(item: unknown): string[] {
   if (typeof item === "string") return [item];
@@ -63,16 +81,22 @@ export function navigationPages(): string[] {
   return pagesOf(settings.navigation);
 }
 
-export function llmsText(): Part[] {
-  const language = read(LANGUAGE_FILE);
-  const firstParagraph = splitFirstHeading(language).rest.trim().split("\n\n")[0] ?? "";
+export function llmsText(generatedPages: Readonly<Record<string, readonly Part[]>>): Part[] {
+  const { description, homepage } = published();
+  const pageText = (path: string) => {
+    const generated = generatedPages[`${path}.md`] ?? generatedPages[`${path}.mdx`];
+    return generated ? joinParts(generated) : read(join(DOCS, `${path}.mdx`));
+  };
   return [
     own("# OpenCPM\n\n> "),
-    copied(firstParagraph),
+    copied(description),
     own("\n\n## Pages\n\nEvery page of this site, as Markdown:\n\n"),
-    ...navigationPages().map((path) => copied(`- [${path}](/${path}.md)\n`)),
+    ...navigationPages().map((path) => {
+      const page = readFrontMatter(pageText(path));
+      return copied(`- [${page.title}](${homepage}/${path}.md): ${page.description}\n`);
+    }),
     own("\n## The language\n\nThe whole of the language reference, so this file alone is enough to write `.cpm`:\n\n"),
-    copied(language),
+    copied(read(LANGUAGE_FILE)),
   ];
 }
 

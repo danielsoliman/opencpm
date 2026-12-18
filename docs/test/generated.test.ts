@@ -7,16 +7,16 @@ import { committedReports, limitationsMarkdown } from "@opencpm/p6-xml/limitatio
 import { COMMANDS, usageLine, type CommandName } from "opencpm/commands";
 import { commandPagePath, EXAMPLES, exampleLine } from "../gen/commandPages.ts";
 import { DOCS, GENERATE_COMMAND, generatedFiles } from "../gen/generate.ts";
-import { CHANGELOG_FILE, GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, navigationPages, REPO } from "../gen/pages.ts";
-import { joinParts } from "../gen/parts.ts";
+import { CHANGELOG_FILE, GUIDE_FILE, LANGUAGE_FILE, MARK_FILE, navigationPages, published, REPO } from "../gen/pages.ts";
+import { joinParts, readFrontMatter } from "../gen/parts.ts";
 import { STREAM_TITLES } from "../gen/run.ts";
 
 const page = (path: string) => readFileSync(join(DOCS, path), "utf8");
 const withoutFirstLine = (text: string) => text.slice(text.indexOf("\n") + 1);
 const frontMatterAndBody = (text: string) => {
-  const match = /^---\ntitle: "(.*)"\n---\n([\s\S]*)$/.exec(text);
-  assert.ok(match, "the page starts with front matter holding its title");
-  const [, title = "", body = ""] = match;
+  const match = /^---\ntitle: "(.*)"\ndescription: "(.+)"\n---\n([\s\S]*)$/.exec(text);
+  assert.ok(match, "the page starts with front matter holding its title and its description");
+  const [, title = "", , body = ""] = match;
   return { title, body };
 };
 
@@ -41,7 +41,7 @@ describe("the command pages", () => {
   for (const entry of COMMANDS) {
     test(`${entry.name}'s page holds its summary, usage line, example, both blocks and the exit code`, () => {
       const text = page(commandPagePath(entry.name));
-      assert.ok(text.toLowerCase().includes(entry.summary.toLowerCase()), "summary");
+      assert.equal(readFrontMatter(text).description.toLowerCase(), `${entry.summary.toLowerCase()}.`, "summary");
       assert.ok(text.includes(`\`\`\`text\n${usageLine(entry)}\n\`\`\``), "usage line");
       assert.ok(text.includes(`\`\`\`bash\n${exampleLine(EXAMPLES[entry.name])}\n\`\`\``), "example");
       assert.ok(text.includes(`\`\`\`text ${STREAM_TITLES.output}\n`), "output block");
@@ -116,12 +116,17 @@ test("changelog.mdx is CHANGELOG.md, titled Changelog, listed under Reference ri
   assert.equal(pages[pages.indexOf("limitations") + 1], "changelog");
 });
 
-test("llms.txt starts with the site title and the language's first paragraph, links every page as Markdown, and holds LANGUAGE.md whole", () => {
+test("llms.txt starts with the site title and the package's description, links every page as Markdown by its title with its description, and holds LANGUAGE.md whole", () => {
   const text = page("llms.txt");
-  const language = readFileSync(LANGUAGE_FILE, "utf8");
-  assert.ok(text.startsWith(`# OpenCPM\n\n> ${language.split("\n")[2]}\n`));
-  for (const listed of navigationPages()) assert.ok(text.includes(`(/${listed}.md)`), listed);
-  assert.ok(text.endsWith(`\n${language}`));
+  const { description, homepage } = published();
+  assert.ok(text.startsWith(`# OpenCPM\n\n> ${description}\n`));
+  for (const listed of navigationPages()) {
+    const source = ["md", "mdx"].map((extension) => join(DOCS, `${listed}.${extension}`)).find((file) => existsSync(file));
+    assert.ok(source, listed);
+    const { title, description: about } = readFrontMatter(readFileSync(source, "utf8"));
+    assert.ok(text.includes(`- [${title}](${homepage}/${listed}.md): ${about}\n`), listed);
+  }
+  assert.ok(text.endsWith(`\n${readFileSync(LANGUAGE_FILE, "utf8")}`));
 });
 
 test("the logo is the brand mark", () => {

@@ -40,12 +40,12 @@ describe("the staged package.json", () => {
   const source = json(SOURCE_MANIFEST);
 
   test("has exactly the keys a published package needs, and nothing from the workspace", () => {
-    assert.deepEqual(Object.keys(manifest).sort(), ["author", "bin", "dependencies", "description", "engines", "exports", "license", "name", "repository", "type", "version"]);
+    assert.deepEqual(Object.keys(manifest).sort(), ["author", "bin", "dependencies", "description", "engines", "exports", "homepage", "keywords", "license", "name", "repository", "type", "version"]);
     assert.equal(read(staged("package.json")).includes("workspace:"), false);
   });
 
-  test("takes its name, version, description, license, author and repository from the source manifest", () => {
-    for (const key of ["name", "version", "description", "license", "author", "repository"]) assert.deepEqual(manifest[key], source[key], key);
+  test("takes its name, version, description, keywords, homepage, license, author and repository from the source manifest", () => {
+    for (const key of ["name", "version", "description", "keywords", "homepage", "license", "author", "repository"]) assert.deepEqual(manifest[key], source[key], key);
     assert.equal(manifest.version, VERSION);
   });
 

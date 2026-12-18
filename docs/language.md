@@ -1,8 +1,9 @@
 ---
 title: "Writing OpenCPM schedules"
+description: "The language reference for .cpm files: the project, calendars, WBS, activities, relationships, constraints and progress."
 ---
 
-OpenCPM is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and round-trips with Primavera P6. Schedule files use the `.cpm` extension. The format is data, never a program.
+OpenCPM is a typed, declarative language for CPM schedules: human-readable text that compiles to early and late dates, float and the critical path, and reads and writes Primavera P6 XML. Schedule files use the `.cpm` extension. The format is data, never a program.
 
 ## The one rule
 

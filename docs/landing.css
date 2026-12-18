@@ -35,7 +35,7 @@ body:has(.cpm-home) #navbar { display: none; }
 .cpm-home a { text-decoration: none; color: inherit; }
 .cpm-home a:hover { color: var(--accent); }
 .cpm-home :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
-.cpm-nav, .cpm-demo, .cpm-path, .cpm-proof, .cpm-agents {
+.cpm-nav, .cpm-demo, .cpm-path, .cpm-proof, .cpm-agents, .cpm-footer {
   width: min(1120px, 92%);
   margin: auto;
 }
@@ -419,6 +419,8 @@ body:has(.cpm-home) #navbar { display: none; }
 .cpm-agents [data-as=p] { display: block; margin-bottom: 10px; }
 .cpm-home :is(.cpm-pitch, .cpm-proof, .cpm-agents) a { color: var(--accent); font-weight: 540; }
 .cpm-home :is(.cpm-pitch, .cpm-proof, .cpm-agents) a:hover { text-decoration: underline; }
+.cpm-footer { display: flex; gap: 24px; padding: 24px 0 40px; border-top: 1px solid var(--line); font-size: 14px; color: var(--secondary); }
+.cpm-footer a:hover { color: var(--ink); }
 
 @media (max-width: 1080px) {
   .cpm-demo { grid-template-columns: 48% 52%; }
@@ -435,7 +437,7 @@ body:has(.cpm-home) #navbar { display: none; }
     padding: 48px 0;
   }
   .cpm-examples { margin-top: 24px; }
-  .cpm-agents, .cpm-proof { max-width: 660px; }
+  .cpm-agents, .cpm-proof, .cpm-footer { max-width: 660px; }
   .cpm-proof { padding: 48px 0; }
   .cpm-bento { grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; }
   .cpm-input { border: 0; border-bottom: 1px solid var(--line); }

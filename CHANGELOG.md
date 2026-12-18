@@ -4,6 +4,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Notes
+
+- `writeProject` cuts a WBS file name to 255 bytes, whole characters at a time. A 100-character WBS name in Chinese or Japanese used to make a file name too long for any file system to save.
+
 ## 0.3.1
 
 ### Added

@@ -72,13 +72,13 @@ img[src$="/logo/mark.svg"] { color-scheme: light; }
 .cpm-steal svg:first-child { margin-right: 6px; }
 .cpm-steal svg:last-child { margin-left: 3px; }
 .cpm-actions { flex-wrap: wrap; justify-content: center; gap: 12px 24px; margin-top: 36px; font-size: 15px; }
-.cpm-home :is(.cpm-hero p, .cpm-setup .cpm-actions, .cpm-proof, .cpm-agents) a {
+.cpm-home :is(.cpm-hero p, .cpm-pitch, .cpm-setup .cpm-actions, .cpm-proof, .cpm-agents) a {
   color: var(--ink);
   text-decoration: underline;
   text-decoration-color: var(--quiet);
   text-underline-offset: 3px;
 }
-.cpm-home :is(.cpm-hero p, .cpm-setup .cpm-actions, .cpm-proof, .cpm-agents) a:hover { text-decoration-color: currentColor; }
+.cpm-home :is(.cpm-hero p, .cpm-pitch, .cpm-setup .cpm-actions, .cpm-proof, .cpm-agents) a:hover { text-decoration-color: currentColor; }
 .cpm-hero .cpm-actions { gap: 12px; }
 .cpm-hero .cpm-actions a {
   padding: 9px 16px;

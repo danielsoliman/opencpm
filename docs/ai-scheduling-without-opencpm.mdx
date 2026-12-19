@@ -1,0 +1,106 @@
+---
+title: "Why your AI needs OpenCPM"
+description: "An AI that works out CPM dates and writes P6 XML on its own makes the mistakes a scheduler would make doing it all by hand. With OpenCPM, the AI writes the activities and logic, and OpenCPM does the math and the P6 file."
+---
+
+Ask an AI to build a schedule without OpenCPM and it hands you dates. They look right. Some of them aren't, and nothing on the page tells you which ones.
+
+## It isn't doing the math
+
+A language model writes the next word that fits what came before. When it gives you an early finish, it wrote the date that looked most likely. It didn't run a forward pass.
+
+On a three-activity example, the guess can be right. A real schedule doesn't stay that small. Every early date depends on its predecessors' dates, through FS, SS, FF and SF relationships, lags and constraints. The backward pass runs the whole network again from the finish, and total float is the difference between the late and early dates. One wrong date early in the forward pass carries into every successor after it, then into the float and the critical path.
+
+The AI can write a small program to do the math instead. Then every chat builds a new, untested scheduling engine. That engine has to get P6's rules right with nobody telling it what they are: which calendar a lag counts on, where an SS lag starts from, whether total float comes from the start or the finish, and how to handle out-of-sequence progress. Miss one and the dates stop matching P6.
+
+## It has to remember every calendar
+
+Take the clinic from the [Quickstart](/quickstart): weekdays only, 07:00 to 16:00 with an hour for lunch, and January 18 off for MLK Day. The 3-day slab pour starts Friday, January 15. It works Friday, skips the weekend and the holiday, works Tuesday and Wednesday, and finishes January 20.
+
+Forget the holiday and the finish is January 19. Nothing on the page looks wrong. Every date is a weekday, and every duration adds up.
+
+A real schedule asks for that on every activity:
+
+- Which calendar it's on: a 5-day building calendar, a 6-day sitework calendar, a 7-day cure.
+- How many hours make a day on that calendar, since P6 keeps durations in hours.
+- Every holiday and exception day, on every calendar.
+- Which calendar each lag counts on, a schedule option in P6.
+
+## It makes the mistakes you'd make by hand
+
+You could run a forward and backward pass on paper. On 20 activities you'd get it right. On 800, with three calendars and a holiday list, you'd make mistakes, and more of them as the day went on. That's why nobody does it. You press F9.
+
+An AI has the same limit. It holds your conversation, the activity list, the logic, the calendars and every date it has worked out so far, all at once. The more it holds, the more details it misses. The details it misses are small ones, such as one holiday, one lag's calendar or which relationship was SS.
+
+It also doesn't tell you when it gets one wrong. A scheduler doing the math by hand knows which numbers to double-check. An AI writes a wrong January 19 the same way it writes a right January 20, with no warning.
+
+## It writes the P6 file by hand
+
+Getting a P6 file out of the AI is the same problem, only longer. P6 XML is a format for software to read and write. In the clinic, Form and Pour Footings starts two days after Excavate Footings starts. In `.cpm` that's one line, `preds A1010 SS+2d`. In P6 XML, the activity is this:
+
+```xml P6 XML
+<Activity>
+  <CalendarObjectId>2</CalendarObjectId>
+  <Id>A1020</Id>
+  <Name>Form and Pour Footings</Name>
+  <ObjectId>6</ObjectId>
+  <PlannedDuration>48</PlannedDuration>
+  <ProjectObjectId>1</ProjectObjectId>
+  <RemainingDuration>48</RemainingDuration>
+  <Status>Not Started</Status>
+  <Type>Task Dependent</Type>
+  <WBSObjectId>3</WBSObjectId>
+</Activity>
+```
+
+And the relationship is this:
+
+```xml P6 XML
+<Relationship>
+  <Lag>16</Lag>
+  <ObjectId>11</ObjectId>
+  <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
+  <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+  <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
+  <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+  <Type>Start to Start</Type>
+</Relationship>
+```
+
+The 6-day duration is 48 hours and the 2-day lag is 16. The relationship doesn't name A1010 and A1020. It names ObjectIds 5 and 6, numbers made up for this file. Each activity also names its WBS and its calendar by ObjectId, and every one of those numbers has to match across the file. Point a relationship at the wrong ObjectId and P6 still imports it, with the wrong two activities joined.
+
+The whole clinic is 28 lines of `.cpm`. As P6 XML it's 233 lines. An AI writes a file the way you'd type one, a piece at a time, so every extra line is time you wait, tokens you pay for and one more chance for a mistake.
+
+## What OpenCPM changes
+
+The AI writes only what it's good at: activities, durations, logic and calendars, in short text you can read. This is the clinic's whole activity file:
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+OpenCPM does the rest:
+
+- [`opencpm check`](/commands/check) calculates the dates, float and critical path. It lists open ends, logic loops and lines it can't read, each by file and line number. The dates match P6 to the minute, and [Checking against P6](/checking-against-p6) shows that on your own schedule.
+- [`opencpm export p6-xml`](/commands/export-p6-xml) writes the P6 file, with every ObjectId.
+
+When you change a duration, the AI changes one line and runs the check again. Every date you see came from the calculation. The AI reads the [language reference](/language) to write `.cpm`.

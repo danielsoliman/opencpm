@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { calculate, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
+import { calculate, exportP6Xml, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
 import { readFileSync, writeFileSync } from "node:fs";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
@@ -209,6 +209,44 @@ describe("the Quickstart", () => {
     assert.notEqual(check?.shown.output, undefined);
     assert.deepEqual(schedule?.shown, {});
     assert.ok(linksTo(quickstart, "/commands/schedule"));
+  });
+});
+
+describe("Why your AI needs OpenCPM", () => {
+  const why = readPage("ai-scheduling-without-opencpm.mdx");
+  const clinicSchedule = (files: typeof CLINIC) => {
+    const { schedule } = parseProject(files);
+    assert.ok(schedule);
+    return schedule;
+  };
+
+  test("the landing page links it", () => {
+    assert.ok(linksTo(readPage("index.mdx"), "/ai-scheduling-without-opencpm"));
+  });
+
+  test("the clinic finishes January 20, and January 19 with MLK Day forgotten", () => {
+    const finish = (files: typeof CLINIC) => {
+      const dates = calculate(clinicSchedule(files));
+      assert.ok(dates.calculated);
+      return dates.project.finish;
+    };
+    const forgotten = CLINIC.map(({ path, source }) => ({ path, source: source.replace(/^ {4}holiday 2027-01-18 .*\n/m, "") }));
+    assert.notDeepEqual(forgotten, CLINIC);
+    assert.equal(finish(CLINIC), "2027-01-20T16:00");
+    assert.equal(finish(forgotten), "2027-01-19T16:00");
+    assert.ok(why.includes("finishes January 20"));
+    assert.ok(why.includes("the finish is January 19"));
+  });
+
+  test("each P6 XML block is a piece of the clinic's export, and the line counts are the clinic's", () => {
+    const { xml } = exportP6Xml(clinicSchedule(CLINIC));
+    assert.ok(xml);
+    const blocks = [...why.matchAll(/^```xml P6 XML\n([\s\S]*?)^```$/gm)].map(([, body = ""]) => body);
+    assert.equal(blocks.length, 2);
+    for (const body of blocks) assert.ok(xml.includes(body.replace(/^/gm, "    ")), body);
+    const lines = (text: string) => text.trimEnd().split("\n").length;
+    const cpmLines = CLINIC.reduce((sum, file) => sum + lines(file.source), 0);
+    assert.ok(why.includes(`The whole clinic is ${cpmLines} lines of \`.cpm\`. As P6 XML it's ${lines(xml)} lines.`));
   });
 });
 

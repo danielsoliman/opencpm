@@ -1,0 +1,3 @@
+calendar 7day "Concrete Cure 7-Day"
+    hours-per-day 24
+    mon-sun 00:00-24:00

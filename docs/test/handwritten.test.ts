@@ -224,18 +224,33 @@ describe("Why your AI needs OpenCPM", () => {
     assert.ok(linksTo(readPage("index.mdx"), "/ai-scheduling-without-opencpm"));
   });
 
-  test("the clinic finishes January 20, and January 19 with MLK Day forgotten", () => {
-    const finish = (files: typeof CLINIC) => {
-      const dates = calculate(clinicSchedule(files));
-      assert.ok(dates.calculated);
-      return dates.project.finish;
-    };
-    const forgotten = CLINIC.map(({ path, source }) => ({ path, source: source.replace(/^ {4}holiday 2027-01-18 .*\n/m, "") }));
-    assert.notDeepEqual(forgotten, CLINIC);
-    assert.equal(finish(CLINIC), "2027-01-20T16:00");
-    assert.equal(finish(forgotten), "2027-01-19T16:00");
-    assert.ok(why.includes("finishes January 20"));
-    assert.ok(why.includes("the finish is January 19"));
+  test("the medical office has the activities, relationships, finish and critical path the page names", () => {
+    const office = readProjectFolder(join(REPO, "examples/medical-office"));
+    const schedule = clinicSchedule(office);
+    const relationships = schedule.activities.reduce((sum, activity) => sum + activity.predecessors.length, 0);
+    const dates = calculate(schedule);
+    assert.ok(dates.calculated && dates.criticalPath);
+    assert.equal(dates.project.finish, "2028-01-27T16:00");
+    assert.ok(why.includes(`with ${schedule.activities.length} activities and ${relationships} relationships`));
+    assert.ok(why.includes(`It finishes January 27, 2028, with ${dates.criticalPath.length} critical activities.`));
+    assert.ok(why.includes(`Dates and float right, of ${(schedule.activities.length * 6).toLocaleString("en-US")}`));
+  });
+
+  test("without its holidays the medical office finishes January 19, with as many activities moved as the page says", () => {
+    const office = readProjectFolder(join(REPO, "examples/medical-office"));
+    const noHolidays = office.map(({ path, source }) => ({ path, source: source.replace(/^ {4}holiday .*\n/gm, "") }));
+    assert.notDeepEqual(noHolidays, office);
+    const withHolidays = calculate(clinicSchedule(office));
+    const without = calculate(clinicSchedule(noHolidays));
+    assert.ok(withHolidays.calculated && without.calculated);
+    assert.equal(without.project.finish, "2028-01-19T16:00");
+    const fields = ["earlyStart", "earlyFinish", "lateStart", "lateFinish", "totalFloatHours"] as const;
+    const moved = withHolidays.activities.filter((activity) => {
+      const other = without.activities.find((entry) => entry.id === activity.id);
+      assert.ok(activity.result === "scheduled" && other?.result === "scheduled");
+      return fields.some((field) => activity[field] !== other[field]);
+    });
+    assert.ok(why.includes(`this schedule finishes January 19 instead of January 27, and ${moved.length} of the ${withHolidays.activities.length} activities move`));
   });
 
   test("each P6 XML block is a piece of the clinic's export, and the line counts are the clinic's", () => {

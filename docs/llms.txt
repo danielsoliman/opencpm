@@ -8,7 +8,7 @@ Every page of this site, as Markdown:
 
 - [The CPM scheduling engine for AI and apps](https://opencpm.dev/index.md): OpenCPM is an open-source CPM (critical path method) scheduling engine for AI agents and apps. It calculates early and late dates, float and the critical path, with dates that match Primavera P6 to the minute, and it reads and writes P6 XML.
 - [Quickstart](https://opencpm.dev/quickstart.md): Install OpenCPM, write a small schedule and calculate it.
-- [Why your AI needs OpenCPM](https://opencpm.dev/ai-scheduling-without-opencpm.md): An AI that works out CPM dates and writes P6 XML on its own makes the mistakes a scheduler would make doing it all by hand. With OpenCPM, the AI writes the activities and logic, and OpenCPM does the math and the P6 file.
+- [Why your AI needs OpenCPM](https://opencpm.dev/ai-scheduling-without-opencpm.md): We gave an AI a 201-activity schedule three ways. It got every date right each time, but working by hand took 22 times as long as with OpenCPM, and neither P6 file it wrote itself was in P6's format.
 - [Importing from P6](https://opencpm.dev/importing-from-p6.md): Bring a P6 schedule into OpenCPM, check it, and send it back to P6.
 - [Checking against P6](https://opencpm.dev/checking-against-p6.md): Run your own P6 schedule through OpenCPM and compare its dates with the ones P6 calculated.
 - [Using OpenCPM in code](https://opencpm.dev/library.md): Install the opencpm package and call it from JavaScript or TypeScript: read a schedule, calculate it, and import and export P6 XML.

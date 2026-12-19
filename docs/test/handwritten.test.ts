@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { calculate, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
+import { calculate, exportP6Xml, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
 import { readFileSync, writeFileSync } from "node:fs";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
@@ -208,6 +208,59 @@ describe("the Quickstart", () => {
     assert.notEqual(check?.shown.output, undefined);
     assert.deepEqual(schedule?.shown, {});
     assert.ok(linksTo(quickstart, "/commands/schedule"));
+  });
+});
+
+describe("Why your AI needs OpenCPM", () => {
+  const why = readPage("ai-scheduling-without-opencpm.mdx");
+  const clinicSchedule = (files: typeof CLINIC) => {
+    const { schedule } = parseProject(files);
+    assert.ok(schedule);
+    return schedule;
+  };
+
+  test("the landing page links it", () => {
+    assert.ok(linksTo(readPage("index.mdx"), "/ai-scheduling-without-opencpm"));
+  });
+
+  test("the medical office has the activities, relationships, finish and critical path the page names", () => {
+    const office = readProjectFolder(join(REPO, "examples/medical-office"));
+    const schedule = clinicSchedule(office);
+    const relationships = schedule.activities.reduce((sum, activity) => sum + activity.predecessors.length, 0);
+    const dates = calculate(schedule);
+    assert.ok(dates.calculated && dates.criticalPath);
+    assert.equal(dates.project.finish, "2028-01-27T16:00");
+    assert.ok(why.includes(`with ${schedule.activities.length} activities and ${relationships} relationships`));
+    assert.ok(why.includes(`It finishes January 27, 2028, with ${dates.criticalPath.length} critical activities.`));
+    assert.ok(why.includes(`Dates and float right, of ${(schedule.activities.length * 6).toLocaleString("en-US")}`));
+  });
+
+  test("without its holidays the medical office finishes January 19, with as many activities moved as the page says", () => {
+    const office = readProjectFolder(join(REPO, "examples/medical-office"));
+    const noHolidays = office.map(({ path, source }) => ({ path, source: source.replace(/^ {4}holiday .*\n/gm, "") }));
+    assert.notDeepEqual(noHolidays, office);
+    const withHolidays = calculate(clinicSchedule(office));
+    const without = calculate(clinicSchedule(noHolidays));
+    assert.ok(withHolidays.calculated && without.calculated);
+    assert.equal(without.project.finish, "2028-01-19T16:00");
+    const fields = ["earlyStart", "earlyFinish", "lateStart", "lateFinish", "totalFloatHours"] as const;
+    const moved = withHolidays.activities.filter((activity) => {
+      const other = without.activities.find((entry) => entry.id === activity.id);
+      assert.ok(activity.result === "scheduled" && other?.result === "scheduled");
+      return fields.some((field) => activity[field] !== other[field]);
+    });
+    assert.ok(why.includes(`this schedule finishes January 19 instead of January 27, and ${moved.length} of the ${withHolidays.activities.length} activities move`));
+  });
+
+  test("each P6 XML block is a piece of the clinic's export, and the line counts are the clinic's", () => {
+    const { xml } = exportP6Xml(clinicSchedule(CLINIC));
+    assert.ok(xml);
+    const blocks = [...why.matchAll(/^```xml P6 XML\n([\s\S]*?)^```$/gm)].map(([, body = ""]) => body);
+    assert.equal(blocks.length, 2);
+    for (const body of blocks) assert.ok(xml.includes(body.replace(/^/gm, "    ")), body);
+    const lines = (text: string) => text.trimEnd().split("\n").length;
+    const cpmLines = CLINIC.reduce((sum, file) => sum + lines(file.source), 0);
+    assert.ok(why.includes(`The whole clinic is ${cpmLines} lines of \`.cpm\`. As P6 XML it's ${lines(xml)} lines.`));
   });
 });
 

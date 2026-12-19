@@ -1,0 +1,107 @@
+---
+title: "Why your AI needs OpenCPM"
+description: "We gave an AI a 201-activity schedule three ways. It got every date right each time, but working by hand took 22 times as long as with OpenCPM, and neither P6 file it wrote itself was in P6's format."
+---
+
+An AI can calculate a schedule without OpenCPM. We tested how well on a 201-activity schedule, and the dates came out right every time. The time, the tokens and the P6 file didn't.
+
+## The test
+
+The schedule is a medical office building with 201 activities and 369 relationships. It has three calendars (a 5-day building calendar, a 6-day sitework calendar and a 7-day concrete cure calendar), 11 holidays, SS and FF lags, and two Start On or After constraints. It finishes January 27, 2028, with 24 critical activities. The schedule and the handoff the AI got are in OpenCPM's source code, in `examples/medical-office`.
+
+In December 2026 we gave Claude Opus 5.5 the same handoff three times: the activity table, the calendars and the schedule options. Each time we asked for every activity's early and late dates and total float, and a P6 XML file.
+
+1. **No code.** Reasoning only, the way a chat app without a code tool works.
+2. **Its own code.** Anything but OpenCPM. It wrote its own CPM program.
+3. **OpenCPM.** It wrote `.cpm` files, then ran `opencpm check`, `opencpm schedule` and `opencpm export p6-xml`.
+
+| | No code | Its own code | OpenCPM |
+|---|---|---|---|
+| Dates and float right, of 1,206 | 1,206 | 1,206 | 1,206 |
+| Time | 23 minutes | 5 minutes | 1 minute |
+| Tokens | 286,279 | 132,436 | 99,440 |
+| P6 file in P6's format | No | No | Yes |
+
+## The math came out right, slowly
+
+With no code, the AI numbered every workday from May 3, 2027 into January 2028, skipping weekends and holidays. Then it ran the forward and backward passes over all 201 activities by hand. Every date was right. It took 23 minutes and 286,279 tokens, almost three times what it used with OpenCPM.
+
+It also couldn't vouch for its own answer. Its notes said: "I spot-checked the critical path and the dates near holidays, not every row." We only know the dates were right because we checked them against OpenCPM. That's the same load a scheduler carries doing it on paper. You can get it right, it takes all day, and you don't know it's right until someone checks.
+
+With its own code, the AI finished in 5 minutes. It built a new scheduling engine for that one chat, and its rules matched P6's on this schedule: lags on the predecessor's calendar, float in each activity's own hours, cures on a 24-hour calendar. Nobody has tested that engine on progress, out-of-sequence logic or any other schedule option, and the next chat builds a new one.
+
+## The P6 file came out wrong
+
+P6 XML is a format for software to read and write. In the [Quickstart](/quickstart)'s clinic, Form and Pour Footings starts two days after Excavate Footings starts. In `.cpm` that's one line, `preds A1010 SS+2d`. In P6 XML, the activity is this:
+
+```xml P6 XML
+<Activity>
+  <CalendarObjectId>2</CalendarObjectId>
+  <Id>A1020</Id>
+  <Name>Form and Pour Footings</Name>
+  <ObjectId>6</ObjectId>
+  <PlannedDuration>48</PlannedDuration>
+  <ProjectObjectId>1</ProjectObjectId>
+  <RemainingDuration>48</RemainingDuration>
+  <Status>Not Started</Status>
+  <Type>Task Dependent</Type>
+  <WBSObjectId>3</WBSObjectId>
+</Activity>
+```
+
+And the relationship is this:
+
+```xml P6 XML
+<Relationship>
+  <Lag>16</Lag>
+  <ObjectId>11</ObjectId>
+  <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
+  <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+  <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
+  <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+  <Type>Start to Start</Type>
+</Relationship>
+```
+
+The 6-day duration is 48 hours and the 2-day lag is 16. The relationship names its activities by ObjectId, numbers made up for this file. The whole clinic is 28 lines of `.cpm`. As P6 XML it's 233 lines.
+
+Both AIs without OpenCPM got all 201 activities and all 369 relationships into their files correctly. Both got the calendars wrong.
+
+- **Its own code** put the 11 holidays under `<HolidayExceptions>`. P6 writes them under `<HolidayOrExceptions>`, so they aren't where P6 reads them. Without its holidays, this schedule finishes January 19 instead of January 27, and 194 of the 201 activities move. The file also gave the SS lag setting a value, "Early Start", that P6 doesn't use.
+- **No code** ended the work periods on its 5-day and 6-day calendars on the hour, 11:00 and 16:00 on the 5-day. P6 writes the minute before, 10:59 and 15:59, and the AI did write 23:59 on its own 7-day calendar. It also left out the out-of-sequence setting.
+
+Neither AI had a way to import its file and see what P6 made of it, and both said so. Their results said January 27. The files they handed over don't hold the calendars that give January 27.
+
+## What OpenCPM changes
+
+With OpenCPM, the AI writes only the activities, durations, logic and calendars, in short text you can read. This is the clinic's whole activity file:
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+OpenCPM does the rest:
+
+- [`opencpm check`](/commands/check) calculates the dates, float and critical path. It lists open ends, logic loops and lines it can't read, each by file and line number. The dates match P6 to the minute, and [Checking against P6](/checking-against-p6) shows that on your own schedule.
+- [`opencpm export p6-xml`](/commands/export-p6-xml) writes the P6 file, with every ObjectId and calendar in P6's format.
+
+In the test, the AI wrote the 201 activities as `.cpm`, ran the three commands and was done in about a minute. It didn't work out a single date. When you change a duration, it changes one line and runs the check again. The AI reads the [language reference](/language) to write `.cpm`.

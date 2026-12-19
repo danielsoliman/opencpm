@@ -24,7 +24,7 @@
   },
   "navigation": {
     "groups": [
-      { "group": "Start here", "pages": ["index", "quickstart", "importing-from-p6", "checking-against-p6"] },
+      { "group": "Start here", "pages": ["index", "quickstart", "ai-scheduling-without-opencpm", "importing-from-p6", "checking-against-p6"] },
       { "group": "In code", "pages": ["library", "read-p6-xml-in-javascript", "critical-path-in-javascript"] },
       { "group": "Reference", "pages": [
           "language",

@@ -8,6 +8,7 @@ import { run, STREAM_TITLES, withRunFolder, type Program, type Run } from "../ge
 export const HANDWRITTEN = [
   "index.mdx",
   "quickstart.mdx",
+  "ai-scheduling-without-opencpm.mdx",
   "importing-from-p6.mdx",
   "checking-against-p6.mdx",
   "read-p6-xml-in-javascript.mdx",

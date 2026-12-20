@@ -106,7 +106,7 @@ The command needs Node 22.18 or later on the 22 line, or Node 24.2 or later. To 
    npx opencpm check tower
    ```
 
-   OpenCPM calculates Progress Override only, so far. A schedule set to Retained Logic, P6's default, imports, but `check` shows no dates. To calculate it now, change the `out-of-sequence` line in `project.cpm` to `progress-override`. That setting changes dates only where activities were progressed out of sequence. The import's report lists anything else that can make the dates differ from P6's, such as a Resource Dependent activity that is now Task Dependent.
+   OpenCPM calculates Progress Override and Retained Logic. A schedule set to Actual Dates imports, but `check` shows no dates. To calculate it now, change the `out-of-sequence` line in `project.cpm` to `retained-logic` or `progress-override`. That setting changes dates only where activities were progressed out of sequence. The import's report lists anything else that can make the dates differ from P6's, such as a Resource Dependent activity that is now Task Dependent.
 
 To take the schedule back to P6, save it as a P6 XML file:
 
@@ -126,7 +126,7 @@ The text holds only what a scheduler decides: activities, durations, logic, cale
 
 ## Checked against P6
 
-The tests load 11 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 29,374 compared dates match P6 to the minute. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
+The tests load 13 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 42,770 compared dates match P6 to the minute. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
 
 ## Status
 

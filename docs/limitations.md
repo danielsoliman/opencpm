@@ -18,7 +18,6 @@ Issue numbers such as CPM-22 name issues in OpenCPM's own tracker, which isn't p
 | C0910 | Level of effort dates | The activity gets no dates (`not-calculated`), and its relationships are ignored. | CPM-20 |
 | C0911 | As Late As Possible early dates | The activity shows late dates only (`late-only`). Its early dates still drive its successors. | CPM-21 |
 | C0913 | Longest Path critical activities | Dates and float are calculated, but `critical` and the critical path are left out. | CPM-24 |
-| C0914 | Retained Logic scheduling | No dates are calculated (`calculated: false`). Complete activities still show their actual dates. | CPM-18 |
 | C0915 | Actual Dates scheduling | No dates are calculated (`calculated: false`). Complete activities still show their actual dates. | CPM-28 |
 | C0916 | SS lag from the actual start | No dates are calculated (`calculated: false`). Complete activities still show their actual dates. | CPM-29 |
 

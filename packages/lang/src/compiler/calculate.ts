@@ -10,6 +10,7 @@ import { drivenBy } from "./driving.ts";
 import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
 import { buildGraph, type Pins } from "./graph.ts";
+import { OUT_OF_SEQUENCE_RULES } from "./relationships.ts";
 import { rollups } from "./rollups.ts";
 import { VERSION } from "../version.ts";
 
@@ -45,6 +46,16 @@ function warnings(schedule: Schedule): Diagnostic[] {
   return found;
 }
 
+type OutOfSequenceRow = (typeof OUT_OF_SEQUENCE_RULES)[keyof typeof OUT_OF_SEQUENCE_RULES];
+type NotCalculated = Extract<OutOfSequenceRow, { kind: "not-calculated" }>;
+
+const NOT_CALCULATED_MESSAGES: Record<NotCalculated["limitation"], string> = {
+  C0914: "Retained Logic isn't calculated yet; no dates are calculated",
+  C0915: "Actual Dates isn't calculated yet; no dates are calculated",
+};
+
+const notCalculated = Object.values(OUT_OF_SEQUENCE_RULES).filter((rule): rule is NotCalculated => rule.kind === "not-calculated");
+
 function limitations(schedule: Schedule): Diagnostic[] {
   const { options, source } = schedule.project;
   const found: Diagnostic[] = [];
@@ -59,11 +70,10 @@ function limitations(schedule: Schedule): Diagnostic[] {
   if (options.critical.kind === "longest-path") {
     found.push({ code: "C0913", severity: "limitation", where: whereOf(source, "project.options.critical"), message: "Longest Path critical activities aren't calculated yet" });
   }
-  if (options.outOfSequence === "retained-logic") {
-    found.push({ code: "C0914", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Retained Logic isn't calculated yet; no dates are calculated" });
-  }
-  if (options.outOfSequence === "actual-dates") {
-    found.push({ code: "C0915", severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: "Actual Dates isn't calculated yet; no dates are calculated" });
+  const outOfSequence = OUT_OF_SEQUENCE_RULES[options.outOfSequence];
+  if (outOfSequence.kind === "not-calculated") {
+    const code = outOfSequence.limitation;
+    found.push({ code, severity: "limitation", where: whereOf(source, "project.options.outOfSequence"), message: NOT_CALCULATED_MESSAGES[code] });
   }
   if (options.ssLagFrom === "actual-start") {
     found.push({ code: "C0916", severity: "limitation", where: whereOf(source, "project.options.ssLagFrom"), message: "SS lag from the actual start isn't calculated yet; no dates are calculated" });
@@ -71,7 +81,7 @@ function limitations(schedule: Schedule): Diagnostic[] {
   return found;
 }
 
-const SCHEDULE_WIDE = new Set<Diagnostic["code"]>(["C0914", "C0915", "C0916"]);
+const SCHEDULE_WIDE = new Set<Diagnostic["code"]>([...notCalculated.map((rule) => rule.limitation), "C0916"]);
 
 function completeResult(activity: Activity): ActivityResult | undefined {
   const progress = activity.progress;

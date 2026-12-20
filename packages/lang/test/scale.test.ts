@@ -109,3 +109,20 @@ test(`AC 70: 20,000 activities in 200 files calculate in under ${CALCULATE_BUDGE
   assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 });
+
+for (const outOfSequence of ["progress-override"] as const) {
+  test(`20,000 activities, every tenth started, calculate under ${outOfSequence} in under ${CALCULATE_BUDGET_MS / 1000} seconds, at most ${MAX_TIME_RATIO} times as long as 2,000`, () => {
+    const options = { outOfSequence, startedEvery: 10 };
+    const big = scheduleOf(generate(20000, options));
+    const small = scheduleOf(generate(2000, options));
+    assert.equal(big.project.options.outOfSequence, outOfSequence);
+    assert.equal(big.activities.filter((a) => a.progress.status === "in-progress").length, 2000);
+    const { smallMs, bigMs, ratio } = timeRatio(
+      () => assert.equal(calculate(small).calculated, true),
+      () => assert.equal(calculate(big).calculated, true),
+      () => performance.now(),
+    );
+    assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
+    assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+  });
+}

@@ -2,9 +2,9 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
 import { buildGraph, type Dates, type Graph, type Pin, type Pins } from "../src/compiler/graph.ts";
-import { backwardBound, counts, forwardBound, lagCalendar, lagInUse, predecessorDates, successorDates } from "../src/compiler/relationships.ts";
+import { OUT_OF_SEQUENCE_RULES, backwardBound, counts, forwardBound, lagCalendar, lagInUse, predecessorDates, successorDates } from "../src/compiler/relationships.ts";
 import type { ActivityId } from "../src/schema/ids.ts";
-import { RELATIONSHIP_TYPES, type RelationshipType } from "../src/schema/keywords.ts";
+import { OUT_OF_SEQUENCE, RELATIONSHIP_TYPES, type RelationshipType } from "../src/schema/keywords.ts";
 import { localDateTimeFromMinutes, localDateTimeSchema } from "../src/schema/time.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
@@ -36,6 +36,17 @@ function onlyLinkInto(graph: Graph, id: string) {
 function pair(predecessor: Status, successor: Status, type: RelationshipType, lag = "") {
   return `P "Predecessor" 3d${PROGRESS[predecessor]}\n\nS "Successor" 2d\n    preds P ${type}${lag}${PROGRESS[successor]}\n`;
 }
+
+describe("the out-of-sequence rules", () => {
+  test("AC 1: one row per option, as written", () => {
+    assert.deepEqual(Object.keys(OUT_OF_SEQUENCE_RULES), [...OUT_OF_SEQUENCE]);
+    assert.deepEqual(OUT_OF_SEQUENCE_RULES, {
+      "progress-override": { kind: "calculated", remainingDurationFollows: ["FF"] },
+      "retained-logic": { kind: "not-calculated", limitation: "C0914" },
+      "actual-dates": { kind: "not-calculated", limitation: "C0915" },
+    });
+  });
+});
 
 describe("Progress Override: which relationships count", () => {
   const expected: Record<Status, (type: RelationshipType) => boolean> = {

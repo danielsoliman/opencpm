@@ -40,6 +40,7 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/Activity/RemainingLateFinishDate`
 - `Project/Activity/RemainingLateStartDate`
 - `Project/Activity/StartDate`
+- `Project/Calendar/ProjectObjectId`
 - `Project/LastUpdateDate`
 - `Project/ObjectId`
 - `Project/Relationship/ObjectId`
@@ -140,6 +141,7 @@ The reader skips these elements and names them in each file's not-read report.
 ### Global calendars shared across projects (CPM-72)
 
 - `Calendar/IsDefault`
+- `Project/Calendar/IsDefault`
 
 ### Calendar details: hours per week, month and year, the personal flag, the parent calendar (CPM-80)
 
@@ -147,3 +149,11 @@ The reader skips these elements and names them in each file's not-read report.
 - `Calendar/HoursPerWeek`
 - `Calendar/HoursPerYear`
 - `Calendar/IsPersonal`
+- `Project/Calendar/HoursPerMonth`
+- `Project/Calendar/HoursPerWeek`
+- `Project/Calendar/HoursPerYear`
+- `Project/Calendar/IsPersonal`
+
+### Baselines (CPM-130)
+
+- `BaselineProject`

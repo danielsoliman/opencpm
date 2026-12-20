@@ -6,7 +6,7 @@ import { OUT_OF_SEQUENCE_RULES, backwardBound, counts, forwardBound, lagCalendar
 import type { ActivityId } from "../src/schema/ids.ts";
 import { OUT_OF_SEQUENCE, RELATIONSHIP_TYPES, type RelationshipType } from "../src/schema/keywords.ts";
 import { localDateTimeFromMinutes, localDateTimeSchema } from "../src/schema/time.ts";
-import { scheduleOf, withBasics } from "./helpers/project.ts";
+import { PROJECT, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const at = (text: string) => momentFrom(localDateTimeSchema.parse(text));
 const shown = (moment: Moment | undefined) => (moment === undefined ? undefined : localDateTimeFromMinutes(moment));
@@ -21,8 +21,10 @@ const PROGRESS: Record<Status, string> = {
   complete: "\n    progress complete 2027-02-15 2027-02-19",
 };
 
-function graphOf(activities: string, pins: Pins = new Map()): Graph {
-  return buildGraph(scheduleOf(withBasics({ "activities.cpm": activities })), pins);
+const RETAINED_LOGIC = PROJECT.replace("out-of-sequence progress-override", "out-of-sequence retained-logic");
+
+function graphOf(activities: string, pins: Pins = new Map(), project = PROJECT): Graph {
+  return buildGraph(scheduleOf(withBasics({ "project.cpm": project, "activities.cpm": activities })), pins);
 }
 
 const indexOf = (graph: Graph, id: string) => graph.nodes.findIndex((node) => node.activity.id === id);
@@ -41,8 +43,8 @@ describe("the out-of-sequence rules", () => {
   test("AC 1: one row per option, as written", () => {
     assert.deepEqual(Object.keys(OUT_OF_SEQUENCE_RULES), [...OUT_OF_SEQUENCE]);
     assert.deepEqual(OUT_OF_SEQUENCE_RULES, {
-      "progress-override": { kind: "calculated", remainingDurationFollows: ["FF"] },
-      "retained-logic": { kind: "not-calculated", limitation: "C0914" },
+      "progress-override": { kind: "calculated", remainingDurationFollows: ["FF", "SF"] },
+      "retained-logic": { kind: "calculated", remainingDurationFollows: ["FS", "SS", "FF", "SF"] },
       "actual-dates": { kind: "not-calculated", limitation: "C0915" },
     });
   });
@@ -51,7 +53,7 @@ describe("the out-of-sequence rules", () => {
 describe("Progress Override: which relationships count", () => {
   const expected: Record<Status, (type: RelationshipType) => boolean> = {
     "not-started": () => true,
-    "in-progress": (type) => type === "FF",
+    "in-progress": (type) => type === "FF" || type === "SF",
     complete: () => false,
   };
   for (const successor of STATUSES) {
@@ -77,6 +79,21 @@ describe("Progress Override: which relationships count", () => {
     assert.equal(counts(graph, onlyLinkInto(graph, "L")), false);
     assert.equal(counts(graph, onlyLinkInto(graph, "B")), false);
   });
+});
+
+describe("Retained Logic: which relationships count", () => {
+  const expected: Record<Status, boolean> = { "not-started": true, "in-progress": true, complete: false };
+  for (const successor of STATUSES) {
+    for (const type of RELATIONSHIP_TYPES) {
+      const verdict = expected[successor];
+      test(`${type} into a ${successor} successor ${verdict ? "counts" : "is moot"}, whatever the predecessor`, () => {
+        for (const predecessor of STATUSES) {
+          const graph = graphOf(pair(predecessor, successor, type), new Map(), RETAINED_LOGIC);
+          assert.equal(counts(graph, onlyLinkInto(graph, "S")), verdict, `predecessor ${predecessor}`);
+        }
+      });
+    }
+  }
 });
 
 describe("the predecessor's dates, as used by a counted relationship", () => {

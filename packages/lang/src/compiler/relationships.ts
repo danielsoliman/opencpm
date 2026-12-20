@@ -11,8 +11,8 @@ type OutOfSequenceRule =
   | { kind: "not-calculated"; limitation: LimitationCode };
 
 export const OUT_OF_SEQUENCE_RULES = {
-  "progress-override": { kind: "calculated", remainingDurationFollows: ["FF"] },
-  "retained-logic": { kind: "not-calculated", limitation: "C0914" },
+  "progress-override": { kind: "calculated", remainingDurationFollows: ["FF", "SF"] },
+  "retained-logic": { kind: "calculated", remainingDurationFollows: ["FS", "SS", "FF", "SF"] },
   "actual-dates": { kind: "not-calculated", limitation: "C0915" },
 } as const satisfies Record<(typeof OUT_OF_SEQUENCE)[number], OutOfSequenceRule>;
 

@@ -50,7 +50,6 @@ type OutOfSequenceRow = (typeof OUT_OF_SEQUENCE_RULES)[keyof typeof OUT_OF_SEQUE
 type NotCalculated = Extract<OutOfSequenceRow, { kind: "not-calculated" }>;
 
 const NOT_CALCULATED_MESSAGES: Record<NotCalculated["limitation"], string> = {
-  C0914: "Retained Logic isn't calculated yet; no dates are calculated",
   C0915: "Actual Dates isn't calculated yet; no dates are calculated",
 };
 

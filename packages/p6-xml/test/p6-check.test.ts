@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { calculatedSchema } from "@opencpm/lang";
+import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
 import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "../src/write.ts";
@@ -104,4 +104,21 @@ X "Unrelated" 2d
     assert.deepEqual(pinsWithStoredStartOfC("2027-01-11T00:00:00"), []);
     assert.deepEqual(pinsWithStoredStartOfC("2027-01-06T08:00:00"), []);
   });
+});
+
+describe("AC 12: the out-of-sequence test schedule", () => {
+  const exports = [
+    ["p14", "progress-override"],
+    ["p15", "retained-logic"],
+  ] as const;
+  for (const [name, outOfSequence] of exports) {
+    test(`${name}, set to ${outOfSequence}, holds a relationship into a started activity of every type, each with a zero, a positive and a negative lag`, () => {
+      const { schedule } = readFixture(name);
+      assert.equal(schedule.project.options.outOfSequence, outOfSequence);
+      const intoStarted = schedule.activities
+        .filter((activity) => activity.progress.status === "in-progress")
+        .flatMap((activity) => activity.predecessors.map((link) => `${link.type} ${Math.sign(link.lag) || 0}`));
+      assert.deepEqual([...new Set(intoStarted)].sort(), RELATIONSHIP_TYPES.flatMap((type) => [-1, 0, 1].map((sign) => `${type} ${sign}`)).sort());
+    });
+  }
 });

@@ -234,7 +234,7 @@ describe("Why your AI needs OpenCPM", () => {
     assert.equal(dates.project.finish, "2028-01-27T16:00");
     assert.ok(why.includes(`with ${schedule.activities.length} activities and ${relationships} relationships`));
     assert.ok(why.includes(`It finishes January 27, 2028, with ${dates.criticalPath.length} critical activities.`));
-    assert.ok(why.includes(`Dates and float right, of ${(schedule.activities.length * 6).toLocaleString("en-US")}`));
+    assert.ok(why.includes(`dates and float right, of ${(schedule.activities.length * 6).toLocaleString("en-US")}`));
   });
 
   test("without its holidays the medical office finishes January 19, with as many activities moved as the page says", () => {
@@ -263,7 +263,7 @@ describe("Why your AI needs OpenCPM", () => {
     assert.ok(why.includes(`${activities.length} activities, ${withStatus("complete")} complete and ${withStatus("in-progress")} in progress, with a data date of June 17, 2026`));
     const { compared } = p6Counts.p09;
     assert.ok(Object.values(compared).every((count) => count === compared.earlyStart));
-    assert.ok(why.includes(`4 dates each on ${compared.earlyStart} activities, ${(4 * compared.earlyStart).toLocaleString("en-US")} in all`));
+    assert.ok(why.includes(`scored the answers against ${(4 * compared.earlyStart).toLocaleString("en-US")} of them`));
     const calculated = calculate(read.schedule);
     const p6Dated = activities.filter(
       (activity) => activity.progress.status !== "complete" && activity.constraint?.kind !== "as-late-as-possible" && read.activities.get(activity.id)?.stored.earlyStart !== undefined,

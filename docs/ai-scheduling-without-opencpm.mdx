@@ -3,13 +3,7 @@ title: "Why your AI needs OpenCPM"
 description: "We tested an AI scheduling without OpenCPM on a 201-activity handoff, four rounds of changes and a real P6 export with progress. It used up to 49 times the tokens, none of its P6 files were in P6's format, and on the real export its own code got 284 of P6's dates wrong."
 ---
 
-An AI can calculate a schedule without OpenCPM. In December 2026 we ran three tests to see how well, and what it costs:
-
-1. **A handoff.** A 201-activity schedule, calculated once.
-2. **Four rounds of changes.** The same schedule, revised the way a scheduler revises one, with the P6 file at the end.
-3. **A real P6 export with progress.** A job under way, with P6's own dates as the answer key.
-
-Each test ran the same request more than one way:
+An AI can calculate a schedule without OpenCPM. In December 2026 we ran three tests to see how well, and what it costs: a 201-activity handoff, four rounds of changes to it, and a real P6 export with progress. Each test ran the same request more than one way:
 
 - **No code.** Reasoning only, the way a chat app without a code tool works.
 - **Its own code.** Anything but OpenCPM. The AI wrote its own CPM program.
@@ -38,13 +32,17 @@ The handoff was the activity table, the calendars and the schedule options. We g
 | Tokens the AI wrote | 203,279 | 33,052 | 7,170 |
 | P6 file in P6's format | No | No | Yes |
 
-### The math came out right, slowly
+Every run got every date right. With no code, it took 23 minutes and 28 times the tokens, and the AI couldn't vouch for its own answer. Both runs without OpenCPM wrote the calendars wrong in their P6 files.
 
-With no code, the AI numbered every workday from May 3, 2027 into January 2028, skipping weekends and holidays. Then it ran the forward and backward passes over all 201 activities by hand. Every date was right. It took 23 minutes and 203,279 tokens, 28 times what it wrote with OpenCPM.
+<Accordion title="How the AI got the dates">
 
-It also couldn't vouch for its own answer. Its notes said: "I spot-checked the critical path and the dates near holidays, not every row." We only know the dates were right because we checked them against OpenCPM. A scheduler working on paper has the same problem. The dates can be right, and nobody knows until someone checks them.
+With no code, the AI numbered every workday from May 3, 2027 into January 2028, skipping weekends and holidays. Then it ran the forward and backward passes over all 201 activities by hand. It took 23 minutes and 203,279 tokens, 28 times what it wrote with OpenCPM.
+
+Its notes said: "I spot-checked the critical path and the dates near holidays, not every row." We only know the dates were right because we checked them against OpenCPM. A scheduler working on paper has the same problem. The dates can be right, and nobody knows until someone checks them.
 
 With its own code, the AI finished in 5 minutes. It built a new scheduling engine for that one chat. Its rules matched P6's on this schedule: lags on the predecessor's calendar, float in each activity's own hours, cures on a 24-hour calendar. The handoff spelled those rules out, and the schedule had no progress. The third test shows what happens without either.
+
+</Accordion>
 
 ### The P6 file came out wrong
 
@@ -81,6 +79,8 @@ And the relationship is this:
 
 The 6-day duration is 48 hours and the 2-day lag is 16. The relationship names its activities by ObjectId, numbers made up for this file. The whole clinic is 28 lines of `.cpm`. As P6 XML it's 233 lines.
 
+<Accordion title="What was wrong in each P6 file">
+
 Both AIs without OpenCPM got all 201 activities and all 369 relationships right in their files. Both got the calendars wrong.
 
 - **Its own code** put the 11 holidays under `<HolidayExceptions>`. P6 writes them under `<HolidayOrExceptions>`, so they aren't where P6 reads them. Without its holidays, this schedule finishes January 19 instead of January 27, and 194 of the 201 activities move. The file also gave the SS lag setting a value, "Early Start", that P6 doesn't use.
@@ -88,16 +88,20 @@ Both AIs without OpenCPM got all 201 activities and all 369 relationships right 
 
 Neither AI had a way to import its file and see what P6 made of it, and both said so. Their results said January 27. The files they handed over don't hold the calendars that give January 27.
 
+</Accordion>
+
 ## Four rounds of changes
 
-A real schedule isn't one handoff. The scheduler sends changes, the AI updates the schedule, and the P6 file comes at the end. We ran that on the medical office with Claude Sonnet 5.5, a smaller model, at medium reasoning. After its first answer, four changes came in, each moving the finish:
+A real schedule isn't one handoff. We ran the medical office again with Claude Sonnet 5.5, a smaller model, at medium reasoning. After its first answer, the scheduler sent four changes, then asked for the P6 file. The changes moved the finish from January 27, 2028 to February 28. We checked every date in every answer against OpenCPM.
+
+<Accordion title="The four changes">
 
 1. Steel fabrication goes from 25 to 35 days, and Elevator 2 from 25 to 30.
 2. A winter shutdown, December 27 to 30, 2027, on the 5-day and 6-day calendars.
 3. Ten fire pump activities.
 4. The steel delivery constraint moves to August 2, and two relationships change.
 
-Then the scheduler asked for the P6 file. Over the four changes the finish went from January 27, 2028 to February 28. The AI gave its whole schedule after every message, and we checked every date against OpenCPM.
+</Accordion>
 
 | | No code | Its own code | OpenCPM |
 |---|---|---|---|
@@ -108,24 +112,24 @@ Then the scheduler asked for the P6 file. Over the four changes the finish went 
 | Tokens for each change | 37,000 to 61,000 | about 1,000 | about 1,000 |
 | P6 file in P6's format | No | No | Yes |
 
-With no code, Sonnet got the finish right every time and 209 or 210 dates and floats wrong in every answer. In its first answer, Layout Walls Floor 1 started September 13 instead of August 10. Another 36 interior activities started weeks late, with 48 to 184 hours less float than they have. The concrete cures started at midnight after each pour instead of at the pour's finish. None of it was on the critical path, so the finish came out right. It carried the same mistakes through all four changes without finding them.
+With no code, Sonnet got the finish right every time and 209 or 210 dates and floats wrong in every answer. Each change cost it a full recalculation by hand. With code, a change cost about 1,000 tokens, because the AI changed a line and ran the calculation again.
 
-Each change cost it a full recalculation by hand: 3 to 5 minutes and 37,000 to 61,000 tokens. With code, a change cost about 1,000 tokens, because the AI changed a line and ran the calculation again.
+<Accordion title="What went wrong">
+
+In its first answer, the no-code run started Layout Walls Floor 1 on September 13 instead of August 10. Another 36 interior activities started weeks late, with 48 to 184 hours less float than they have. The concrete cures started at midnight after each pour instead of at the pour's finish. None of it was on the critical path, so the finish came out right. It carried the same mistakes through all four changes without finding them.
 
 Both AIs without OpenCPM got every activity, relationship and change into their P6 files. Both files had the first test's kind of problems:
 
 - **Its own code** put the holidays under `<HolidayOrExceptionItem>`, another element P6 doesn't use, and put the schedule options in a block of their own, where P6 writes them on the project.
 - **No code** ended the work periods on the hour again, gave the activities no status and left out the out-of-sequence setting.
 
+</Accordion>
+
 ## A real P6 export with progress
 
 The medical office has no progress, and its handoff spelled out how P6 treats lags, float and work hours. A real export has progress and spells out nothing.
 
-For the third test we gave Sonnet one of OpenCPM's test schedules, an anonymized P6 export of a job under way. It has 795 activities, 201 complete and 22 in progress, with a data date of June 17, 2026. We removed P6's early and late dates from the file. Then we asked for the schedule calculated at the data date, using the schedule options in the file.
-
-We checked the answers against the dates P6 had calculated: 4 dates each on 585 activities, 2,340 in all. The rest were complete, As Late As Possible, or had no dates in P6.
-
-We left out the no-code run. By hand, 795 activities would take millions of tokens.
+For the third test we gave Sonnet one of OpenCPM's test schedules, an anonymized P6 export of a job under way. It has 795 activities, 201 complete and 22 in progress, with a data date of June 17, 2026. We removed P6's early and late dates and asked for the schedule calculated at the data date. We left out the no-code run, because by hand 795 activities would take millions of tokens.
 
 | | Its own code | OpenCPM |
 |---|---|---|
@@ -134,15 +138,21 @@ We left out the no-code run. By hand, 795 activities would take millions of toke
 | Time | 3 minutes | 34 seconds |
 | Tokens the AI wrote | 22,852 | 3,366 |
 
-Its own code got the finish right and 284 of P6's dates wrong, on 80 activities:
+Its own code got the finish right and 284 of P6's dates wrong, on 80 activities. The AI said it hadn't compared its dates with P6's. It had nothing to compare them with, and a scheduler using it wouldn't either.
+
+OpenCPM matched all 2,340 of P6's dates. It doesn't calculate early dates for As Late As Possible activities yet, and said so. [Limitations](/limitations) lists what else it doesn't calculate.
+
+<Accordion title="How we scored it, and what went wrong">
+
+We checked the answers against the dates P6 had calculated: 4 dates each on 585 activities, 2,340 in all. The rest were complete, As Late As Possible, or had no dates in P6.
+
+The AI's own code got three things wrong:
 
 - A few activities have actual dates after the data date. P6 starts their successors at the data date. The AI's code started them a day later, and the day carried down each chain.
 - The file has P6's "Make open-ended activities critical" option on. The AI worked out its own reading of the option, and its dates don't match P6's. One activity in progress got a late finish of June 30, 2026, where P6 has December 30, 2027.
 - One late start came out at 08:00 where P6 has 16:00 the day before.
 
-The AI said it hadn't compared its dates with P6's. It had nothing to compare them with, and a scheduler using it wouldn't either.
-
-OpenCPM matched all 2,340 of P6's dates. It doesn't calculate early dates for As Late As Possible activities yet, and said so. [Limitations](/limitations) lists what else it doesn't calculate.
+</Accordion>
 
 ## What OpenCPM changes
 

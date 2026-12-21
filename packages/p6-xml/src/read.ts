@@ -48,7 +48,7 @@ export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
 
 const RESOURCE_CALENDAR_TYPE = "Resource";
 
-/** The early and late dates P6 stored on an activity when it last calculated, as the XML holds them. */
+/** The early and late dates P6 stored on an activity when it last calculated, as the XML holds them. An open activity with no early or late date takes its remaining ones, the only dates a P6 Professional export writes for it, when they include a late date: P6 writes remaining early dates on an activity it never calculated too, without late ones. */
 export type StoredDates = {
   earlyStart?: LocalDateTime;
   earlyFinish?: LocalDateTime;
@@ -302,16 +302,28 @@ function recordOf(element: XmlElement, where: string): P6Activity {
   if (text(element, "Type") === "Resource Dependent") limitations.push("resource-dependent");
   if (text(element, "ExpectedFinishDate") !== undefined) limitations.push("expected-finish");
   if (text(element, "SuspendDate") !== undefined || text(element, "ResumeDate") !== undefined) limitations.push("suspend-resume");
-  const stored: StoredDates = {};
-  const keep = (key: keyof StoredDates, name: string) => {
-    const value = optionalDateTime(element, name);
-    if (value !== undefined) stored[key] = value;
-  };
-  keep("earlyStart", "EarlyStartDate");
-  keep("earlyFinish", "EarlyFinishDate");
-  keep("lateStart", "LateStartDate");
-  keep("lateFinish", "LateFinishDate");
+  const current = storedDates(element, "");
+  const remaining = storedDates(element, "Remaining");
+  const open = text(element, "Status") !== ACTIVITY_STATUS.complete;
+  const calculatedByP6 = remaining.lateStart !== undefined || remaining.lateFinish !== undefined;
+  const stored = open && calculatedByP6 && Object.keys(current).length === 0 ? remaining : current;
   return { objectId: objectIdOf(element, where), limitations, stored };
+}
+
+const STORED_DATE_ELEMENTS = [
+  ["earlyStart", "EarlyStartDate"],
+  ["earlyFinish", "EarlyFinishDate"],
+  ["lateStart", "LateStartDate"],
+  ["lateFinish", "LateFinishDate"],
+] as const satisfies readonly (readonly [keyof StoredDates, string])[];
+
+function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates {
+  const stored: StoredDates = {};
+  for (const [key, name] of STORED_DATE_ELEMENTS) {
+    const value = optionalDateTime(element, `${prefix}${name}`);
+    if (value !== undefined) stored[key] = value;
+  }
+  return stored;
 }
 
 /** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, or the project or an activity on a Resource calendar. Throws too when `xml` isn't text. */

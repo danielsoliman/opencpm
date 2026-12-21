@@ -31,39 +31,51 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/Activity/ActualDuration`
 - `Project/Activity/AtCompletionDuration`
 - `Project/Activity/FinishDate`
+- `Project/Activity/GUID`
 - `Project/Activity/PlannedFinishDate`
 - `Project/Activity/PlannedStartDate`
 - `Project/Activity/ProjectObjectId`
-- `Project/Activity/RemainingEarlyFinishDate`
-- `Project/Activity/RemainingEarlyStartDate`
-- `Project/Activity/RemainingLateFinishDate`
-- `Project/Activity/RemainingLateStartDate`
 - `Project/Activity/StartDate`
+- `Project/AddedBy`
 - `Project/Calendar/ProjectObjectId`
+- `Project/CheckOutStatus`
+- `Project/DateAdded`
+- `Project/GUID`
 - `Project/LastUpdateDate`
 - `Project/ObjectId`
+- `Project/ParentEPSObjectId`
 - `Project/Relationship/ObjectId`
 - `Project/Relationship/PredecessorProjectObjectId`
 - `Project/Relationship/SuccessorProjectObjectId`
+- `Project/ScheduleOptions/ProjectObjectId`
 - `Project/ScheduledFinishDate`
 - `Project/SummaryActualStartDate`
 - `Project/SummaryPlannedDuration`
 - `Project/SummaryRemainingDuration`
 - `Project/SummaryStartDateVariance`
+- `Project/WBS/GUID`
 - `Project/WBS/ProjectObjectId`
 - `ProjectList`
 
 ### Costs and units (CPM-49)
 
 - `Currency`
+- `DisplayCurrency`
+- `FinancialPeriodTemplate`
 - `Project/Activity/ActualLaborCost`
 - `Project/Activity/ActualLaborUnits`
 - `Project/Activity/ActualNonLaborCost`
 - `Project/Activity/ActualNonLaborUnits`
+- `Project/Activity/ActualThisPeriodLaborCost`
+- `Project/Activity/ActualThisPeriodLaborUnits`
+- `Project/Activity/ActualThisPeriodNonLaborCost`
+- `Project/Activity/ActualThisPeriodNonLaborUnits`
+- `Project/Activity/AtCompletionExpenseCost`
 - `Project/Activity/AtCompletionLaborCost`
 - `Project/Activity/AtCompletionLaborUnits`
 - `Project/Activity/AtCompletionNonLaborCost`
 - `Project/Activity/AtCompletionNonLaborUnits`
+- `Project/Activity/EstimatedWeight`
 - `Project/Activity/PlannedLaborCost`
 - `Project/Activity/PlannedLaborUnits`
 - `Project/Activity/PlannedNonLaborCost`
@@ -72,17 +84,44 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/Activity/RemainingLaborUnits`
 - `Project/Activity/RemainingNonLaborCost`
 - `Project/Activity/RemainingNonLaborUnits`
+- `Project/ActivityDefaultCostAccountObjectId`
 - `Project/ActivityDefaultPricePerUnit`
+- `Project/AllowNegativeActualUnitsFlag`
 - `Project/AnnualDiscountRate`
+- `Project/CostQuantityRecalculateFlag`
+- `Project/DefaultPriceTimeUnits`
+- `Project/DiscountApplicationPeriod`
+- `Project/EarnedValueComputeType`
+- `Project/EarnedValueETCComputeType`
+- `Project/EarnedValueETCUserValue`
+- `Project/EarnedValueUserPercent`
+- `Project/FinancialPeriodTemplateId`
+- `Project/FiscalYearStartMonth`
+- `Project/IndependentETCLaborUnits`
+- `Project/IndependentETCTotalCost`
+- `Project/LastFinancialPeriodObjectId`
+- `Project/LinkActualToActualThisPeriod`
+- `Project/OriginalBudget`
+- `Project/UseProjectBaselineForEarnedValue`
+- `Project/WBS/OriginalBudget`
 
 ### Resources and resource assignments (CPM-50)
 
+- `Project/Activity/AutoComputeActuals`
+- `Project/Activity/Feedback`
+- `Project/Activity/IsNewFeedback`
 - `Project/Activity/LevelingPriority`
+- `Project/Activity/NotesToResources`
+- `Project/Activity/PrimaryResourceObjectId`
+- `Project/Activity/ReviewRequired`
+- `Project/AllowStatusReview`
 - `Project/AssignmentDefaultDrivingFlag`
 - `Project/AssignmentDefaultRateType`
 - `Project/LevelingPriority`
+- `Project/PrimaryResourcesCanMarkActivitiesAsCompleted`
 - `Project/ResourceAssignment`
 - `Project/ResourceCanBeAssignedToSameActivityMoreThanOnce`
+- `Project/ResourcesCanAssignThemselvesToActivities`
 - `Resource`
 - `ResourceRate`
 
@@ -96,6 +135,7 @@ The reader skips these elements and names them in each file's not-read report.
 
 - `Project/Activity/DurationPercentComplete`
 - `Project/Activity/DurationType`
+- `Project/Activity/NonLaborUnitsPercentComplete`
 - `Project/Activity/PercentComplete`
 - `Project/Activity/PercentCompleteType`
 - `Project/Activity/PhysicalPercentComplete`
@@ -123,24 +163,70 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/Activity/IsStarred`
 - `Project/ActivityDefaultActivityType`
 - `Project/ActivityDefaultCalendarName`
+- `Project/ActivityIdBasedOnSelectedActivity`
 - `Project/ActivityIdIncrement`
 - `Project/ActivityIdPrefix`
 - `Project/ActivityIdSuffix`
+- `Project/AnticipatedFinishDate`
+- `Project/AnticipatedStartDate`
 - `Project/CalculateFloatBasedOnFinishDate`
 - `Project/CriticalActivityFloatThreshold`
 - `Project/CriticalFloatThreshold`
+- `Project/EnableSummarization`
 - `Project/IgnoreOtherProjectRelationships`
 - `Project/MaximumMultipleFloatPaths`
 - `Project/MultipleFloatPathsEnabled`
 - `Project/MultipleFloatPathsEndingActivityObjectId`
 - `Project/MultipleFloatPathsUseTotalFloat`
+- `Project/ProjectForecastStartDate`
+- `Project/ScheduleOptions/CalculateFloatBasedOnFinishDate`
+- `Project/ScheduleOptions/CriticalActivityFloatThreshold`
+- `Project/ScheduleOptions/ExternalProjectPriorityLimit`
+- `Project/ScheduleOptions/IgnoreOtherProjectRelationships`
+- `Project/ScheduleOptions/IncludeExternalResAss`
+- `Project/ScheduleOptions/LevelAllResources`
+- `Project/ScheduleOptions/LevelWithinFloat`
+- `Project/ScheduleOptions/MaximumMultipleFloatPaths`
+- `Project/ScheduleOptions/MinFloatToPreserve`
+- `Project/ScheduleOptions/MultipleFloatPathsEnabled`
+- `Project/ScheduleOptions/MultipleFloatPathsEndingActivityObjectId`
+- `Project/ScheduleOptions/MultipleFloatPathsUseTotalFloat`
+- `Project/ScheduleOptions/OverAllocationPercentage`
+- `Project/ScheduleOptions/PreserveScheduledEarlyAndLateDates`
+- `Project/ScheduleOptions/PriorityList`
+- `Project/ScheduleOptions/ResourceList`
 - `Project/Status`
 - `Project/StrategicPriority`
+- `Project/SummarizeToWBSLevel`
+- `Project/SummaryLevel`
+- `Project/WebSiteRootDirectory`
+- `Project/WebSiteURL`
 
 ### Global calendars shared across projects (CPM-72)
 
 - `Calendar/IsDefault`
 - `Project/Calendar/IsDefault`
+
+### WBS and project details: status, OBS, earned value settings, anticipated dates and category (CPM-64)
+
+- `OBS`
+- `Project/OBSObjectId`
+- `Project/WBS/AnticipatedFinishDate`
+- `Project/WBS/AnticipatedStartDate`
+- `Project/WBS/EarnedValueComputeType`
+- `Project/WBS/EarnedValueETCComputeType`
+- `Project/WBS/EarnedValueETCUserValue`
+- `Project/WBS/EarnedValueUserPercent`
+- `Project/WBS/IndependentETCLaborUnits`
+- `Project/WBS/IndependentETCTotalCost`
+- `Project/WBS/OBSObjectId`
+- `Project/WBS/Status`
+- `Project/WBS/WBSCategoryObjectId`
+
+### External dates from relationships to other projects (CPM-66)
+
+- `Project/Activity/ExternalEarlyStartDate`
+- `Project/Activity/ExternalLateFinishDate`
 
 ### Calendar details: hours per week, month and year, the personal flag, the parent calendar (CPM-80)
 
@@ -148,6 +234,7 @@ The reader skips these elements and names them in each file's not-read report.
 - `Calendar/HoursPerWeek`
 - `Calendar/HoursPerYear`
 - `Calendar/IsPersonal`
+- `Project/Calendar/BaseCalendarObjectId`
 - `Project/Calendar/HoursPerMonth`
 - `Project/Calendar/HoursPerWeek`
 - `Project/Calendar/HoursPerYear`
@@ -156,3 +243,8 @@ The reader skips these elements and names them in each file's not-read report.
 ### Baselines (CPM-130)
 
 - `BaselineProject`
+- `Project/CurrentBaselineProjectObjectId`
+
+### Relationship comments (CPM-132)
+
+- `Project/Relationship/Comments`

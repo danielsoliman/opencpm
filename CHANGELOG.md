@@ -4,6 +4,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Notes
+
+- The P6 XML import reads an open activity's remaining early and late dates when it has no early or late date, as in an export from P6 Professional, which writes only the remaining ones. Its stored dates were empty before. The remaining dates no longer count as not read.
+
 ## 0.4.0
 
 ### Removed

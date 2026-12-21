@@ -209,5 +209,25 @@
     },
     "pins": {},
     "dropped": 0
+  },
+  "p16": {
+    "compared": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "pins": {},
+    "dropped": 0
+  },
+  "p17": {
+    "compared": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "pins": {},
+    "dropped": 0
   }
 }

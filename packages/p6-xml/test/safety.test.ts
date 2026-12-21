@@ -264,7 +264,7 @@ describe("finding the forbidden list", () => {
 });
 
 describe("choosing the originals", () => {
-  test("AC 8: every .xml file in the folder and its subfolders that uses Progress Override or Retained Logic and has early dates, sorted by path", () => {
+  test("AC 8: every .xml file in the folder and its subfolders that uses Progress Override or Retained Logic and has early dates, or remaining late ones as P6 Professional writes them, sorted by path", () => {
     const folder = join(repoRoot, ".scratch", "p6-xml-test", "originals");
     rmSync(folder, { recursive: true, force: true });
     const qualifies = "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>";
@@ -272,6 +272,8 @@ describe("choosing the originals", () => {
       "b.xml": qualifies,
       "a.xml": qualifies,
       "retained.xml": "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>",
+      "p6-professional.xml": "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType><RemainingLateStartDate>2027-03-01T08:00:00</RemainingLateStartDate>",
+      "remaining-never-scheduled.xml": "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType><RemainingEarlyStartDate>2027-03-01T08:00:00</RemainingEarlyStartDate>",
       "retained-never-scheduled.xml": "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType>",
       "actual-dates.xml": "<OutOfSequenceScheduleType>Actual Dates</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>",
       "never-scheduled.xml": "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType>",
@@ -287,7 +289,7 @@ describe("choosing the originals", () => {
     }
     assert.deepEqual(
       selectOriginals(folder).map((path) => path.slice(folder.length + 1)),
-      ["Site B/c.xml", "a.xml", "b.xml", "retained.xml"],
+      ["Site B/c.xml", "a.xml", "b.xml", "p6-professional.xml", "retained.xml"],
     );
   });
 });

@@ -28,9 +28,9 @@ describe("AC 73: the limitations page", () => {
   });
 
   test("CPM-130 groups the baselines inside an export", () => {
-    const { groups, unnamed } = summarizeNotRead({ BaselineProject: 20 });
+    const { groups, unnamed } = summarizeNotRead({ BaselineProject: 20, "Project/CurrentBaselineProjectObjectId": 1 });
     assert.deepEqual(unnamed, []);
-    assert.deepEqual(groups.map(({ group, fields }) => [group.issue, group.what, fields]), [["CPM-130", "Baselines", 20]]);
+    assert.deepEqual(groups.map(({ group, fields }) => [group.issue, group.what, fields]), [["CPM-130", "Baselines", 21]]);
   });
 
   test("a calendar's ProjectObjectId, empty on P6 Professional's Global calendars, is never read at the top level or inside the project", () => {
@@ -49,7 +49,7 @@ describe("AC 73: the limitations page", () => {
   });
 
   test("a not-read element with no CPM issue stops the generator, naming it", () => {
-    assert.throws(() => limitationsMarkdown([{ "Project/Activity/Feedback": 3 }]), /Project\/Activity\/Feedback/);
+    assert.throws(() => limitationsMarkdown([{ "Project/Activity/NoSuchElement": 3 }]), /Project\/Activity\/NoSuchElement/);
   });
 
   test("each element has one issue, and none is an element the reader reads", () => {

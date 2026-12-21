@@ -5,7 +5,7 @@ import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
 import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "../src/write.ts";
-import { FIXTURES, P6_SCHEDULES, loadCpm, readFixture } from "./fixtures.ts";
+import { FIXTURES, P6_SCHEDULES, fixtureXml, loadCpm, readFixture } from "./fixtures.ts";
 
 const fixtureFile = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
 
@@ -119,6 +119,22 @@ describe("AC 12: the out-of-sequence test schedule", () => {
         .filter((activity) => activity.progress.status === "in-progress")
         .flatMap((activity) => activity.predecessors.map((link) => `${link.type} ${Math.sign(link.lag) || 0}`));
       assert.deepEqual([...new Set(intoStarted)].sort(), RELATIONSHIP_TYPES.flatMap((type) => [-1, 0, 1].map((sign) => `${type} ${sign}`)).sort());
+    });
+  }
+});
+
+describe("the out-of-sequence test schedule as P6 Professional 23.12 exported it", () => {
+  const exports = [
+    ["p16", "p14"],
+    ["p17", "p15"],
+  ] as const;
+  for (const [professional, cloud] of exports) {
+    test(`${professional} holds only remaining dates and checks every date ${cloud}, the Primavera Cloud export, checks`, () => {
+      assert.doesNotMatch(fixtureXml(professional), /<(Early|Late)(Start|Finish)Date>/);
+      assert.match(fixtureXml(professional), /<RemainingEarlyStartDate>/);
+      const result = checkFixture(readFixture(professional), []);
+      assert.deepEqual(result.differences, []);
+      assert.deepEqual(result.counts, checkFixture(readFixture(cloud), []).counts);
     });
   }
 });

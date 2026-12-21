@@ -137,4 +137,12 @@ describe("the out-of-sequence test schedule as P6 Professional 23.12 exported it
       assert.deepEqual(result.counts, checkAgainstP6(readFixture(cloud), []).counts);
     });
   }
+
+  test("CPM-135: p18, after C01A is completed ahead of its open predecessor and F9 under Retained Logic, holds C01B behind that predecessor, and every date checks", () => {
+    const read = readFixture("p18");
+    assert.equal(read.schedule.project.options.outOfSequence, "retained-logic");
+    assert.equal(read.schedule.activities.find((activity) => activity.id === "C01A")?.progress.status, "complete");
+    assert.equal(read.activities.get("C01B")?.stored.earlyStart, "2027-01-18T08:00");
+    assert.deepEqual(checkAgainstP6(read, []).differences, []);
+  });
 });

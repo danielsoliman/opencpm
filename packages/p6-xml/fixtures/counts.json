@@ -229,5 +229,15 @@
     },
     "pins": {},
     "dropped": 0
+  },
+  "p18": {
+    "compared": {
+      "earlyStart": 34,
+      "earlyFinish": 34,
+      "lateStart": 34,
+      "lateFinish": 34
+    },
+    "pins": {},
+    "dropped": 0
   }
 }

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { calculate, exportP6Xml, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
 import { readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
 import { PACKAGE_MANIFEST, REPO } from "../gen/pages.ts";
@@ -251,6 +252,30 @@ describe("Why your AI needs OpenCPM", () => {
       return fields.some((field) => activity[field] !== other[field]);
     });
     assert.ok(why.includes(`this schedule finishes January 19 instead of January 27, and ${moved.length} of the ${withHolidays.activities.length} activities move`));
+  });
+
+  test("the real export is the p09 fixture, with the activities, progress, data date and compared dates the page names", () => {
+    const { read } = importP6Xml(gunzipSync(readFileSync(join(REPO, "packages/p6-xml/fixtures/p09.xml.gz"))).toString("utf8"));
+    assert.ok(read);
+    const { activities, project } = read.schedule;
+    const withStatus = (status: string) => activities.filter((activity) => activity.progress.status === status).length;
+    assert.equal(project.dataDate, "2026-06-17T00:00");
+    assert.ok(why.includes(`${activities.length} activities, ${withStatus("complete")} complete and ${withStatus("in-progress")} in progress, with a data date of June 17, 2026`));
+    const { compared } = p6Counts.p09;
+    assert.ok(Object.values(compared).every((count) => count === compared.earlyStart));
+    assert.ok(why.includes(`4 dates each on ${compared.earlyStart} activities, ${(4 * compared.earlyStart).toLocaleString("en-US")} in all`));
+    const calculated = calculate(read.schedule);
+    const p6Dated = activities.filter(
+      (activity) => activity.progress.status !== "complete" && activity.constraint?.kind !== "as-late-as-possible" && read.activities.get(activity.id)?.stored.earlyStart !== undefined,
+    );
+    const matched = p6Dated.flatMap((activity) => {
+      const result = calculated.activities.find((entry) => entry.id === activity.id);
+      const stored = read.activities.get(activity.id)?.stored;
+      assert.ok(result?.result === "scheduled" && stored, activity.id);
+      return (["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const).filter((field) => result[field] === stored[field]);
+    });
+    assert.equal(matched.length, 4 * compared.earlyStart);
+    assert.ok(why.includes(`OpenCPM matched all ${matched.length.toLocaleString("en-US")} of P6's dates.`));
   });
 
   test("each P6 XML block is a piece of the clinic's export, and the line counts are the clinic's", () => {

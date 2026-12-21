@@ -12,14 +12,19 @@ export function forwardSnap(calendar: WorkCalendar, shape: Shape, side: Side): (
   return finishLike ? calendar.nextFinish : calendar.nextStart;
 }
 
-export function forwardBounds(graph: Graph, index: number, shape: Shape, early: readonly (Dates | undefined)[]): DrivingBound[] {
-  const node = graph.nodes[index]!;
+function logicBounds(graph: Graph, index: number, early: readonly (Dates | undefined)[]): DrivingBound[] {
   const bounds: DrivingBound[] = [{ side: "start", at: graph.dataDate, driver: { kind: "data-date" } }];
-  for (const link of node.predecessors) {
+  for (const link of graph.nodes[index]!.predecessors) {
     if (!counts(graph, link)) continue;
     const bound = forwardBound(graph, link, early);
     if (bound) bounds.push({ ...bound, driver: { kind: "relationship", predecessor: graph.nodes[link.predecessor]!.activity.id, type: link.type } });
   }
+  return bounds;
+}
+
+export function forwardBounds(graph: Graph, index: number, shape: Shape, early: readonly (Dates | undefined)[]): DrivingBound[] {
+  const node = graph.nodes[index]!;
+  const bounds = logicBounds(graph, index, early);
   const constraint = node.activity.constraint;
   const driver: Driver = { kind: "constraint" };
   switch (constraint?.kind) {
@@ -56,7 +61,10 @@ export function forwardPass(graph: Graph): (Dates | undefined)[] {
     const node = graph.nodes[index]!;
     const role = node.role;
     if (role.kind === "pinned") early[index] = role.early;
-    else if (role.kind === "scheduled") early[index] = earlyDates(node.calendar, role.shape, forwardBounds(graph, index, role.shape, early));
+    else if (role.kind === "carries-logic") {
+      const at = latest(logicBounds(graph, index, early));
+      early[index] = { start: at, finish: at };
+    } else if (role.kind === "scheduled") early[index] = earlyDates(node.calendar, role.shape, forwardBounds(graph, index, role.shape, early));
   }
   return early;
 }

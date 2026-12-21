@@ -30,7 +30,7 @@ export function counts(graph: Graph, link: Link): boolean {
       return rule.kind === "calculated" && rule.remainingDurationFollows.includes(link.type);
     }
     case "complete":
-      return false;
+      return successor.role.kind === "carries-logic";
   }
 }
 
@@ -59,6 +59,7 @@ export function predecessorDates(graph: Graph, index: number, early: readonly (D
   const role = graph.nodes[index]!.role;
   switch (role.kind) {
     case "complete":
+    case "carries-logic":
       return { start: Math.min(role.actualStart, graph.dataDate) as Moment, finish: Math.min(role.actualFinish, graph.dataDate) as Moment };
     case "pinned":
       return role.early;
@@ -75,11 +76,16 @@ export function successorDates(graph: Graph, index: number, late: readonly (Date
     case "pinned":
       return role.late;
     case "scheduled":
+    case "carries-logic":
       return late[index];
     case "complete":
     case "no-dates":
       return undefined;
   }
+}
+
+export function carriedBackwardBound(graph: Graph, link: Link, late: readonly (Dates | undefined)[]): Moment | undefined {
+  return successorDates(graph, link.successor, late)?.[successorEnd(link)];
 }
 
 const predecessorEnd = (link: Link): Side => (link.type === "SS" || link.type === "SF" ? "start" : "finish");
@@ -88,7 +94,9 @@ const successorEnd = (link: Link): Side => (link.type === "FS" || link.type === 
 export function forwardBound(graph: Graph, link: Link, early: readonly (Dates | undefined)[]): Bound | undefined {
   const dates = predecessorDates(graph, link.predecessor, early);
   if (!dates) return undefined;
-  return { side: successorEnd(link), at: lagCalendar(graph, link).walk(dates[predecessorEnd(link)], lagInUse(graph, link)) };
+  const at = lagCalendar(graph, link).walk(dates[predecessorEnd(link)], lagInUse(graph, link));
+  const carried = graph.nodes[link.predecessor]!.role.kind === "carries-logic" ? early[link.predecessor] : undefined;
+  return { side: successorEnd(link), at: carried && carried.finish > at ? carried.finish : at };
 }
 
 export function backwardBound(graph: Graph, link: Link, late: readonly (Dates | undefined)[]): Bound | undefined {

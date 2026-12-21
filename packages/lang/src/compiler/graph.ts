@@ -15,6 +15,7 @@ export type Shape = { kind: "span"; minutes: number } | { kind: "point"; edge: "
 
 export type Role =
   | { kind: "complete"; actualStart: Moment; actualFinish: Moment }
+  | { kind: "carries-logic"; actualStart: Moment; actualFinish: Moment }
   | { kind: "no-dates" }
   | { kind: "pinned"; early: Dates; late: Dates }
   | { kind: "scheduled"; shape: Shape };
@@ -60,6 +61,11 @@ function roleOf(activity: Activity, pin: Pin | undefined): Role {
   return { kind: "scheduled", shape: shapeOf(activity) };
 }
 
+function passesLogicOn(predecessor: Node): boolean {
+  if (predecessor.activity.kind === "level-of-effort") return false;
+  return predecessor.role.kind === "scheduled" || predecessor.role.kind === "pinned" || predecessor.role.kind === "carries-logic";
+}
+
 function logicOrder(nodes: readonly Node[]): number[] {
   const waiting = nodes.map((node) => node.predecessors.length);
   const ready = nodes.flatMap((_, i) => (waiting[i] === 0 ? [i] : []));
@@ -97,10 +103,17 @@ export function buildGraph(schedule: Schedule, pins: Pins): Graph {
       nodes[predecessor]!.successors.push(link);
     }
   });
+  const order = logicOrder(nodes);
+  if (schedule.project.options.outOfSequence === "retained-logic") {
+    for (const index of order) {
+      const node = nodes[index]!;
+      if (node.role.kind === "complete" && node.predecessors.some((link) => passesLogicOn(nodes[link.predecessor]!))) node.role = { ...node.role, kind: "carries-logic" };
+    }
+  }
   return {
     schedule,
     nodes,
-    order: logicOrder(nodes),
+    order,
     dataDate: momentFrom(schedule.project.dataDate),
     projectCalendar: calendarOf(schedule.project.calendar),
     twentyFourHour: twentyFourHourCalendar(),

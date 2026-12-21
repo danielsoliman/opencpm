@@ -108,22 +108,6 @@ function addedAfterCalculation(schedule: Schedule, read: P6Read, calendarOf: (ac
   });
 }
 
-function completedAfterCalculation(schedule: Schedule, read: P6Read): ActivityId[] {
-  const dataDate = momentFrom(schedule.project.dataDate);
-  const completedLate = new Set(
-    schedule.activities
-      .filter((activity) => {
-        const earlyStart = storedOf(read, activity.id).stored.earlyStart;
-        return activity.progress.status === "complete" && earlyStart !== undefined && momentFrom(earlyStart) > dataDate;
-      })
-      .map((activity) => activity.id),
-  );
-  return schedule.activities.flatMap((activity) => [
-    ...(completedLate.has(activity.id) ? activity.predecessors.map((link) => link.id) : []),
-    ...(activity.predecessors.some((link) => completedLate.has(link.id)) ? [activity.id] : []),
-  ]);
-}
-
 function pinCause(activity: Activity, record: ReturnType<typeof storedOf>, stale: boolean): PinCause | undefined {
   if (activity.progress.status === "complete") return undefined;
   if (activity.kind === "level-of-effort") return "level-of-effort";
@@ -201,7 +185,7 @@ export function checkAgainstP6(read: P6Read, droppedByHand: readonly DroppedByHa
   const schedule = writtenAndParsed(read.schedule);
   const calendarOf = calendars(schedule);
   const byStaleRule = addedAfterCalculation(schedule, read, calendarOf);
-  const staleIds = new Set<ActivityId>([...byStaleRule.map((r) => r.successor), ...completedAfterCalculation(schedule, read)]);
+  const staleIds = new Set<ActivityId>(byStaleRule.map((r) => r.successor));
   for (const activity of schedule.activities) {
     if (staleByDuration(activity, storedOf(read, activity.id).stored, calendarOf(activity))) staleIds.add(activity.id);
   }

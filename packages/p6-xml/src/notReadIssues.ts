@@ -161,6 +161,11 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
       ["BaseCalendarObjectId", "HoursPerMonth", "HoursPerWeek", "HoursPerYear", "IsPersonal"].map((field) => `${prefix}${field}`),
     ),
   },
+  {
+    issue: "CPM-130",
+    what: "Baselines",
+    elements: ["BaselineProject"],
+  },
 ];
 
 /** `NotRead`, grouped: each group with fields left out, and the paths no group names yet. */

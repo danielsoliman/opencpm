@@ -18,7 +18,6 @@ Issue numbers such as CPM-22 name issues in OpenCPM's own tracker, which isn't p
 | C0910 | Level of effort dates | The activity gets no dates (`not-calculated`), and its relationships are ignored. | CPM-20 |
 | C0911 | As Late As Possible early dates | The activity shows late dates only (`late-only`). Its early dates still drive its successors. | CPM-21 |
 | C0913 | Longest Path critical activities | Dates and float are calculated, but `critical` and the critical path are left out. | CPM-24 |
-| C0914 | Retained Logic scheduling | No dates are calculated (`calculated: false`). Complete activities still show their actual dates. | CPM-18 |
 | C0915 | Actual Dates scheduling | No dates are calculated (`calculated: false`). Complete activities still show their actual dates. | CPM-28 |
 | C0916 | SS lag from the actual start | No dates are calculated (`calculated: false`). Complete activities still show their actual dates. | CPM-29 |
 
@@ -40,6 +39,7 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/Activity/RemainingLateFinishDate`
 - `Project/Activity/RemainingLateStartDate`
 - `Project/Activity/StartDate`
+- `Project/Calendar/ProjectObjectId`
 - `Project/LastUpdateDate`
 - `Project/ObjectId`
 - `Project/Relationship/ObjectId`
@@ -140,6 +140,7 @@ The reader skips these elements and names them in each file's not-read report.
 ### Global calendars shared across projects (CPM-72)
 
 - `Calendar/IsDefault`
+- `Project/Calendar/IsDefault`
 
 ### Calendar details: hours per week, month and year, the personal flag, the parent calendar (CPM-80)
 
@@ -147,3 +148,11 @@ The reader skips these elements and names them in each file's not-read report.
 - `Calendar/HoursPerWeek`
 - `Calendar/HoursPerYear`
 - `Calendar/IsPersonal`
+- `Project/Calendar/HoursPerMonth`
+- `Project/Calendar/HoursPerWeek`
+- `Project/Calendar/HoursPerYear`
+- `Project/Calendar/IsPersonal`
+
+### Baselines (CPM-130)
+
+- `BaselineProject`

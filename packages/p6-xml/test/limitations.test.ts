@@ -27,6 +27,12 @@ describe("AC 73: the limitations page", () => {
     );
   });
 
+  test("CPM-130 groups the baselines inside an export", () => {
+    const { groups, unnamed } = summarizeNotRead({ BaselineProject: 20 });
+    assert.deepEqual(unnamed, []);
+    assert.deepEqual(groups.map(({ group, fields }) => [group.issue, group.what, fields]), [["CPM-130", "Baselines", 20]]);
+  });
+
   test("a calendar's ProjectObjectId, empty on P6 Professional's Global calendars, is never read at the top level or inside the project", () => {
     const { groups, unnamed } = summarizeNotRead({ "Calendar/ProjectObjectId": 5, "Project/Calendar/ProjectObjectId": 2 });
     assert.deepEqual(unnamed, []);

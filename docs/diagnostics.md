@@ -67,7 +67,6 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | [C0910](/limitations) | limitation | Level of effort dates |
 | [C0911](/limitations) | limitation | As Late As Possible early dates |
 | [C0913](/limitations) | limitation | Longest Path critical activities |
-| [C0914](/limitations) | limitation | Retained Logic scheduling |
 | [C0915](/limitations) | limitation | Actual Dates scheduling |
 | [C0916](/limitations) | limitation | SS lag from the actual start |
 | C1001 | error | Too long for P6 |

@@ -91,6 +91,7 @@ export function selectOriginals(folder: string): string[] {
     .sort()
     .filter((path) => {
       const text = readFileSync(path, "utf8");
-      return text.includes("<OutOfSequenceScheduleType>Progress Override") && text.includes("<EarlyStartDate>2");
+      const calculated = ["Progress Override", "Retained Logic"].some((option) => text.includes(`<OutOfSequenceScheduleType>${option}`));
+      return calculated && text.includes("<EarlyStartDate>2");
     });
 }

@@ -7,25 +7,27 @@ import { parseXml, type XmlElement } from "../src/read.ts";
 import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../src/safety.ts";
 import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
 
-test("there are 11 fixtures, with the spec's activity counts", () => {
-  assert.equal(FIXTURES.length, 11);
+test("AC 9: there are 15 fixtures, with the spec's activity counts", () => {
+  assert.equal(FIXTURES.length, 15);
   const reads = FIXTURES.map(readFixture);
   const activities = reads.flatMap((read) => [...read.activities.values()]);
-  assert.equal(activities.length, 10_519);
-  assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 7_848);
+  assert.equal(activities.length, 15_762);
+  assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 13_091);
 });
 
-test("each fixture reads its project ID, P01 to P11", () => {
+test("each fixture reads its project ID, P01 to P15", () => {
   assert.deepEqual(
     FIXTURES.map((name) => readFixture(name).schedule.project.id),
     FIXTURES.map((name) => name.toUpperCase()),
   );
 });
 
-test("the fixtures' 37 calendars all read as global, and no not-read report holds a calendar's Type", () => {
-  const scopes = FIXTURES.flatMap((name) => readFixture(name).schedule.calendars.map((calendar) => calendar.scope));
-  assert.equal(scopes.length, 37);
-  assert.deepEqual(new Set(scopes), new Set(["global"]));
+test("AC 9: the fixtures hold 48 calendars, p01 to p11's 37 all global, and no not-read report holds a calendar's Type", () => {
+  const scopesOf = (names: readonly string[]) => names.flatMap((name) => readFixture(name).schedule.calendars.map((calendar) => calendar.scope));
+  assert.equal(scopesOf(FIXTURES).length, 48);
+  const first11 = scopesOf(FIXTURES.slice(0, 11));
+  assert.equal(first11.length, 37);
+  assert.deepEqual(new Set(first11), new Set(["global"]));
   assert.deepEqual(
     FIXTURES.filter((name) => "Calendar/Type" in notReadReport(name) || "Project/Calendar/Type" in notReadReport(name)),
     [],
@@ -93,13 +95,14 @@ describe("each fixture", () => {
       assert.deepEqual(canonical(again), canonical(schedule));
     });
 
-    test(`${name} writes one file per WBS node, inside the node's own folder under activities/, every file and folder name at most 255 bytes`, () => {
+    test(`${name} writes one file per WBS node, inside the node's own folder under activities/, and activities/activities.cpm only for activities at the project root, every file and folder name at most 255 bytes`, () => {
       const files = writeProject(readFixture(name).schedule);
       const { schedule } = parseProject(files);
       assert.ok(schedule);
       const nodeFiles = schedule.wbs.map((node) => node.source?.file ?? "");
+      const rootFile = schedule.activities.some((activity) => activity.wbs.length === 0) ? ["activities/activities.cpm"] : [];
       assert.equal(new Set(nodeFiles).size, schedule.wbs.length);
-      assert.deepEqual(files.filter((file) => file.path.startsWith("activities/")).map((file) => file.path).sort(), [...nodeFiles].sort());
+      assert.deepEqual(files.filter((file) => file.path.startsWith("activities/")).map((file) => file.path).sort(), [...nodeFiles, ...rootFile].sort());
       schedule.wbs.forEach((node, i) => assert.equal(nodeFiles[i]!.split("/").length, node.path.length + 2, nodeFiles[i]));
       for (const { path } of files) for (const name of path.split("/")) assert.ok(Buffer.byteLength(name) <= 255, path);
       assert.deepEqual(files.filter(({ path }) => path !== "project.cpm" && !path.startsWith("calendars/") && !path.startsWith("activities/")), []);

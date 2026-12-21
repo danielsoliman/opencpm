@@ -49,7 +49,6 @@ describe("AC 64: schedule-wide limitations", () => {
   const projectWith = (outOfSequence: string, extra = "") =>
     `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence ${outOfSequence}\n${extra}`;
   const cases = [
-    ["C0914", projectWith("retained-logic")],
     ["C0915", projectWith("actual-dates")],
     ["C0916", projectWith("progress-override", "    ss-lag-from actual-start\n")],
   ] as const;
@@ -68,4 +67,13 @@ describe("AC 64: schedule-wide limitations", () => {
       assert.equal(c.project.finish, undefined);
     });
   }
+});
+
+describe("AC 5: Retained Logic", () => {
+  test("a retained-logic schedule calculates, with no out-of-sequence diagnostic", () => {
+    const project = `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence retained-logic\n`;
+    const c = calculated(`D "Done" 2d\n    progress complete 2027-02-15 2027-02-16\n\nA "Next" 2d\n    preds D FS\n`, project);
+    assert.equal(c.calculated, true);
+    assert.deepEqual(codes(c).filter((code) => code.startsWith("C09")), []);
+  });
 });

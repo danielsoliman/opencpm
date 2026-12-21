@@ -264,14 +264,16 @@ describe("finding the forbidden list", () => {
 });
 
 describe("choosing the originals", () => {
-  test("every .xml file in the folder and its subfolders that uses Progress Override and has early dates, sorted by path", () => {
+  test("AC 8: every .xml file in the folder and its subfolders that uses Progress Override or Retained Logic and has early dates, sorted by path", () => {
     const folder = join(repoRoot, ".scratch", "p6-xml-test", "originals");
     rmSync(folder, { recursive: true, force: true });
     const qualifies = "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>";
     const files: Record<string, string> = {
       "b.xml": qualifies,
       "a.xml": qualifies,
-      "retained.xml": "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01</EarlyStartDate>",
+      "retained.xml": "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>",
+      "retained-never-scheduled.xml": "<OutOfSequenceScheduleType>Retained Logic</OutOfSequenceScheduleType>",
+      "actual-dates.xml": "<OutOfSequenceScheduleType>Actual Dates</OutOfSequenceScheduleType><EarlyStartDate>2027-03-01T08:00:00</EarlyStartDate>",
       "never-scheduled.xml": "<OutOfSequenceScheduleType>Progress Override</OutOfSequenceScheduleType>",
       ".hidden.xml": qualifies,
       "notes.txt": qualifies,
@@ -285,7 +287,7 @@ describe("choosing the originals", () => {
     }
     assert.deepEqual(
       selectOriginals(folder).map((path) => path.slice(folder.length + 1)),
-      ["Site B/c.xml", "a.xml", "b.xml"],
+      ["Site B/c.xml", "a.xml", "b.xml", "retained.xml"],
     );
   });
 });

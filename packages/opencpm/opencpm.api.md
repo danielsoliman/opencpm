@@ -179,7 +179,6 @@ const calculatedSchema: z.ZodObject<{
             C0910: "C0910";
             C0911: "C0911";
             C0913: "C0913";
-            C0914: "C0914";
             C0915: "C0915";
             C0916: "C0916";
         }>;
@@ -395,12 +394,6 @@ export const diagnosticCodes: {
         readonly issue: "CPM-24";
         readonly whatYouSee: "Dates and float are calculated, but `critical` and the critical path are left out.";
     };
-    readonly C0914: {
-        readonly summary: "Retained Logic scheduling";
-        readonly severity: "limitation";
-        readonly issue: "CPM-18";
-        readonly whatYouSee: "No dates are calculated (`calculated: false`). Complete activities still show their actual dates.";
-    };
     readonly C0915: {
         readonly summary: "Actual Dates scheduling";
         readonly severity: "limitation";
@@ -516,7 +509,6 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0910: "C0910";
         C0911: "C0911";
         C0913: "C0913";
-        C0914: "C0914";
         C0915: "C0915";
         C0916: "C0916";
     }>;

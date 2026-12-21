@@ -9,6 +9,16 @@ const SEVEN_DAY = `calendar 7day "Seven"\n    hours-per-day 8\n    mon-sun 08:00
 const projectWith = (lines: string) =>
   `project "Clinic"\n    id CLINIC\n    start 2027-01-04\n    data-date 2027-03-01\n    calendar 5day\n    out-of-sequence progress-override\n${lines}`;
 const OPEN_ENDS_CRITICAL = { "project.cpm": projectWith("    open-ends-critical yes\n") };
+const RETAINED_LOGIC = { "project.cpm": projectWith("").replace("out-of-sequence progress-override", "out-of-sequence retained-logic") };
+
+const STARTED_AFTER = {
+  "FS, A started": `A "Started" 5d\n    progress started 2027-02-22 remaining 3d\n\nB "Started" 4d\n    preds A FS+1d\n    progress started 2027-02-22 remaining 2d\n`,
+  "FS with a negative lag": `A "Started" 5d\n    progress started 2027-02-22 remaining 3d\n\nB "Started" 4d\n    preds A FS-1d\n    progress started 2027-02-22 remaining 2d\n`,
+  "SS, A started before the data date": `A "Started" 5d\n    progress started 2027-02-22 remaining 3d\n\nB "Started" 4d\n    preds A SS\n    progress started 2027-02-22 remaining 2d\n`,
+  "FS, A not started": `A "Not started" 3d\n\nB "Started" 4d\n    preds A FS+2d\n    progress started 2027-02-22 remaining 2d\n`,
+  FF: `A "Not started" 5d\n\nB "Started" 4d\n    preds A FF+1d\n    progress started 2027-02-22 remaining 2d\n`,
+  SF: `L "Lead" 3d\n\nA "Not started" 2d\n    preds L FS\n\nB "Started" 4d\n    preds A SF+1d\n    progress started 2027-02-22 remaining 2d\n`,
+};
 
 const calculated = (activities: string, extra: Files = {}) => calculatedOf(withBasics({ ...extra, "activities.cpm": activities }));
 const passes = (activities: string, extra: Files = {}) => datesOf(calculated(activities, extra));
@@ -244,12 +254,80 @@ describe("AC 51: Progress Override", () => {
     });
   });
 
+  test("AC 3.8: Retained Logic's FS and SS cases leave the remaining duration at the data date", () => {
+    for (const name of ["FS, A started", "FS with a negative lag", "SS, A started before the data date", "FS, A not started"] as const) {
+      assert.match(passes(STARTED_AFTER[name]).B ?? "", /^2027-03-01T08:00 2027-03-02T16:00 \//, name);
+    }
+  });
+
+  test("AC 3.8: SF from a predecessor starting after the remaining duration would sets the early finish, as under Retained Logic", () => {
+    assert.deepEqual(passes(STARTED_AFTER.SF), {
+      L: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
+      A: "2027-03-04T08:00 2027-03-05T16:00 / 2027-03-04T08:00 2027-03-05T16:00",
+      B: "2027-03-03T08:00 2027-03-04T16:00 / 2027-03-04T08:00 2027-03-05T16:00",
+    });
+  });
+
   test("relationships into a complete activity are moot in both passes", () => {
     const activities = `P "Unfinished" 3d\n\nS "Done" 2d\n    preds P FS\n    progress complete 2027-02-15 2027-02-16\n\nQ "Short" 1d\n    preds P SS\n    progress complete 2027-02-15 2027-02-15\n`;
     assert.deepEqual(passes(activities), {
       P: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
       S: "none",
       Q: "none",
+    });
+  });
+});
+
+describe("Retained Logic", () => {
+  test("AC 3.1: FS from an unfinished predecessor holds the remaining duration to its early finish plus the lag", () => {
+    assert.deepEqual(passes(STARTED_AFTER["FS, A started"], RETAINED_LOGIC), {
+      A: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
+      B: "2027-03-05T08:00 2027-03-08T16:00 / 2027-03-05T08:00 2027-03-08T16:00",
+    });
+  });
+
+  test("AC 3.2: a negative FS lag is subtracted", () => {
+    assert.deepEqual(passes(STARTED_AFTER["FS with a negative lag"], RETAINED_LOGIC), {
+      A: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
+      B: "2027-03-03T08:00 2027-03-04T16:00 / 2027-03-03T08:00 2027-03-04T16:00",
+    });
+  });
+
+  test("AC 3.3: SS with no lag from a predecessor started before the data date leaves the remaining duration at the data date", () => {
+    assert.deepEqual(passes(STARTED_AFTER["SS, A started before the data date"], RETAINED_LOGIC), {
+      A: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
+      B: "2027-03-01T08:00 2027-03-02T16:00 / 2027-03-02T08:00 2027-03-03T16:00",
+    });
+  });
+
+  test("AC 3.4: FS from a not-started predecessor holds the remaining duration to its early finish plus the lag", () => {
+    assert.deepEqual(passes(STARTED_AFTER["FS, A not started"], RETAINED_LOGIC), {
+      A: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
+      B: "2027-03-08T08:00 2027-03-09T16:00 / 2027-03-08T08:00 2027-03-09T16:00",
+    });
+  });
+
+  test("AC 3.5: FF from a predecessor finishing after the remaining duration would sets the early finish", () => {
+    assert.deepEqual(passes(STARTED_AFTER.FF, RETAINED_LOGIC), {
+      A: "2027-03-01T08:00 2027-03-05T16:00 / 2027-03-01T08:00 2027-03-05T16:00",
+      B: "2027-03-05T08:00 2027-03-08T16:00 / 2027-03-05T08:00 2027-03-08T16:00",
+    });
+  });
+
+  test("AC 3.6: SF from a predecessor starting after the remaining duration would sets the early finish", () => {
+    assert.deepEqual(passes(STARTED_AFTER.SF, RETAINED_LOGIC), {
+      L: "2027-03-01T08:00 2027-03-03T16:00 / 2027-03-01T08:00 2027-03-03T16:00",
+      A: "2027-03-04T08:00 2027-03-05T16:00 / 2027-03-04T08:00 2027-03-05T16:00",
+      B: "2027-03-03T08:00 2027-03-04T16:00 / 2027-03-04T08:00 2027-03-05T16:00",
+    });
+  });
+
+  test("AC 3.7: in the backward pass, a started successor that drives the finish holds its FS predecessor's late finish to its late start minus the lag", () => {
+    const activities = `A "Not started" 2d\n\nB "Started" 4d\n    preds A FS+1d\n    progress started 2027-02-22 remaining 3d\n\nX "Short" 1d\n`;
+    assert.deepEqual(passes(activities, RETAINED_LOGIC), {
+      A: "2027-03-01T08:00 2027-03-02T16:00 / 2027-03-01T08:00 2027-03-02T16:00",
+      B: "2027-03-04T08:00 2027-03-08T16:00 / 2027-03-04T08:00 2027-03-08T16:00",
+      X: "2027-03-01T08:00 2027-03-01T16:00 / 2027-03-08T08:00 2027-03-08T16:00",
     });
   });
 });

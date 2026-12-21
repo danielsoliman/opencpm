@@ -1,10 +1,10 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { drivenBy } from "../src/compiler/driving.ts";
-import { passesOf, withBasics } from "./helpers/project.ts";
+import { PROJECT, passesOf, withBasics } from "./helpers/project.ts";
 
-function drivers(activities: string, id: string) {
-  const { graph, early, indexOf } = passesOf(withBasics({ "activities.cpm": activities }));
+function drivers(activities: string, id: string, project = PROJECT) {
+  const { graph, early, indexOf } = passesOf(withBasics({ "project.cpm": project, "activities.cpm": activities }));
   const index = indexOf(id);
   const role = graph.nodes[index]!.role;
   assert.equal(role.kind, "scheduled");
@@ -38,5 +38,11 @@ describe("AC 59: drivenBy", () => {
       { kind: "relationship", predecessor: "P1", type: "FS" },
       { kind: "constraint" },
     ]);
+  });
+
+  test("AC 4: under Retained Logic, a started activity held by an unfinished FS predecessor lists it", () => {
+    const activities = `A "Started" 5d\n    progress started 2027-02-22 remaining 3d\n\nB "Started" 4d\n    preds A FS+1d\n    progress started 2027-02-22 remaining 2d\n`;
+    const retainedLogic = PROJECT.replace("out-of-sequence progress-override", "out-of-sequence retained-logic");
+    assert.deepEqual(drivers(activities, "B", retainedLogic), [{ kind: "relationship", predecessor: "A", type: "FS" }]);
   });
 });

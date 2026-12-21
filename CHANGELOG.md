@@ -4,9 +4,16 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Removed
+
+- `diagnosticCodes.C0914`
+- `Diagnostic.code` value `"C0914"`
+
 ### Notes
 
 - `writeProject` cuts a WBS file name to 255 bytes, whole characters at a time. A 100-character WBS name in Chinese or Japanese used to make a file name too long for any file system to save.
+- A schedule set to Retained Logic is calculated, matching P6 on two real updates.
+- Under Progress Override, a started activity's remaining duration now also follows its SF predecessors, as in P6.
 
 ## 0.3.1
 

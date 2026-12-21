@@ -1,8 +1,20 @@
+import type { LimitationCode } from "../schema/codes.ts";
+import type { OUT_OF_SEQUENCE, RelationshipType } from "../schema/keywords.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph, Link } from "./graph.ts";
 
 export type Side = "start" | "finish";
 export type Bound = { side: Side; at: Moment };
+
+type OutOfSequenceRule =
+  | { kind: "calculated"; remainingDurationFollows: readonly RelationshipType[] }
+  | { kind: "not-calculated"; limitation: LimitationCode };
+
+export const OUT_OF_SEQUENCE_RULES = {
+  "progress-override": { kind: "calculated", remainingDurationFollows: ["FF", "SF"] },
+  "retained-logic": { kind: "calculated", remainingDurationFollows: ["FS", "SS", "FF", "SF"] },
+  "actual-dates": { kind: "not-calculated", limitation: "C0915" },
+} as const satisfies Record<(typeof OUT_OF_SEQUENCE)[number], OutOfSequenceRule>;
 
 export function counts(graph: Graph, link: Link): boolean {
   const predecessor = graph.nodes[link.predecessor]!;
@@ -12,8 +24,10 @@ export function counts(graph: Graph, link: Link): boolean {
   switch (successor.activity.progress.status) {
     case "not-started":
       return true;
-    case "in-progress":
-      return link.type === "FF";
+    case "in-progress": {
+      const rule: OutOfSequenceRule = OUT_OF_SEQUENCE_RULES[graph.schedule.project.options.outOfSequence];
+      return rule.kind === "calculated" && rule.remainingDurationFollows.includes(link.type);
+    }
     case "complete":
       return false;
   }

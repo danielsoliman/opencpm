@@ -165,5 +165,49 @@
     },
     "pins": {},
     "dropped": 0
+  },
+  "p12": {
+    "compared": {
+      "earlyStart": 1799,
+      "earlyFinish": 1799,
+      "lateStart": 1799,
+      "lateFinish": 1799
+    },
+    "pins": {
+      "stale": 4
+    },
+    "dropped": 0
+  },
+  "p13": {
+    "compared": {
+      "earlyStart": 1550,
+      "earlyFinish": 1550,
+      "lateStart": 1550,
+      "lateFinish": 1550
+    },
+    "pins": {
+      "stale": 13
+    },
+    "dropped": 0
+  },
+  "p14": {
+    "compared": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "pins": {},
+    "dropped": 0
+  },
+  "p15": {
+    "compared": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "pins": {},
+    "dropped": 0
   }
 }

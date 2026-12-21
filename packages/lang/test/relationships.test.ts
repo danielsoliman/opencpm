@@ -100,6 +100,10 @@ describe("Retained Logic: which relationships count", () => {
       }
     });
   }
+  test("a complete level of effort carries no logic, since its relationships are ignored", () => {
+    const graph = graphOf(`A "Open" 1d\n\nL "Supervision" level-of-effort\n    preds A SS\n    progress complete 2027-02-01 2027-02-12\n`, new Map(), RETAINED_LOGIC);
+    assert.equal(graph.nodes[indexOf(graph, "L")]!.role.kind, "complete");
+  });
 });
 
 describe("the predecessor's dates, as used by a counted relationship", () => {

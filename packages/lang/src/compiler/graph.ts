@@ -107,7 +107,7 @@ export function buildGraph(schedule: Schedule, pins: Pins): Graph {
   if (schedule.project.options.outOfSequence === "retained-logic") {
     for (const index of order) {
       const node = nodes[index]!;
-      if (node.role.kind === "complete" && node.predecessors.some((link) => passesLogicOn(nodes[link.predecessor]!))) node.role = { ...node.role, kind: "carries-logic" };
+      if (node.role.kind === "complete" && node.activity.kind !== "level-of-effort" && node.predecessors.some((link) => passesLogicOn(nodes[link.predecessor]!))) node.role = { ...node.role, kind: "carries-logic" };
     }
   }
   return {

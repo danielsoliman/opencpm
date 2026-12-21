@@ -1,0 +1,100 @@
+---
+title: "Why your AI needs OpenCPM"
+description: "We tested an AI scheduling without OpenCPM on a 201-activity handoff, four rounds of changes and a real P6 export with progress. It used up to 49 times the tokens, none of its P6 files were in P6's format, and on the real export its own code got 284 of P6's dates wrong."
+---
+
+An AI can calculate a schedule without OpenCPM. In December 2026 we tested how well, and what it costs. Each test ran the same request up to three ways: with no code, with a CPM program the AI wrote itself, and with OpenCPM.
+
+## What we found
+
+| | No code | Its own code | OpenCPM |
+|---|---|---|---|
+| A handoff: dates and float right, of 1,206 | 1,206 | 1,206 | 1,206 |
+| Four rounds of changes: dates and float wrong in each answer | 209 or 210 | 0 | 0 |
+| A real P6 export: P6's dates wrong, of 2,340 | Not run | 284 | 0 |
+| Four rounds of changes: tokens the AI wrote for each change | 37,000 to 61,000 | about 1,000 | about 1,000 |
+| P6 file in P6's format | No | No | Yes |
+
+Tokens are the AI's units of work, and what it's billed by.
+
+**A handoff.** Claude Opus 5.5 got a medical office building with 201 activities and 369 relationships, three calendars, 11 holidays, SS and FF lags and two constraints. It finishes January 27, 2028, with 24 critical activities. The schedule and the handoff are in `examples/medical-office`.
+
+**Four rounds of changes.** Claude Sonnet 5.5, a smaller model, built the same schedule, then took four changes over a conversation. The P6 file came last.
+
+**A real P6 export.** Sonnet got an anonymized export of a job under way: 795 activities, 201 complete and 22 in progress, with a data date of June 17, 2026. We removed P6's dates and scored the answers against 2,340 of them. OpenCPM matched all 2,340 of P6's dates.
+
+## What went wrong without OpenCPM
+
+**By hand, the math is slow and nobody checks it.** With no code, the AI wrote 28 to 49 times the tokens it wrote with OpenCPM, and it said it only spot-checked its answers. In the changes test it got the same 209 or 210 dates and floats wrong in every answer. The finish was right, so nothing looked wrong.
+
+**Its own code breaks on a real export.** The handoff spelled out P6's rules for lags, float and work hours, and the AI's own program matched every date. On the real export, which spells out nothing, it got 284 of P6's dates wrong, mostly around actual dates past the data date and the "Make open-ended activities critical" option. It had no P6 dates to compare with, so it didn't know.
+
+**The P6 file comes out wrong.** Every activity and relationship made it into the AI's P6 files, and every file got something about the calendars or the schedule options wrong. In the handoff, its own code put the holidays where P6 doesn't read them. Without its holidays, this schedule finishes January 19 instead of January 27, and 194 of the 201 activities move.
+
+## What the AI writes with OpenCPM
+
+P6 XML is written for software. In the [Quickstart](/quickstart)'s clinic, Form and Pour Footings starts two days after Excavate Footings starts. In P6 XML, that's an activity:
+
+```xml P6 XML
+<Activity>
+  <CalendarObjectId>2</CalendarObjectId>
+  <Id>A1020</Id>
+  <Name>Form and Pour Footings</Name>
+  <ObjectId>6</ObjectId>
+  <PlannedDuration>48</PlannedDuration>
+  <ProjectObjectId>1</ProjectObjectId>
+  <RemainingDuration>48</RemainingDuration>
+  <Status>Not Started</Status>
+  <Type>Task Dependent</Type>
+  <WBSObjectId>3</WBSObjectId>
+</Activity>
+```
+
+And a relationship:
+
+```xml P6 XML
+<Relationship>
+  <Lag>16</Lag>
+  <ObjectId>11</ObjectId>
+  <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
+  <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+  <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
+  <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+  <Type>Start to Start</Type>
+</Relationship>
+```
+
+The 6-day duration is 48 hours, the 2-day lag is 16, and the relationship names its activities by ObjectId. The whole clinic is 28 lines of `.cpm`. As P6 XML it's 233 lines. This is the clinic's whole activity file, where the same relationship is `preds A1010 SS+2d`:
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+OpenCPM does the rest:
+
+- [`opencpm check`](/commands/check) calculates the dates, float and critical path, and they match P6 to the minute. [Checking against P6](/checking-against-p6) shows it on your own schedule.
+- [`opencpm import p6-xml`](/commands/import-p6-xml) brings in a P6 export, progress and schedule options included.
+- [`opencpm export p6-xml`](/commands/export-p6-xml) writes the P6 file, with every ObjectId and calendar in P6's format.
+
+In the tests, the AI with OpenCPM didn't work out a single date. When the scheduler changed a duration, it changed one line and ran the calculation again. [Limitations](/limitations) lists what OpenCPM doesn't calculate yet.
+
+To try it on a schedule of your own, start with the [Quickstart](/quickstart), or bring in a P6 export with [Importing from P6](/importing-from-p6).

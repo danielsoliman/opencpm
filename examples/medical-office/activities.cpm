@@ -1,0 +1,623 @@
+M1000 "Notice to Proceed" milestone start
+
+P1100 "Submit Structural Steel Shop Drawings" 10d
+    preds M1000 FS
+
+P1101 "Review Structural Steel Shop Drawings" 10d
+    preds P1100 FS
+
+P1102 "Fabricate Structural Steel" 25d
+    preds P1101 FS
+
+P1103 "Deliver Structural Steel" 1d
+    preds P1102 FS
+    constraint start-on-or-after 2027-07-12
+
+P1110 "Submit Elevators Shop Drawings" 12d
+    preds M1000 FS
+
+P1111 "Review Elevators Shop Drawings" 10d
+    preds P1110 FS
+
+P1112 "Fabricate Elevators" 60d
+    preds P1111 FS
+
+P1113 "Deliver Elevators" 1d
+    preds P1112 FS
+
+P1120 "Submit Switchgear Shop Drawings" 14d
+    preds M1000 FS
+
+P1121 "Review Switchgear Shop Drawings" 10d
+    preds P1120 FS
+
+P1122 "Fabricate Switchgear" 45d
+    preds P1121 FS
+
+P1123 "Deliver Switchgear" 1d
+    preds P1122 FS
+
+P1130 "Submit Air Handling Units Shop Drawings" 10d
+    preds M1000 FS
+
+P1131 "Review Air Handling Units Shop Drawings" 10d
+    preds P1130 FS
+
+P1132 "Fabricate Air Handling Units" 40d
+    preds P1131 FS
+
+P1133 "Deliver Air Handling Units" 1d
+    preds P1132 FS
+
+P1140 "Submit Curtain Wall Shop Drawings" 12d
+    preds M1000 FS
+
+P1141 "Review Curtain Wall Shop Drawings" 10d
+    preds P1140 FS
+
+P1142 "Fabricate Curtain Wall" 35d
+    preds P1141 FS
+
+P1143 "Deliver Curtain Wall" 1d
+    preds P1142 FS
+
+P1150 "Submit Generator Shop Drawings" 14d
+    preds M1000 FS
+
+P1151 "Review Generator Shop Drawings" 10d
+    preds P1150 FS
+
+P1152 "Fabricate Generator" 50d
+    preds P1151 FS
+
+P1153 "Deliver Generator" 1d
+    preds P1152 FS
+
+S1010 "Mobilize" 3d
+    preds M1000 FS
+    calendar 6day
+
+S1020 "Clear and Grub" 4d
+    preds S1010 FS
+    calendar 6day
+
+S1030 "Mass Excavation" 8d
+    preds S1020 SS+2d
+    calendar 6day
+
+S1040 "Underground Storm Drainage" 10d
+    preds S1030 SS+4d
+    calendar 6day
+
+S1050 "Underground Water and Sewer" 7d
+    preds S1030 FS
+    calendar 6day
+
+S1060 "Building Pad Prep" 5d
+    preds S1030 FS
+    calendar 6day
+
+S1070 "Site Electrical Duct Bank" 6d
+    preds S1050 SS+2d
+    calendar 6day
+
+F2010 "Excavate Footings Area A" 4d
+    preds S1060 FS
+
+F2020 "Form and Rebar Footings Area A" 5d
+    preds F2010 SS+2d
+
+F2030 "Pour Footings Area A" 1d
+    preds F2020 FS
+
+F2040 "Cure Footings Area A" 3d
+    preds F2030 FS
+    calendar 7day
+
+F2050 "Underslab Plumbing Area A" 5d
+    preds F2030 FS, S1050 FS
+
+F2060 "Underslab Electrical Area A" 3d
+    preds F2050 SS+2d, S1070 FS
+
+F2070 "Slab Prep and Vapor Barrier Area A" 3d
+    preds F2050 FS, F2060 FS, F2040 FS
+
+F2080 "Pour Slab on Grade Area A" 1d
+    preds F2070 FS
+
+F2090 "Cure Slab on Grade Area A" 7d
+    preds F2080 FS
+    calendar 7day
+
+F2110 "Excavate Footings Area B" 4d
+    preds F2010 FS
+
+F2120 "Form and Rebar Footings Area B" 5d
+    preds F2110 SS+2d, F2020 FS
+
+F2130 "Pour Footings Area B" 1d
+    preds F2120 FS
+
+F2140 "Cure Footings Area B" 3d
+    preds F2130 FS
+    calendar 7day
+
+F2150 "Underslab Plumbing Area B" 5d
+    preds F2130 FS, F2050 FS
+
+F2160 "Underslab Electrical Area B" 3d
+    preds F2150 SS+2d, F2060 FS
+
+F2170 "Slab Prep and Vapor Barrier Area B" 3d
+    preds F2150 FS, F2160 FS, F2140 FS
+
+F2180 "Pour Slab on Grade Area B" 1d
+    preds F2170 FS, F2080 FS
+
+F2190 "Cure Slab on Grade Area B" 7d
+    preds F2180 FS
+    calendar 7day
+
+F2210 "Excavate Footings Area C" 4d
+    preds F2110 FS
+
+F2220 "Form and Rebar Footings Area C" 5d
+    preds F2210 SS+2d, F2120 FS
+
+F2230 "Pour Footings Area C" 1d
+    preds F2220 FS
+
+F2240 "Cure Footings Area C" 3d
+    preds F2230 FS
+    calendar 7day
+
+F2250 "Underslab Plumbing Area C" 5d
+    preds F2230 FS, F2150 FS
+
+F2260 "Underslab Electrical Area C" 3d
+    preds F2250 SS+2d, F2160 FS
+
+F2270 "Slab Prep and Vapor Barrier Area C" 3d
+    preds F2250 FS, F2260 FS, F2240 FS
+
+F2280 "Pour Slab on Grade Area C" 1d
+    preds F2270 FS, F2180 FS
+
+F2290 "Cure Slab on Grade Area C" 7d
+    preds F2280 FS
+    calendar 7day
+
+T3010 "Erect Structural Steel Level 2" 8d
+    preds P1103 FS, F2040 FS, F2140 FS, F2240 FS
+
+T3020 "Plumb, Bolt and Weld Level 2" 6d
+    preds T3010 FF+3d
+
+T3030 "Install Metal Deck Level 2" 5d
+    preds T3010 SS+4d
+
+T3040 "Install Shear Studs and Edge Forms Level 2" 3d
+    preds T3030 FS, T3020 FS
+
+T3050 "Pour Concrete Deck Level 2" 1d
+    preds T3040 FS
+
+T3060 "Cure Concrete Deck Level 2" 7d
+    preds T3050 FS
+    calendar 7day
+
+T3110 "Erect Structural Steel Level 3" 8d
+    preds T3010 FS
+
+T3120 "Plumb, Bolt and Weld Level 3" 6d
+    preds T3110 FF+3d
+
+T3130 "Install Metal Deck Level 3" 5d
+    preds T3110 SS+4d
+
+T3140 "Install Shear Studs and Edge Forms Level 3" 3d
+    preds T3130 FS, T3120 FS
+
+T3150 "Pour Concrete Deck Level 3" 1d
+    preds T3140 FS, T3050 FS
+
+T3160 "Cure Concrete Deck Level 3" 7d
+    preds T3150 FS
+    calendar 7day
+
+T3210 "Erect Structural Steel Level 4" 8d
+    preds T3110 FS
+
+T3220 "Plumb, Bolt and Weld Level 4" 6d
+    preds T3210 FF+3d
+
+T3230 "Install Metal Deck Level 4" 5d
+    preds T3210 SS+4d
+
+T3240 "Install Shear Studs and Edge Forms Level 4" 3d
+    preds T3230 FS, T3220 FS
+
+T3250 "Pour Concrete Deck Level 4" 1d
+    preds T3240 FS, T3150 FS
+
+T3260 "Cure Concrete Deck Level 4" 7d
+    preds T3250 FS
+    calendar 7day
+
+T3310 "Erect Structural Steel Roof" 8d
+    preds T3210 FS
+
+T3320 "Plumb, Bolt and Weld Roof" 6d
+    preds T3310 FF+3d
+
+T3330 "Install Metal Deck Roof" 5d
+    preds T3310 SS+4d
+
+T3340 "Install Shear Studs and Edge Forms Roof" 3d
+    preds T3330 FS, T3320 FS
+
+T3350 "Pour Concrete Deck Roof" 1d
+    preds T3340 FS, T3250 FS
+
+T3360 "Cure Concrete Deck Roof" 7d
+    preds T3350 FS
+    calendar 7day
+
+R4010 "Install Roof Insulation" 6d
+    preds T3360 FS
+
+R4020 "Install Roof Membrane" 8d
+    preds R4010 SS+2d
+
+R4030 "Install Roof Flashing and Copings" 4d
+    preds R4020 FF+2d
+
+E4110 "Exterior Framing and Sheathing North" 8d
+    preds T3320 FS, T3120 SS+3d
+
+E4120 "Air and Water Barrier North" 4d
+    preds E4110 SS+3d
+
+E4130 "Install Curtain Wall and Windows North" 7d
+    preds E4120 FS, P1143 FS
+
+E4140 "Install Exterior Cladding North" 9d
+    preds E4120 FS
+
+E4210 "Exterior Framing and Sheathing South" 8d
+    preds T3320 FS, E4110 FS
+
+E4220 "Air and Water Barrier South" 4d
+    preds E4210 SS+3d, E4120 FS
+
+E4230 "Install Curtain Wall and Windows South" 7d
+    preds E4220 FS, P1143 FS, E4130 FS
+
+E4240 "Install Exterior Cladding South" 9d
+    preds E4220 FS, E4140 FS
+
+E4310 "Exterior Framing and Sheathing East" 8d
+    preds T3320 FS, E4210 FS
+
+E4320 "Air and Water Barrier East" 4d
+    preds E4310 SS+3d, E4220 FS
+
+E4330 "Install Curtain Wall and Windows East" 7d
+    preds E4320 FS, P1143 FS, E4230 FS
+
+E4340 "Install Exterior Cladding East" 9d
+    preds E4320 FS, E4240 FS
+
+E4410 "Exterior Framing and Sheathing West" 8d
+    preds T3320 FS, E4310 FS
+
+E4420 "Air and Water Barrier West" 4d
+    preds E4410 SS+3d, E4320 FS
+
+E4430 "Install Curtain Wall and Windows West" 7d
+    preds E4420 FS, P1143 FS, E4330 FS
+
+E4440 "Install Exterior Cladding West" 9d
+    preds E4420 FS, E4340 FS
+
+M4900 "Building Dry-In" milestone finish
+    preds R4030 FS, E4430 FS, E4440 FS
+
+B5010 "Set Switchgear" 3d
+    preds P1123 FS, F2090 FS
+
+B5020 "Pull Feeders and Terminate" 10d
+    preds B5010 FS, T3360 FS
+
+B5030 "Energize Permanent Power" 1d
+    preds B5020 FS
+    constraint start-on-or-after 2027-11-15
+
+B5040 "Set Generator" 2d
+    preds P1153 FS, S1070 FS
+
+B5050 "Set Rooftop Air Handling Units" 3d
+    preds P1133 FS, R4020 FS
+
+B5060 "Install Elevator 1" 25d
+    preds P1113 FS, T3360 FS
+
+B5070 "Install Elevator 2" 25d
+    preds B5060 SS+10d
+
+B5080 "Start Up Mechanical Systems" 5d
+    preds B5030 FS, B5050 FS
+
+I110 "Layout Walls Floor 1" 2d
+    preds F2090 FS, F2190 FS, F2290 FS, T3060 FS
+
+I120 "Install Top Track and Wall Framing Floor 1" 8d
+    preds I110 SS+1d
+
+I130 "Install Overhead Ductwork Floor 1" 7d
+    preds I120 SS+3d
+
+I140 "Install Overhead Plumbing Floor 1" 5d
+    preds I130 SS+2d
+
+I150 "Install Overhead Sprinkler Floor 1" 5d
+    preds I140 SS+2d
+
+I160 "Install Overhead Electrical Floor 1" 6d
+    preds I150 SS+2d
+
+I170 "Rough-In In-Wall MEP Floor 1" 7d
+    preds I120 FS, I160 SS+2d
+
+I180 "Above-Ceiling and In-Wall Inspections Floor 1" 2d
+    preds I130 FS, I140 FS, I150 FS, I160 FS, I170 FS
+
+I190 "Install Wall Insulation Floor 1" 3d
+    preds I180 FS
+
+I1A0 "Hang Drywall Floor 1" 7d
+    preds I190 SS+1d, M4900 FS
+
+I1B0 "Tape and Finish Drywall Floor 1" 6d
+    preds I1A0 SS+3d, I1A0 FF+2d
+
+I1C0 "Prime Paint Floor 1" 3d
+    preds I1B0 FS
+
+I1D0 "Install Ceiling Grid Floor 1" 4d
+    preds I1C0 FS
+
+I1E0 "Install Flooring Floor 1" 5d
+    preds I1C0 FS
+
+I1F0 "Install Ceiling Tile Floor 1" 3d
+    preds I1D0 FS, I1H0 SS+2d
+
+I1G0 "Install Doors and Hardware Floor 1" 4d
+    preds I1E0 FS
+
+I1H0 "Trim Out MEP Floor 1" 6d
+    preds I1D0 SS+2d, B5030 FS
+
+I1J0 "Install Casework Floor 1" 4d
+    preds I1E0 FS
+
+I1K0 "Final Paint Floor 1" 3d
+    preds I1G0 FS, I1J0 FS, I1F0 FS
+
+I1L0 "Punch List Floor 1" 4d
+    preds I1K0 FS
+
+I210 "Layout Walls Floor 2" 2d
+    preds I110 FS, T3060 FS, T3160 FS
+
+I220 "Install Top Track and Wall Framing Floor 2" 8d
+    preds I210 SS+1d, I120 FS
+
+I230 "Install Overhead Ductwork Floor 2" 7d
+    preds I220 SS+3d, I130 FS
+
+I240 "Install Overhead Plumbing Floor 2" 5d
+    preds I230 SS+2d, I140 FS
+
+I250 "Install Overhead Sprinkler Floor 2" 5d
+    preds I240 SS+2d, I150 FS
+
+I260 "Install Overhead Electrical Floor 2" 6d
+    preds I250 SS+2d, I160 FS
+
+I270 "Rough-In In-Wall MEP Floor 2" 7d
+    preds I220 FS, I260 SS+2d, I170 FS
+
+I280 "Above-Ceiling and In-Wall Inspections Floor 2" 2d
+    preds I230 FS, I240 FS, I250 FS, I260 FS, I270 FS, I180 FS
+
+I290 "Install Wall Insulation Floor 2" 3d
+    preds I280 FS, I190 FS
+
+I2A0 "Hang Drywall Floor 2" 7d
+    preds I290 SS+1d, I1A0 FS, M4900 FS
+
+I2B0 "Tape and Finish Drywall Floor 2" 6d
+    preds I2A0 SS+3d, I2A0 FF+2d, I1B0 FS
+
+I2C0 "Prime Paint Floor 2" 3d
+    preds I2B0 FS, I1C0 FS
+
+I2D0 "Install Ceiling Grid Floor 2" 4d
+    preds I2C0 FS, I1D0 FS
+
+I2E0 "Install Flooring Floor 2" 5d
+    preds I2C0 FS, I1E0 FS
+
+I2F0 "Install Ceiling Tile Floor 2" 3d
+    preds I2D0 FS, I2H0 SS+2d, I1F0 FS
+
+I2G0 "Install Doors and Hardware Floor 2" 4d
+    preds I2E0 FS, I1G0 FS
+
+I2H0 "Trim Out MEP Floor 2" 6d
+    preds I2D0 SS+2d, I1H0 FS
+
+I2J0 "Install Casework Floor 2" 4d
+    preds I2E0 FS, I1J0 FS
+
+I2K0 "Final Paint Floor 2" 3d
+    preds I2G0 FS, I2J0 FS, I2F0 FS, I1K0 FS
+
+I2L0 "Punch List Floor 2" 4d
+    preds I2K0 FS, I1L0 FS
+
+I310 "Layout Walls Floor 3" 2d
+    preds I210 FS, T3160 FS, T3260 FS
+
+I320 "Install Top Track and Wall Framing Floor 3" 8d
+    preds I310 SS+1d, I220 FS
+
+I330 "Install Overhead Ductwork Floor 3" 7d
+    preds I320 SS+3d, I230 FS
+
+I340 "Install Overhead Plumbing Floor 3" 5d
+    preds I330 SS+2d, I240 FS
+
+I350 "Install Overhead Sprinkler Floor 3" 5d
+    preds I340 SS+2d, I250 FS
+
+I360 "Install Overhead Electrical Floor 3" 6d
+    preds I350 SS+2d, I260 FS
+
+I370 "Rough-In In-Wall MEP Floor 3" 7d
+    preds I320 FS, I360 SS+2d, I270 FS
+
+I380 "Above-Ceiling and In-Wall Inspections Floor 3" 2d
+    preds I330 FS, I340 FS, I350 FS, I360 FS, I370 FS, I280 FS
+
+I390 "Install Wall Insulation Floor 3" 3d
+    preds I380 FS, I290 FS
+
+I3A0 "Hang Drywall Floor 3" 7d
+    preds I390 SS+1d, I2A0 FS, M4900 FS
+
+I3B0 "Tape and Finish Drywall Floor 3" 6d
+    preds I3A0 SS+3d, I3A0 FF+2d, I2B0 FS
+
+I3C0 "Prime Paint Floor 3" 3d
+    preds I3B0 FS, I2C0 FS
+
+I3D0 "Install Ceiling Grid Floor 3" 4d
+    preds I3C0 FS, I2D0 FS
+
+I3E0 "Install Flooring Floor 3" 5d
+    preds I3C0 FS, I2E0 FS
+
+I3F0 "Install Ceiling Tile Floor 3" 3d
+    preds I3D0 FS, I3H0 SS+2d, I2F0 FS
+
+I3G0 "Install Doors and Hardware Floor 3" 4d
+    preds I3E0 FS, I2G0 FS
+
+I3H0 "Trim Out MEP Floor 3" 6d
+    preds I3D0 SS+2d, I2H0 FS
+
+I3J0 "Install Casework Floor 3" 4d
+    preds I3E0 FS, I2J0 FS
+
+I3K0 "Final Paint Floor 3" 3d
+    preds I3G0 FS, I3J0 FS, I3F0 FS, I2K0 FS
+
+I3L0 "Punch List Floor 3" 4d
+    preds I3K0 FS, I2L0 FS
+
+I410 "Layout Walls Floor 4" 2d
+    preds I310 FS, T3260 FS, T3360 FS
+
+I420 "Install Top Track and Wall Framing Floor 4" 8d
+    preds I410 SS+1d, I320 FS
+
+I430 "Install Overhead Ductwork Floor 4" 7d
+    preds I420 SS+3d, I330 FS
+
+I440 "Install Overhead Plumbing Floor 4" 5d
+    preds I430 SS+2d, I340 FS
+
+I450 "Install Overhead Sprinkler Floor 4" 5d
+    preds I440 SS+2d, I350 FS
+
+I460 "Install Overhead Electrical Floor 4" 6d
+    preds I450 SS+2d, I360 FS
+
+I470 "Rough-In In-Wall MEP Floor 4" 7d
+    preds I420 FS, I460 SS+2d, I370 FS
+
+I480 "Above-Ceiling and In-Wall Inspections Floor 4" 2d
+    preds I430 FS, I440 FS, I450 FS, I460 FS, I470 FS, I380 FS
+
+I490 "Install Wall Insulation Floor 4" 3d
+    preds I480 FS, I390 FS
+
+I4A0 "Hang Drywall Floor 4" 7d
+    preds I490 SS+1d, I3A0 FS, M4900 FS
+
+I4B0 "Tape and Finish Drywall Floor 4" 6d
+    preds I4A0 SS+3d, I4A0 FF+2d, I3B0 FS
+
+I4C0 "Prime Paint Floor 4" 3d
+    preds I4B0 FS, I3C0 FS
+
+I4D0 "Install Ceiling Grid Floor 4" 4d
+    preds I4C0 FS, I3D0 FS
+
+I4E0 "Install Flooring Floor 4" 5d
+    preds I4C0 FS, I3E0 FS
+
+I4F0 "Install Ceiling Tile Floor 4" 3d
+    preds I4D0 FS, I4H0 SS+2d, I3F0 FS
+
+I4G0 "Install Doors and Hardware Floor 4" 4d
+    preds I4E0 FS, I3G0 FS
+
+I4H0 "Trim Out MEP Floor 4" 6d
+    preds I4D0 SS+2d, I3H0 FS
+
+I4J0 "Install Casework Floor 4" 4d
+    preds I4E0 FS, I3J0 FS
+
+I4K0 "Final Paint Floor 4" 3d
+    preds I4G0 FS, I4J0 FS, I4F0 FS, I3K0 FS
+
+I4L0 "Punch List Floor 4" 4d
+    preds I4K0 FS, I3L0 FS
+
+S1080 "Install Curb and Gutter" 5d
+    preds S1040 FS, E4140 FS
+    calendar 6day
+
+S1090 "Pave Parking and Drives" 6d
+    preds S1080 FS
+    calendar 6day
+
+S1100 "Landscaping and Irrigation" 8d
+    preds S1090 SS+3d
+    calendar 6day
+
+C9010 "Test and Balance" 8d
+    preds B5080 FS, I4H0 FS
+
+C9020 "Fire Alarm Acceptance Test" 2d
+    preds I4H0 FS, B5030 FS
+
+C9030 "Elevator Inspection" 2d
+    preds B5070 FS
+
+C9040 "Commissioning" 10d
+    preds C9010 FS
+
+C9050 "Fire Marshal Final Inspection" 1d
+    preds C9020 FS, C9030 FS, I1L0 FS, I2L0 FS, I3L0 FS, I4L0 FS
+
+C9060 "Temporary Certificate of Occupancy" 3d
+    preds C9050 FS, S1100 FS
+
+M9000 "Substantial Completion" milestone finish
+    preds C9060 FS, C9040 FS, B5040 FS

@@ -1,0 +1,7 @@
+project "Medical Office Building"
+    id MOB
+    start 2027-05-03
+    data-date 2027-05-03
+    calendar 5day
+    out-of-sequence progress-override
+    lag-calendar predecessor

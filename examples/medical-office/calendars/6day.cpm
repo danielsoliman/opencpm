@@ -1,0 +1,12 @@
+calendar 6day "Sitework 6-Day"
+    hours-per-day 10
+    mon-sat 07:00-12:00 12:30-17:30
+    holiday 2027-05-31 "Memorial Day"
+    holiday 2027-07-05 "Independence Day (observed)"
+    holiday 2027-09-06 "Labor Day"
+    holiday 2027-11-25 "Thanksgiving"
+    holiday 2027-12-24 "Christmas (observed)"
+    holiday 2027-12-31 "New Year's Day (observed)"
+    holiday 2028-05-29 "Memorial Day"
+    holiday 2028-07-04 "Independence Day"
+    holiday 2028-09-04 "Labor Day"

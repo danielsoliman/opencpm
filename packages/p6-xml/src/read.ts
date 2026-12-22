@@ -50,7 +50,7 @@ export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
 
 export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
 
-export const HIERARCHICAL_CODES_ISSUE: CpmIssue = "CPM-65";
+const HIERARCHICAL_CODES_ISSUE: CpmIssue = "CPM-65";
 
 const RESOURCE_CALENDAR_TYPE = "Resource";
 

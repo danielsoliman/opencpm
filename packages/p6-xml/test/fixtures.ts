@@ -76,8 +76,7 @@ export function numberedAsP6Would(schedule: Schedule): Schedule {
   const codeNumbers = numbered(schedule.codes, (codes) => displayOrder(codes, (code) => code.name));
   const codes = schedule.codes.map((code) => {
     const valueNumbers = numbered(code.values, valuesInDisplayOrder);
-    const scope = code.scope === "eps" ? "project" : code.scope;
-    return { ...withNumber(code, codeNumbers), scope, values: code.values.map((value) => withNumber(value, valueNumbers)) };
+    return { ...withNumber(code, codeNumbers), values: code.values.map((value) => withNumber(value, valueNumbers)) };
   });
   return { ...schedule, codes, wbs: schedule.wbs.map((node) => withNumber(node, numbers)) };
 }

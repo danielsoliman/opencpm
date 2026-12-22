@@ -16,10 +16,10 @@ npx opencpm import p6-xml clinic-p6.xml clinic-from-p6
 ```
 
 ```text Output
-Wrote 4 .cpm files to clinic-from-p6
+Wrote 5 .cpm files to clinic-from-p6
 ```
 
-The last word names a new folder for the `.cpm` files. OpenCPM won't write into a folder that already holds files. It writes one file for the project, one per calendar, and the activities grouped by WBS.
+The last word names a new folder for the `.cpm` files. OpenCPM won't write into a folder that already holds files. It writes one file for the project, one per calendar, one per activity code, and the activities grouped by WBS.
 
 This file came in whole. When an export holds data OpenCPM doesn't read, such as dates P6 calculated or fields OpenCPM doesn't model yet, the import lists it under "Not brought in", counted by field, instead of dropping it without a word. The [import page](/commands/import-p6-xml) shows that list, and [Limitations](/limitations) says what OpenCPM doesn't bring in yet.
 
@@ -31,7 +31,7 @@ npx opencpm check clinic-from-p6
 
 ```text Output
 activities/activities.cpm:1 C0605 M1000 has no predecessors
-activities/FDN/Foundations.cpm:15 C0606 M1090 has no successors
+activities/FDN/Foundations.cpm:18 C0606 M1090 has no successors
 Finish: 2027-01-20 16:00
 Activities: 6
 Critical path:
@@ -60,7 +60,7 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
 <APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects">
   <ProjectList>
     <Project ObjectId="1">
-      <Id>CLINIC-1</Id>
+      <Id>CLINIC</Id>
       <Name>Clinic Addition</Name>
     </Project>
   </ProjectList>
@@ -70,7 +70,7 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
     <CriticalActivityFloatLimit>0</CriticalActivityFloatLimit>
     <CriticalActivityPathType>Critical Float</CriticalActivityPathType>
     <DataDate>2027-01-04T00:00:00</DataDate>
-    <Id>CLINIC-1</Id>
+    <Id>CLINIC</Id>
     <MakeOpenEndedActivitiesCritical>0</MakeOpenEndedActivitiesCritical>
     <Name>Clinic Addition</Name>
     <ObjectId>1</ObjectId>
@@ -162,11 +162,36 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
       <ProjectObjectId>1</ProjectObjectId>
       <SequenceNumber>10</SequenceNumber>
     </WBS>
+    <ActivityCodeType>
+      <IsSecureCode>0</IsSecureCode>
+      <Length>3</Length>
+      <Name>Trade</Name>
+      <ObjectId>4</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <Scope>Project</Scope>
+      <SequenceNumber>0</SequenceNumber>
+    </ActivityCodeType>
+    <ActivityCode>
+      <CodeTypeObjectId>4</CodeTypeObjectId>
+      <CodeValue>CON</CodeValue>
+      <Description>Concrete</Description>
+      <ObjectId>5</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <SequenceNumber>10</SequenceNumber>
+    </ActivityCode>
+    <ActivityCode>
+      <CodeTypeObjectId>4</CodeTypeObjectId>
+      <CodeValue>PLM</CodeValue>
+      <Description>Plumbing</Description>
+      <ObjectId>6</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <SequenceNumber>20</SequenceNumber>
+    </ActivityCode>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1010</Id>
       <Name>Excavate Footings</Name>
-      <ObjectId>4</ObjectId>
+      <ObjectId>7</ObjectId>
       <PlannedDuration>32</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>32</RemainingDuration>
@@ -178,43 +203,55 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1020</Id>
       <Name>Form and Pour Footings</Name>
-      <ObjectId>5</ObjectId>
+      <ObjectId>8</ObjectId>
       <PlannedDuration>48</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>48</RemainingDuration>
       <Status>Not Started</Status>
       <Type>Task Dependent</Type>
       <WBSObjectId>3</WBSObjectId>
+      <Code>
+        <TypeObjectId>4</TypeObjectId>
+        <ValueObjectId>5</ValueObjectId>
+      </Code>
     </Activity>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1030</Id>
       <Name>Underground Plumbing</Name>
-      <ObjectId>6</ObjectId>
+      <ObjectId>9</ObjectId>
       <PlannedDuration>40</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>40</RemainingDuration>
       <Status>Not Started</Status>
       <Type>Task Dependent</Type>
       <WBSObjectId>3</WBSObjectId>
+      <Code>
+        <TypeObjectId>4</TypeObjectId>
+        <ValueObjectId>6</ValueObjectId>
+      </Code>
     </Activity>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1040</Id>
       <Name>Pour Slab on Grade</Name>
-      <ObjectId>7</ObjectId>
+      <ObjectId>10</ObjectId>
       <PlannedDuration>24</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>24</RemainingDuration>
       <Status>Not Started</Status>
       <Type>Task Dependent</Type>
       <WBSObjectId>3</WBSObjectId>
+      <Code>
+        <TypeObjectId>4</TypeObjectId>
+        <ValueObjectId>5</ValueObjectId>
+      </Code>
     </Activity>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>M1090</Id>
       <Name>Foundations Complete</Name>
-      <ObjectId>8</ObjectId>
+      <ObjectId>11</ObjectId>
       <PlannedDuration>0</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>0</RemainingDuration>
@@ -226,7 +263,7 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
       <CalendarObjectId>2</CalendarObjectId>
       <Id>M1000</Id>
       <Name>Notice to Proceed</Name>
-      <ObjectId>9</ObjectId>
+      <ObjectId>12</ObjectId>
       <PlannedDuration>0</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>0</RemainingDuration>
@@ -235,55 +272,55 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
     </Activity>
     <Relationship>
       <Lag>0</Lag>
-      <ObjectId>10</ObjectId>
-      <PredecessorActivityObjectId>9</PredecessorActivityObjectId>
+      <ObjectId>13</ObjectId>
+      <PredecessorActivityObjectId>12</PredecessorActivityObjectId>
       <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>4</SuccessorActivityObjectId>
+      <SuccessorActivityObjectId>7</SuccessorActivityObjectId>
       <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
       <Type>Finish to Start</Type>
     </Relationship>
     <Relationship>
       <Lag>16</Lag>
-      <ObjectId>11</ObjectId>
-      <PredecessorActivityObjectId>4</PredecessorActivityObjectId>
+      <ObjectId>14</ObjectId>
+      <PredecessorActivityObjectId>7</PredecessorActivityObjectId>
       <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>5</SuccessorActivityObjectId>
+      <SuccessorActivityObjectId>8</SuccessorActivityObjectId>
       <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
       <Type>Start to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>0</Lag>
-      <ObjectId>12</ObjectId>
-      <PredecessorActivityObjectId>4</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Finish to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>0</Lag>
-      <ObjectId>13</ObjectId>
-      <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>7</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Finish to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>0</Lag>
-      <ObjectId>14</ObjectId>
-      <PredecessorActivityObjectId>6</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>7</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Finish to Start</Type>
     </Relationship>
     <Relationship>
       <Lag>0</Lag>
       <ObjectId>15</ObjectId>
       <PredecessorActivityObjectId>7</PredecessorActivityObjectId>
       <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>8</SuccessorActivityObjectId>
+      <SuccessorActivityObjectId>9</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>16</ObjectId>
+      <PredecessorActivityObjectId>8</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>10</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>17</ObjectId>
+      <PredecessorActivityObjectId>9</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>10</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>18</ObjectId>
+      <PredecessorActivityObjectId>10</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>11</SuccessorActivityObjectId>
       <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
       <Type>Finish to Start</Type>
     </Relationship>

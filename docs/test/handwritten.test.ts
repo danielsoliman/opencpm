@@ -371,9 +371,9 @@ describe("Read a P6 XML file in JavaScript", () => {
       const exportFile = join(folder, "clinic-p6.xml");
       const withoutDates = readFileSync(exportFile, "utf8").replace(
         /(<Activity>(?:(?!<\/Activity>)[\s\S])*?<Id>A1020<\/Id>(?:(?!<\/Activity>)[\s\S])*?<\/Activity>)/,
-        (activity) => activity.replaceAll(/ *<(Early|Late)(Start|Finish)Date>[^<]*<\/\1\2Date>\n/g, ""),
+        (activity) => activity.replaceAll(/ *<((?:Remaining)?(?:Early|Late)(?:Start|Finish)Date)>[^<]*<\/\1>\n/g, ""),
       );
-      assert.equal(withoutDates.match(/<(Early|Late)(Start|Finish)Date>/g)?.length, 20);
+      assert.equal(withoutDates.match(/<(Remaining)?(Early|Late)(Start|Finish)Date>/g)?.length, 40);
       writeFileSync(exportFile, withoutDates);
       writeFileSync(join(folder, script.path), script.source);
       return run("node", [script.path], folder);

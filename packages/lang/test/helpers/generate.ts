@@ -29,6 +29,8 @@ export function generate(count: number, { outOfSequence = "progress-override", s
     "project.cpm": `project "Generated"\n    id GENERATED\n    start 2027-01-04\n    data-date ${dataDate}\n    calendar 5day\n    out-of-sequence ${outOfSequence}\n`,
     "calendars/5day.cpm": `calendar 5day "Five"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n    holiday 2027-05-31\n`,
     "calendars/6day.cpm": `calendar 6day "Six"\n    hours-per-day 10\n    mon-sat 07:00-17:00\n`,
+    "codes/Phase.cpm": `code Phase\n${Array.from({ length: 7 }, (_, n) => `    value P${n}\n`).join("")}`,
+    "codes/Area.cpm": `code Area\n${Array.from({ length: 3 }, (_, n) => `    value "Area ${n}"\n`).join("")}`,
   };
   for (let file = 0; file * ACTIVITIES_PER_FILE < count; file++) {
     const area = `AREA${Math.floor(file / FILES_PER_AREA)}`;

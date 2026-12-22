@@ -27,7 +27,6 @@ The reader skips these elements and names them in each file's not-read report.
 
 ### Dates and durations P6 calculates, and P6's internal IDs (never read: P6 recalculates or replaces them)
 
-- `ActivityCode/CodeTypeObjectId`
 - `Project/Activity/ActualDuration`
 - `Project/Activity/AtCompletionDuration`
 - `Project/Activity/FinishDate`
@@ -148,15 +147,6 @@ The reader skips these elements and names them in each file's not-read report.
 - `Project/LinkPercentCompleteWithActual`
 - `Project/LinkPlannedAndAtCompletionFlag`
 - `Project/ResetPlannedToRemainingFlag`
-
-### Activity code and WBS details: descriptions, order and scope (CPM-53)
-
-- `ActivityCode/Description`
-- `ActivityCode/SequenceNumber`
-- `ActivityCodeType/IsSecureCode`
-- `ActivityCodeType/Length`
-- `ActivityCodeType/Scope`
-- `ActivityCodeType/SequenceNumber`
 
 ### Project settings OpenCPM doesn't model (CPM-55)
 

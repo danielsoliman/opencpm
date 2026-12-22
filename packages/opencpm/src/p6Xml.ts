@@ -80,7 +80,6 @@ export function runExportP6Xml({ folder }: { readonly folder: string }): number 
   if (!schedule) return 1;
   const written = exportP6Xml(schedule);
   report(written.diagnostics.map(diagnosticLine), process.stderr);
-  if (!written.xml) return 1;
   process.stdout.write(written.xml);
   return 0;
 }

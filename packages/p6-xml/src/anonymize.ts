@@ -17,10 +17,22 @@ export const REWRITTEN_FIELDS: Record<string, Style | "project-name"> = {
   "Calendar/Name": "name",
   "ActivityCodeType/Name": "name",
   "ActivityCode/CodeValue": "name",
+  "ActivityCode/Description": "name",
   "Project/Calendar/Name": "name",
   "Project/ActivityCodeType/Name": "name",
   "Project/ActivityCode/CodeValue": "name",
+  "Project/ActivityCode/Description": "name",
 };
+
+const CUT_TO: Readonly<Record<string, number>> = {
+  "Project/Activity/Name": MAX_LENGTH.activityName,
+  "ActivityCodeType/Name": MAX_LENGTH.codeType,
+  "Project/ActivityCodeType/Name": MAX_LENGTH.codeType,
+  "ActivityCode/Description": MAX_LENGTH.codeDescription,
+  "Project/ActivityCode/Description": MAX_LENGTH.codeDescription,
+};
+
+const CODE_VALUE_PATHS = new Set(["ActivityCode/CodeValue", "Project/ActivityCode/CodeValue"]);
 
 export type Replacements = {
   projectName: string;
@@ -53,14 +65,26 @@ function replacer(fixture: number, { projectName, projectId, forbidden }: Replac
   return (text: string, style: Style) => text.replace(pattern, (match) => table.get(match.toLowerCase())?.[style] ?? match);
 }
 
-function rewrite(element: XmlElement, path: string, fixture: number, replace: (text: string, style: Style) => string): XmlElement {
+const childText = (element: XmlElement, name: string) => element.children.find((child) => child.name === name)?.text.trim();
+
+function codeValueLimits(root: XmlElement): (codeValue: XmlElement) => number {
+  const project = root.children.filter((child) => child.name === "Project");
+  const codeTypes = [root, ...project].flatMap((holder) => holder.children.filter((child) => child.name === "ActivityCodeType"));
+  const lengths = new Map(codeTypes.map((type) => [childText(type, "ObjectId"), Number(childText(type, "Length") ?? MAX_LENGTH.codeValue)]));
+  return (codeValue) => Math.min(MAX_LENGTH.codeValue, lengths.get(childText(codeValue, "CodeTypeObjectId")) ?? MAX_LENGTH.codeValue);
+}
+
+type Rewrite = { fixture: number; replace: (text: string, style: Style) => string; codeValueLimit: (codeValue: XmlElement) => number };
+
+function rewrite(element: XmlElement, path: string, parent: XmlElement | undefined, how: Rewrite): XmlElement {
   const style = REWRITTEN_FIELDS[path];
-  const replaced = style === undefined ? element.text : style === "project-name" ? `Project ${pad(fixture)}` : replace(element.text, style);
-  const text = path === "Project/Activity/Name" ? replaced.slice(0, MAX_LENGTH.activityName).trimEnd() : replaced;
+  const replaced = style === undefined ? element.text : style === "project-name" ? `Project ${pad(how.fixture)}` : how.replace(element.text, style);
+  const limit = CODE_VALUE_PATHS.has(path) && parent ? how.codeValueLimit(parent) : CUT_TO[path];
+  const text = limit === undefined ? replaced : replaced.slice(0, limit).trimEnd();
   return {
     name: element.name,
     text,
-    children: element.children.map((child) => rewrite(child, path === "" ? child.name : `${path}/${child.name}`, fixture, replace)),
+    children: element.children.map((child) => rewrite(child, path === "" ? child.name : `${path}/${child.name}`, element, how)),
   };
 }
 
@@ -74,7 +98,8 @@ export function projectIdentity(root: XmlElement): { projectName: string; projec
 export function anonymize(xml: string, fixture: number, forbidden: readonly string[]): { xml: string; notRead: NotRead } {
   const original = parseXml(xml);
   const replace = replacer(fixture, { ...projectIdentity(original), forbidden });
-  return { xml: serialize(rewrite(keepRead(original), "", fixture, replace)), notRead: notRead(original) };
+  const kept = keepRead(original);
+  return { xml: serialize(rewrite(kept, "", undefined, { fixture, replace, codeValueLimit: codeValueLimits(kept) })), notRead: notRead(original) };
 }
 
 const xmlIn = (folder: string) =>

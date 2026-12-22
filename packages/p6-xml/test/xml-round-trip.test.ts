@@ -83,6 +83,15 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
     assert.notDeepEqual(canonical(swapped), canonical(asReadBack(schedule, again)));
   });
 
+  test("criterion 23: swapping two unnumbered code types' numbers in the read-back fails the comparison", () => {
+    const schedule = languageSchedule();
+    const again = readBack(exported(schedule));
+    const [first, second] = again.codes;
+    assert.ok(first?.sortOrder !== undefined && second?.sortOrder !== undefined && first.sortOrder !== second.sortOrder);
+    const swapped = { ...again, codes: [{ ...first, sortOrder: second.sortOrder }, { ...second, sortOrder: first.sortOrder }] };
+    assert.notDeepEqual(canonical(swapped), canonical(asReadBack(schedule, again)));
+  });
+
   test("the clinic's calendar comes back as standard-5-day, its holiday with no name", () => {
     const again = readBack(exported(clinicSchedule()));
     assert.deepEqual(

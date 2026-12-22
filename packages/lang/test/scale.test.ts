@@ -30,7 +30,7 @@ test("the generated schedule parses, across many files, with every relationship 
   const { schedule, diagnostics } = parseProject(sourceFiles(files));
   assert.deepEqual(diagnostics, []);
   assert.equal(schedule?.activities.length, 2000);
-  assert.equal(Object.keys(files).length, 3 + 20);
+  assert.equal(Object.keys(files).length, 5 + 20);
   assert.deepEqual(new Set(schedule?.activities.flatMap((a) => a.predecessors.map((p) => p.type))), new Set(["FS", "SS", "FF", "SF"]));
   assert.deepEqual(new Set(schedule?.activities.map((a) => a.calendar ?? "5day")), new Set(["5day", "6day"]));
 });
@@ -99,7 +99,7 @@ test(`AC 70: 20,000 activities in 200 files calculate in under ${CALCULATE_BUDGE
   const files = generate(20000);
   const big = scheduleOf(files);
   const small = scheduleOf(generate(2000));
-  assert.equal(Object.keys(files).length - 3, 200);
+  assert.equal(Object.keys(files).length - 5, 200);
   assert.ok(big.activities.some((a) => a.kind === "activity" && a.duration === 2000 * 480), "some activities last 2,000 days");
   const { smallMs, bigMs, ratio } = timeRatio(
     () => assert.equal(calculate(small).calculated, true),

@@ -1,4 +1,5 @@
 import {
+  codesInDisplayOrder,
   displayOrder,
   requireSchedule,
   WEEKDAYS,
@@ -7,6 +8,7 @@ import {
   type ActivityType,
   type Calendar,
   type CalendarException,
+  type CodeDefinition,
   type Diagnostic,
   type LocalDateTime,
   type Options,
@@ -21,11 +23,13 @@ import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
   CALENDAR_SCOPE,
+  CODE_SCOPE,
   CONSTRAINT,
   CRITICAL,
   LAG_CALENDAR,
   OUT_OF_SEQUENCE,
   RELATIONSHIP_TYPE,
+  SECURE,
   SS_LAG_FROM,
   TOTAL_FLOAT,
   WEEKDAY,
@@ -34,13 +38,11 @@ import {
 /** A `Diagnostic` with `severity: "warning"`. */
 export type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
 
-/** What `exportP6Xml` returns: the `xml` with any warnings, or no `xml` and the diagnostics that stopped the export. */
-export type ExportResult = { xml: string; diagnostics: WarningDiagnostic[] } | { xml?: never; diagnostics: Diagnostic[] };
+/** What `exportP6Xml` returns: the `xml` with any warnings. */
+export type ExportResult = { xml: string; diagnostics: WarningDiagnostic[] };
 
 const NAMESPACE = "http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects";
 const PROJECT_OBJECT_ID = "1";
-
-export const P6_CODE_LIMITS = { codeType: 40, codeValue: 60 } as const;
 
 type FieldValue = string | readonly PrintedElement[] | undefined;
 
@@ -130,35 +132,24 @@ function wbsSequenceNumbers(wbs: Schedule["wbs"]): Map<string, string> {
   );
 }
 
-type FirstUse = { activity: Activity; activityIndex: number; codeIndex: number };
-type CodeTypeUse = { name: string; firstUse: FirstUse; values: Map<string, FirstUse> };
+const writtenAtTop = (code: CodeDefinition) => code.scope === "global";
 
-function codesUsed(activities: readonly Activity[]): CodeTypeUse[] {
-  const types = new Map<string, CodeTypeUse>();
-  activities.forEach((activity, activityIndex) =>
-    activity.codes.forEach((code, codeIndex) => {
-      const firstUse = { activity, activityIndex, codeIndex };
-      const type = types.get(code.type) ?? { name: code.type, firstUse, values: new Map() };
-      types.set(code.type, type);
-      if (!type.values.has(code.value)) type.values.set(code.value, firstUse);
-    }),
+function writtenAsProjectCodes(codes: readonly CodeDefinition[]): WarningDiagnostic[] {
+  return codes.flatMap((code, i): WarningDiagnostic[] =>
+    code.scope === "eps"
+      ? [
+          {
+            code: "C1003",
+            severity: "warning",
+            where: whereOf(code.source, `codes[${i}]`),
+            message: `"${code.name}" is an EPS code; the export writes it as a Project code`,
+          },
+        ]
+      : [],
   );
-  return [...types.values()].sort((a, b) => compareText(a.name, b.name));
 }
 
-const whereFirstUsed = ({ activity, activityIndex, codeIndex }: FirstUse) => whereOf(activity.source, `activities[${activityIndex}].codes[${codeIndex}]`);
-
-function tooLong(codeTypes: readonly CodeTypeUse[]): Diagnostic[] {
-  const over = (field: string, text: string, limit: number, firstUse: FirstUse) =>
-    text.length > limit ? [{ firstUse, message: `The ${field} "${text}" is ${text.length} characters; P6 holds at most ${limit}` }] : [];
-  return codeTypes
-    .flatMap((type) => [
-      ...over("code type", type.name, P6_CODE_LIMITS.codeType, type.firstUse),
-      ...[...type.values].flatMap(([value, firstUse]) => over("code value", value, P6_CODE_LIMITS.codeValue, firstUse)),
-    ])
-    .sort((a, b) => a.firstUse.activityIndex - b.firstUse.activityIndex || a.firstUse.codeIndex - b.firstUse.codeIndex)
-    .map(({ firstUse, message }) => ({ code: "C1001", where: whereFirstUsed(firstUse), message }));
-}
+const ownOrNext = (sortOrder: number | undefined, position: number) => (sortOrder === undefined ? sequenceNumber(position) : String(sortOrder));
 
 const floatAtMost = (hoursText: string) => `Total Float less than or equal to ${hoursText}h`;
 
@@ -210,10 +201,6 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
 }
 
 function exportChecked(schedule: Schedule): ExportResult {
-  const codeTypes = codesUsed(schedule.activities);
-  const diagnostics = tooLong(codeTypes);
-  if (diagnostics.length > 0) return { diagnostics };
-
   let lastObjectId = Number(PROJECT_OBJECT_ID);
   const nextObjectId = () => String(++lastObjectId);
 
@@ -226,11 +213,40 @@ function exportChecked(schedule: Schedule): ExportResult {
   const wbsObjectId = lookup("WBS path", new Map(wbs.map((node) => [pathKey(node.path), nextObjectId()])));
   const wbsSequenceNumber = lookup("WBS path", wbsSequenceNumbers(wbs));
 
-  const codeTypeObjectId = lookup("code type", new Map(codeTypes.map((type) => [type.name, nextObjectId()])));
-  const codeValues = codeTypes.flatMap((type) =>
-    [...type.values.keys()].sort(compareText).map((value, position) => ({ type: type.name, value, objectId: nextObjectId(), position })),
+  const codes = codesInDisplayOrder(schedule.codes).map((code, position) => ({ code, objectId: nextObjectId(), sequenceNumber: ownOrNext(code.sortOrder, position) }));
+  const codeValues = codes.flatMap(({ code, objectId: typeObjectId }) =>
+    code.values.map((value, position) => ({ code, typeObjectId, value, objectId: nextObjectId(), sequenceNumber: ownOrNext(value.sortOrder, position) })),
   );
-  const codeValueObjectId = lookup("code value", new Map(codeValues.map(({ type, value, objectId }) => [pathKey([type, value]), objectId])));
+  const codeTypeObjectId = lookup("code", new Map(codes.map(({ code, objectId }) => [code.name, objectId])));
+  const codeValueObjectId = lookup("code value", new Map(codeValues.map(({ code, value, objectId }) => [pathKey([code.name, value.value]), objectId])));
+  const codeTypeRecords = (atTop: boolean) =>
+    codes
+      .filter(({ code }) => writtenAtTop(code) === atTop)
+      .map(({ code, objectId, sequenceNumber: position }) =>
+        record("codeType", {
+          IsSecureCode: SECURE[code.secure ? "yes" : "no"],
+          Length: code.maxLength === undefined ? undefined : String(code.maxLength),
+          Name: code.name,
+          ObjectId: objectId,
+          ProjectObjectId: atTop ? undefined : PROJECT_OBJECT_ID,
+          Scope: CODE_SCOPE[atTop ? code.scope : "project"],
+          SequenceNumber: position,
+        }),
+      );
+  const codeValueRecords = (atTop: boolean) =>
+    codeValues
+      .filter(({ code }) => writtenAtTop(code) === atTop)
+      .map(({ typeObjectId, value, objectId, sequenceNumber: position }) =>
+        record("codeValue", {
+          CodeTypeObjectId: typeObjectId,
+          CodeValue: value.value,
+          Color: value.color === undefined ? undefined : `#${value.color}`,
+          Description: value.description,
+          ObjectId: objectId,
+          ProjectObjectId: atTop ? undefined : PROJECT_OBJECT_ID,
+          SequenceNumber: position,
+        }),
+      );
 
   const activityObjectId = lookup("activity", new Map(schedule.activities.map((activity) => [activity.id, nextObjectId()])));
 
@@ -275,25 +291,8 @@ function exportChecked(schedule: Schedule): ExportResult {
         SequenceNumber: wbsSequenceNumber(pathKey(node.path)),
       }),
     ),
-    ActivityCodeType: codeTypes.map((type, position) =>
-      record("codeType", {
-        Length: String(Math.max(...[...type.values.keys()].map((value) => value.length))),
-        Name: type.name,
-        ObjectId: codeTypeObjectId(type.name),
-        ProjectObjectId: PROJECT_OBJECT_ID,
-        Scope: "Project",
-        SequenceNumber: sequenceNumber(position),
-      }),
-    ),
-    ActivityCode: codeValues.map(({ type, value, objectId, position }) =>
-      record("codeValue", {
-        CodeTypeObjectId: codeTypeObjectId(type),
-        CodeValue: value,
-        ObjectId: objectId,
-        ProjectObjectId: PROJECT_OBJECT_ID,
-        SequenceNumber: sequenceNumber(position),
-      }),
-    ),
+    ActivityCodeType: codeTypeRecords(false),
+    ActivityCode: codeValueRecords(false),
     Activity: schedule.activities.map((activity) =>
       record("activity", {
         ...actualDates(activity),
@@ -321,11 +320,16 @@ function exportChecked(schedule: Schedule): ExportResult {
     text: "",
     children: [record("projectListEntry", { Id: project.id, Name: project.name }, { ObjectId: PROJECT_OBJECT_ID })],
   };
-  const root: PrintedElement = { name: "APIBusinessObjects", text: "", attributes: { xmlns: NAMESPACE }, children: [projectList, ...calendarRecords("global"), projectRecord] };
-  return { xml: serialize(root), diagnostics: ignoredByP6Professional(project) };
+  const root: PrintedElement = {
+    name: "APIBusinessObjects",
+    text: "",
+    attributes: { xmlns: NAMESPACE },
+    children: [projectList, ...calendarRecords("global"), ...codeTypeRecords(true), ...codeValueRecords(true), projectRecord],
+  };
+  return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes)] };
 }
 
-/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores, and returns no `xml` when a value doesn't fit P6, such as a code value too long. Expects a schedule that loaded without errors: throws when a calendar, predecessor or WBS path the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
 export function exportP6Xml(schedule: Schedule): ExportResult {
   return exportChecked(requireSchedule(schedule, "exportP6Xml"));
 }

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../src/schema/canonical.ts";
 import { projectChecks } from "../src/schema/projectChecks.ts";
@@ -80,6 +80,10 @@ const edgeCases: ScheduleInput = {
     { id: "short", name: "Seven and a half", scope: "global", hoursPerDay: 7.5, week: { mon: shifts, wed: shifts, fri: shifts, sat: [{ start: "08:00", end: "12:00" }] } },
     { id: "always", name: "24 hours", hoursPerDay: 24, week: { mon: allDay, tue: allDay, wed: allDay, thu: allDay, fri: allDay, sat: allDay, sun: allDay } },
   ],
+  codes: [
+    { name: "Phase", scope: "eps", secure: true, maxLength: 4, values: [{ value: "Site", description: 'Site "work"', color: "00ff00" }] },
+    { name: "Work Area", scope: "global", values: [{ value: 'North "Lot"' }, { value: "Unused", description: "Nobody uses it" }] },
+  ],
   wbs: [
     { path: ["SITE"], name: "Sitework" },
     { path: ["SITE", "A B"], name: "Spaced", sortOrder: 20 },
@@ -102,7 +106,7 @@ const edgeCases: ScheduleInput = {
       predecessors: [{ id: "A1", type: "FF", lag: 1 }, { id: "A1", type: "SF", lag: -1440 }],
       constraint: { kind: "finish-on-or-before", at: "2027-03-08T00:00" },
       progress: { status: "in-progress", actualStart: "2027-02-26T13:15", remaining: 1441 },
-      codes: [{ type: "Phase", value: "Site" }, { type: "Work Area", value: 'North "Lot"' }, { type: "Empty", value: "" }],
+      codes: [{ type: "Phase", value: "Site" }, { type: "Work Area", value: 'North "Lot"' }],
     },
     { id: "A3", name: "Done", kind: "activity", duration: 0, wbs: ["x/y"], progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-08T08:00" }, calendar: "5day" },
     { id: "A4", name: "Done late", kind: "activity", duration: 960, wbs: ["x/y"], progress: { status: "complete", actualStart: "2027-03-06T07:00", actualFinish: "2027-03-09T00:00" } },
@@ -134,9 +138,39 @@ const mixedSources: ScheduleInput = {
   ],
 };
 
+const WORK_AREA = `code "Work Area"
+    scope global
+    max-length 10
+    secure yes
+    sort-order 2
+    value N "North Lot" sort-order 10 color 9999FF
+    value "S 1" "South Lot" sort-order 20
+    value X sort-order 30
+`;
+
+const codeBasics = { "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY };
+
+const clinicFolder = join(import.meta.dirname, "..", "..", "..", "examples", "clinic");
+
 const textBuilt: Record<string, () => Schedule> = {
+  "criterion 1's code": () => scheduleOf({ ...codeBasics, "codes/Work Area.cpm": WORK_AREA }),
+  "criterion 11's codes and values": () =>
+    scheduleOf({
+      ...codeBasics,
+      "zone.cpm": "code Zone\n    value Z\n    value A\n",
+      "area.cpm": "code Area\n    value C sort-order 20\n    value B sort-order 10\n    value A sort-order 10\n",
+    }),
+  "the clinic": () =>
+    scheduleOf(Object.fromEntries(readdirSync(clinicFolder, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".cpm")).map((path) => [path, readFileSync(join(clinicFolder, path), "utf8")]))),
   "the spec's activity file": () =>
-    scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"), "site.cpm": SPEC_ACTIVITIES }),
+    scheduleOf({
+      "project.cpm": PROJECT,
+      "calendars/5day.cpm": FIVE_DAY,
+      "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"),
+      "codes/Phase.cpm": "code Phase\n    value Site\n",
+      "codes/Area.cpm": 'code Area\n    value "North Lot"\n',
+      "site.cpm": SPEC_ACTIVITIES,
+    }),
   "LANGUAGE.md's samples": () => scheduleOf(Object.fromEntries(languageSamples.map((sample, i) => [`language-${i}.cpm`, sample]))),
 };
 
@@ -202,4 +236,28 @@ test("the mixed schedule puts each item where it can go", () => {
   assert.equal(files["site.cpm"], 'R1 "Root, written after a wbs line" 1d\n\nwbs SITE "Sitework"\n\nS1 "Site" 1d\n\nwbs BLDG\n\nB1 "In an unsourced node" 1d\n');
   assert.equal(files["activities/BLDG/Building.cpm"], 'wbs BLDG "Building"\n\nB2 "Unsourced" 1d\n');
   assert.equal(files["activities/activities.cpm"], 'P1 "Pointed at the project\'s file" 1d\n');
+});
+
+test("canonical sorts code types by name, drops their sources and keeps unnumbered values in the order written", () => {
+  const schedule = scheduleOf({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY });
+  const withCodes = (codes: ScheduleInput["codes"]) => fromData({ ...schedule, codes });
+  const zone = { name: "Zone", values: [{ value: "Z" }, { value: "A" }], source: { file: "z.cpm", line: 1 } };
+  const area = { name: "Area", source: { file: "a.cpm", line: 1 } };
+  const sorted = canonical(withCodes([zone, area])).codes;
+  assert.deepEqual(sorted.map((code) => code.name), ["Area", "Zone"]);
+  assert.deepEqual(sorted[1]?.values.map((value) => value.value), ["Z", "A"]);
+  assert.ok(sorted.every((code) => !("source" in code)));
+  assert.deepEqual(canonical(withCodes([zone, area])), canonical(withCodes([area, { ...zone, source: { file: "other.cpm", line: 9 } }])));
+  assert.notDeepEqual(canonical(withCodes([zone])), canonical(withCodes([{ ...zone, values: [{ value: "A" }, { value: "Z" }] }])));
+});
+
+test("criterion 13: swapping two unnumbered value lines fails the comparison; swapping numbered ones doesn't", () => {
+  const unnumbered = (values: string) => canonical(scheduleOf({ ...codeBasics, "zone.cpm": `code Zone\n${values}` }));
+  assert.notDeepEqual(unnumbered("    value Z\n    value A\n"), unnumbered("    value A\n    value Z\n"));
+  assert.deepEqual(unnumbered("    value Z sort-order 1\n    value A sort-order 2\n"), unnumbered("    value A sort-order 2\n    value Z sort-order 1\n"));
+});
+
+test("a code read from a file goes back to that file", () => {
+  const files = Object.fromEntries(writeProject(scheduleOf({ ...codeBasics, "dictionary/area.cpm": "code Area\n    value N\n" })).map((file) => [file.path, file.source]));
+  assert.equal(files["dictionary/area.cpm"], "code Area\n    value N\n");
 });

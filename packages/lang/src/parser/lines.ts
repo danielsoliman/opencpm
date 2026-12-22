@@ -14,7 +14,7 @@ export type Part = { quoted: boolean; text: string };
 export type Word = { parts: readonly Part[]; raw: string };
 export type Line = { line: number; text: string; words: readonly Word[] };
 export type Block = { header: Line; properties: Line[] };
-export type FileKind = "project" | "calendar" | "activities";
+export type FileKind = "project" | "calendar" | "code" | "activities";
 export type LexedFile = { path: string; kind: FileKind; blocks: Block[] };
 
 export type Report = (code: ErrorCode, at: Line, message: string, suggestion?: string) => void;
@@ -101,7 +101,7 @@ function lex(raw: string, from: number, at: Line, report: Report): { words: Word
 
 function kindOf(header: readonly Word[]): FileKind {
   const first = bareText(header[0]);
-  return first === "project" || first === "calendar" ? first : "activities";
+  return first === "project" || first === "calendar" || first === "code" ? first : "activities";
 }
 
 export function readLines(file: SourceFile, report: Report): LexedFile {

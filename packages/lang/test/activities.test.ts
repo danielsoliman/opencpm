@@ -114,6 +114,12 @@ describe("structure", () => {
     assert.deepEqual(parsed('A1 "x" 1d\ncalendar "x" 1d').codes, ["C0204"]);
   });
 
+  test("criterion 9: an activity code \"x\" 1d gives C0204, and CODE \"x\" 1d loads", () => {
+    const { diagnostics } = parsed('A1 "x" 1d\ncode "x" 1d');
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.message]), [["C0204", "code is reserved and can't be an Activity ID"]]);
+    assert.deepEqual(parsed('A1 "x" 1d\nCODE "x" 1d\nCode "y" 1d').activities.map((a) => a.id), ["A1", "CODE", "Code"]);
+  });
+
   test("a wbs line takes no property lines", () => {
     assert.deepEqual(parsed('wbs SITE "Sitework"\n    preds A0 FS').codes, ["C0110"]);
   });
@@ -159,16 +165,24 @@ describe("codes", () => {
     assert.deepEqual(one('A1 "x" 1d', "codes Phase=A Phase=B").codes, ["C0510"]);
   });
 
-  test("quoted types and values, and an empty value", () => {
-    const { activities, codes } = one('A1 "x" 1d', 'codes "Work Area"="North Lot" Phase=""');
+  test("quoted types and values", () => {
+    const { activities, codes } = one('A1 "x" 1d', 'codes "Work Area"="North Lot" Phase=Site');
     assert.deepEqual(codes, []);
-    assert.deepEqual(activities[0]?.codes, [{ type: "Work Area", value: "North Lot" }, { type: "Phase", value: "" }]);
+    assert.deepEqual(activities[0]?.codes, [{ type: "Work Area", value: "North Lot" }, { type: "Phase", value: "Site" }]);
   });
 
-  test("a code that isn't type=value, or isn't a bare word, gives C0204", () => {
-    for (const code of ["", "Phase", "Phase=North Lot", "Phase=a/b", '=x', '""=x']) {
+  test("a code that isn't type=value, or isn't a bare word, or has an empty value, gives C0204", () => {
+    for (const code of ["", "Phase", "Phase=North Lot", "Phase=a/b", '=x', '""=x', 'Phase=""', "Phase="]) {
       assert.deepEqual(one('A1 "x" 1d', `codes ${code}`).codes, ["C0204"], code);
     }
+  });
+});
+
+describe("code lengths on the codes line", () => {
+  test("a code type of 40 characters and a value of 60 load; 41 and 61 give C0204", () => {
+    assert.deepEqual(one('A1 "x" 1d', `codes ${"T".repeat(40)}=${"V".repeat(60)}`).codes, []);
+    assert.deepEqual(one('A1 "x" 1d', `codes ${"T".repeat(41)}=V`).codes, ["C0204"]);
+    assert.deepEqual(one('A1 "x" 1d', `codes T=${"V".repeat(61)}`).codes, ["C0204"]);
   });
 });
 

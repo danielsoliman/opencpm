@@ -40,13 +40,17 @@ P6 XML is written for software. In the [Quickstart](/quickstart)'s clinic, Form 
   <CalendarObjectId>2</CalendarObjectId>
   <Id>A1020</Id>
   <Name>Form and Pour Footings</Name>
-  <ObjectId>6</ObjectId>
+  <ObjectId>9</ObjectId>
   <PlannedDuration>48</PlannedDuration>
   <ProjectObjectId>1</ProjectObjectId>
   <RemainingDuration>48</RemainingDuration>
   <Status>Not Started</Status>
   <Type>Task Dependent</Type>
   <WBSObjectId>3</WBSObjectId>
+  <Code>
+    <TypeObjectId>4</TypeObjectId>
+    <ValueObjectId>5</ValueObjectId>
+  </Code>
 </Activity>
 ```
 
@@ -55,16 +59,16 @@ And a relationship:
 ```xml P6 XML
 <Relationship>
   <Lag>16</Lag>
-  <ObjectId>11</ObjectId>
-  <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
+  <ObjectId>14</ObjectId>
+  <PredecessorActivityObjectId>8</PredecessorActivityObjectId>
   <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-  <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
+  <SuccessorActivityObjectId>9</SuccessorActivityObjectId>
   <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
   <Type>Start to Start</Type>
 </Relationship>
 ```
 
-The 6-day duration is 48 hours, the 2-day lag is 16, and the relationship names its activities by ObjectId. The whole clinic is 28 lines of `.cpm`. As P6 XML it's 233 lines. This is the clinic's whole activity file, where the same relationship is `preds A1010 SS+2d`:
+The 6-day duration is 48 hours, the 2-day lag is 16, and the relationship names its activities by ObjectId. The whole clinic is 34 lines of `.cpm`. As P6 XML it's 269 lines. This is the clinic's whole activity file, where the same relationship is `preds A1010 SS+2d`:
 
 `foundations.cpm`
 
@@ -78,12 +82,15 @@ A1010 "Excavate Footings" 4d
 
 A1020 "Form and Pour Footings" 6d
     preds A1010 SS+2d
+    codes Trade=CON
 
 A1030 "Underground Plumbing" 5d
     preds A1010 FS
+    codes Trade=PLM
 
 A1040 "Pour Slab on Grade" 3d
     preds A1020 FS, A1030 FS
+    codes Trade=CON
 
 M1090 "Foundations Complete" milestone finish
     preds A1040 FS

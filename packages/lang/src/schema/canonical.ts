@@ -1,3 +1,4 @@
+import { valuesInDisplayOrder } from "./displayOrder.ts";
 import type { Activity, Schedule } from "./schedule.ts";
 
 const byKey =
@@ -35,6 +36,9 @@ export function canonical(schedule: Schedule): Schedule {
         exceptions: [...calendar.exceptions].sort(byKey((e) => e.date)),
       }))
       .sort(byKey((c) => c.id)),
+    codes: schedule.codes
+      .map(({ source: _source, ...code }) => ({ ...code, values: valuesInDisplayOrder(code.values).map(({ source: _valueSource, ...value }) => value) }))
+      .sort(byKey((c) => c.name)),
     wbs: schedule.wbs.map(({ source: _source, ...node }) => node).sort((a, b) => comparePaths(a.path, b.path)),
     activities: schedule.activities
       .map((activity) => canonicalActivity(activity, schedule.project.calendar))

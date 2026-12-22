@@ -47,12 +47,12 @@ export const ORDER = {
   codeType: {
     element: "ActivityCodeType",
     schema: "p6apibo.xsd:708-735, ActivityCodeTypeType",
-    fields: ["Length", "Name", "ObjectId", "ProjectObjectId", "Scope", "SequenceNumber"],
+    fields: ["IsSecureCode", "Length", "Name", "ObjectId", "ProjectObjectId", "Scope", "SequenceNumber"],
   },
   codeValue: {
     element: "ActivityCode",
     schema: "p6apibo.xsd:557-607, ActivityCodeType",
-    fields: ["CodeTypeObjectId", "CodeValue", "ObjectId", "ProjectObjectId", "SequenceNumber"],
+    fields: ["CodeTypeObjectId", "CodeValue", "Color", "Description", "ObjectId", "ProjectObjectId", "SequenceNumber"],
   },
   activity: {
     element: "Activity",

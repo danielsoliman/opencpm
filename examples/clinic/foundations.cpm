@@ -7,12 +7,15 @@ A1010 "Excavate Footings" 4d
 
 A1020 "Form and Pour Footings" 6d
     preds A1010 SS+2d
+    codes Trade=CON
 
 A1030 "Underground Plumbing" 5d
     preds A1010 FS
+    codes Trade=PLM
 
 A1040 "Pour Slab on Grade" 3d
     preds A1020 FS, A1030 FS
+    codes Trade=CON
 
 M1090 "Foundations Complete" milestone finish
     preds A1040 FS

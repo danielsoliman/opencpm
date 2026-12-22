@@ -36,6 +36,7 @@ const calculated = (activities: unknown[], changes: Record<string, unknown> = {}
   project: { name: "Clinic", dataDate: "2027-03-01T00:00", finish: "2027-03-08T16:00" },
   activities,
   wbs: [{ path: ["SITE"], start: "2027-03-01T08:00", activities: 4 }],
+  codes: [{ name: "Phase", values: [{ value: "Site", description: "Sitework", color: "9999FF" }, { value: "Bldg", description: "" }] }],
   criticalPath: ["A1"],
   diagnostics: [{ code: "C0910", severity: "limitation", where: { path: "activities[3]" }, message: "Level of effort" }],
   ...changes,

@@ -23,7 +23,7 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
 
 **Output** is what the command prints to standard output: the result, to read on screen or save in a file. **Messages** is what it prints to standard error: warnings and errors, kept apart so they never end up in a saved file.
 
-<Accordion title="Output, 233 lines">
+<Accordion title="Output, 269 lines">
 
 ```text Output
 <?xml version="1.0" encoding="UTF-8"?>
@@ -132,11 +132,35 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
       <ProjectObjectId>1</ProjectObjectId>
       <SequenceNumber>10</SequenceNumber>
     </WBS>
+    <ActivityCodeType>
+      <IsSecureCode>0</IsSecureCode>
+      <Name>Trade</Name>
+      <ObjectId>4</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <Scope>Project</Scope>
+      <SequenceNumber>10</SequenceNumber>
+    </ActivityCodeType>
+    <ActivityCode>
+      <CodeTypeObjectId>4</CodeTypeObjectId>
+      <CodeValue>CON</CodeValue>
+      <Description>Concrete</Description>
+      <ObjectId>5</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <SequenceNumber>10</SequenceNumber>
+    </ActivityCode>
+    <ActivityCode>
+      <CodeTypeObjectId>4</CodeTypeObjectId>
+      <CodeValue>PLM</CodeValue>
+      <Description>Plumbing</Description>
+      <ObjectId>6</ObjectId>
+      <ProjectObjectId>1</ProjectObjectId>
+      <SequenceNumber>20</SequenceNumber>
+    </ActivityCode>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>M1000</Id>
       <Name>Notice to Proceed</Name>
-      <ObjectId>4</ObjectId>
+      <ObjectId>7</ObjectId>
       <PlannedDuration>0</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>0</RemainingDuration>
@@ -147,7 +171,7 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1010</Id>
       <Name>Excavate Footings</Name>
-      <ObjectId>5</ObjectId>
+      <ObjectId>8</ObjectId>
       <PlannedDuration>32</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>32</RemainingDuration>
@@ -159,43 +183,55 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1020</Id>
       <Name>Form and Pour Footings</Name>
-      <ObjectId>6</ObjectId>
+      <ObjectId>9</ObjectId>
       <PlannedDuration>48</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>48</RemainingDuration>
       <Status>Not Started</Status>
       <Type>Task Dependent</Type>
       <WBSObjectId>3</WBSObjectId>
+      <Code>
+        <TypeObjectId>4</TypeObjectId>
+        <ValueObjectId>5</ValueObjectId>
+      </Code>
     </Activity>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1030</Id>
       <Name>Underground Plumbing</Name>
-      <ObjectId>7</ObjectId>
+      <ObjectId>10</ObjectId>
       <PlannedDuration>40</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>40</RemainingDuration>
       <Status>Not Started</Status>
       <Type>Task Dependent</Type>
       <WBSObjectId>3</WBSObjectId>
+      <Code>
+        <TypeObjectId>4</TypeObjectId>
+        <ValueObjectId>6</ValueObjectId>
+      </Code>
     </Activity>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>A1040</Id>
       <Name>Pour Slab on Grade</Name>
-      <ObjectId>8</ObjectId>
+      <ObjectId>11</ObjectId>
       <PlannedDuration>24</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>24</RemainingDuration>
       <Status>Not Started</Status>
       <Type>Task Dependent</Type>
       <WBSObjectId>3</WBSObjectId>
+      <Code>
+        <TypeObjectId>4</TypeObjectId>
+        <ValueObjectId>5</ValueObjectId>
+      </Code>
     </Activity>
     <Activity>
       <CalendarObjectId>2</CalendarObjectId>
       <Id>M1090</Id>
       <Name>Foundations Complete</Name>
-      <ObjectId>9</ObjectId>
+      <ObjectId>12</ObjectId>
       <PlannedDuration>0</PlannedDuration>
       <ProjectObjectId>1</ProjectObjectId>
       <RemainingDuration>0</RemainingDuration>
@@ -205,43 +241,7 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
     </Activity>
     <Relationship>
       <Lag>0</Lag>
-      <ObjectId>10</ObjectId>
-      <PredecessorActivityObjectId>4</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>5</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Finish to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>16</Lag>
-      <ObjectId>11</ObjectId>
-      <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>6</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Start to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>0</Lag>
-      <ObjectId>12</ObjectId>
-      <PredecessorActivityObjectId>5</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>7</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Finish to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>0</Lag>
       <ObjectId>13</ObjectId>
-      <PredecessorActivityObjectId>6</PredecessorActivityObjectId>
-      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>8</SuccessorActivityObjectId>
-      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
-      <Type>Finish to Start</Type>
-    </Relationship>
-    <Relationship>
-      <Lag>0</Lag>
-      <ObjectId>14</ObjectId>
       <PredecessorActivityObjectId>7</PredecessorActivityObjectId>
       <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
       <SuccessorActivityObjectId>8</SuccessorActivityObjectId>
@@ -249,11 +249,47 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
       <Type>Finish to Start</Type>
     </Relationship>
     <Relationship>
+      <Lag>16</Lag>
+      <ObjectId>14</ObjectId>
+      <PredecessorActivityObjectId>8</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>9</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Start to Start</Type>
+    </Relationship>
+    <Relationship>
       <Lag>0</Lag>
       <ObjectId>15</ObjectId>
       <PredecessorActivityObjectId>8</PredecessorActivityObjectId>
       <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
-      <SuccessorActivityObjectId>9</SuccessorActivityObjectId>
+      <SuccessorActivityObjectId>10</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>16</ObjectId>
+      <PredecessorActivityObjectId>9</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>11</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>17</ObjectId>
+      <PredecessorActivityObjectId>10</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>11</SuccessorActivityObjectId>
+      <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
+      <Type>Finish to Start</Type>
+    </Relationship>
+    <Relationship>
+      <Lag>0</Lag>
+      <ObjectId>18</ObjectId>
+      <PredecessorActivityObjectId>11</PredecessorActivityObjectId>
+      <PredecessorProjectObjectId>1</PredecessorProjectObjectId>
+      <SuccessorActivityObjectId>12</SuccessorActivityObjectId>
       <SuccessorProjectObjectId>1</SuccessorProjectObjectId>
       <Type>Finish to Start</Type>
     </Relationship>

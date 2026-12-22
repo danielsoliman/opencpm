@@ -1,10 +1,4 @@
 {
-  "ActivityCode/CodeTypeObjectId": 7,
-  "ActivityCode/Description": 7,
-  "ActivityCode/SequenceNumber": 7,
-  "ActivityCodeType/IsSecureCode": 1,
-  "ActivityCodeType/Scope": 1,
-  "ActivityCodeType/SequenceNumber": 1,
   "Calendar/HoursPerMonth": 4,
   "Calendar/HoursPerWeek": 4,
   "Calendar/HoursPerYear": 4,

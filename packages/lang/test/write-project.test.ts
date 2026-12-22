@@ -216,13 +216,13 @@ describe("layout", () => {
     const before = 'A0 "a" 1d\n\nA1 "x" 1d\n    codes Phase=One\n    progress complete 2027-02-08 2027-02-08\n    calendar 6day\n    constraint start-on 2027-02-08\n    preds A0 FS\n';
     const after =
       'A0 "a" 1d\n\nA1 "x" 1d\n    preds A0 FS\n    constraint start-on 2027-02-08\n    calendar 6day\n    progress complete 2027-02-08 2027-02-08\n    codes Phase=One\n';
-    assert.equal(activityFile(before, { "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day") }), after);
+    assert.equal(activityFile(before, { "calendars/6day.cpm": FIVE_DAY.replaceAll("5day", "6day"), "phase.cpm": "code Phase\n    value One\n" }), after);
   });
 
   test("predecessors and codes stay on one line each, in schedule order", () => {
     const before = 'A0 "a" 1d\n\nB0 "b" 1d\n\nA1 "x" 1d\n    preds B0 FS,A0   SS\n    codes Zone=Z   Area=A\n';
     const after = 'A0 "a" 1d\n\nB0 "b" 1d\n\nA1 "x" 1d\n    preds B0 FS, A0 SS\n    codes Zone=Z Area=A\n';
-    assert.equal(activityFile(before), after);
+    assert.equal(activityFile(before, { "zone.cpm": "code Zone\n    value Z\n", "area.cpm": "code Area\n    value A\n" }), after);
   });
 
   test("each file ends with a single newline", () => {
@@ -303,9 +303,11 @@ describe("spellings", () => {
   });
 
   test("WBS codes, code types and code values are quoted only when they aren't bare words", () => {
-    const before = 'wbs "SITE" "Sitework"\nwbs "SITE"."A B" "Spaced"\n\nA1 "x" 1d\n    codes "Phase"="Site" "Work Area"="North Lot" Empty=""\n';
-    const after = 'wbs SITE "Sitework"\n\nwbs SITE."A B" "Spaced"\n\nA1 "x" 1d\n    codes Phase=Site "Work Area"="North Lot" Empty=""\n';
-    assert.equal(activityFile(before), after);
+    const before = 'wbs "SITE" "Sitework"\nwbs "SITE"."A B" "Spaced"\n\nA1 "x" 1d\n    codes "Phase"="Site" "Work Area"="North Lot"\n';
+    const after = 'wbs SITE "Sitework"\n\nwbs SITE."A B" "Spaced"\n\nA1 "x" 1d\n    codes Phase=Site "Work Area"="North Lot"\n';
+    const codes = { "phase.cpm": "code Phase\n    value Site\n", "area.cpm": 'code "Work Area"\n    value "North Lot"\n' };
+    assert.equal(activityFile(before, codes), after);
+    assert.equal(writtenFrom({ ...basics, ...codes, "a.cpm": before })["area.cpm"], codes["area.cpm"]);
   });
 
   test("everything quoted is escaped, and a name with a line break is written as \\n and reads back", () => {
@@ -337,5 +339,57 @@ describe("spellings", () => {
     const schedule = scheduleOf({ ...basics, "a.cpm": 'wbs EMPTY "Nothing here"\n' });
     const again = scheduleOf(written(schedule));
     assert.deepEqual(canonical(again).wbs, [{ path: ["EMPTY"], name: "Nothing here" }]);
+  });
+});
+
+describe("criterion 12: code files", () => {
+  const WORK_AREA = `code "Work Area"
+    scope global
+    max-length 10
+    secure yes
+    sort-order 2
+    value N "North Lot" sort-order 10 color 9999FF
+    value "S 1" "South Lot" sort-order 20
+    value X sort-order 30
+`;
+  const fromCode = (codes: ScheduleInput["codes"]) => written(fromData({ project: dataProject, calendars: [dataCalendar], codes, activities: [] }));
+
+  test("criterion 1's code built in code is written to codes/Work Area.cpm byte for byte", () => {
+    const files = fromCode([
+      {
+        name: "Work Area",
+        scope: "global",
+        maxLength: 10,
+        secure: true,
+        sortOrder: 2,
+        values: [
+          { value: "N", description: "North Lot", sortOrder: 10, color: "9999FF" },
+          { value: "S 1", description: "South Lot", sortOrder: 20 },
+          { value: "X", sortOrder: 30 },
+        ],
+      },
+    ]);
+    assert.equal(files["codes/Work Area.cpm"], WORK_AREA);
+  });
+
+  test("code Phase with every default is the single line code Phase", () => {
+    assert.equal(fromCode([{ name: "Phase" }])["codes/Phase.cpm"], "code Phase\n");
+  });
+
+  test("files come out project, calendars, codes, activities; code file names are claimed like any other", () => {
+    const schedule = fromData({
+      project: dataProject,
+      calendars: [dataCalendar],
+      codes: [{ name: "Phase" }, { name: "a/b" }, { name: "PHASE" }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480 }],
+    });
+    assert.deepEqual(Object.keys(written(schedule)), ["project.cpm", "calendars/5day.cpm", "codes/Phase.cpm", "codes/a-b.cpm", "codes/PHASE-2.cpm", "activities/activities.cpm"]);
+  });
+
+  test("numbered values are written in display order; unnumbered ones as listed", () => {
+    const numbered = fromCode([{ name: "Area", values: [{ value: "C", sortOrder: 20 }, { value: "B", sortOrder: 10 }, { value: "A", sortOrder: 10 }] }]);
+    assert.equal(numbered["codes/Area.cpm"], "code Area\n    value A sort-order 10\n    value B sort-order 10\n    value C sort-order 20\n");
+    const unnumbered = fromCode([{ name: "Zone", values: [{ value: "Z" }, { value: "A", description: 'say "hi"' }] }]);
+    assert.equal(unnumbered["codes/Zone.cpm"], 'code Zone\n    value Z\n    value A "say \\"hi\\""\n');
   });
 });

@@ -1,6 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "../src/compiler/calculate.ts";
+import { codesInDisplayOrder } from "../src/schema/displayOrder.ts";
+import { readSchedule } from "../src/schema/readSchedule.ts";
+import type { ScheduleInput } from "../src/schema/schedule.ts";
 import { parse, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const diagnosticsOf = (files: Files) => parse(withBasics(files)).diagnostics.map((d) => ({ code: d.code, where: d.where }));
@@ -86,5 +89,27 @@ describe("criterion 11: display order of the WBS, through calculate", () => {
   test("depth first: each node, then its children", () => {
     const files = { "a.cpm": 'wbs SITE "Sitework" sort-order 20\nwbs BLDG "Building" sort-order 10\nwbs SITE.UTIL "Utilities"\nwbs BLDG.B "B"\nwbs BLDG.A "A"\n' };
     assert.deepEqual(calculatedOrder(files), ["BLDG", "BLDG.A", "BLDG.B", "SITE", "SITE.UTIL"]);
+  });
+});
+
+describe("criterion 11: display order of codes and their values", () => {
+  const codesOf = (codes: ScheduleInput["codes"]) => {
+    const { schedule } = readSchedule({ ...scheduleOf(withBasics({})), codes });
+    assert.ok(schedule);
+    return codesInDisplayOrder(schedule.codes);
+  };
+
+  test("unnumbered values written Z then A list as Z, A", () => {
+    const [area] = codesOf([{ name: "Area", values: [{ value: "Z" }, { value: "A" }] }]);
+    assert.deepEqual(area?.values.map((v) => v.value), ["Z", "A"]);
+  });
+
+  test("unnumbered codes Zone and Area list as Area, Zone", () => {
+    assert.deepEqual(codesOf([{ name: "Zone" }, { name: "Area" }]).map((c) => c.name), ["Area", "Zone"]);
+  });
+
+  test("numbered values C (20), B (10) and A (10) list as A, B, C", () => {
+    const [area] = codesOf([{ name: "Area", values: [{ value: "C", sortOrder: 20 }, { value: "B", sortOrder: 10 }, { value: "A", sortOrder: 10 }] }]);
+    assert.deepEqual(area?.values.map((v) => v.value), ["A", "B", "C"]);
   });
 });

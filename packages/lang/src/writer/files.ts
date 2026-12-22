@@ -1,9 +1,14 @@
 import type { WbsPath } from "../schema/ids.ts";
-import type { Activity, Calendar, Schedule, Source, WbsNode } from "../schema/schedule.ts";
+import type { Activity, Calendar, CodeDefinition, Schedule, Source, WbsNode } from "../schema/schedule.ts";
 
 export type Entry = { kind: "wbs"; path: WbsPath; named?: WbsNode } | { kind: "activity"; activity: Activity };
 
-export type PlannedFile = { path: string } & ({ kind: "project" } | { kind: "calendar"; calendar: Calendar } | { kind: "activities"; entries: Entry[] });
+export type PlannedFile = { path: string } & (
+  | { kind: "project" }
+  | { kind: "calendar"; calendar: Calendar }
+  | { kind: "code"; code: CodeDefinition }
+  | { kind: "activities"; entries: Entry[] }
+);
 
 type ActivityFile = { path: string; entries: Entry[]; firstActivity: number; firstNode: number };
 
@@ -123,11 +128,10 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
 
   const projectSource = schedule.project.source?.file;
   if (projectSource !== undefined) paths.take(projectSource);
-  const calendarSources = schedule.calendars.map((calendar) => {
-    const file = calendar.source?.file;
-    return file !== undefined && !paths.has(file) ? paths.take(file) : undefined;
-  });
-  const blocked = new Set([projectSource, ...calendarSources].filter((file) => file !== undefined).map((file) => file.toLowerCase()));
+  const ownFile = (source: Source | undefined) => (source !== undefined && !paths.has(source.file) ? paths.take(source.file) : undefined);
+  const calendarSources = schedule.calendars.map((calendar) => ownFile(calendar.source));
+  const codeSources = schedule.codes.map((code) => ownFile(code.source));
+  const blocked = new Set([projectSource, ...calendarSources, ...codeSources].filter((file) => file !== undefined).map((file) => file.toLowerCase()));
   const activityFileOf = (source: Source | undefined) => (source && !blocked.has(source.file.toLowerCase()) ? paths.take(source.file) : undefined);
 
   const activityIndex = new Map(schedule.activities.map((activity, i) => [activity, i]));
@@ -159,6 +163,11 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     path: calendarSources[i] ?? claim(`calendars/${calendar.id}${EXTENSION}`),
     kind: "calendar",
     calendar,
+  }));
+  const codes: PlannedFile[] = schedule.codes.map((code, i) => ({
+    path: codeSources[i] ?? claim(`codes/${safeName(code.name)}${EXTENSION}`),
+    kind: "code",
+    code,
   }));
 
   const first = (activities: readonly Activity[], nodes: readonly WbsNode[]) => ({
@@ -196,5 +205,5 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
   }
 
   files.sort((a, b) => compareTuples([a.firstActivity, a.firstNode], [b.firstActivity, b.firstNode]));
-  return [project, ...calendars, ...files.map(({ path, entries }): PlannedFile => ({ path, kind: "activities", entries }))];
+  return [project, ...calendars, ...codes, ...files.map(({ path, entries }): PlannedFile => ({ path, kind: "activities", entries }))];
 }

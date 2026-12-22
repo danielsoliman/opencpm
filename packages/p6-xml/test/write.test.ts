@@ -1,9 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { readSchedule, type Schedule } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
 import { parseXml, importP6Xml, type XmlElement } from "../src/read.ts";
-import { P6_CODE_LIMITS, exportP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "../src/write.ts";
 import { loadCpm, readFixture, languageSchedule } from "./fixtures.ts";
 
 const PROJECT = `project "Test"
@@ -70,6 +70,8 @@ test("the same schedule exports to the same text twice", () => {
 describe("field order", () => {
   const KIND_AT: Readonly<Record<string, RecordKind>> = {
     "ProjectList/Project": "projectListEntry",
+    ActivityCodeType: "codeType",
+    ActivityCode: "codeValue",
     Calendar: "calendar",
     "Calendar/StandardWorkWeek": "standardWorkWeek",
     "Calendar/StandardWorkWeek/StandardWorkHours": "standardWorkHours",
@@ -111,16 +113,15 @@ describe("field order", () => {
     });
   }
 
-  for (const [name, load, globalCalendars] of [
-    ["p01", () => readFixture("p01").schedule, 4],
-    ["LANGUAGE.md's samples", languageSchedule, 1],
+  const runs = (names: readonly string[]) => names.filter((name, i) => name !== names[i - 1]);
+
+  for (const [name, load, top] of [
+    ["p01", () => readFixture("p01").schedule, ["ProjectList", "Calendar", "ActivityCodeType", "ActivityCode", "Project"]],
+    ["LANGUAGE.md's samples", languageSchedule, ["ProjectList", "Calendar", "Project"]],
   ] as const) {
     test(`every record in ${name}'s export writes its fields in its order list's order`, () => {
       const root = parseXml(exported(load()));
-      assert.deepEqual(
-        root.children.map((child) => child.name),
-        ["ProjectList", ...Array.from({ length: globalCalendars }, () => "Calendar"), "Project"],
-      );
+      assert.deepEqual(runs(root.children.map((child) => child.name)), top);
       assert.deepEqual(misordered(root, ""), []);
     });
   }
@@ -264,6 +265,7 @@ A2 "Two" 1d4h
     progress complete 2027-01-05 2027-01-11
     codes Phase=Site
 `,
+      { "phase.cpm": "code Phase\n    value Site\n" },
     );
     assert.equal(
       activity(exported(schedule), "A2"),
@@ -312,25 +314,83 @@ A1 "One" 1d
   ]);
 });
 
-test("code types are written inside the project with Scope Project and Length the longest value used; values grouped by type and sorted", () => {
-  const xml = exported(
-    load(`A1 "One" 1d
-    codes Phase=Site Area="North Lot"
+describe("criterion 21: the code dictionary", () => {
+  const PHASE = `code Phase
+    secure yes
+    value Site "Sitework"
+    value Building
+    value Closeout "Close out" color 9999ff
+`;
+  const AREA = `code Area
+    max-length 9
+    value "North Lot" "North parking lot"
+    value Unused
+`;
+  const withCodes = (files: Readonly<Record<string, string>>) => load(`A1 "One" 1d\n    codes Phase=Site Area="North Lot"\n\nA2 "Two" 1d\n    codes Phase=Building\n`, files);
 
-A2 "Two" 1d
-    codes Phase=Building
-`),
-  );
-  assert.deepEqual(records(xml, "ActivityCodeType"), []);
-  assert.deepEqual(records(xml, "Project/ActivityCodeType"), [
-    "<ActivityCodeType><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
-    "<ActivityCodeType><Length>8</Length><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>20</SequenceNumber></ActivityCodeType>",
-  ]);
-  assert.deepEqual(records(xml, "Project/ActivityCode"), [
-    "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
-    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
-    "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></ActivityCode>",
-  ]);
+  test("every declared code type and value is written, used or not, in display order, inside the project for Project scope", () => {
+    const xml = exported(withCodes({ "phase.cpm": PHASE, "area.cpm": AREA }));
+    assert.deepEqual(records(xml, "ActivityCodeType"), []);
+    assert.deepEqual(records(xml, "Project/ActivityCodeType"), [
+      "<ActivityCodeType><IsSecureCode>0</IsSecureCode><Length>9</Length><Name>Area</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
+      "<ActivityCodeType><IsSecureCode>1</IsSecureCode><Name>Phase</Name><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>20</SequenceNumber></ActivityCodeType>",
+    ]);
+    assert.deepEqual(records(xml, "Project/ActivityCode"), [
+      "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>North Lot</CodeValue><Description>North parking lot</Description><ObjectId>5</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+      "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>Unused</CodeValue><Description/><ObjectId>6</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></ActivityCode>",
+      "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Site</CodeValue><Description>Sitework</Description><ObjectId>7</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+      "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Building</CodeValue><Description/><ObjectId>8</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>20</SequenceNumber></ActivityCode>",
+      "<ActivityCode><CodeTypeObjectId>4</CodeTypeObjectId><CodeValue>Closeout</CodeValue><Color>#9999ff</Color><Description>Close out</Description><ObjectId>9</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>30</SequenceNumber></ActivityCode>",
+    ]);
+    assert.equal(activity(xml, "A1").replace(/^.*?<Code>/, "<Code>"), "<Code><TypeObjectId>4</TypeObjectId><ValueObjectId>7</ValueObjectId></Code><Code><TypeObjectId>3</TypeObjectId><ValueObjectId>5</ValueObjectId></Code></Activity>");
+  });
+
+  test("a sort-order is written as it is; numbered values come in their order", () => {
+    const xml = exported(withCodes({ "phase.cpm": "code Phase\n    sort-order 7\n    value Site sort-order 35\n    value Building sort-order 5\n", "area.cpm": 'code Area\n    sort-order 3\n    value "North Lot"\n' }));
+    const sequence = (path: string, key: string) => records(xml, path).map((record) => [field(record, key), field(record, "SequenceNumber")]);
+    assert.deepEqual(sequence("Project/ActivityCodeType", "Name"), [["Area", "3"], ["Phase", "7"]]);
+    assert.deepEqual(sequence("Project/ActivityCode", "CodeValue"), [["North Lot", "10"], ["Building", "5"], ["Site", "35"]]);
+  });
+
+  const GLOBAL_PHASE = `code Phase
+    scope global
+    value Site "Sitework"
+`;
+  const globalSchedule = () => load(`A1 "One" 1d\n    codes Phase=Site\n`, { "phase.cpm": GLOBAL_PHASE });
+
+  test("a Global code type and its values are written at the top, after the Global calendars, with no ProjectObjectId and no C1003", () => {
+    const { xml, diagnostics } = exportP6Xml(globalSchedule());
+    const top = parseXml(xml).children;
+    assert.deepEqual(top.map((child) => child.name), ["ProjectList", "ActivityCodeType", "ActivityCode", "Project"]);
+    assert.deepEqual(top.filter((child) => child.name.startsWith("ActivityCode")).map(compact), [
+      "<ActivityCodeType><IsSecureCode>0</IsSecureCode><Name>Phase</Name><ObjectId>3</ObjectId><Scope>Global</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
+      "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>Site</CodeValue><Description>Sitework</Description><ObjectId>4</ObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+    ]);
+    assert.deepEqual([...records(xml, "Project/ActivityCodeType"), ...records(xml, "Project/ActivityCode")], []);
+    assert.deepEqual(diagnostics.filter((d) => d.code === "C1003"), []);
+  });
+
+  test("criterion 25: an EPS code is written inside the project as Project scope with one C1003 at its code line, or at codes[i] built in code", () => {
+    const { xml, diagnostics } = exportP6Xml(load(`A1 "One" 1d\n`, { "phase.cpm": "code Phase\n", "zone.cpm": "code Zone\n    scope eps\n" }));
+    assert.deepEqual(records(xml, "Project/ActivityCodeType").map((record) => [field(record, "Name"), field(record, "Scope")]), [["Phase", "Project"], ["Zone", "Project"]]);
+    assert.deepEqual(diagnostics.filter((d) => d.code === "C1003"), [
+      { code: "C1003", severity: "warning", where: { file: "zone.cpm", line: 1 }, message: '"Zone" is an EPS code; the export writes it as a Project code' },
+    ]);
+    const { schedule } = readSchedule({ ...load(`A1 "One" 1d\n`), codes: [{ name: "Phase" }, { name: "Zone", scope: "eps" }] });
+    assert.ok(schedule);
+    assert.deepEqual(exportP6Xml(schedule).diagnostics.filter((d) => d.code === "C1003").map((d) => d.where), [{ path: "codes[1]" }]);
+  });
+
+  test("CPM-8's criterion 9: two code types with one name read back as C0514", () => {
+    const xml = exported(withCodes({ "phase.cpm": PHASE, "area.cpm": AREA })).replace("<Name>Area</Name>", "<Name>Phase</Name>");
+    assert.deepEqual(importP6Xml(xml).diagnostics.map((d) => d.code), ["C0514"]);
+  });
+
+  test("a schedule built in code that uses a code it doesn't declare is refused by name", () => {
+    const { schedule } = readSchedule({ ...load(`A1 "One" 1d\n`), activities: [{ kind: "activity", id: "A1", name: "One", duration: 480, codes: [{ type: "Phase", value: "Site" }] }] });
+    assert.ok(schedule);
+    assert.throws(() => exportP6Xml(schedule), { message: "The schedule names a code it doesn't hold: Phase" });
+  });
 });
 
 describe("sequence numbers count up by 10 within each group", () => {
@@ -378,27 +438,17 @@ A1 "One" 1d
     ]);
   });
 
-  test("code types by name, and each type's values by text, starting again at 10", () => {
-    const xml = exported(
-      load(`A1 "One" 1d
-    codes Phase=Site Area=North
-
-A2 "Two" 1d
-    codes Phase=Building
-
-A3 "Three" 1d
-    codes Phase=Closeout
-`),
-    );
+  test("unnumbered code types by name, and each type's unnumbered values in the order written, starting again at 10", () => {
+    const xml = exported(load(`A1 "One" 1d\n`, { "phase.cpm": "code Phase\n    value Site\n    value Building\n    value Closeout\n", "area.cpm": "code Area\n    value North\n" }));
     assert.deepEqual(sequenceBy(xml, "Project/ActivityCodeType", "Name"), [
       ["Area", "10"],
       ["Phase", "20"],
     ]);
     assert.deepEqual(sequenceBy(xml, "Project/ActivityCode", "CodeValue"), [
       ["North", "10"],
-      ["Building", "10"],
-      ["Closeout", "20"],
-      ["Site", "30"],
+      ["Site", "10"],
+      ["Building", "20"],
+      ["Closeout", "30"],
     ]);
   });
 
@@ -483,56 +533,10 @@ describe("defaults are written, not assumed", () => {
   });
 });
 
-describe("C1001: a code too long for P6", () => {
-  const TYPE = "T".repeat(P6_CODE_LIMITS.codeType + 1);
-  const VALUE = "V".repeat(P6_CODE_LIMITS.codeValue + 1);
-
-  test("a 41-character code type and a 61-character value used by 3 activities each give one C1001 at its first use, no XML and no C1002, though two options are away from P6 Professional's", () => {
-    const schedule = load(`A1 "One" 1d
-    codes Phase=${VALUE}
-
-A2 "Two" 1d
-    codes ${TYPE}=X Phase=${VALUE}
-
-A3 "Three" 1d
-    codes Phase=${VALUE}
-`);
-    assert.deepEqual(exportP6Xml(schedule), {
-      diagnostics: [
-        {
-          code: "C1001",
-          where: { file: "activities.cpm", line: 1 },
-          message: `The code value "${VALUE}" is 61 characters; P6 holds at most 60`,
-        },
-        {
-          code: "C1001",
-          where: { file: "activities.cpm", line: 4 },
-          message: `The code type "${TYPE}" is 41 characters; P6 holds at most 40`,
-        },
-      ],
-    });
-  });
-
-  test("a code type of 40 and a value of 60 export", () => {
-    const schedule = load(`A1 "One" 1d\n    codes ${"T".repeat(40)}=${"V".repeat(60)}\n`);
-    assert.ok(exportP6Xml(schedule).xml);
-  });
-
-  test("a schedule built in code points at the code's place", () => {
-    const input: ScheduleInput = {
-      project: { name: "Test", id: "T1", start: "2027-01-04T07:00", dataDate: "2027-01-04T07:00", calendar: "std", options: { outOfSequence: "progress-override" } },
-      calendars: [{ id: "std", name: "Standard", hoursPerDay: 8, week: { mon: [{ start: "07:00", end: "15:00" }] } }],
-      activities: [
-        { kind: "activity", id: "A1", name: "One", duration: 480 },
-        { kind: "activity", id: "A2", name: "Two", duration: 480, codes: [{ type: "Phase", value: "Site" }, { type: TYPE, value: "X" }] },
-      ],
-    };
-    const { schedule } = readSchedule(input);
-    assert.ok(schedule);
-    assert.deepEqual(
-      exportP6Xml(schedule).diagnostics.map((diagnostic) => diagnostic.where),
-      [{ path: "activities[1].codes[1]" }],
-    );
+describe("codes at P6's limits", () => {
+  test("a code type of 40 characters and a value of 60 export", () => {
+    const schedule = load(`A1 "One" 1d\n    codes ${"T".repeat(40)}=${"V".repeat(60)}\n`, { "code.cpm": `code ${"T".repeat(40)}\n    value ${"V".repeat(60)}\n` });
+    assert.ok(exportP6Xml(schedule).xml.includes(`<CodeValue>${"V".repeat(60)}</CodeValue>`));
   });
 });
 

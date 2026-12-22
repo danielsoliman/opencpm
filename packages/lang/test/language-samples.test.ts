@@ -11,11 +11,23 @@ const inlineCode = [...language.matchAll(/`([^`\n]+)`/g)].map((match) => match[1
 
 const RETIRED = [/\bnote\b/, /\bsecondary-constraint\b/, /\bmandatory-start\b/, /\bmandatory-finish\b/, /\bworkweek\b/, /\bpredecessors\b/];
 
-test("LANGUAGE.md has OpenCPM samples for all three file kinds", () => {
+test("LANGUAGE.md has OpenCPM samples for all four file kinds", () => {
   const kinds = samples.map((sample) => sample.trimStart().split(/\s/)[0]);
   assert.ok(kinds.includes("project"));
   assert.ok(kinds.includes("calendar"));
-  assert.ok(kinds.some((kind) => kind !== "project" && kind !== "calendar"));
+  assert.ok(kinds.includes("code"));
+  assert.ok(kinds.some((kind) => kind !== "project" && kind !== "calendar" && kind !== "code"));
+});
+
+test("LANGUAGE.md's samples declare Phase and Area, the codes its activity sample uses", () => {
+  const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
+  assert.deepEqual(
+    schedule?.codes.map(({ name, values }) => [name, values.map(({ value, description, sortOrder }) => [value, description, sortOrder])]),
+    [
+      ["Phase", [["Site", "Sitework", 10]]],
+      ["Area", [["North Lot", "North parking lot", 10]]],
+    ],
+  );
 });
 
 test("every OpenCPM code block in LANGUAGE.md parses, together, as one project with no errors", () => {

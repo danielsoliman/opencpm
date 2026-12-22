@@ -1,9 +1,4 @@
 {
-  "ActivityCode/CodeTypeObjectId": 35,
-  "ActivityCode/Description": 35,
-  "ActivityCode/SequenceNumber": 35,
-  "ActivityCodeType/Length": 2,
-  "ActivityCodeType/Scope": 2,
   "Calendar/HoursPerMonth": 4,
   "Calendar/HoursPerWeek": 4,
   "Calendar/HoursPerYear": 4,

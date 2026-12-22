@@ -157,10 +157,13 @@ function readCode(word: Word, fail: Fail): ParsedCode | undefined {
   }
   const type = codeWord(left);
   const value = codeWord(right);
-  if (!seenEquals || type === undefined || type === "" || value === undefined) {
+  if (!seenEquals || type === undefined || type === "" || value === undefined || value === "") {
     return fail("C0204", `${word.raw} isn't a code: write type=value, quoting anything that isn't letters, digits, _ and -, like Area="North Lot"`);
   }
-  return { type, value };
+  return {
+    type: checkLength(type, MAX_LENGTH.codeType, `code ${type}`, fail, "C0204"),
+    value: checkLength(value, MAX_LENGTH.codeValue, `value ${value}`, fail, "C0204"),
+  };
 }
 
 function readCodes(line: Line, fail: Fail): ParsedCode[] | undefined {
@@ -301,7 +304,7 @@ function readWbsPath(word: Word | undefined, fail: Fail): string[] | undefined {
 
 const WHOLE_NUMBER = /^-?\d+$/;
 
-function readSortOrder(word: Word | undefined, fail: Fail): number | undefined {
+export function readSortOrder(word: Word | undefined, fail: Fail): number | undefined {
   const text = written(word);
   if (text !== undefined && WHOLE_NUMBER.test(text) && Number.isSafeInteger(Number(text))) return Number(text);
   return fail("C0302", `${text ?? "Nothing"} isn't a sort order: write a whole number, like ${SORT_ORDER} 10`);
@@ -348,6 +351,10 @@ export function parseActivityFile(file: LexedFile, report: Report, hoursPerDay: 
       const source = { file: file.path, line: header.line };
       if ("name" in node) wbs.push({ ...node, source });
       else pending = { path: node.path, source };
+      continue;
+    }
+    if (first === "code" && header.words.length <= 2) {
+      report("C0101", header, "A code goes in its own file: start a new file with this code line");
       continue;
     }
     if (first !== undefined && isProperty(first) && quotedText(header.words[1]) === undefined) {

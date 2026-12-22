@@ -3,7 +3,8 @@ import { periodsOn, type PeriodsOn } from "../parser/values.ts";
 import type { CalendarId } from "../schema/ids.ts";
 import { SORT_ORDER, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
 import { requireSchedule } from "../schema/readSchedule.ts";
-import { DEFAULTS, type Activity, type Calendar, type Period, type Project, type Schedule, type WbsNode } from "../schema/schedule.ts";
+import { valuesInDisplayOrder } from "../schema/displayOrder.ts";
+import { DEFAULTS, type Activity, type Calendar, type CodeDefinition, type Period, type Project, type Schedule, type WbsNode } from "../schema/schedule.ts";
 import { formatWorkTime } from "../schema/workTime.ts";
 import { planFiles, type Entry } from "./files.ts";
 import { quote, spellBare, spellLag, spellMoment, spellPath } from "./spell.ts";
@@ -43,6 +44,21 @@ function calendarBlock(calendar: Calendar): string {
       exception.kind === "holiday"
         ? `holiday ${exception.date}${named(exception.name)}`
         : `work ${exception.date} ${spellPeriods(exception.periods)}${named(exception.name)}`,
+    ),
+  ]);
+}
+
+const sortOrderOf = (item: { sortOrder?: number | undefined }) => (item.sortOrder === undefined ? "" : ` ${SORT_ORDER} ${item.sortOrder}`);
+
+function codeBlock(code: CodeDefinition): string {
+  return block(`code ${spellBare(code.name)}`, [
+    code.scope === DEFAULTS.codeScope ? undefined : `scope ${code.scope}`,
+    code.maxLength === undefined ? undefined : `max-length ${code.maxLength}`,
+    code.secure ? "secure yes" : undefined,
+    code.sortOrder === undefined ? undefined : `${SORT_ORDER} ${code.sortOrder}`,
+    ...valuesInDisplayOrder(code.values).map(
+      (value) =>
+        `value ${spellBare(value.value)}${value.description === "" ? "" : ` ${quote(value.description)}`}${sortOrderOf(value)}${value.color === undefined ? "" : ` color ${value.color}`}`,
     ),
   ]);
 }
@@ -124,17 +140,24 @@ function writeChecked(schedule: Schedule): SourceFile[] {
     ]);
   }
 
-  const naming = (node: WbsNode) => ` ${quote(node.name)}${node.sortOrder === undefined ? "" : ` ${SORT_ORDER} ${node.sortOrder}`}`;
+  const naming = (node: WbsNode) => ` ${quote(node.name)}${sortOrderOf(node)}`;
   const entryBlock = (entry: Entry) =>
     entry.kind === "activity" ? activityBlock(entry.activity) : `wbs ${spellPath(entry.path)}${entry.named === undefined ? "" : naming(entry.named)}`;
 
   return planFiles(schedule).map((file) => {
-    const text = file.kind === "project" ? projectBlock(project) : file.kind === "calendar" ? calendarBlock(file.calendar) : file.entries.map(entryBlock).join("\n\n");
+    const text =
+      file.kind === "project"
+        ? projectBlock(project)
+        : file.kind === "calendar"
+          ? calendarBlock(file.calendar)
+          : file.kind === "code"
+            ? codeBlock(file.code)
+            : file.entries.map(entryBlock).join("\n\n");
     return { path: file.path, source: `${text}\n` };
   });
 }
 
-/** Writes a schedule as `.cpm` files: the project file, one file per calendar, and files holding the WBS lines and activities. Values at their defaults are left out. Reading the files back with `parseProject` gives the same `Schedule`. Computed values are never written. Throws when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+/** Writes a schedule as `.cpm` files: the project file, one file per calendar, one file per activity code, and files holding the WBS lines and activities. Values at their defaults are left out. Reading the files back with `parseProject` gives the same `Schedule`. Computed values are never written. Throws when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
 export function writeProject(schedule: Schedule): SourceFile[] {
   return writeChecked(requireSchedule(schedule, "writeProject"));
 }

@@ -48,7 +48,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "result": {
                 "type": "string",
@@ -93,7 +93,7 @@
                         "predecessor": {
                           "type": "string",
                           "maxLength": 40,
-                          "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                          "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
                         },
                         "type": {
                           "type": "string",
@@ -161,7 +161,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "result": {
                 "type": "string",
@@ -190,7 +190,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "result": {
                 "type": "string",
@@ -219,7 +219,7 @@
               "id": {
                 "type": "string",
                 "maxLength": 40,
-                "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+                "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
               },
               "result": {
                 "type": "string",
@@ -278,12 +278,55 @@
         "additionalProperties": false
       }
     },
+    "codes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "values": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 60
+                },
+                "description": {
+                  "type": "string"
+                },
+                "color": {
+                  "type": "string",
+                  "pattern": "^[0-9A-Fa-f]{6}$"
+                }
+              },
+              "required": [
+                "value",
+                "description"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "name",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    },
     "criticalPath": {
       "type": "array",
       "items": {
         "type": "string",
         "maxLength": 40,
-        "pattern": "^(?!(?:project|calendar|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
+        "pattern": "^(?!(?:project|calendar|code|wbs)$)[A-Za-z0-9][A-Za-z0-9._-]*$"
       }
     },
     "diagnostics": {
@@ -329,6 +372,11 @@
                   "C0507",
                   "C0509",
                   "C0510",
+                  "C0511",
+                  "C0512",
+                  "C0513",
+                  "C0514",
+                  "C0515",
                   "C0516",
                   "C0601",
                   "C0602",
@@ -341,8 +389,7 @@
                   "C0901",
                   "C0902",
                   "C0903",
-                  "C0904",
-                  "C1001"
+                  "C0904"
                 ]
               },
               "severity": {
@@ -410,7 +457,8 @@
                   "C0605",
                   "C0606",
                   "C0703",
-                  "C1002"
+                  "C1002",
+                  "C1003"
                 ]
               },
               "severity": {
@@ -549,6 +597,7 @@
     "project",
     "activities",
     "wbs",
+    "codes",
     "diagnostics"
   ],
   "additionalProperties": false

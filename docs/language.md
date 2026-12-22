@@ -11,7 +11,7 @@ You write only `.cpm` text. The compiler does the CPM math. Never work out a dat
 
 ## A project is a set of files
 
-Every `.cpm` file under the project folder belongs to the project, and they compile as one schedule. Folders and file names carry no meaning: organize them however reads best. Each file is one of three kinds, told apart by its first word.
+Every `.cpm` file under the project folder belongs to the project, and they compile as one schedule. Folders and file names carry no meaning: organize them however reads best. Each file is one of four kinds, told apart by its first word.
 
 Header lines start at the left margin. The lines under a header are indented exactly 4 spaces. Blank lines are fine anywhere. Names are always in double quotes; inside them write `\"`, `\\`, `\n` or `\t`. There are no comments: a `#` outside quotes is an error.
 
@@ -71,6 +71,28 @@ calendar 6day "Six-Day Sitework"
 - A work-hours line names a day (`mon`), a range (`mon-fri`) or a list (`mon,wed,fri`), then the work periods, `HH:MM-HH:MM`, in order and not overlapping. P6 calendars work in half hours, so every period starts and ends on `:00` or `:30`. `24:00` can end a period. Each day appears on one line at most; a day not listed has no work.
 - `holiday <date> "name"` makes a day non-work. `work <date> <periods> "name"` replaces that day's hours. The name is optional. One exception line per date.
 
+### Code files
+
+One activity code each, nothing else: P6's activity code type and its values.
+
+```cpm
+code Phase
+    value Site "Sitework" sort-order 10
+```
+
+```cpm
+code Area
+    value "North Lot" "North parking lot" sort-order 10
+```
+
+- The name is P6's code type name, at most 40 characters. One that isn't letters, digits, `_` and `-` goes in quotes: `code "Work Area"`.
+- `scope global`, `scope eps` or `scope project`: P6's scope. Leave it out for a project code. On import, P6 matches a Global code to one it already holds by name and adds the values it lacks. Primavera Cloud keeps its own description for a value it already holds, so change that one in P6.
+- `max-length <n>`: P6's max code length, from 1 to 60. Leave it out for no limit.
+- `secure yes`: P6's secure code flag. Leave it out for no.
+- `sort-order <n>`: the code's place among the codes, P6's Sort Order.
+- `value <value> "description" sort-order <n> color <hex>`, one line per value. The value is 1 to 60 characters, quoted like a name when it isn't a bare word. The description (at most 120 characters), `sort-order` and `color` are optional. A color is six hex digits with no `#`: `color 9999FF`.
+- Codes show by sort-order, or by name when none has one. Values show by sort-order, or in the order written when none has one. Siblings all have a sort-order or none do (C0516): a schedule imported from P6 numbers every value, so a value you add to an imported code needs a `sort-order` too.
+
 ### Activity files
 
 `wbs` lines and activities, as many files as you like.
@@ -124,7 +146,7 @@ M9000 "Foundations Complete" milestone finish
 
 ## Activities
 
-The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 40 characters. `project`, `calendar` and `wbs` are reserved. The name is at most 120 characters, P6's limit.
+The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_` and `-`, start with a letter or digit, and are at most 40 characters. `project`, `calendar`, `code` and `wbs` are reserved. The name is at most 120 characters, P6's limit.
 
 | Type | Written as | Notes |
 |---|---|---|
@@ -147,7 +169,7 @@ Property lines, each at most once per activity, in this order:
 | Milestone | not allowed | `progress complete <date>` |
 | Level of effort | `progress started <date>` | `progress complete <start> <finish>` |
 
-- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`.
+- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`. Each code and value must be declared in a code file: an undeclared code gives C0511, an undeclared value C0512.
 
 Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, and comments.
 

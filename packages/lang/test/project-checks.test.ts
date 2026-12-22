@@ -13,6 +13,11 @@ function base(): ScheduleInput {
       { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } },
       { id: "6day", name: "Six", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day } },
     ],
+    codes: [
+      { name: "Phase", values: [{ value: "Site" }, { value: "A" }, { value: "B" }] },
+      { name: "Area", values: [{ value: "North" }] },
+      { name: "phase", values: [{ value: "B" }] },
+    ],
     wbs: [
       { path: ["SITE"], name: "Sitework" },
       { path: ["SITE", "UTIL"], name: "Utilities" },
@@ -146,6 +151,48 @@ const probes: Record<string, Probe> = {
     passes: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "phase", value: "B" }]),
     fails: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "A" }, { type: "Phase", value: "B" }]),
     path: "activities[1].codes[1].type",
+  },
+  "undeclared code type": {
+    code: "C0511",
+    passes: (s) => void (activity(s, "A1").codes = [{ type: "phase", value: "B" }]),
+    fails: (s) => void (activity(s, "A1").codes = [{ type: "Phaze", value: "Site" }]),
+    path: "activities[1].codes[0].type",
+  },
+  "undeclared code value": {
+    code: "C0512",
+    passes: (s) => void (activity(s, "A1").codes = [{ type: "Phase", value: "B" }]),
+    fails: (s) => void (activity(s, "A1").codes = [{ type: "phase", value: "A" }]),
+    path: "activities[1].codes[0].value",
+  },
+  "code value longer than its max-length": {
+    code: "C0513",
+    passes: (s) => void s.codes?.push({ name: "Zone", maxLength: 2, values: [{ value: "AB" }] }),
+    fails: (s) => void s.codes?.push({ name: "Zone", maxLength: 2, values: [{ value: "AB" }, { value: "ABC" }] }),
+    path: "codes[3].values[1].value",
+  },
+  "code defined twice": {
+    code: "C0514",
+    passes: (s) => void s.codes?.push({ name: "Zone" }, { name: "zone" }),
+    fails: (s) => void s.codes?.push({ name: "Zone" }, { name: "Bay" }, { name: "Zone" }),
+    path: "codes[5].name",
+  },
+  "value defined twice in one code": {
+    code: "C0515",
+    passes: (s) => void s.codes?.push({ name: "Zone", values: [{ value: "N" }, { value: "n" }] }, { name: "Bay", values: [{ value: "N" }] }),
+    fails: (s) => void s.codes?.push({ name: "Zone", values: [{ value: "N" }, { value: "S" }, { value: "N" }] }),
+    path: "codes[3].values[2].value",
+  },
+  "codes mixing sort-order and none": {
+    code: "C0516",
+    passes: (s) => void (s.codes = s.codes?.map((code, i) => ({ ...code, sortOrder: i }))),
+    fails: (s) => void (s.codes = s.codes?.map((code, i) => (i === 1 ? code : { ...code, sortOrder: i }))),
+    path: "codes[1]",
+  },
+  "values mixing sort-order and none": {
+    code: "C0516",
+    passes: (s) => void s.codes?.push({ name: "Zone", values: [{ value: "N" }, { value: "S" }] }, { name: "Bay", values: [{ value: "1", sortOrder: 10 }] }),
+    fails: (s) => void s.codes?.push({ name: "Zone", values: [{ value: "N", sortOrder: 10 }, { value: "S" }] }),
+    path: "codes[3].values[1]",
   },
   "unknown predecessor": {
     code: "C0601",

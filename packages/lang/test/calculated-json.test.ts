@@ -66,3 +66,25 @@ describe("the calculated result names the opencpm version that made it", () => {
     assert.deepEqual(Object.keys(calculated).slice(0, 2), ["format", "opencpm"]);
   });
 });
+
+describe("criterion 18: calculated codes", () => {
+  test("criterion 1's code calculates to its values with descriptions and colors, in display order, and passes calculatedSchema", () => {
+    const work = 'code "Work Area"\n    scope global\n    max-length 10\n    secure yes\n    sort-order 2\n    value X sort-order 30\n    value "S 1" "South Lot" sort-order 20\n    value N "North Lot" sort-order 10 color 9999FF\n';
+    const calculated = calculatedOf(withBasics({ "codes/Work Area.cpm": work, "a.cpm": 'A1 "x" 1d\n' }));
+    assert.deepEqual(calculated.codes, [
+      {
+        name: "Work Area",
+        values: [
+          { value: "N", description: "North Lot", color: "9999FF" },
+          { value: "S 1", description: "South Lot" },
+          { value: "X", description: "" },
+        ],
+      },
+    ]);
+  });
+
+  test("codes come in display order: unnumbered by name", () => {
+    const calculated = calculatedOf(withBasics({ "z.cpm": "code Zone\n    value Z\n    value A\n", "a.cpm": "code Area\n" }));
+    assert.deepEqual(calculated.codes, [{ name: "Area", values: [] }, { name: "Zone", values: [{ value: "Z", description: "" }, { value: "A", description: "" }] }]);
+  });
+});

@@ -132,24 +132,20 @@ function wbsSequenceNumbers(wbs: Schedule["wbs"]): Map<string, string> {
   );
 }
 
-export type GlobalCodes = "global" | "project";
+const writtenAtTop = (code: CodeDefinition) => code.scope === "global";
 
-export const GLOBAL_CODES: GlobalCodes = "global";
-
-const writtenAtTop = (code: CodeDefinition, globalCodes: GlobalCodes) => code.scope === "global" && globalCodes === "global";
-
-function writtenAsProjectCodes(codes: readonly CodeDefinition[], globalCodes: GlobalCodes): WarningDiagnostic[] {
+function writtenAsProjectCodes(codes: readonly CodeDefinition[]): WarningDiagnostic[] {
   return codes.flatMap((code, i): WarningDiagnostic[] =>
-    code.scope === "project" || writtenAtTop(code, globalCodes)
-      ? []
-      : [
+    code.scope === "eps"
+      ? [
           {
             code: "C1003",
             severity: "warning",
             where: whereOf(code.source, `codes[${i}]`),
-            message: `"${code.name}" is ${code.scope === "eps" ? "an" : "a"} ${CODE_SCOPE[code.scope]} code; the export writes it as a Project code`,
+            message: `"${code.name}" is an EPS code; the export writes it as a Project code`,
           },
-        ],
+        ]
+      : [],
   );
 }
 
@@ -204,7 +200,7 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
   };
 }
 
-function exportChecked(schedule: Schedule, globalCodes: GlobalCodes): ExportResult {
+function exportChecked(schedule: Schedule): ExportResult {
   let lastObjectId = Number(PROJECT_OBJECT_ID);
   const nextObjectId = () => String(++lastObjectId);
 
@@ -225,7 +221,7 @@ function exportChecked(schedule: Schedule, globalCodes: GlobalCodes): ExportResu
   const codeValueObjectId = lookup("code value", new Map(codeValues.map(({ code, value, objectId }) => [pathKey([code.name, value.value]), objectId])));
   const codeTypeRecords = (atTop: boolean) =>
     codes
-      .filter(({ code }) => writtenAtTop(code, globalCodes) === atTop)
+      .filter(({ code }) => writtenAtTop(code) === atTop)
       .map(({ code, objectId, sequenceNumber: position }) =>
         record("codeType", {
           IsSecureCode: SECURE[code.secure ? "yes" : "no"],
@@ -239,7 +235,7 @@ function exportChecked(schedule: Schedule, globalCodes: GlobalCodes): ExportResu
       );
   const codeValueRecords = (atTop: boolean) =>
     codeValues
-      .filter(({ code }) => writtenAtTop(code, globalCodes) === atTop)
+      .filter(({ code }) => writtenAtTop(code) === atTop)
       .map(({ typeObjectId, value, objectId, sequenceNumber: position }) =>
         record("codeValue", {
           CodeTypeObjectId: typeObjectId,
@@ -330,13 +326,10 @@ function exportChecked(schedule: Schedule, globalCodes: GlobalCodes): ExportResu
     attributes: { xmlns: NAMESPACE },
     children: [projectList, ...calendarRecords("global"), ...codeTypeRecords(true), ...codeValueRecords(true), projectRecord],
   };
-  return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes, globalCodes)] };
+  return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes)] };
 }
 
 /** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
 export function exportP6Xml(schedule: Schedule): ExportResult {
-  return exportChecked(requireSchedule(schedule, "exportP6Xml"), GLOBAL_CODES);
+  return exportChecked(requireSchedule(schedule, "exportP6Xml"));
 }
-
-export const exportP6XmlWith = (schedule: Schedule, { globalCodes }: { globalCodes: GlobalCodes }): ExportResult =>
-  exportChecked(requireSchedule(schedule, "exportP6Xml"), globalCodes);

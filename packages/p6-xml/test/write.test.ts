@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readSchedule, type Schedule } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
 import { parseXml, importP6Xml, type XmlElement } from "../src/read.ts";
-import { exportP6Xml, exportP6XmlWith, type GlobalCodes } from "../src/write.ts";
+import { exportP6Xml } from "../src/write.ts";
 import { loadCpm, readFixture, languageSchedule } from "./fixtures.ts";
 
 const PROJECT = `project "Test"
@@ -358,38 +358,17 @@ describe("criterion 21: the code dictionary", () => {
 `;
   const globalSchedule = () => load(`A1 "One" 1d\n    codes Phase=Site\n`, { "phase.cpm": GLOBAL_PHASE });
 
-  const fragments: Readonly<Record<GlobalCodes, { top: string[]; project: string[]; warnings: string[] }>> = {
-    global: {
-      top: [
-        "<ActivityCodeType><IsSecureCode>0</IsSecureCode><Name>Phase</Name><ObjectId>3</ObjectId><Scope>Global</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
-        "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>Site</CodeValue><Description>Sitework</Description><ObjectId>4</ObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
-      ],
-      project: [],
-      warnings: [],
-    },
-    project: {
-      top: [],
-      project: [
-        "<ActivityCodeType><IsSecureCode>0</IsSecureCode><Name>Phase</Name><ObjectId>3</ObjectId><ProjectObjectId>1</ProjectObjectId><Scope>Project</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
-        "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>Site</CodeValue><Description>Sitework</Description><ObjectId>4</ObjectId><ProjectObjectId>1</ProjectObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
-      ],
-      warnings: ['C1003 phase.cpm:1 "Phase" is a Global code; the export writes it as a Project code'],
-    },
-  };
-
-  for (const [globalCodes, expected] of Object.entries(fragments) as [GlobalCodes, (typeof fragments)[GlobalCodes]][]) {
-    test(`with GLOBAL_CODES ${globalCodes}, a Global code type and its values are written ${globalCodes === "global" ? "at the top, after the Global calendars, with no ProjectObjectId" : "inside the project as Project scope, with C1003"}`, () => {
-      const { xml, diagnostics } = exportP6XmlWith(globalSchedule(), { globalCodes });
-      const top = parseXml(xml).children;
-      assert.deepEqual(top.filter((child) => child.name.startsWith("ActivityCode")).map(compact), expected.top);
-      assert.deepEqual([...records(xml, "Project/ActivityCodeType"), ...records(xml, "Project/ActivityCode")], expected.project);
-      if (globalCodes === "global") assert.deepEqual(top.map((child) => child.name), ["ProjectList", "ActivityCodeType", "ActivityCode", "Project"]);
-      assert.deepEqual(
-        diagnostics.filter((d) => d.code === "C1003").map((d) => `${d.code} ${"file" in d.where ? `${d.where.file}:${d.where.line}` : d.where.path} ${d.message}`),
-        expected.warnings,
-      );
-    });
-  }
+  test("a Global code type and its values are written at the top, after the Global calendars, with no ProjectObjectId and no C1003", () => {
+    const { xml, diagnostics } = exportP6Xml(globalSchedule());
+    const top = parseXml(xml).children;
+    assert.deepEqual(top.map((child) => child.name), ["ProjectList", "ActivityCodeType", "ActivityCode", "Project"]);
+    assert.deepEqual(top.filter((child) => child.name.startsWith("ActivityCode")).map(compact), [
+      "<ActivityCodeType><IsSecureCode>0</IsSecureCode><Name>Phase</Name><ObjectId>3</ObjectId><Scope>Global</Scope><SequenceNumber>10</SequenceNumber></ActivityCodeType>",
+      "<ActivityCode><CodeTypeObjectId>3</CodeTypeObjectId><CodeValue>Site</CodeValue><Description>Sitework</Description><ObjectId>4</ObjectId><SequenceNumber>10</SequenceNumber></ActivityCode>",
+    ]);
+    assert.deepEqual([...records(xml, "Project/ActivityCodeType"), ...records(xml, "Project/ActivityCode")], []);
+    assert.deepEqual(diagnostics.filter((d) => d.code === "C1003"), []);
+  });
 
   test("criterion 25: an EPS code is written inside the project as Project scope with one C1003 at its code line, or at codes[i] built in code", () => {
     const { xml, diagnostics } = exportP6Xml(load(`A1 "One" 1d\n`, { "phase.cpm": "code Phase\n", "zone.cpm": "code Zone\n    scope eps\n" }));

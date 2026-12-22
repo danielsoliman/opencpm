@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { calculate, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { importP6Xml } from "../src/read.ts";
-import { exportP6Xml, exportP6XmlWith } from "../src/write.ts";
-import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES, readFixture } from "./fixtures.ts";
+import { exportP6Xml } from "../src/write.ts";
+import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES } from "./fixtures.ts";
 
 function exported(schedule: Schedule): string {
   const { xml, diagnostics } = exportP6Xml(schedule);
@@ -56,18 +56,6 @@ describe("each fixture, and the clinic as Primavera Cloud exported it", () => {
       assert.equal(exported(again), xml);
     });
   }
-});
-
-test("with GLOBAL_CODES project, p01's Global codes come back as Project codes, each with one C1003, and nothing else changes", () => {
-  const { schedule } = readFixture("p01");
-  const global = schedule.codes.filter((code) => code.scope === "global");
-  assert.ok(global.length > 0);
-  const { xml, diagnostics } = exportP6XmlWith(schedule, { globalCodes: "project" });
-  assert.deepEqual(
-    diagnostics.filter((diagnostic) => diagnostic.code !== "C1002").map((diagnostic) => diagnostic.code),
-    global.map(() => "C1003"),
-  );
-  assert.deepEqual(canonical(readBack(xml)), canonical(numberedAsP6Would(schedule, "project")));
 });
 
 describe("a schedule written in OpenCPM comes back from P6 XML the same, except calendar IDs made from names and exception names", () => {

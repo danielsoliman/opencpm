@@ -5,7 +5,6 @@ import { gunzipSync } from "node:zlib";
 import { displayOrder, parseProject, valuesInDisplayOrder, type Schedule, type WbsNode } from "@opencpm/lang";
 import type { NotRead } from "../src/fields.ts";
 import { importP6Xml, type P6Read } from "../src/read.ts";
-import { GLOBAL_CODES, type GlobalCodes } from "../src/write.ts";
 
 const dir = fileURLToPath(new URL("../fixtures/", import.meta.url));
 
@@ -67,7 +66,7 @@ function numbered<T extends { sortOrder?: number | undefined }>(group: readonly 
 const withNumber = <T extends { sortOrder?: number | undefined }>(item: T, numbers: ReadonlyMap<T, number>): T =>
   numbers.has(item) ? { ...item, sortOrder: numbers.get(item)! } : item;
 
-export function numberedAsP6Would(schedule: Schedule, globalCodes: GlobalCodes = GLOBAL_CODES): Schedule {
+export function numberedAsP6Would(schedule: Schedule): Schedule {
   const siblings = new Map<string, WbsNode[]>();
   for (const node of schedule.wbs) {
     const parent = JSON.stringify(node.path.slice(0, -1));
@@ -77,7 +76,7 @@ export function numberedAsP6Would(schedule: Schedule, globalCodes: GlobalCodes =
   const codeNumbers = numbered(schedule.codes, (codes) => displayOrder(codes, (code) => code.name));
   const codes = schedule.codes.map((code) => {
     const valueNumbers = numbered(code.values, valuesInDisplayOrder);
-    const scope = code.scope === "eps" || (code.scope === "global" && globalCodes === "project") ? "project" : code.scope;
+    const scope = code.scope === "eps" ? "project" : code.scope;
     return { ...withNumber(code, codeNumbers), scope, values: code.values.map((value) => withNumber(value, valueNumbers)) };
   });
   return { ...schedule, codes, wbs: schedule.wbs.map((node) => withNumber(node, numbers)) };

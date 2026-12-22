@@ -86,7 +86,7 @@ code Area
 ```
 
 - The name is P6's code type name, at most 40 characters. One that isn't letters, digits, `_` and `-` goes in quotes: `code "Work Area"`.
-- `scope global`, `scope eps` or `scope project`: P6's scope. Leave it out for a project code.
+- `scope global`, `scope eps` or `scope project`: P6's scope. Leave it out for a project code. On import, P6 matches a Global code to one it already holds by name and adds the values it lacks. Primavera Cloud keeps its own description for a value it already holds, so change that one in P6.
 - `max-length <n>`: P6's max code length, from 1 to 60. Leave it out for no limit.
 - `secure yes`: P6's secure code flag. Leave it out for no.
 - `sort-order <n>`: the code's place among the codes, P6's Sort Order.

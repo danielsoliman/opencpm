@@ -6,11 +6,11 @@ This file says *why*, so decisions made in any session stay consistent. The spec
 
 ## The one-paragraph vision
 
-OpenCPM is "TypeScript for CPM schedules": typed, declarative, diffable text that compiles to a calculated schedule. It is to P6 what Loft is to Revit. A desktop app (git underneath for version history) and a cloud app both edit the same project. P6 XML and XER come in and go out without losing data, so a scheduler can move a schedule between P6 and OpenCPM freely. `@opencpm/lang` runs anywhere, a browser included, so app builders can use it as the engine behind their own scheduling apps.
+OpenCPM is "TypeScript for CPM schedules": typed, declarative, diffable text that compiles to a calculated schedule. It is to P6 what Loft is to Revit. A desktop app (git underneath for version history) and a cloud app both edit the same project. P6 XML comes in and goes out without losing data, so a scheduler can move a schedule between P6 and OpenCPM freely; XER is planned (CPM-7). `@opencpm/lang` runs anywhere, a browser included, so app builders can use it as the engine behind their own scheduling apps.
 
 ## Rules live in tests, not in this file
 
-Anything that must be remembered becomes a test. A rule here names the test that enforces it; until that test can be written, it names the Linear issue to write it. A new rule, a correction, or a decision that would otherwise be "remember to…" gets a test or an issue in the same change, never only a line of prose. When a test lands, replace the issue key below with the test's path.
+Anything that must be remembered becomes a test. A rule here names the test that enforces it; until that test can be written, it names the Linear issue to write it. A new rule, a correction, or a decision that would otherwise be "remember to…" gets a test or an issue in the same change, never only a line of prose. When a test lands, replace the issue key below with the test's path. Every path after a → exists. → `tests/claude-md.test.mjs`
 
 ## Principles
 
@@ -20,7 +20,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
 3. **A project is a set of `.cpm` files.** Folders and file names never carry meaning; they only name files for error messages. The parser takes `{ path, source }` files and never touches the disk, so the desktop app, the cloud app and the command line each read files their own way. → `packages/lang/test/rename.test.ts`
 4. **Four file kinds, told apart by the first word.** `project`: exactly one per project, holding only the project block (dates, default calendar, schedule options). `calendar`: one calendar per file and nothing else; its ID is written in the text. `code`: one activity code per file, holding its values. Everything else holds `wbs` lines and activities. → `packages/lang/test/file-kinds.test.ts`, `packages/lang/test/rename.test.ts`
 5. **Each piece of state has one owner.** The text owns what is authored; the compiler owns what is computed. Importers build a `Schedule` and `writeProject` turns it into text: the only way text is ever generated. → `packages/lang/test/round-trip.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
-6. **Lossless P6 round trip.** XER and P6 XML import and export with no data loss, targeting the data both formats carry (the lowest common denominator). No opaque passthrough: anything OpenCPM does not model yet, the importer lists by name, never drops silently. P6 GUIDs and ObjectIds are not kept; activities link by Activity ID. → CPM-7, `packages/p6-xml/test/xml-round-trip.test.ts`
+6. **Lossless P6 round trip.** P6 XML imports and exports with no data loss, and XER will too (planned, CPM-7), targeting the data both formats carry (the lowest common denominator). No opaque passthrough: anything OpenCPM does not model yet, the importer lists by name, never drops silently. P6 GUIDs and ObjectIds are not kept; activities link by Activity ID. → CPM-7, `packages/p6-xml/test/xml-round-trip.test.ts`
 7. **Real P6 schedules must load.** Open ends and multiple starts are warnings; logic loops are errors. House rules for AI-authored schedules live in `LANGUAGE.md`, not in the parser. → `packages/p6-xml/test/fixtures.test.ts`
 8. **P6's vocabulary.** "Activity," never "task." Types: `activity` (P6's Task Dependent), `milestone start` / `milestone finish`, `level-of-effort`. Resource Dependent waits for resources. WBS Summary is not a type: the compiler rolls up every WBS node. Constraints use P6's names spelled out (`start-on-or-after`, `as-late-as-possible`), one per activity; secondary and mandatory constraints aren't in OpenCPM yet (`docs/limitations.md`). → `packages/lang/test/vocabulary.test.ts`
 9. **Work time in days, hours and minutes.** P6 stores durations, lags and float in hours, and real exports hold durations that aren't whole days, so whole days alone would lose data. Durations and lags are written with `d`, `h` and `m`. A `d` is the calendar's `hours-per-day`: a duration converts on the activity's calendar, a lag on the predecessor's. → `packages/lang/test/work-time.test.ts`, `packages/lang/test/values.test.ts`
@@ -32,11 +32,13 @@ Anything that must be remembered becomes a test. A rule here names the test that
 |---|---|
 | `@opencpm/lang` | `schema/` (what may exist), `parser/` (reading text), `writer/` (writing text), `compiler/` (CPM). No UI and no file-format code. |
 | `opencpm` | The one package on npm: the public API (`src/index.ts`) and the command, `opencpm check`, `opencpm schedule` (OpenCPM's F9), `opencpm import p6-xml`, `opencpm export p6-xml` and `opencpm --version`. Bundles `@opencpm/lang` and `@opencpm/p6-xml` |
-| `@opencpm/xer` | XER import and export |
+| `@opencpm/xer` | XER import and export (planned, CPM-7) |
 | `@opencpm/p6-xml` | P6 XML import and export |
-| `@opencpm/msp-xml` | MS Project XML (later) |
+| `@opencpm/msp-xml` | MS Project XML import and export (planned, CPM-161) |
 
 Format packages depend on `@opencpm/lang`, never the other way. Import and export of one format live in one package because they share the format's field definitions. → `packages/lang/test/runs-anywhere.test.ts`
+
+The table lists every package that exists; any other row is marked planned, with its issue. → `tests/claude-md.test.mjs`
 
 ## TypeScript
 

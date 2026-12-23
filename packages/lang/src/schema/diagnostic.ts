@@ -30,7 +30,7 @@ export const whereOf = (source: { file: string; line: number } | undefined, path
 
 const pathSegments = (path: string) => path.split(/[.[\]]+/).filter((segment) => segment !== "");
 
-function comparePaths(a: string, b: string): number {
+function compareDataPaths(a: string, b: string): number {
   const left = pathSegments(a);
   const right = pathSegments(b);
   for (let i = 0; i < Math.min(left.length, right.length); i++) {
@@ -45,7 +45,7 @@ function comparePaths(a: string, b: string): number {
 
 function compareWhere(a: Where, b: Where): number {
   if ("file" in a && "file" in b) return a.file === b.file ? a.line - b.line : a.file < b.file ? -1 : 1;
-  if ("path" in a && "path" in b) return comparePaths(a.path, b.path);
+  if ("path" in a && "path" in b) return compareDataPaths(a.path, b.path);
   return "file" in a ? -1 : 1;
 }
 

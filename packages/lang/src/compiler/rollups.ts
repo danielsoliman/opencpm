@@ -1,3 +1,4 @@
+import { actualsOf } from "../schema/actuals.ts";
 import type { ActivityResult, WbsRollup } from "../schema/calculated.ts";
 import { wbsInDisplayOrder } from "../schema/displayOrder.ts";
 import type { ActivityId, WbsPath } from "../schema/ids.ts";
@@ -11,15 +12,20 @@ const UNDATED: Dated = {};
 const earlier = (a: LocalDateTime | undefined, b: LocalDateTime | undefined) => (a === undefined ? b : b === undefined || a <= b ? a : b);
 const later = (a: LocalDateTime | undefined, b: LocalDateTime | undefined) => (a === undefined ? b : b === undefined || a >= b ? a : b);
 
-function actuals(activity: Activity): { start?: LocalDateTime; finish?: LocalDateTime } {
-  const progress = activity.progress;
-  if (progress.status === "not-started") return {};
-  if ("at" in progress) return { start: progress.at, finish: progress.at };
-  return { start: progress.actualStart, ...("actualFinish" in progress ? { finish: progress.actualFinish } : {}) };
+function actualDates(activity: Activity): { start?: LocalDateTime; finish?: LocalDateTime } {
+  const actuals = actualsOf(activity);
+  switch (actuals.status) {
+    case "not-started":
+      return {};
+    case "in-progress":
+      return { start: actuals.start };
+    case "complete":
+      return { start: actuals.start, finish: actuals.finish };
+  }
 }
 
 function datesOf(activity: Activity, result: ActivityResult | undefined): Dated {
-  const actual = actuals(activity);
+  const actual = actualDates(activity);
   switch (result?.result) {
     case "scheduled":
       return {

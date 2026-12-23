@@ -1,3 +1,4 @@
+import { actualsOf } from "../schema/actuals.ts";
 import type { LimitationCode } from "../schema/codes.ts";
 import type { OUT_OF_SEQUENCE, RelationshipType } from "../schema/keywords.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
@@ -21,7 +22,7 @@ export function counts(graph: Graph, link: Link): boolean {
   const successor = graph.nodes[link.successor]!;
   if (predecessor.role.kind === "no-dates" || successor.role.kind === "no-dates") return false;
   if (predecessor.activity.kind === "level-of-effort" || successor.activity.kind === "level-of-effort") return false;
-  switch (successor.activity.progress.status) {
+  switch (actualsOf(successor.activity).status) {
     case "not-started":
       return true;
     case "in-progress": {
@@ -48,9 +49,9 @@ export function lagCalendar(graph: Graph, link: Link): WorkCalendar {
 
 export function lagInUse(graph: Graph, link: Link): number {
   const predecessor = graph.nodes[link.predecessor]!;
-  const progress = predecessor.activity.progress;
-  if (link.type !== "SS" || progress.status !== "in-progress" || link.lag <= 0) return link.lag;
-  const expired = Math.max(0, predecessor.calendar.workBetween(momentFrom(progress.actualStart), graph.dataDate));
+  const actuals = actualsOf(predecessor.activity);
+  if (link.type !== "SS" || actuals.status !== "in-progress" || link.lag <= 0) return link.lag;
+  const expired = Math.max(0, predecessor.calendar.workBetween(momentFrom(actuals.start), graph.dataDate));
   return Math.max(0, link.lag - expired);
 }
 

@@ -1,3 +1,4 @@
+import { actualsOf } from "../schema/actuals.ts";
 import type { ActivityId, CalendarId } from "../schema/ids.ts";
 import type { RelationshipType } from "../schema/keywords.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
@@ -39,17 +40,14 @@ export type Graph = {
 
 function shapeOf(activity: Extract<Activity, { kind: "activity" | "milestone" }>): Shape {
   if (activity.kind === "milestone") return { kind: "point", edge: activity.edge };
-  const minutes = activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
+  const actuals = actualsOf(activity);
+  const minutes = (actuals.status === "in-progress" ? actuals.remaining : undefined) ?? activity.duration;
   return minutes === 0 ? { kind: "point", edge: "zero" } : { kind: "span", minutes };
 }
 
 function roleOf(activity: Activity, pin: Pin | undefined): Role {
-  const progress = activity.progress;
-  if (progress.status === "complete") {
-    return "at" in progress
-      ? { kind: "complete", actualStart: momentFrom(progress.at), actualFinish: momentFrom(progress.at) }
-      : { kind: "complete", actualStart: momentFrom(progress.actualStart), actualFinish: momentFrom(progress.actualFinish) };
-  }
+  const actuals = actualsOf(activity);
+  if (actuals.status === "complete") return { kind: "complete", actualStart: momentFrom(actuals.start), actualFinish: momentFrom(actuals.finish) };
   if (pin === "no-dates") return { kind: "no-dates" };
   if (pin) {
     return {

@@ -1,3 +1,4 @@
+import { actualsOf } from "../schema/actuals.ts";
 import type { ActivityResult, Calculated } from "../schema/calculated.ts";
 import { sortDiagnostics, whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { ActivityId } from "../schema/ids.ts";
@@ -19,10 +20,15 @@ const FORMAT = "opencpm-calculated/0";
 const shown = localDateTimeFromMinutes;
 
 function actualDates(activity: Activity): LocalDateTime[] {
-  const progress = activity.progress;
-  if (progress.status === "not-started") return [];
-  if ("at" in progress) return [progress.at];
-  return "actualFinish" in progress ? [progress.actualStart, progress.actualFinish] : [progress.actualStart];
+  const actuals = actualsOf(activity);
+  switch (actuals.status) {
+    case "not-started":
+      return [];
+    case "in-progress":
+      return [actuals.start];
+    case "complete":
+      return [actuals.start, actuals.finish];
+  }
 }
 
 function warnings(schedule: Schedule): Diagnostic[] {
@@ -84,11 +90,8 @@ function limitations(schedule: Schedule): Diagnostic[] {
 const SCHEDULE_WIDE = new Set<Diagnostic["code"]>([...notCalculated.map((rule) => rule.limitation), "C0916"]);
 
 function completeResult(activity: Activity): ActivityResult | undefined {
-  const progress = activity.progress;
-  if (progress.status !== "complete") return undefined;
-  return "at" in progress
-    ? { id: activity.id, result: "complete", actualStart: progress.at, actualFinish: progress.at }
-    : { id: activity.id, result: "complete", actualStart: progress.actualStart, actualFinish: progress.actualFinish };
+  const actuals = actualsOf(activity);
+  return actuals.status === "complete" ? { id: activity.id, result: "complete", actualStart: actuals.start, actualFinish: actuals.finish } : undefined;
 }
 
 const codesOf = (schedule: Schedule): Calculated["codes"] =>

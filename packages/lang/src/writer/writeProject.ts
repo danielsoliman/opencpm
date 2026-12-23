@@ -1,5 +1,6 @@
 import type { SourceFile } from "../parser/lines.ts";
 import { periodsOn, type PeriodsOn } from "../parser/values.ts";
+import { actualsOf } from "../schema/actuals.ts";
 import type { CalendarId } from "../schema/ids.ts";
 import { SORT_ORDER, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
 import { requireSchedule } from "../schema/readSchedule.ts";
@@ -117,7 +118,7 @@ function writeChecked(schedule: Schedule): SourceFile[] {
     const preds = activity.predecessors.map(
       (predecessor) => `${predecessor.id} ${predecessor.type}${spellLag(predecessor.lag, hoursOf(calendarOf(activityById.get(predecessor.id))))}`,
     );
-    const { constraint, progress } = activity;
+    const { constraint } = activity;
     const constraintLine =
       constraint &&
       (constraint.kind === "as-late-as-possible"
@@ -125,10 +126,12 @@ function writeChecked(schedule: Schedule): SourceFile[] {
         : `constraint ${constraint.kind} ${constraint.kind.startsWith("start") ? start(constraint.at) : finish(constraint.at)}`);
 
     let progressLine: string | undefined;
-    if (progress.status === "complete") {
-      progressLine = "at" in progress ? `progress complete ${spellMoment(progress.at, activity.kind === "milestone" ? activity.edge : "start", periods)}` : `progress complete ${start(progress.actualStart)} ${finish(progress.actualFinish)}`;
-    } else if (progress.status === "in-progress") {
-      progressLine = `progress started ${start(progress.actualStart)}${"remaining" in progress ? ` remaining ${formatWorkTime(progress.remaining, hours)}` : ""}`;
+    const actuals = actualsOf(activity);
+    if (actuals.status === "complete") {
+      const dates = activity.kind === "milestone" ? spellMoment(actuals.finish, activity.edge, periods) : `${start(actuals.start)} ${finish(actuals.finish)}`;
+      progressLine = `progress complete ${dates}`;
+    } else if (actuals.status === "in-progress") {
+      progressLine = `progress started ${start(actuals.start)}${actuals.remaining === undefined ? "" : ` remaining ${formatWorkTime(actuals.remaining, hours)}`}`;
     }
 
     return block(`${activity.id} ${quote(activity.name)} ${type}`, [

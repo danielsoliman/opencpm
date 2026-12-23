@@ -6,12 +6,8 @@ import { brokenRules } from "./calculationRules.ts";
 
 export { calculateUnchecked };
 
-function checkCalculated(schedule: Schedule, calculated: Calculated): void {
-  if (calculated.calculated) assert.deepEqual(brokenRules(schedule, calculated), [], "The calculation breaks its own rules");
-}
-
 export function calculate(schedule: Schedule): Calculated {
   const calculated = calculateUnchecked(schedule);
-  checkCalculated(schedule, calculated);
+  if (calculated.calculated) assert.deepEqual(brokenRules(schedule, calculated), []);
   return calculated;
 }

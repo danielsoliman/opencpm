@@ -766,6 +766,56 @@ describe("fields", () => {
   });
 });
 
+describe("spaces at either end", () => {
+  test("a name, WBS code, code value or description keeps them, in CDATA too", () => {
+    const codes =
+      element("ActivityCodeType", { Name: " Phase ", ObjectId: "71" }) +
+      element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: " Site ", Description: " Sitework phase ", ObjectId: "710" });
+    const { schedule, resourceCalendars } = read(
+      p6({
+        project: { Name: " Clinic " },
+        calendars: calendar("5", " Five Day ") + calendar("6", " Crane ", { type: "Resource" }),
+        codes,
+        inside:
+          wbs("100", " SITE ", " Sitework ") +
+          activity("A1", { Name: "<![CDATA[ Pour footings ]]>" }).replace("</Activity>", "<Code><TypeObjectId>71</TypeObjectId><ValueObjectId>710</ValueObjectId></Code></Activity>") +
+          activity("A2", { Name: " " }),
+      }),
+    );
+    assert.equal(schedule.project.name, " Clinic ");
+    assert.deepEqual(schedule.calendars.map(({ id, name }) => [id, name]), [["five-day", " Five Day "]]);
+    assert.deepEqual(resourceCalendars, [" Crane "]);
+    assert.deepEqual(schedule.codes.map(({ name, values }) => ({ name, values })), [{ name: " Phase ", values: [{ value: " Site ", description: " Sitework phase " }] }]);
+    assert.deepEqual(schedule.wbs, [{ path: [" SITE "], name: " Sitework ", sortOrder: 1 }]);
+    const footings = activityOf(schedule, "A1");
+    assert.equal(footings.name, " Pour footings ");
+    assert.deepEqual(footings.wbs, [" SITE "]);
+    assert.deepEqual(footings.codes, [{ type: " Phase ", value: " Site " }]);
+    assert.equal(activityOf(schedule, "A2").name, " ");
+    roundTrips(schedule);
+  });
+
+  test("WBS siblings and code values that differ only by a space stay apart", () => {
+    const codes =
+      element("ActivityCodeType", { Name: "Phase", ObjectId: "71" }) +
+      element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" }) +
+      element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site ", ObjectId: "711" });
+    const schedule = scheduleOf(p6({ codes, inside: wbs("100", "SITE", "One") + wbs("101", "SITE ", "Two") + activity("A1", { WBSObjectId: "101" }) }));
+    assert.deepEqual(schedule.wbs.map(({ path }) => path), [["SITE"], ["SITE "]]);
+    assert.deepEqual(activityOf(schedule, "A1").wbs, ["SITE "]);
+    assert.deepEqual(schedule.codes[0]?.values.map(({ value }) => value), ["Site", "Site "]);
+  });
+
+  test("an ID, date, number, ObjectId or P6 word loses them", () => {
+    const spaced = p6({
+      project: { Id: " 7001 ", DataDate: " 2027-03-01T00:00:00 " },
+      inside: wbs(" 100 ", "SITE", "Sitework") + activity(" A1 ", { PlannedDuration: " 16.0 ", Type: " Task Dependent " }),
+    });
+    const plain = p6({ inside: wbs("100", "SITE", "Sitework") + activity("A1", { Name: "Activity  A1 ", PlannedDuration: "16.0" }) });
+    assert.deepEqual(scheduleOf(spaced), scheduleOf(plain));
+  });
+});
+
 describe("ObjectIds", () => {
   const renumbered = (xml: string) => {
     const fresh = new Map<string, string>();

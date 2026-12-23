@@ -58,7 +58,7 @@ const task = fc.record({
   duration,
   progress: fc.oneof(
     { weight: 4, arbitrary: notStarted },
-    { weight: 2, arbitrary: fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 0), remaining: duration }) },
+    { weight: 2, arbitrary: fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2), remaining: duration }) },
     { weight: 1, arbitrary: complete },
   ),
 });

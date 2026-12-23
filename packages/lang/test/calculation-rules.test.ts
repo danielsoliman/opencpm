@@ -78,6 +78,13 @@ function onlyActivities(schedule: Schedule, keep: (activity: Activity) => boolea
   return { ...schedule, activities: activities.map((activity) => ({ ...activity, predecessors: activity.predecessors.filter(({ id }) => kept.has(id)) })) };
 }
 
+function everythingBefore(schedule: Schedule, id: string): ReadonlySet<string> {
+  const predecessorsOf = new Map<string, string[]>(schedule.activities.map((activity) => [activity.id, activity.predecessors.map((link) => link.id)]));
+  const before = new Set<string>(predecessorsOf.get(id));
+  for (const earlier of before) for (const predecessor of predecessorsOf.get(earlier)!) before.add(predecessor);
+  return before;
+}
+
 const putInLogicOrder = (schedule: Schedule) => buildGraph(schedule, new Map());
 
 describe("the two logic-loop finders agree, on random logic", () => {
@@ -86,7 +93,10 @@ describe("the two logic-loop finders agree, on random logic", () => {
       fc.property(randomScheduleWithLoops, (schedule) => {
         const loops = loopsNamed(schedule);
         const onALoop = new Set(loops.flat());
-        for (const loop of loops) assert.throws(() => putInLogicOrder(onlyActivities(schedule, ({ id }) => loop.includes(id))), /logic loop/, textOf(schedule));
+        for (const loop of loops) {
+          assert.throws(() => putInLogicOrder(onlyActivities(schedule, ({ id }) => loop.includes(id))), /logic loop/, textOf(schedule));
+          for (const id of loop) assert.deepEqual(loop.filter((other) => !everythingBefore(schedule, id).has(other)), [], textOf(schedule));
+        }
         assert.doesNotThrow(() => putInLogicOrder(onlyActivities(schedule, ({ id }) => !onALoop.has(id))), textOf(schedule));
       }),
       SCHEDULES,

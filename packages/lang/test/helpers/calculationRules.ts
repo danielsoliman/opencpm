@@ -171,9 +171,14 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     }
   }
 
-  const latestEarlyFinish = Math.max(...calculated.activities.map((result) => earlyOf(result)?.finish ?? -Infinity));
-  const finish = calculated.project.finish === undefined ? -Infinity : momentFrom(calculated.project.finish);
+  const earlyFinishes = calculated.activities.flatMap((result) => earlyOf(result)?.finish ?? []);
+  const finish = calculated.project.finish === undefined ? undefined : momentFrom(calculated.project.finish);
   const hasUnseenEarlyDates = calculated.activities.some((result) => result.result === "late-only");
-  if (hasUnseenEarlyDates ? finish < latestEarlyFinish : finish !== latestEarlyFinish) broken.push("The project finish isn't the latest early finish");
+  if (finish === undefined) {
+    if (hasUnseenEarlyDates || earlyFinishes.length > 0) broken.push("The project has no finish");
+  } else {
+    if (earlyFinishes.some((earlyFinish) => earlyFinish > finish)) broken.push("The project finish is before an early finish");
+    if (!hasUnseenEarlyDates && !earlyFinishes.includes(finish)) broken.push("The project finish isn't any activity's early finish");
+  }
   return broken;
 }

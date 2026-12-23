@@ -72,11 +72,11 @@ function hits({ pattern }, text) {
 for (const rule of RULES) {
   describe(rule.name, () => {
     const files = repoFiles.filter((path) => rule.files.test(path));
-    const found = files.flatMap((path) => hits(rule, read(path)).map((hit) => ({ at: `${path}:${hit.line}`, entry: `${path}: ${hit.text}` })));
+    const found = files.flatMap((path) => hits(rule, read(path)).map((hit) => ({ entry: `${path}: ${hit.text}`, message: `${path}:${hit.line} ${hit.text}` })));
 
     test("holds in the repo", () => {
       assert.ok(files.length > 0, "the rule reads no files");
-      assert.deepEqual(found.filter(({ entry }) => !rule.allowed.includes(entry)).map(({ at, entry }) => `${at} ${entry}`), []);
+      assert.deepEqual(found.filter(({ entry }) => !rule.allowed.includes(entry)).map(({ message }) => message), []);
     });
 
     test("every listed exception is still in the repo", () => {

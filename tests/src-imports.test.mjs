@@ -11,7 +11,7 @@ const srcImports = globSync("*/src/**/*.ts", { cwd: PACKAGES }).flatMap((file) =
   [...readFileSync(join(PACKAGES, file), "utf8").matchAll(SPECIFIER)].map(([, specifier]) => ({ file, specifier })),
 );
 
-const isOurs = (specifier) => specifier.startsWith(".") || specifier.startsWith("@opencpm/");
+const isOurs = (specifier) => /^(\.|@opencpm\/|opencpm(\/|$))/.test(specifier);
 
 function isInSrc({ file, specifier }) {
   const [, folder] = relative(PACKAGES, createRequire(join(PACKAGES, file)).resolve(specifier)).split(sep);

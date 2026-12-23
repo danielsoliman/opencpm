@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate, codeOrder, parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
+import { codeOrder, parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
+import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { elementPaths, isKept } from "../src/fields.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
 import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../src/safety.ts";

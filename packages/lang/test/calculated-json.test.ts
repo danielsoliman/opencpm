@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { calculate } from "../src/compiler/calculate.ts";
+import { calculate } from "./helpers/calculate.ts";
 import { calculatedSchema } from "../src/schema/calculated.ts";
 import { VERSION } from "../src/version.ts";
 import { sameCalculated } from "../src/testing.ts";

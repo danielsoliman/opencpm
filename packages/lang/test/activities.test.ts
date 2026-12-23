@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { ErrorDiagnostic } from "../src/schema/diagnostic.ts";
 import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
-import { calculate } from "../src/compiler/calculate.ts";
+import { calculate } from "./helpers/calculate.ts";
 import { calculatedSchema } from "../src/schema/calculated.ts";
 import { readShape } from "../src/schema/readSchedule.ts";
 import { PROJECT, codesOf, calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";

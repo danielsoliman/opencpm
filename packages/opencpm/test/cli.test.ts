@@ -3,7 +3,8 @@ import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { calculate, parseProject } from "@opencpm/lang";
+import { parseProject } from "@opencpm/lang";
+import { calculate } from "../../lang/test/helpers/calculate.ts";
 
 const MAIN = join(import.meta.dirname, "../src/index.ts");
 const SAMPLE = join(import.meta.dirname, "sample");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { backwardPass } from "../../src/compiler/backward.ts";
 import { forwardPass } from "../../src/compiler/forward.ts";
-import { calculate } from "../../src/compiler/calculate.ts";
+import { calculate } from "./calculate.ts";
 import { buildGraph } from "../../src/compiler/graph.ts";
 import { calculatedSchema, type Calculated } from "../../src/schema/calculated.ts";
 import { parseProject } from "../../src/parser/parseProject.ts";
@@ -46,6 +46,7 @@ export function activityOf(schedule: Schedule, id: string) {
 
 export function passesOf(files: Files) {
   const schedule = scheduleOf(files);
+  calculate(schedule);
   const graph = buildGraph(schedule, new Map());
   const early = forwardPass(graph);
   const { late, finish } = backwardPass(graph, early);

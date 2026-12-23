@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
+import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { STAGED_FILE } from "../scripts/bundle.ts";
-import { calculate, exportP6Xml, importP6Xml, parseProject, readProjectFolder } from "../src/index.ts";
+import { exportP6Xml, importP6Xml, parseProject, readProjectFolder } from "../src/index.ts";
 
 const HELPER = join(import.meta.dirname, "helpers/no-node.ts");
 const CLINIC = join(import.meta.dirname, "../../../examples/clinic");

@@ -499,6 +499,10 @@ describe("the project and its options", () => {
     assert.equal(options({ MakeOpenEndedActivitiesCritical: "0" }).openEndsCritical, false);
   });
 
+  test("Critical Float with no float limit, as a real export writes it, reads as Total Float at most 0", () => {
+    assert.deepEqual(scheduleOf(p6({ project: { CriticalActivityFloatLimit: undefined } })).project.options.critical, { kind: "float-at-most", threshold: 0 });
+  });
+
   test("a Must Finish By date becomes finish-by", () => {
     assert.equal(scheduleOf(p6({ project: { MustFinishByDate: "2028-06-30T16:00:00" } })).project.finishBy, "2028-06-30T16:00");
   });

@@ -148,7 +148,14 @@ function optionalDateTime(element: XmlElement, name: string): LocalDateTime | un
   return raw === undefined ? undefined : dateTime(raw);
 }
 
-const minutesFromHours = (raw: string | undefined) => Math.round(Number(raw ?? "0") * 60);
+const minutesFromHours = (raw: string) => Math.round(Number(raw) * 60);
+
+function requiredMinutes(element: XmlElement, name: string, { where, whose }: { where: string; whose: string }, diagnostics: Diagnostic[]): number {
+  const raw = text(element, name);
+  if (raw !== undefined) return minutesFromHours(raw);
+  diagnostics.push({ code: "C0801", where: { path: `${where}.${name}` }, message: `${whose} has no <${name}>` });
+  return Number.NaN;
+}
 
 function clock(raw: string): string {
   const match = /^(\d{2}):(\d{2})/.exec(raw);
@@ -237,6 +244,8 @@ function codeValueInput({ element, where }: Located): CodeValueInput {
   };
 }
 
+const CRITICAL_FLOAT_HOURS_WHEN_ABSENT = "0";
+
 const MANDATORY_CONSTRAINTS = new Set(["Mandatory Start", "Mandatory Finish"]);
 
 type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/ScheduleOptions/${infer Field}` ? Field : never) : never;
@@ -251,7 +260,7 @@ function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] 
   const requiredOption = (name: ScheduleOption) => option(name) ?? required(project, name, "Project");
   const criticalKind = fromP6(CRITICAL, requiredOption("CriticalActivityPathType"), "CriticalActivityPathType");
   const critical =
-    criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(text(project, "CriticalActivityFloatLimit")) };
+    criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(text(project, "CriticalActivityFloatLimit") ?? CRITICAL_FLOAT_HOURS_WHEN_ABSENT) };
   const lagCalendar = option("RelationshipLagCalendar");
   const ssLagFrom = option("StartToStartLagCalculationType");
   const totalFloat = option("ComputeTotalFloatType");
@@ -293,6 +302,7 @@ function constraintOf(element: XmlElement, where: string, diagnostics: Diagnosti
 function activityInput(element: XmlElement, where: string, context: ActivityContext, diagnostics: Diagnostic[]): ActivityInput {
   const id = required(element, "Id", where);
   const at = `${where} (${id})`;
+  const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => requiredMinutes(element, name, { where, whose: `Activity ${id}` }, diagnostics);
   const statusText = required(element, "Status", at);
   const typeText = required(element, "Type", at);
   const actualStart = optionalDateTime(element, "ActualStartDate");
@@ -320,12 +330,12 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
 
   switch (type) {
     case "activity": {
-      const duration = minutesFromHours(text(element, "PlannedDuration"));
+      const duration = minutesOf("PlannedDuration");
       const progress =
         status === "not-started"
           ? { status }
           : status === "in-progress"
-            ? { status, actualStart: need(actualStart, "ActualStartDate"), remaining: minutesFromHours(text(element, "RemainingDuration")) }
+            ? { status, actualStart: need(actualStart, "ActualStartDate"), remaining: minutesOf("RemainingDuration") }
             : done();
       return { ...common, kind: "activity", duration, progress };
     }
@@ -373,7 +383,7 @@ function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates
   return stored;
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint. Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514). Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, or a code value under another value. Throws too when `xml` isn't text. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514). Throws when the file isn't a P6 project OpenCPM can read: not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, or a code value under another value. Throws too when `xml` isn't text. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   const original = parseXml(xml);
@@ -467,9 +477,11 @@ export function importP6Xml(xml: string): ImportResult {
     const predecessorObjectId = objectIdAt(relationship, "PredecessorActivityObjectId");
     const successor = objectIdAt(relationship, "SuccessorActivityObjectId");
     const predecessor = predecessorObjectId === undefined ? undefined : idByObjectId.get(predecessorObjectId);
-    if (predecessor === undefined || successor === undefined || !idByObjectId.has(successor)) throw new Error(`${where} links an activity outside this project`);
+    const successorId = successor === undefined ? undefined : idByObjectId.get(successor);
+    if (predecessor === undefined || successor === undefined || successorId === undefined) throw new Error(`${where} links an activity outside this project`);
+    const lag = requiredMinutes(relationship, "Lag", { where, whose: `The relationship from ${predecessor} to ${successorId}` }, diagnostics);
     const list = predecessors.get(successor) ?? [];
-    list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), "relationship Type"), lag: minutesFromHours(text(relationship, "Lag")) });
+    list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), "relationship Type"), lag });
     predecessors.set(successor, list);
   });
   const context: ActivityContext = { calendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };

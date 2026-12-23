@@ -9,7 +9,7 @@ const byKey =
     return left === right ? 0 : left < right ? -1 : 1;
   };
 
-function comparePaths(a: readonly string[], b: readonly string[]): number {
+function compareWbsPaths(a: readonly string[], b: readonly string[]): number {
   for (let i = 0; i < Math.min(a.length, b.length); i++) {
     if (a[i] !== b[i]) return a[i]! < b[i]! ? -1 : 1;
   }
@@ -39,7 +39,7 @@ export function canonical(schedule: Schedule): Schedule {
     codes: schedule.codes
       .map(({ source: _source, ...code }) => ({ ...code, values: valuesInDisplayOrder(code.values).map(({ source: _valueSource, ...value }) => value) }))
       .sort(byKey((c) => c.name)),
-    wbs: schedule.wbs.map(({ source: _source, ...node }) => node).sort((a, b) => comparePaths(a.path, b.path)),
+    wbs: schedule.wbs.map(({ source: _source, ...node }) => node).sort((a, b) => compareWbsPaths(a.path, b.path)),
     activities: schedule.activities
       .map((activity) => canonicalActivity(activity, schedule.project.calendar))
       .sort(byKey((a) => a.id)),

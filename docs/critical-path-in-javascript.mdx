@@ -108,7 +108,7 @@ The [language reference](/language) covers everything a schedule can hold, const
 
 - **`dates.project.finish`** and **`dates.criticalPath`**, the Activity IDs in order.
 - **`dates.activities`**, one result per activity: the four dates, `totalFloatHours`, `freeFloatHours`, `critical`, and `drivenBy`, what holds its early dates where they are: a relationship, a constraint or the data date.
-- **`dates.diagnostics`**, the warnings and limitations. `calculate` doesn't throw on a bad schedule. A logic loop is an error, and `dates.calculated` comes back `false` with the reason.
+- **`dates.diagnostics`**, the warnings and limitations. When a limitation stops the calculation, `dates.calculated` comes back `false` with the reason. An error, such as a logic loop, never gets that far: `readSchedule` reports it and returns no `schedule`.
 
 The [schedule page](/commands/schedule) shows the whole result as JSON.
 

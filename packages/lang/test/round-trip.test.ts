@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../src/schema/canonical.ts";
-import { projectChecks } from "../src/schema/projectChecks.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
@@ -13,7 +12,6 @@ function fromData(input: ScheduleInput): Schedule {
   const { schedule, diagnostics } = readSchedule(input);
   assert.deepEqual(diagnostics, []);
   assert.ok(schedule);
-  assert.deepEqual(projectChecks(schedule), []);
   return schedule;
 }
 
@@ -260,4 +258,20 @@ test("criterion 13: swapping two unnumbered value lines fails the comparison; sw
 test("a code read from a file goes back to that file", () => {
   const files = Object.fromEntries(writeProject(scheduleOf({ ...codeBasics, "dictionary/area.cpm": "code Area\n    value N\n" })).map((file) => [file.path, file.source]));
   assert.equal(files["dictionary/area.cpm"], "code Area\n    value N\n");
+});
+
+describe("readSchedule refuses data that wouldn't come back from text the same (CPM-60)", () => {
+  const pour = { id: "A1", name: "Pour", kind: "activity", duration: 480 } as const;
+
+  test("an activity in a WBS node nobody named", () => {
+    assert.deepEqual(readSchedule({ project, calendars: [fiveDay], activities: [{ ...pour, wbs: ["X", "Y"] }] }), {
+      diagnostics: [{ code: "C0503", where: { path: "activities[0].wbs" }, message: "WBS X.Y is never named" }],
+    });
+  });
+
+  test("a WBS node named twice, whose second name the text would lose", () => {
+    const { schedule, diagnostics } = readSchedule({ project, calendars: [fiveDay], wbs: [{ path: ["X"], name: "Slab" }, { path: ["X"], name: "Footings" }], activities: [pour] });
+    assert.equal(schedule, undefined);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0502", { path: "wbs[1].path" }]]);
+  });
 });

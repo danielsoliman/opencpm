@@ -5,7 +5,7 @@ import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
 import { calculate } from "../src/compiler/calculate.ts";
 import { calculatedSchema } from "../src/schema/calculated.ts";
-import { readSchedule } from "../src/schema/readSchedule.ts";
+import { readShape } from "../src/schema/readSchedule.ts";
 import { PROJECT, codesOf, calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 
 function parsed(source: string) {
@@ -389,7 +389,7 @@ describe("progress order", () => {
 describe("AC 28: a logic loop stops the calculate", () => {
   test("calculate returns calculated: false with empty activities, wbs and critical path", () => {
     const base = scheduleOf(withBasics({}));
-    const { schedule } = readSchedule({
+    const { schedule } = readShape({
       ...base,
       activities: [
         { id: "A1", name: "x", kind: "activity", duration: 480, predecessors: [{ id: "A3", type: "FS" }] },

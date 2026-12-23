@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readSchedule, type Schedule } from "@opencpm/lang";
+import { readSchedule, readShape, type Schedule } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
 import { parseXml, importP6Xml, type XmlElement } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
@@ -387,7 +387,7 @@ describe("criterion 21: the code dictionary", () => {
   });
 
   test("a schedule built in code that uses a code it doesn't declare is refused by name", () => {
-    const { schedule } = readSchedule({ ...load(`A1 "One" 1d\n`), activities: [{ kind: "activity", id: "A1", name: "One", duration: 480, codes: [{ type: "Phase", value: "Site" }] }] });
+    const { schedule } = readShape({ ...load(`A1 "One" 1d\n`), activities: [{ kind: "activity", id: "A1", name: "One", duration: 480, codes: [{ type: "Phase", value: "Site" }] }] });
     assert.ok(schedule);
     assert.throws(() => exportP6Xml(schedule), { message: "The schedule names a code it doesn't hold: Phase" });
   });

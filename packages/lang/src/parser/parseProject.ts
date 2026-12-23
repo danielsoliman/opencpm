@@ -2,7 +2,7 @@ import type { Diagnostic, ErrorDiagnostic } from "../schema/diagnostic.ts";
 import { sortDiagnostics } from "../schema/diagnostic.ts";
 import type { CalendarId } from "../schema/ids.ts";
 import { projectChecks } from "../schema/projectChecks.ts";
-import { readSchedule } from "../schema/readSchedule.ts";
+import { readShape } from "../schema/readSchedule.ts";
 import { requireShape } from "../schema/requireInput.ts";
 import type { Schedule, ScheduleInput } from "../schema/schedule.ts";
 import { partsToMinutes, type WorkTimeParts } from "../schema/workTime.ts";
@@ -165,7 +165,7 @@ export function parseProject(files: readonly SourceFile[]): { schedule?: Schedul
   if (errors.length > 0 || !project || !projectFile) return { diagnostics: sortDiagnostics(errors) };
 
   const resolved = resolve(project, calendars, activityFiles.flatMap((file) => file.activities), projectFile.path);
-  const read = readSchedule({ ...resolved, codes, wbs: activityFiles.flatMap((file) => file.wbs) });
+  const read = readShape({ ...resolved, codes, wbs: activityFiles.flatMap((file) => file.wbs) });
   if (!read.schedule) return read;
   const named = new Set(read.schedule.wbs.map((node) => JSON.stringify(node.path)));
   const neverNamed = activityFiles

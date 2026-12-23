@@ -97,6 +97,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - The P6 XML import keeps every activity code type and value, used or not, with its scope, max length, secure flag, sort order, description and color. A value under another value stops the import (CPM-65).
 - The P6 XML export writes every declared code type and value in display order, numbering any without a sort order 10, 20, 30. A Global code goes at the top of the file; an EPS code goes inside the project as a Project code, with the warning C1003.
 - `exportP6Xml` always returns XML. C1001 is gone: the language now holds a code to P6's lengths, so there is nothing left for the export to refuse.
+- `readSchedule` runs the same checks on data that `parseProject` runs on text. Data with an unnamed WBS node, a repeated Activity ID, an unknown predecessor or a loop now comes back with diagnostics and no `schedule`; before, it loaded, `calculate` reported it and `writeProject` wrote text that wouldn't read back. `importP6Xml` still reads a P6 file with a loop.
 
 ## 0.4.0
 

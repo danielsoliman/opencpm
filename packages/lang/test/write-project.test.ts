@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { canonical } from "../src/schema/canonical.ts";
-import { readSchedule } from "../src/schema/readSchedule.ts";
+import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { FIVE_DAY, PROJECT, scheduleOf, type Files } from "./helpers/project.ts";
@@ -14,8 +14,8 @@ function activityFile(before: string, more: Files = {}): string | undefined {
   return writtenFrom({ ...basics, ...more, "a.cpm": before })["a.cpm"];
 }
 
-function fromData(input: ScheduleInput): Schedule {
-  const { schedule, diagnostics } = readSchedule(input);
+function fromData(input: ScheduleInput, read = readSchedule): Schedule {
+  const { schedule, diagnostics } = read(input);
   assert.deepEqual(diagnostics, []);
   assert.ok(schedule);
   return schedule;
@@ -27,8 +27,8 @@ const dataCalendar = { id: "5day", name: "Standard", hoursPerDay: 8, week: { mon
 
 type DataNode = NonNullable<ScheduleInput["wbs"]>[number];
 
-const wbsFiles = (wbs: DataNode[]) =>
-  Object.keys(written(fromData({ project: dataProject, calendars: [dataCalendar], wbs, activities: [] }))).filter((path) => path.startsWith("activities/"));
+const wbsFiles = (wbs: DataNode[], read = readSchedule) =>
+  Object.keys(written(fromData({ project: dataProject, calendars: [dataCalendar], wbs, activities: [] }, read))).filter((path) => path.startsWith("activities/"));
 
 const defaultNodes = (): DataNode[] => [
   { path: ["SITE"], name: "Sitework" },
@@ -121,7 +121,7 @@ describe("files", () => {
 
   test("characters a folder name can't hold in a WBS code, and a leading or trailing space or dot, become -", () => {
     const nodes = [{ path: ['a\\b:c*d?e"f<g>h|i'], name: "x" }, { path: [" lead"], name: "y" }, { path: ["trail."], name: "z" }, { path: ["tab\there"], name: "t" }];
-    assert.deepEqual(wbsFiles(nodes), ["activities/a-b-c-d-e-f-g-h-i/x.cpm", "activities/-lead/y.cpm", "activities/trail-/z.cpm", "activities/tab-here/t.cpm"]);
+    assert.deepEqual(wbsFiles(nodes, readShape), ["activities/a-b-c-d-e-f-g-h-i/x.cpm", "activities/-lead/y.cpm", "activities/trail-/z.cpm", "activities/tab-here/t.cpm"]);
   });
 
   test("folder names that collide ignoring case get -2, -3 in schedule order", () => {
@@ -136,7 +136,7 @@ describe("files", () => {
       { path: ["Q"], name: "???" },
     ];
     assert.deepEqual(wbsFiles(nodes), ["activities/E/E.cpm", "activities/W/W.cpm", "activities/Q/---.cpm"]);
-    const unnamed = fromData({ project: dataProject, calendars: [dataCalendar], activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, wbs: ["X", "Y"] }] });
+    const unnamed = fromData({ project: dataProject, calendars: [dataCalendar], activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, wbs: ["X", "Y"] }] }, readShape);
     assert.deepEqual(
       Object.keys(written(unnamed)).filter((path) => path.startsWith("activities/")),
       ["activities/X/Y/Y.cpm"],

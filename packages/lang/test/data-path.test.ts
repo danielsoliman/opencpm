@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "../src/compiler/calculate.ts";
-import { readSchedule } from "../src/schema/readSchedule.ts";
+import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
 import { sameCalculated } from "../src/testing.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
@@ -44,6 +44,12 @@ function read(data: unknown) {
   assert.deepEqual(result.diagnostics, []);
   assert.ok(result.schedule);
   return result.schedule;
+}
+
+function readUnchecked(data: unknown) {
+  const { schedule } = readShape(data);
+  assert.ok(schedule);
+  return schedule;
 }
 
 function accepts(data: unknown): void {
@@ -146,7 +152,7 @@ describe("every union branch is accepted", () => {
   });
 
   test("24:00 as a period end", () =>
-    accepts(schedule([], { calendars: [{ ...fiveDay, id: "24h", week: { mon: [{ start: "00:00", end: "24:00" }] } }] })));
+    accepts(schedule([], { calendars: [{ ...fiveDay, week: { mon: [{ start: "00:00", end: "24:00" }] } }] })));
 });
 
 test("readSchedule fills in every default", () => {
@@ -217,7 +223,7 @@ describe("AC 33 and AC 34: calculating data", () => {
   });
 
   test("an unknown predecessor ID gives C0601 with its data path", () => {
-    const calculated = calculate(read(schedule([milestone(), activity({ predecessors: [{ id: "NOPE", type: "FS" }] })])));
+    const calculated = calculate(readUnchecked(schedule([milestone(), activity({ predecessors: [{ id: "NOPE", type: "FS" }] })])));
     assert.equal(calculated.calculated, false);
     assert.deepEqual(
       calculated.diagnostics.map((d) => [d.code, d.where]),
@@ -227,7 +233,7 @@ describe("AC 33 and AC 34: calculating data", () => {
 
   test("overlapping work periods give C0403", () => {
     const overlapping = { ...fiveDay, week: { ...fiveDay.week, tue: [{ start: "08:00", end: "12:00" }, { start: "11:00", end: "16:00" }] } };
-    const calculated = calculate(read(schedule([activity()], { calendars: [overlapping] })));
+    const calculated = calculate(readUnchecked(schedule([activity()], { calendars: [overlapping] })));
     assert.deepEqual(
       calculated.diagnostics.map((d) => [d.code, d.where]),
       [["C0403", { path: "calendars[0].week.tue[1]" }]],

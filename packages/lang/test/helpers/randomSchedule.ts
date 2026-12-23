@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
 import { DATED_CONSTRAINT_KINDS, LAG_CALENDARS, MILESTONE_EDGES, RELATIONSHIP_TYPES, TOTAL_FLOAT } from "../../src/schema/keywords.ts";
-import { readSchedule } from "../../src/schema/readSchedule.ts";
+import { readSchedule, readShape } from "../../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../../src/schema/schedule.ts";
 import { localDateTimeFromMinutes, minutesFromEpoch, localDateTimeSchema } from "../../src/schema/time.ts";
 
@@ -101,18 +101,18 @@ const project = fc.record({
   }),
 });
 
-function scheduleFrom(input: ScheduleInput): Schedule {
-  const { schedule, diagnostics } = readSchedule(input);
+function scheduleFrom(input: ScheduleInput, read: typeof readSchedule): Schedule {
+  const { schedule, diagnostics } = read(input);
   assert.deepEqual(diagnostics, []);
   assert.ok(schedule);
   return schedule;
 }
 
-function scheduleWhere(predecessorAt: PredecessorAt): fc.Arbitrary<Schedule> {
+function scheduleWhere(predecessorAt: PredecessorAt, read = readSchedule): fc.Arbitrary<Schedule> {
   const activities = fc
     .array(fc.record({ fields: activityFields, links }), { minLength: 1, maxLength: MOST_ACTIVITIES, size: "max" })
     .map((all) => all.map(({ fields, links }, n): ActivityInput => ({ ...fields, id: activityId(n), name: `Activity ${n}`, predecessors: predecessorsOf(n, all.length, links, predecessorAt) })));
-  return fc.record({ project, calendars: fc.constant(CALENDARS), activities }).map(scheduleFrom);
+  return fc.record({ project, calendars: fc.constant(CALENDARS), activities }).map((input) => scheduleFrom(input, read));
 }
 
 export const randomSchedule = scheduleWhere((activity, activitiesBack) => (activitiesBack > activity ? undefined : activity - activitiesBack));
@@ -120,7 +120,7 @@ export const randomSchedule = scheduleWhere((activity, activitiesBack) => (activ
 export const randomScheduleWithLoops = scheduleWhere((activity, activitiesBack, count) => {
   const predecessor = (activity + activitiesBack) % count;
   return predecessor === activity ? undefined : predecessor;
-});
+}, readShape);
 
 const inAnyOrder = <T>(items: readonly T[]) => fc.shuffledSubarray([...items], { minLength: items.length });
 

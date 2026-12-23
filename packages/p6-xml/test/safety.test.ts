@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { anonymize, forbiddenWords, selectOriginals } from "../testkit/anonymize.ts";
 import { importP6Xml } from "../src/read.ts";
-import { checkFixture, describeProblem, readForbiddenList, repoFileText, wordProblems } from "../testkit/safety.ts";
+import { describeProblem, readForbiddenList, repoFileText, scanForForbiddenWords, wordProblems } from "../testkit/safety.ts";
 import { clinicFromP6Xml } from "./fixtures.ts";
 
 const FORBIDDEN = ["HVMC", "Harbor", "Okafor"];
@@ -115,7 +115,7 @@ describe("the anonymizer", () => {
       "<Code><TypeObjectId>81</TypeObjectId><ValueObjectId>810</ValueObjectId></Code><Code><TypeObjectId>71</TypeObjectId>",
     );
     const anonymized = anonymize(original, 3, FORBIDDEN).xml;
-    assert.deepEqual(checkFixture(anonymized, FORBIDDEN, []), []);
+    assert.deepEqual(scanForForbiddenWords(anonymized, FORBIDDEN, []), []);
     const schedule = scheduleOf(anonymized);
     assert.equal(schedule.calendars[1]?.name, "Name03 6 Day");
     assert.deepEqual(schedule.activities[0]?.codes, [
@@ -129,7 +129,7 @@ describe("the anonymizer", () => {
     assert.deepEqual(area?.values.map(({ value, description }) => [value, description]), [["Name01 North", "Name02 north wing"]]);
     const inProject = ORIGINAL.replace("<Project>\n", "<Project>\n<ActivityCodeType><Name>Phase</Name><ObjectId>81</ObjectId><ProjectObjectId>888</ProjectObjectId><Scope>Project</Scope></ActivityCodeType><ActivityCode><CodeTypeObjectId>81</CodeTypeObjectId><CodeValue>S</CodeValue><Description>Okafor site</Description><ObjectId>810</ObjectId><ProjectObjectId>888</ProjectObjectId></ActivityCode>");
     const anonymized = anonymize(inProject, 3, FORBIDDEN).xml;
-    assert.deepEqual(checkFixture(anonymized, FORBIDDEN, []), []);
+    assert.deepEqual(scanForForbiddenWords(anonymized, FORBIDDEN, []), []);
     assert.equal(scheduleOf(anonymized).codes.find((code) => code.name === "Phase")?.values[0]?.description, "Name03 site");
   });
 
@@ -173,7 +173,7 @@ describe("the anonymizer", () => {
   test("keeps only the elements the reader reads", () => {
     assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|AtCompletionDuration|xmlns/);
     assert.match(fixture.xml, /<WBS>.*<SequenceNumber>2<\/SequenceNumber>/s);
-    assert.deepEqual(checkFixture(fixture.xml, [], []), []);
+    assert.deepEqual(scanForForbiddenWords(fixture.xml, [], []), []);
   });
 
   test("writes the not-read report from the original, element paths and counts only", () => {
@@ -202,23 +202,23 @@ describe("the anonymizer", () => {
 
 describe("the safety check", () => {
   test("the anonymized fixture passes, with the project ID among the words", () => {
-    assert.deepEqual(checkFixture(fixture.xml, [...FORBIDDEN, PROJECT_ID], PLANTED_OWNER), []);
+    assert.deepEqual(scanForForbiddenWords(fixture.xml, [...FORBIDDEN, PROJECT_ID], PLANTED_OWNER), []);
   });
 
   test("the original fails on its words and on the elements the reader skips", () => {
-    const kinds = new Set(checkFixture(ORIGINAL, [...FORBIDDEN, PROJECT_ID], PLANTED_OWNER).map((problem) => problem.kind));
+    const kinds = new Set(scanForForbiddenWords(ORIGINAL, [...FORBIDDEN, PROJECT_ID], PLANTED_OWNER).map((problem) => problem.kind));
     assert.deepEqual(kinds, new Set(["forbidden-word", "element-not-read"]));
   });
 
   test("a planted leftover word fails, wherever it sits", () => {
     const inName = fixture.xml.replace("<Name>Foundations</Name>", "<Name>Foundations, harbor side</Name>");
     assert.deepEqual(
-      checkFixture(inName, FORBIDDEN, []).map((p) => p.kind === "forbidden-word" && p.word),
+      scanForForbiddenWords(inName, FORBIDDEN, []).map((p) => p.kind === "forbidden-word" && p.word),
       ["Harbor"],
     );
     const inDate = fixture.xml.replace("<DataDate>", "<DataDate>okafor");
     assert.deepEqual(
-      checkFixture(inDate, FORBIDDEN, []).map((p) => p.kind === "forbidden-word" && p.word),
+      scanForForbiddenWords(inDate, FORBIDDEN, []).map((p) => p.kind === "forbidden-word" && p.word),
       ["Okafor"],
     );
   });
@@ -226,14 +226,14 @@ describe("the safety check", () => {
   test("the owner's name fails, by substring and ignoring case", () => {
     const planted = fixture.xml.replace("<Name>Foundations</Name>", "<Name>Foundations by ZEBULONCO</Name>");
     assert.deepEqual(
-      checkFixture(planted, [], PLANTED_OWNER).map((p) => p.kind),
+      scanForForbiddenWords(planted, [], PLANTED_OWNER).map((p) => p.kind),
       ["owner-name"],
     );
   });
 
   test("an element the reader doesn't read fails", () => {
     const planted = fixture.xml.replace("<Activity>", "<Activity>\n      <Notes>anything</Notes>");
-    assert.deepEqual(checkFixture(planted, [], []), [{ kind: "element-not-read", path: "Project/Activity/Notes" }]);
+    assert.deepEqual(scanForForbiddenWords(planted, [], []), [{ kind: "element-not-read", path: "Project/Activity/Notes" }]);
   });
 });
 
@@ -312,7 +312,7 @@ describe("choosing the originals", () => {
 
 describe("the clinic as Primavera Cloud exported it", () => {
   test("holds only the elements the reader reads", () => {
-    assert.deepEqual(checkFixture(clinicFromP6Xml(), [], []), []);
+    assert.deepEqual(scanForForbiddenWords(clinicFromP6Xml(), [], []), []);
   });
 });
 

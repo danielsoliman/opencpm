@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
-import { checkFixture, droppedByHandFrom, summary } from "../testkit/check.ts";
+import { checkAgainstP6, droppedByHandFrom, summary } from "../testkit/check.ts";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 import { FIXTURES, P6_SCHEDULES, fixtureXml, loadCpm, readFixture } from "./fixtures.ts";
@@ -17,7 +17,7 @@ const committedCounts = (name: string) => (typeof COUNTS === "object" && COUNTS 
 describe("AC 68 and AC 35: the P6 check", () => {
   for (const [name, read] of P6_SCHEDULES) {
     test(`${name}: with pins and dropped relationships, every other early and late date matches P6 to the minute, with the committed counts`, (t) => {
-      const result = checkFixture(read(), DROPPED.get(name) ?? []);
+      const result = checkAgainstP6(read(), DROPPED.get(name) ?? []);
       t.diagnostic(summary(name, result));
       assert.deepEqual(result.differences, []);
       assert.deepEqual(result.counts, committedCounts(name));
@@ -38,7 +38,7 @@ describe("AC 68 and AC 35: the P6 check", () => {
 describe("AC 69: the summary", () => {
   test("prints per file the matched dates, the pinned counts by cause with CPM keys, and the dropped relationships", () => {
     assert.equal(
-      summary("p07", checkFixture(readFixture("p07"), [])),
+      summary("p07", checkAgainstP6(readFixture("p07"), [])),
       [
         "p07: 2130 of 2130 P6 dates match (earlyStart 529, earlyFinish 536, lateStart 529, lateFinish 536)",
         "  pinned level-of-effort: 12 (CPM-20)",
@@ -47,7 +47,7 @@ describe("AC 69: the summary", () => {
         "  pinned suspend-resume: 1 (CPM-27)",
       ].join("\n"),
     );
-    assert.match(summary("p10", checkFixture(readFixture("p10"), [])), /\n {2}pinned stale: 2\n {2}dropped A17549 FS A17559$/);
+    assert.match(summary("p10", checkAgainstP6(readFixture("p10"), [])), /\n {2}pinned stale: 2\n {2}dropped A17549 FS A17559$/);
   });
 });
 
@@ -90,7 +90,7 @@ X "Unrelated" 2d
     );
     const { read } = importP6Xml(withStored);
     assert.ok(read);
-    return [...checkFixture(read, []).pins];
+    return [...checkAgainstP6(read, []).pins];
   }
 
   test("a complete activity whose stored early start is after the data date pins its open successors and its open predecessors as stale", () => {
@@ -132,9 +132,9 @@ describe("the out-of-sequence test schedule as P6 Professional 23.12 exported it
     test(`${professional} holds only remaining dates and checks every date ${cloud}, the Primavera Cloud export, checks`, () => {
       assert.doesNotMatch(fixtureXml(professional), /<(Early|Late)(Start|Finish)Date>/);
       assert.match(fixtureXml(professional), /<RemainingEarlyStartDate>/);
-      const result = checkFixture(readFixture(professional), []);
+      const result = checkAgainstP6(readFixture(professional), []);
       assert.deepEqual(result.differences, []);
-      assert.deepEqual(result.counts, checkFixture(readFixture(cloud), []).counts);
+      assert.deepEqual(result.counts, checkAgainstP6(readFixture(cloud), []).counts);
     });
   }
 });

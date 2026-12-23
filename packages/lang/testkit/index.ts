@@ -3,7 +3,7 @@ import type { Calculated } from "../src/schema/calculated.ts";
 export { canonical } from "./canonical.ts";
 export { calendarFor, momentFrom } from "../src/compiler/calendar.ts";
 export type { Moment, WorkCalendar } from "../src/compiler/calendar.ts";
-export { calculateWith as calculate } from "../src/compiler/calculate.ts";
+export { calculateWith as calculateWithPins } from "../src/compiler/calculate.ts";
 export type { ActivityDates, Pin, Pins } from "../src/compiler/graph.ts";
 
 function comparable(calculated: Calculated): string {

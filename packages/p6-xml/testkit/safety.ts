@@ -62,7 +62,7 @@ export function wordProblems(text: string, forbidden: readonly string[], owner: 
   ];
 }
 
-export function checkFixture(xml: string, forbidden: readonly string[], owner: readonly string[]): SafetyProblem[] {
+export function scanForForbiddenWords(xml: string, forbidden: readonly string[], owner: readonly string[]): SafetyProblem[] {
   return [
     ...wordProblems(xml, forbidden, owner),
     ...[...elementPaths(parseXml(xml))].filter((path) => !isKept(path)).map((path) => ({ kind: "element-not-read" as const, path })),

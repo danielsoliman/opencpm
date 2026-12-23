@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { REWRITTEN_FIELDS } from "../testkit/anonymize.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
-import { checkFixture, describeProblem, mainCheckoutScratch, ownerNames, readForbiddenList } from "../testkit/safety.ts";
+import { describeProblem, mainCheckoutScratch, ownerNames, readForbiddenList, scanForForbiddenWords } from "../testkit/safety.ts";
 
 const list = readForbiddenList();
 if (list.kind === "absent") {
@@ -57,7 +57,7 @@ const heading = (title: string) => console.log(`\n=== ${title} ===`);
 heading("Safety check per fixture (forbidden words, owner's name, elements not read)");
 const owner = ownerNames();
 for (const { name, xml } of fixtures) {
-  const problems = checkFixture(xml, forbidden, owner);
+  const problems = scanForForbiddenWords(xml, forbidden, owner);
   console.log(`${name}: ${problems.length === 0 ? "pass" : `${problems.length} problem(s)`}`);
   for (const problem of problems.slice(0, 20)) console.log(`  ${describeProblem(problem, forbidden)}`);
 }

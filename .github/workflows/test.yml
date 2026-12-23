@@ -51,6 +51,7 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -qq -y libxml2-utils
       - run: pnpm test
+      - run: pnpm branch-rules
 
   release-state:
     name: the suite in a release PR's state

@@ -99,6 +99,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `exportP6Xml` always returns XML. C1001 is gone: the language now holds a code to P6's lengths, so there is nothing left for the export to refuse.
 - `readSchedule` runs the same checks on data that `parseProject` runs on text. Data with an unnamed WBS node, a repeated Activity ID, an unknown predecessor or a loop now comes back with diagnostics and no `schedule`; before, it loaded, `calculate` reported it and `writeProject` wrote text that wouldn't read back. `importP6Xml` still reads a P6 file with a loop.
 - The P6 XML import keeps a space at the start or end of a name, a WBS code, a code value or a code description. It dropped them before, so WBS siblings `SITE` and `SITE ` came in with one path.
+- `node_modules` can't be a WBS code: text gives C0204, and data or a P6 import C0801. `writeProject` names a folder after each WBS code and `readProjectFolder` skips `node_modules`, so those activities used to go missing.
 
 ## 0.4.0
 

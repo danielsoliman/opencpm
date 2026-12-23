@@ -1,9 +1,10 @@
 import { diagnosticCodes } from "../schema/codes.ts";
-import type { ActivityId, CalendarId } from "../schema/ids.ts";
+import { RESERVED_WBS_CODE_PROBLEM, type ActivityId, type CalendarId } from "../schema/ids.ts";
 import {
   ACTIVITY_PROPERTIES,
   CONSTRAINT_KINDS,
   RELATIONSHIP_TYPES,
+  RESERVED_WBS_CODE,
   SORT_ORDER,
   type DatedConstraintKind,
   type RelationshipType,
@@ -296,6 +297,7 @@ function readWbsPath(word: Word | undefined, fail: Fail): string[] | undefined {
     if (wantCode !== "code" in token) return fail("C0204", problem);
     if ("code" in token) {
       if (token.code === "" || (!token.quoted && !isBareWord(token.code))) return fail("C0204", problem);
+      if (token.code === RESERVED_WBS_CODE) return fail("C0204", RESERVED_WBS_CODE_PROBLEM);
       codes.push(checkLength(token.code, MAX_LENGTH.wbsCode, `WBS code ${token.code}`, fail, "C0204"));
     }
   }

@@ -33,6 +33,7 @@ export const CODE_SCOPES = ["global", "eps", "project"] as const;
 export const SORT_ORDER = "sort-order";
 
 export const RESERVED_WORDS = ["project", "calendar", "code", "wbs"] as const;
+export const RESERVED_WBS_CODE = "node_modules";
 
 export const PROJECT_PROPERTIES = [
   "id",

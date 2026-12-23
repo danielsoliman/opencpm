@@ -138,7 +138,7 @@ M9000 "Foundations Complete" milestone finish
 ## WBS
 
 - `wbs <path> "name"` puts the activities after it, in that file, into that WBS node. Activities before the first `wbs` line in a file sit at the project's root.
-- A path is codes joined by `.`: `SITE.UTIL` is `UTIL` under `SITE`. A code that isn't letters, digits, `_` and `-` goes in quotes: `"BLDG A".FDN`. A code can't contain `.`, and is at most 40 characters.
+- A path is codes joined by `.`: `SITE.UTIL` is `UTIL` under `SITE`. A code that isn't letters, digits, `_` and `-` goes in quotes: `"BLDG A".FDN`. A code can't contain `.`, can't be `node_modules`, and is at most 40 characters.
 - A WBS name is at most 100 characters. Name each node exactly once in the whole project, parents included. Other lines, in any file, write the path alone to add activities to it: `wbs SITE.UTIL`.
 - `sort-order <n>` after the name sets the node's place among its siblings, P6's Sort Order: a whole number, on the line that names the node and nowhere else.
 - Siblings show by sort-order, and by code when two share one. Siblings with no sort-order show by code, with numbers in a code compared as numbers (`1`, `2`, `10`) and capitals before lower case.

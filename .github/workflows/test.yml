@@ -39,6 +39,7 @@ jobs:
           printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
           echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
       - run: pnpm test
+      - run: pnpm branch-rules
 
   release-state:
     name: the suite in a release PR's state

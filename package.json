@@ -6,6 +6,7 @@
     "test": "node --test \"tests/**/*.test.mjs\" && pnpm -r test",
     "test:quiet": "NODE_OPTIONS=\"--test-reporter=$PWD/tests/quiet-reporter.mjs\" pnpm test",
     "opencpm": "node packages/opencpm/src/index.ts",
+    "branch-rules": "node scripts/branch-rules.mjs",
     "bundle": "pnpm --filter ./packages/opencpm bundle",
     "docs:generate": "pnpm --filter docs generate",
     "changelog": "node packages/opencpm/scripts/changelog.ts",

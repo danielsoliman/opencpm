@@ -124,6 +124,12 @@ describe("files", () => {
     assert.deepEqual(wbsFiles(nodes, readShape), ["activities/a-b-c-d-e-f-g-h-i/x.cpm", "activities/-lead/y.cpm", "activities/trail-/z.cpm", "activities/tab-here/t.cpm"]);
   });
 
+  test("a schedule with a WBS code of node_modules is refused, so no folder gets a name the folder reader skips", () => {
+    const schedule = defaultLayout();
+    Object.assign(schedule.wbs[0]!, { path: ["node_modules"] });
+    assert.throws(() => writeProject(schedule), { message: "writeProject needs a Schedule: wbs[0].path[0]: node_modules is reserved and can't be a WBS code" });
+  });
+
   test("folder names that collide ignoring case get -2, -3 in schedule order", () => {
     const nodes = [{ path: ["Fdn"], name: "a" }, { path: ["FDN"], name: "b" }, { path: ["fdn-2"], name: "c" }];
     assert.deepEqual(wbsFiles(nodes), ["activities/Fdn/a.cpm", "activities/FDN-2/b.cpm", "activities/fdn-2-2/c.cpm"]);

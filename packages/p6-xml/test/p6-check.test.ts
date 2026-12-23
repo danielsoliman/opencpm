@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
-import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
+import { checkFixture, droppedByHandFrom, summary } from "../testkit/check.ts";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 import { FIXTURES, P6_SCHEDULES, fixtureXml, loadCpm, readFixture } from "./fixtures.ts";

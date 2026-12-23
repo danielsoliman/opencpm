@@ -4,7 +4,7 @@ import { momentFrom, twentyFourHourCalendar, type Moment, type WorkCalendar } fr
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import type { Calendar } from "../src/schema/schedule.ts";
 import { clockMinutes, dateFromDayNumber, localDateTimeFromMinutes, localDateTimeSchema, weekday } from "../src/schema/time.ts";
-import { calendarFor } from "../src/testing.ts";
+import { calendarFor } from "../testkit/index.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
 const at = (text: string) => momentFrom(localDateTimeSchema.parse(text));

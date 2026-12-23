@@ -7,7 +7,7 @@ import type { Calculated } from "../src/schema/calculated.ts";
 import { projectChecks } from "../src/schema/projectChecks.ts";
 import type { Activity, Schedule } from "../src/schema/schedule.ts";
 import { localDateTimeFromMinutes, minutesFromEpoch } from "../src/schema/time.ts";
-import { sameCalculated } from "../src/testing.ts";
+import { sameCalculated } from "../testkit/index.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { brokenRules } from "./helpers/calculationRules.ts";
 import { randomSchedule, randomScheduleWithLoops, shuffled } from "./helpers/randomSchedule.ts";

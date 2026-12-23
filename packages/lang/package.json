@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./testing": "./src/testing.ts"
+    "./testkit": "./testkit/index.ts"
   },
   "scripts": {
     "test": "tsc -p . && tsc -p test && node --test \"test/**/*.test.ts\"",

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { canonical } from "../src/schema/canonical.ts";
+import { canonical } from "../testkit/canonical.ts";
 import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";

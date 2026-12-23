@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
-import { MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testing";
+import { MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
 import { exportP6Xml } from "./p6Schema.ts";
 
 const PER_WBS_NODE = 100;

@@ -2,9 +2,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
-import { REWRITTEN_FIELDS } from "../src/anonymize.ts";
+import { REWRITTEN_FIELDS } from "../testkit/anonymize.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
-import { checkFixture, describeProblem, mainCheckoutScratch, ownerNames, readForbiddenList } from "../src/safety.ts";
+import { checkFixture, describeProblem, mainCheckoutScratch, ownerNames, readForbiddenList } from "../testkit/safety.ts";
 
 const list = readForbiddenList();
 if (list.kind === "absent") {

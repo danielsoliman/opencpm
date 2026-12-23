@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { anonymize, forbiddenWords, selectOriginals } from "../src/anonymize.ts";
+import { anonymize, forbiddenWords, selectOriginals } from "../testkit/anonymize.ts";
 import { importP6Xml } from "../src/read.ts";
-import { checkFixture, describeProblem, readForbiddenList, repoFileText, wordProblems } from "../src/safety.ts";
+import { checkFixture, describeProblem, readForbiddenList, repoFileText, wordProblems } from "../testkit/safety.ts";
 import { clinicFromP6Xml } from "./fixtures.ts";
 
 const FORBIDDEN = ["HVMC", "Harbor", "Okafor"];

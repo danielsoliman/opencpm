@@ -11,8 +11,8 @@ import {
   type RelationshipType,
   type Schedule,
 } from "@opencpm/lang";
-import { calendarFor, calculate, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testing";
-import { LIMITATION_ISSUES, type CpmIssue, type P6Read, type RecordedLimitation, type StoredDates } from "./read.ts";
+import { calendarFor, calculate, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testkit";
+import { LIMITATION_ISSUES, type CpmIssue, type P6Read, type RecordedLimitation, type StoredDates } from "../src/read.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
 export type DateField = keyof ActivityDates;

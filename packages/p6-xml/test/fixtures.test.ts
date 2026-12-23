@@ -1,11 +1,11 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { codeOrder, parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
-import { canonical } from "@opencpm/lang/testing";
+import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { elementPaths, isKept } from "../src/fields.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
-import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../src/safety.ts";
+import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../testkit/safety.ts";
 import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
 
 test("AC 9: there are 17 fixtures, with the spec's activity counts", () => {

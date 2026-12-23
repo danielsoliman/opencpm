@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, whereOf, type Schedule } from "@opencpm/lang";
-import { canonical } from "@opencpm/lang/testing";
+import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { checkEvery, randomNamedSchedule, textOf } from "../../lang/test/helpers/randomNamedSchedule.ts";
 import { importP6Xml } from "../src/read.ts";

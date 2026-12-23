@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 import { isKept } from "../src/fields.ts";
-import { limitationsMarkdown } from "../src/limitations.ts";
+import { limitationsMarkdown } from "../testkit/limitations.ts";
 import { NOT_READ_GROUPS, summarizeNotRead, type NotReadGroup } from "../src/notReadIssues.ts";
 
 describe("AC 73: the limitations page", () => {

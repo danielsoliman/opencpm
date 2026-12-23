@@ -1,9 +1,9 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { MAX_LENGTH } from "@opencpm/lang";
 import { join } from "node:path";
-import { keepRead, notRead, type NotRead } from "./fields.ts";
-import { serialize } from "./print.ts";
-import { parseXml, type XmlElement } from "./read.ts";
+import { keepRead, notRead, type NotRead } from "../src/fields.ts";
+import { serialize } from "../src/print.ts";
+import { parseXml, type XmlElement } from "../src/read.ts";
 
 type Style = "name" | "identifier";
 

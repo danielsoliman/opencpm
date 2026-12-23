@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { parseProject, writeProject, type Schedule } from "@opencpm/lang";
-import { canonical } from "@opencpm/lang/testing";
+import { canonical } from "@opencpm/lang/testkit";
 import { checkEvery, randomNamedSchedule, textOf } from "../../lang/test/helpers/randomNamedSchedule.ts";
 import { readProjectFolder } from "../src/readProjectFolder.ts";
 

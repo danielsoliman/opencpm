@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { forbiddenWords } from "./anonymize.ts";
-import { elementPaths, isKept } from "./fields.ts";
-import { parseXml } from "./read.ts";
+import { elementPaths, isKept } from "../src/fields.ts";
+import { parseXml } from "../src/read.ts";
 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
 

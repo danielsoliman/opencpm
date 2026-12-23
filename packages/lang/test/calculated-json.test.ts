@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { calculate } from "./helpers/calculate.ts";
 import { calculatedSchema } from "../src/schema/calculated.ts";
 import { VERSION } from "../src/version.ts";
-import { sameCalculated } from "../src/testing.ts";
+import { sameCalculated } from "../testkit/index.ts";
 import { generate } from "./helpers/generate.ts";
 import { calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 

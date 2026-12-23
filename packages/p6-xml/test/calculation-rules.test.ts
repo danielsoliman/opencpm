@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Schedule } from "@opencpm/lang";
-import { sameCalculated } from "@opencpm/lang/testing";
+import { sameCalculated } from "@opencpm/lang/testkit";
 import { calculateUnchecked } from "../../lang/test/helpers/calculate.ts";
 import { brokenRules } from "../../lang/test/helpers/calculationRules.ts";
 import { P6_SCHEDULES } from "./fixtures.ts";

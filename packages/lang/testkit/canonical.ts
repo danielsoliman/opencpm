@@ -1,5 +1,5 @@
-import { valuesInDisplayOrder } from "./displayOrder.ts";
-import type { Activity, Schedule } from "./schedule.ts";
+import { valuesInDisplayOrder } from "../src/schema/displayOrder.ts";
+import type { Activity, Schedule } from "../src/schema/schedule.ts";
 
 const byKey =
   <T>(key: (item: T) => string) =>

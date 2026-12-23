@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "./helpers/calculate.ts";
-import { canonical } from "../src/schema/canonical.ts";
+import { canonical } from "../testkit/canonical.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
-import { sameCalculated } from "../src/testing.ts";
+import { sameCalculated } from "../testkit/index.ts";
 import { FIVE_DAY, PROJECT, scheduleOf } from "./helpers/project.ts";
 
 const day = [{ start: "08:00", end: "16:00" }];

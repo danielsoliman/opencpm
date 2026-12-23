@@ -4,6 +4,7 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "test": "node --test \"tests/**/*.test.mjs\" && pnpm -r test",
+    "test:quiet": "NODE_OPTIONS=\"--test-reporter=$PWD/tests/quiet-reporter.mjs\" pnpm test",
     "opencpm": "node packages/opencpm/src/index.ts",
     "bundle": "pnpm --filter ./packages/opencpm bundle",
     "docs:generate": "pnpm --filter docs generate",

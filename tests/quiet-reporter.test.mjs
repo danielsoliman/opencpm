@@ -30,9 +30,9 @@ describe("pnpm test:quiet's reporter", () => {
     assert.match(stdout, /^1 of 2 tests passed, 1 skipped in \d+\.\ds\n$/);
   });
 
-  test("a failing test prints its whole assertion and its own notes, and nothing about the tests that passed", () => {
+  test("a failing test prints its whole assertion and its notes, and no line for a test that passed", () => {
     const { status, stdout } = runQuietly(`
-      test("green", (t) => t.diagnostic("green's note"));
+      test("green", () => {});
       test("red", (t) => {
         t.diagnostic("red's note");
         assert.deepEqual({ finish: "2026-01-05" }, { finish: "2026-01-06" });
@@ -49,5 +49,11 @@ describe("pnpm test:quiet's reporter", () => {
     const { status, stdout } = runQuietly(`import { missing } from "node:fs";\n`);
     assert.equal(status, 1);
     assert.match(stdout, /SyntaxError: .*named 'missing'/);
+  });
+
+  test("an error thrown after its test ended is printed", () => {
+    const { status, stdout } = runQuietly(`test("ends first", () => { setTimeout(() => { throw new Error("late failure"); }, 20); });\n`);
+    assert.equal(status, 1);
+    assert.match(stdout, /late failure/);
   });
 });

@@ -38,6 +38,18 @@ jobs:
           fi
           printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
           echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
+      - name: Write P6's XML schema and install xmllint
+        env:
+          P6_SCHEMA: ${{ secrets.P6_SCHEMA }}
+        run: |
+          if [ -z "$P6_SCHEMA" ]; then
+            echo "::error::The P6_SCHEMA secret is missing, so the P6 XML exports can't be checked against P6's XML schema."
+            exit 1
+          fi
+          printf '%s' "$P6_SCHEMA" | base64 -d | gunzip > "$RUNNER_TEMP/p6apibo.xsd"
+          echo "OPENCPM_P6_SCHEMA=$RUNNER_TEMP/p6apibo.xsd" >> "$GITHUB_ENV"
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y libxml2-utils
       - name: The tag and the package version are VERSION
         run: node --input-type=module -e 'import { readFileSync } from "node:fs"; import { VERSION } from "./packages/lang/src/version.ts"; const { version } = JSON.parse(readFileSync("packages/opencpm/package.json", "utf8")); if (process.env.GITHUB_REF_NAME !== `v${VERSION}`) throw new Error(`The tag ${process.env.GITHUB_REF_NAME} is not v${VERSION}`); if (version !== VERSION) throw new Error(`packages/opencpm/package.json says ${version}, but VERSION is ${VERSION}`);'
       - run: pnpm test

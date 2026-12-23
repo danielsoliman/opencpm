@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readSchedule, type Schedule } from "@opencpm/lang";
 import { ORDER, type RecordKind } from "../src/order.ts";
 import { parseXml, importP6Xml, type XmlElement } from "../src/read.ts";
-import { exportP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "./p6Schema.ts";
 import { loadCpm, readFixture, languageSchedule } from "./fixtures.ts";
 
 const PROJECT = `project "Test"

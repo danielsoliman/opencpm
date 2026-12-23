@@ -41,15 +41,15 @@ test("publish.yml runs only when a v* tag is pushed", () => {
 test("publish.yml asks only to read the repo and for an id token, and holds no npm token", () => {
   assert.match(WORKFLOW, /^permissions:\n {2}contents: read\n {2}id-token: write\n\n/m);
   for (const token of ["NPM_TOKEN", "NODE_AUTH_TOKEN", "_authToken"]) assert.equal(WORKFLOW.includes(token), false, token);
-  assert.deepEqual([...WORKFLOW.matchAll(/secrets\.(\w+)/g)].map(([, name]) => name), ["FORBIDDEN_WORDS"]);
+  assert.deepEqual([...WORKFLOW.matchAll(/secrets\.(\w+)/g)].map(([, name]) => name), ["FORBIDDEN_WORDS", "P6_SCHEMA"]);
 });
 
 test("publish.yml checks out the full history, which the owner-name test reads", () => {
   assert.match(WORKFLOW, /actions\/checkout@\S+\n\s+with:\n\s+fetch-depth: 0\n/);
 });
 
-test("publish.yml writes the forbidden-words list, checks the version, runs pnpm test, then publishes dist/ as tested", () => {
-  const order = ["- name: Write the forbidden-words list", `- name: ${VERSION_CHECK}`, "- run: pnpm test\n", "- run: npm publish ./packages/opencpm/dist\n"].map(indexOf);
+test("publish.yml writes the forbidden-words list and P6's XML schema, checks the version, runs pnpm test, then publishes dist/ as tested", () => {
+  const order = ["- name: Write the forbidden-words list", "- name: Write P6's XML schema and install xmllint", `- name: ${VERSION_CHECK}`, "- run: pnpm test\n", "- run: npm publish ./packages/opencpm/dist\n"].map(indexOf);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.equal(WORKFLOW.includes("pnpm bundle"), false);
   assert.equal(WORKFLOW.trimEnd().endsWith("- run: npm publish ./packages/opencpm/dist"), true);

@@ -4,7 +4,7 @@ import type { Schedule } from "@opencpm/lang";
 import { elementPaths, isKept } from "../src/fields.ts";
 import { NOT_READ_GROUPS } from "../src/notReadIssues.ts";
 import { parseXml } from "../src/read.ts";
-import { exportP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "./p6Schema.ts";
 import { clinicSchedule, FIXTURES, readFixture, languageSchedule } from "./fixtures.ts";
 
 const named = NOT_READ_GROUPS.flatMap((group) => group.elements);

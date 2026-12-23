@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { calculate, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { importP6Xml } from "../src/read.ts";
-import { exportP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "./p6Schema.ts";
 import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES } from "./fixtures.ts";
 
 function exported(schedule: Schedule): string {

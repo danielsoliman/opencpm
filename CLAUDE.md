@@ -40,6 +40,8 @@ Format packages depend on `@opencpm/lang`, never the other way. Import and expor
 
 The table lists every package that exists; any other row is marked planned, with its issue. → `tests/claude-md.test.mjs`
 
+`src` holds only what ships. Code that only tests, scripts and the docs generator use lives in the package's `testkit/`; no `src` file imports it, or a Node module. → `tests/src-imports.test.mjs`
+
 ## TypeScript
 
 Branded types for values of the same plain type that mean different things (Activity ID, WBS code, calendar ID, date, workdays). Unions by kind so bad states can't be written: a milestone has no duration, an activity can't have an actual finish without an actual start. Outside data (XER, XML, `.cpm` text) is untyped until parsed at the boundary. One diagnostic shape with stable codes, as in Loft (`packages/lang/src/schema/diagnostic.ts`).

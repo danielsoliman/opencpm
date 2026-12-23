@@ -66,4 +66,5 @@ Branded types for values of the same plain type that mean different things (Acti
 ```bash
 pnpm install
 pnpm test
+pnpm test:quiet   # the same run, printing only the failures
 ```

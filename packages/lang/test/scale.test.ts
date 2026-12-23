@@ -55,7 +55,10 @@ test(`writeProject's default layout on 20,000 activities under 2,000 WBS nodes t
     const { schedule, diagnostics } = readSchedule({
       project: { name: "Scale", id: "SCALE", start: "2027-01-04T00:00", dataDate: "2027-01-04T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
       calendars: [{ id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } }],
-      wbs: Array.from({ length: nodes }, (_, i) => ({ path: pathOf(i), name: `Node ${i}` })),
+      wbs: [
+        ...Array.from({ length: 10 }, (_, i) => ({ path: [`G${i}`], name: `Group ${i}` })),
+        ...Array.from({ length: nodes }, (_, i) => ({ path: pathOf(i), name: `Node ${i}` })),
+      ],
       activities: Array.from({ length: nodes * 10 }, (_, i) => ({ id: `A${i}`, name: `Activity ${i}`, kind: "activity" as const, duration: 480, wbs: pathOf(Math.floor(i / 10)) })),
     });
     assert.deepEqual(diagnostics, []);

@@ -3,7 +3,7 @@ import {
   codeChecks,
   describeValue,
   projectIdSchema,
-  readSchedule,
+  readShape,
   sortDiagnostics,
   type Diagnostic,
   type LocalDateTime,
@@ -502,7 +502,7 @@ export function importP6Xml(xml: string): ImportResult {
     activities: read.map((activity) => activity.input),
   };
 
-  const { schedule, diagnostics: shapeDiagnostics } = readSchedule(input);
+  const { schedule, diagnostics: shapeDiagnostics } = readShape(input);
   if (!schedule) return { diagnostics: shapeDiagnostics };
   const codeProblems = codeChecks(schedule);
   if (codeProblems.length > 0) return { diagnostics: sortDiagnostics(codeProblems) };

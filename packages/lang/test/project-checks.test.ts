@@ -1,6 +1,5 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { projectChecks } from "../src/schema/projectChecks.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
 
@@ -38,10 +37,9 @@ function base(): ScheduleInput {
 function checked(change: (s: ScheduleInput) => void) {
   const input = base();
   change(input);
-  const read = readSchedule(input);
-  assert.deepEqual(read.diagnostics, []);
-  assert.ok(read.schedule);
-  return projectChecks(read.schedule);
+  const { schedule, diagnostics } = readSchedule(input);
+  assert.equal(schedule === undefined, diagnostics.length > 0);
+  return diagnostics;
 }
 
 const activity = (s: ScheduleInput, id: string) => {

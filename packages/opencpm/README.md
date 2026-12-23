@@ -68,7 +68,7 @@ for (const id of dates.criticalPath ?? []) {
 
 ## 4. Check a schedule built as data
 
-`readSchedule` checks data built in code, or loaded from JSON, against the `Schedule` shape, and fills in defaults. `ScheduleInput` types that data, and `schemas/schedule.schema.json` describes the same shape as JSON Schema.
+`readSchedule` checks data built in code, or loaded from JSON, with the same checks `parseProject` runs on text, and fills in defaults. `ScheduleInput` types that data, and `schemas/schedule.schema.json` describes the same shape as JSON Schema.
 
 ```ts run
 import { calculate, readSchedule, type ScheduleInput } from "opencpm";
@@ -106,7 +106,7 @@ if (!dates.calculated) process.exit(1);
 console.log(`Finish: ${dates.project.finish}`);
 ```
 
-Durations here are in work minutes: 960 is 2 days of 8 hours. `readSchedule` checks shape only. `calculate` finds logic problems, such as a link to an activity that doesn't exist, or a loop.
+Durations here are in work minutes: 960 is 2 days of 8 hours. `readSchedule` returns no `schedule` when the data has an error, such as a link to an activity that doesn't exist, or a loop.
 
 ## 5. Write .cpm
 
@@ -180,7 +180,7 @@ console.log(VERSION);
 
 - `node_modules/opencpm/LANGUAGE.md` is the `.cpm` language reference, written for agents that write schedules. Read it from disk; it isn't a module.
 - `node_modules/opencpm/CHANGELOG.md` lists what changed in the public API by version. Read it when a call that used to work fails.
-- `opencpm/schemas/schedule.schema.json` describes what `readSchedule` accepts.
+- `opencpm/schemas/schedule.schema.json` describes the shape of the data `readSchedule` accepts.
 - `opencpm/schemas/calculated.schema.json` describes what `calculate` returns and `opencpm schedule` prints.
 
 ## 10. Bundling opencpm into your own command

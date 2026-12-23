@@ -114,7 +114,7 @@ The four dates are early start, early finish, late start and late finish. An act
 
 ## Next
 
-- **Save it as JSON.** `JSON.stringify(read.schedule)` is the whole schedule as JSON, and `readSchedule` reads it back.
+- **Save it as JSON.** `JSON.stringify(read.schedule)` is the whole schedule as JSON, and `readSchedule` checks it and reads it back. A schedule with an error, such as a loop, comes back as diagnostics.
 - **Write it as text or back to P6.** `writeProject` turns the schedule into `.cpm` files and `exportP6Xml` writes P6 XML. [Using OpenCPM in code](/library) shows both.
 - **Use TypeScript.** The package carries its own types, and each script on this page is valid TypeScript as written.
 - **Skip the code.** [Importing from P6](/importing-from-p6) does the same from the command line.

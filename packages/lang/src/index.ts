@@ -28,7 +28,7 @@ export type {
 } from "./schema/schedule.ts";
 export { codeOrder, codesInDisplayOrder, displayOrder, valuesInDisplayOrder, wbsInDisplayOrder } from "./schema/displayOrder.ts";
 export { codeChecks } from "./schema/projectChecks.ts";
-export { readSchedule, requireSchedule } from "./schema/readSchedule.ts";
+export { readSchedule, readShape, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
 export { calculatedSchema } from "./schema/calculated.ts";
 export type { ActivityResult, Calculated, Driver, WbsRollup } from "./schema/calculated.ts";

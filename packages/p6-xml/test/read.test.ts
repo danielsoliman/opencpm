@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate, parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
-import { importP6Xml, type P6Read } from "../src/read.ts";
+import { importP6Xml, parseXml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
 
 type Fields = Record<string, string | undefined>;
@@ -813,6 +813,10 @@ describe("spaces at either end", () => {
     });
     const plain = p6({ inside: wbs("100", "SITE", "Sitework") + activity("A1", { Name: "Activity  A1 ", PlannedDuration: "16.0" }) });
     assert.deepEqual(scheduleOf(spaced), scheduleOf(plain));
+  });
+
+  test("the line breaks and indents between elements are not text", () => {
+    assert.deepEqual(parseXml("<WBS>\n  <Name> Sitework </Name>\n</WBS>"), { name: "WBS", text: "", children: [{ name: "Name", text: " Sitework ", children: [] }] });
   });
 });
 

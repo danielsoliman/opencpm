@@ -18,7 +18,7 @@ const testFile = (name, { expected = 5, options = "{}" } = {}) => ({
   "tests/add.test.mjs": `import { test } from "node:test";\nimport assert from "node:assert/strict";\nimport { add } from "../src/add.mjs";\ntest(${JSON.stringify(name)}, ${options}, () => assert.equal(add(2, 3), ${expected}));\n`,
 });
 
-function checkBranch(branch, commits) {
+function checkBranch(branch, commits, { nodeOptions = "" } = {}) {
   const dir = mkdtempSync(join(SCRATCH, "branch-rules-test-"));
   const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore", env });
   const commit = (files, message) => {
@@ -35,7 +35,7 @@ function checkBranch(branch, commits) {
     git("update-ref", "refs/remotes/origin/main", "HEAD");
     git("checkout", "-q", "-b", branch);
     commits.forEach((files, index) => commit(files, `commit ${index + 1}`));
-    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", env });
+    const { status, stdout, stderr } = spawnSync(process.execPath, [SCRIPT], { cwd: dir, encoding: "utf8", env: { ...env, NODE_OPTIONS: nodeOptions } });
     return { status, stdout, stderr };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -47,6 +47,12 @@ describe("a fix's regression test is red before the fix and green after", { conc
     const { status, stdout, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), FIXED]);
     assert.equal(status, 0, stderr);
     assert.match(stdout, /^Red in \w+ commit 1, passing at the branch's head:\n {2}tests\/add\.test\.mjs > 2 and 3 make 5\n$/);
+  });
+
+  test("it reads the results under pnpm test:quiet's reporter too", () => {
+    const nodeOptions = `--test-reporter=${join(REPO, "tests/quiet-reporter.mjs")}`;
+    const { status, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), FIXED], { nodeOptions });
+    assert.equal(status, 0, stderr);
   });
 
   test("the test in the same commit as the fix fails: it was never red", () => {

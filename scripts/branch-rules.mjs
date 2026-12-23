@@ -23,14 +23,15 @@ function packageOf(checkout, file) {
 
 function runTests(checkout, files) {
   if (files.some((file) => file.startsWith("packages/opencpm/"))) execFileSync("pnpm", ["bundle"], { cwd: checkout, stdio: "pipe" });
-  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const { NODE_TEST_CONTEXT, NODE_OPTIONS, ...env } = process.env;
   return Object.entries(Object.groupBy(files, (file) => packageOf(checkout, file))).flatMap(([folder, inFolder]) => {
-    const { stdout } = spawnSync(process.execPath, ["--test", `--test-reporter=${REPORTER}`, ...inFolder.map((file) => relative(folder, file))], {
+    const { status, stdout, stderr } = spawnSync(process.execPath, ["--test", `--test-reporter=${REPORTER}`, ...inFolder.map((file) => relative(folder, file))], {
       cwd: join(checkout, folder),
       encoding: "utf8",
       env,
       maxBuffer: 2 ** 28,
     });
+    if (status !== 0 && status !== 1) throw new Error(`node --test could not run in ${join(checkout, folder)}: ${stderr}`);
     const prefix = folder === "." ? "" : `${folder}/`;
     return lines(stdout.trimEnd())
       .map((line) => JSON.parse(line))

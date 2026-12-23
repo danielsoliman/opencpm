@@ -1,3 +1,4 @@
+import { actualsOf } from "./actuals.ts";
 import type { Diagnostic, ErrorDiagnostic, Where } from "./diagnostic.ts";
 import { sortDiagnostics, whereOf as at } from "./diagnostic.ts";
 import { didYouMean } from "./didYouMean.ts";
@@ -142,11 +143,12 @@ function activityChecks(
     links.add(link);
   });
 
-  if (activity.progress.status === "complete" && "actualFinish" in activity.progress && activity.progress.actualFinish < activity.progress.actualStart) {
+  const actuals = actualsOf(activity);
+  if (actuals.status === "complete" && actuals.finish < actuals.start) {
     problems.push({
       code: "C0702",
       where: where(".progress.actualFinish"),
-      message: `Actual finish ${activity.progress.actualFinish} is before actual start ${activity.progress.actualStart}`,
+      message: `Actual finish ${actuals.finish} is before actual start ${actuals.start}`,
     });
   }
   return problems;

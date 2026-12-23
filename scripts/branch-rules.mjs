@@ -31,7 +31,10 @@ function runTests(checkout, files) {
       env,
       maxBuffer: 2 ** 28,
     });
-    return lines(stdout.trimEnd()).map((line) => JSON.parse(line));
+    const prefix = folder === "." ? "" : `${folder}/`;
+    return lines(stdout.trimEnd())
+      .map((line) => JSON.parse(line))
+      .map(({ name, outcome }) => ({ name: `${prefix}${name}`, outcome }));
   });
 }
 

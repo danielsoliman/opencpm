@@ -46,7 +46,7 @@ describe("a fix's regression test is red before the fix and green after", { conc
   test("the test first, then the fix, passes and names the test", () => {
     const { status, stdout, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), FIXED]);
     assert.equal(status, 0, stderr);
-    assert.match(stdout, /^Red in \w+ commit 1, passing at the branch's head:\n {2}2 and 3 make 5\n$/);
+    assert.match(stdout, /^Red in \w+ commit 1, passing at the branch's head:\n {2}tests\/add\.test\.mjs > 2 and 3 make 5\n$/);
   });
 
   test("the test in the same commit as the fix fails: it was never red", () => {
@@ -64,19 +64,37 @@ describe("a fix's regression test is red before the fix and green after", { conc
   test("a test still red at the head fails", () => {
     const { status, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), { "src/add.mjs": "export const add = () => 0;\n" }]);
     assert.equal(status, 1);
-    assert.match(stderr, /still failing or skipped at the branch's head: 2 and 3 make 5/);
+    assert.match(stderr, /still failing or skipped at the branch's head: tests\/add\.test\.mjs > 2 and 3 make 5/);
   });
 
   test("a red test skipped later fails", () => {
     const { status, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), testFile("2 and 3 make 5", { options: "{ skip: true }" })]);
     assert.equal(status, 1);
-    assert.match(stderr, /still failing or skipped at the branch's head: 2 and 3 make 5/);
+    assert.match(stderr, /still failing or skipped at the branch's head: tests\/add\.test\.mjs > 2 and 3 make 5/);
   });
 
   test("a fix whose only red test is replaced by another fails", () => {
     const { status, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), testFile("2 and 3 make -1", { expected: -1 })]);
     assert.equal(status, 1);
-    assert.match(stderr, /gone or renamed at the branch's head, so nothing proves the fix: 2 and 3 make 5/);
+    assert.match(stderr, /gone or renamed at the branch's head, so nothing proves the fix: tests\/add\.test\.mjs > 2 and 3 make 5/);
+  });
+
+  test("a test of the same name in another group doesn't stand in for the red one", () => {
+    const groups = (sum) => ({
+      "tests/add.test.mjs": `import { describe, test } from "node:test";\nimport assert from "node:assert/strict";\nimport { add } from "../src/add.mjs";\n${sum}describe("zeros", () => { test("adds", () => assert.equal(add(0, 0), 0)); });\n`,
+    });
+    const { status, stderr } = checkBranch("fix/add", [groups(`describe("sums", () => { test("adds", () => assert.equal(add(2, 3), 5)); });\n`), groups("")]);
+    assert.equal(status, 1);
+    assert.match(stderr, /so nothing proves the fix: tests\/add\.test\.mjs > sums > adds$/m);
+  });
+
+  test("a test of the same file and name in another package doesn't stand in for the red one", () => {
+    const inPackage = (folder, body) => ({ [`${folder}/package.json`]: "{}\n", [`${folder}/test/a.test.mjs`]: `import { test } from "node:test";\n${body}` });
+    const red = `test("adds", () => { throw new Error("red"); });\n`;
+    const green = `test("adds", () => {});\n`;
+    const { status, stderr } = checkBranch("fix/add", [{ ...inPackage("packages/a", red), ...inPackage("packages/b", green) }, inPackage("packages/a", "")]);
+    assert.equal(status, 1);
+    assert.match(stderr, /so nothing proves the fix: packages\/a\/test\/a\.test\.mjs > adds$/m);
   });
 
   test("a feature branch isn't held to it", () => {

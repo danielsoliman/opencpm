@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../src/schema/canonical.ts";
-import { projectChecks } from "../src/schema/projectChecks.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
@@ -13,7 +12,6 @@ function fromData(input: ScheduleInput): Schedule {
   const { schedule, diagnostics } = readSchedule(input);
   assert.deepEqual(diagnostics, []);
   assert.ok(schedule);
-  assert.deepEqual(projectChecks(schedule), []);
   return schedule;
 }
 

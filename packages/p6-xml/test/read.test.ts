@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
+import { calculate, parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { importP6Xml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
@@ -811,4 +811,20 @@ describe("ObjectIds", () => {
       assert.deepEqual({ ...other, objectId: record.objectId }, record);
     }
   });
+});
+
+test("a P6 file with a logic loop imports, and calculate and the written text report the loop", () => {
+  const first = nextObjectId;
+  const schedule = scheduleOf(
+    p6({
+      inside:
+        wbs("100", "SITE", "Sitework") +
+        activity("A1") +
+        activity("A2") +
+        relationship(first, first + 1, "Finish to Start") +
+        relationship(first + 1, first, "Finish to Start"),
+    }),
+  );
+  assert.deepEqual(calculate(schedule).diagnostics.map((d) => d.code), ["C0604"]);
+  assert.deepEqual(parseProject(writeProject(schedule)).diagnostics.map((d) => d.code), ["C0604"]);
 });

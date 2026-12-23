@@ -132,7 +132,7 @@ jobs:
           fi
           printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
           echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
-      - run: pnpm --filter ./packages/opencpm test
+      - run: pnpm test ./packages/opencpm
 
   docs:
     name: docs site's Mint check

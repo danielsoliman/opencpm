@@ -63,7 +63,7 @@ function fixProblems() {
   if (red.length === 0) return [`The first commit with tests must fail without the fix, and every test it changes passes there: ${regression.label}`];
 
   const atHead = runTests(root, regression.tests.filter((file) => existsSync(join(root, file))));
-  const outcomesOf = (name) => atHead.filter((result) => result.name === name).map(({ outcome }) => outcome);
+  const outcomesOf = (name) => atHead.filter((result) => name === result.name || name.startsWith(`${result.name} > `)).map(({ outcome }) => outcome);
   const { proven = [], broken = [], missing = [] } = Object.groupBy(red, (name) => {
     const outcomes = outcomesOf(name);
     if (outcomes.length === 0) return "missing";

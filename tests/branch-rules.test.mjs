@@ -79,6 +79,15 @@ describe("a fix's regression test is red before the fix and green after", { conc
     assert.match(stderr, /still failing or skipped at the branch's head: tests\/add\.test\.mjs > 2 and 3 make 5/);
   });
 
+  test("a red test whose whole group is skipped later fails, even when another red test passes", () => {
+    const group = (options) => ({
+      "tests/add.test.mjs": `import { describe, test } from "node:test";\nimport assert from "node:assert/strict";\nimport { add } from "../src/add.mjs";\ndescribe("sums", ${options}, () => { test("1 and 1 make 2", () => assert.equal(add(1, 1), 2)); });\ntest("2 and 3 make 5", () => assert.equal(add(2, 3), 5));\n`,
+    });
+    const { status, stderr } = checkBranch("fix/add", [group("{}"), { ...group("{ skip: true }"), ...FIXED }]);
+    assert.equal(status, 1);
+    assert.match(stderr, /still failing or skipped at the branch's head: tests\/add\.test\.mjs > sums > 1 and 1 make 2$/m);
+  });
+
   test("a fix whose only red test is replaced by another fails", () => {
     const { status, stderr } = checkBranch("fix/add", [testFile("2 and 3 make 5"), testFile("2 and 3 make -1", { expected: -1 })]);
     assert.equal(status, 1);

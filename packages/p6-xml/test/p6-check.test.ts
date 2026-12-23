@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
 import { checkFixture, droppedByHandFrom, summary } from "../src/check.ts";
 import { importP6Xml } from "../src/read.ts";
-import { exportP6Xml } from "../src/write.ts";
+import { exportP6Xml } from "./p6Schema.ts";
 import { FIXTURES, P6_SCHEDULES, fixtureXml, loadCpm, readFixture } from "./fixtures.ts";
 
 const fixtureFile = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");

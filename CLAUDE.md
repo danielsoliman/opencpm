@@ -60,6 +60,7 @@ Branded types for values of the same plain type that mean different things (Acti
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → `packages/p6-xml/test/safety.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
 - **The P6 originals, the Python simulator and the forbidden-words list:** the owner's private `opencpm-private` repo, whose README says how to use them. `OPENCPM_FORBIDDEN_WORDS` holds the list's path, and CI reads the list from the `FORBIDDEN_WORDS` secret. → `packages/p6-xml/test/safety.test.ts`
+- **P6's XML schema:** every P6 XML export the P6 XML tests make is checked with `xmllint` against P6's own schema, `p6apibo.xsd`. It is Oracle's file, so it lives in the owner's private `opencpm-private` repo and never enters this one. `OPENCPM_P6_SCHEMA` holds its path (default `.scratch/p6apibo.xsd`; without it the check is skipped), and CI reads it from the `P6_SCHEMA` secret. → `packages/p6-xml/test/p6-schema.test.ts`
 
 ## Commands
 

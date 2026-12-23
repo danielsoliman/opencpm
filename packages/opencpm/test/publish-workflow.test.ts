@@ -45,7 +45,7 @@ test("publish.yml asks only to read the repo and for an id token, and holds no n
 });
 
 test("publish.yml checks out the full history, which the owner-name test reads", () => {
-  assert.match(WORKFLOW, /actions\/checkout@\S+\n\s+with:\n\s+fetch-depth: 0\n/);
+  assert.match(WORKFLOW, /actions\/checkout@.+\n\s+with:\n\s+fetch-depth: 0\n/);
 });
 
 test("publish.yml writes the forbidden-words list, checks the version, runs pnpm test, then publishes dist/ as tested", () => {

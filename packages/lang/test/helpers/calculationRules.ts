@@ -1,0 +1,179 @@
+import { momentFrom, twentyFourHourCalendar, workCalendar, type Moment, type WorkCalendar } from "../../src/compiler/calendar.ts";
+import type { ActivityResult, Calculated, Driver } from "../../src/schema/calculated.ts";
+import type { ActivityId, CalendarId } from "../../src/schema/ids.ts";
+import type { Activity, Predecessor, Schedule } from "../../src/schema/schedule.ts";
+
+type End = "start" | "finish";
+type Dates = Record<End, Moment>;
+type Limit = { end: End; at: Moment; from: string };
+type Snap = (at: Moment) => Moment;
+
+const PREDECESSOR_END = { FS: "finish", SS: "start", FF: "finish", SF: "start" } as const satisfies Record<Predecessor["type"], End>;
+const SUCCESSOR_END = { FS: "start", SS: "start", FF: "finish", SF: "finish" } as const satisfies Record<Predecessor["type"], End>;
+
+const hasLateDatesOnly = (activity: Activity) => activity.constraint?.kind === "as-late-as-possible";
+
+function resultExpectedOf(activity: Activity): ActivityResult["result"] {
+  if (activity.progress.status === "complete") return "complete";
+  if (activity.kind === "level-of-effort") return "not-calculated";
+  return hasLateDatesOnly(activity) ? "late-only" : "scheduled";
+}
+
+function workLeft(activity: Activity): number {
+  if (activity.kind !== "activity") return 0;
+  return activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
+}
+
+const earlyOf = (result: ActivityResult): Dates | undefined =>
+  result.result === "scheduled" ? { start: momentFrom(result.earlyStart), finish: momentFrom(result.earlyFinish) } : undefined;
+
+const lateOf = (result: ActivityResult): Dates | undefined =>
+  result.result === "scheduled" || result.result === "late-only" ? { start: momentFrom(result.lateStart), finish: momentFrom(result.lateFinish) } : undefined;
+
+function actualsOf({ progress }: Activity): Dates | undefined {
+  if (progress.status !== "complete") return undefined;
+  if ("at" in progress) return { start: momentFrom(progress.at), finish: momentFrom(progress.at) };
+  return { start: momentFrom(progress.actualStart), finish: momentFrom(progress.actualFinish) };
+}
+
+function earlySnap(activity: Activity, calendar: WorkCalendar, end: End): Snap {
+  const standsAtAFinish = workLeft(activity) > 0 ? end === "finish" : activity.kind === "milestone" && activity.edge === "finish";
+  return standsAtAFinish ? calendar.nextFinish : calendar.nextStart;
+}
+
+function lateSnap(activity: Activity, calendar: WorkCalendar, end: End): Snap {
+  const standsAtAStart = workLeft(activity) > 0 ? end === "start" : activity.kind === "milestone" && activity.edge === "start";
+  return standsAtAStart ? calendar.prevStart : calendar.prevFinish;
+}
+
+const relationshipName = (predecessor: string, type: Predecessor["type"]) => `${predecessor} ${type}`;
+const driverName = (driver: Driver) => (driver.kind === "relationship" ? relationshipName(driver.predecessor, driver.type) : driver.kind);
+
+export function brokenRules(schedule: Schedule, calculated: Calculated): string[] {
+  if (!calculated.calculated) return ["The schedule isn't calculated"];
+  const { project } = schedule;
+  const { options } = project;
+  const dataDate = momentFrom(project.dataDate);
+  const broken: string[] = [];
+
+  const calendars = new Map<CalendarId, WorkCalendar>(schedule.calendars.map((calendar) => [calendar.id, workCalendar(calendar)]));
+  const calendarOf = (activity: Activity) => calendars.get(activity.calendar ?? project.calendar)!;
+  const activities = new Map<ActivityId, Activity>(schedule.activities.map((activity) => [activity.id, activity]));
+  const results = new Map<ActivityId, ActivityResult>(calculated.activities.map((result) => [result.id, result]));
+  const successors = new Map<ActivityId, { successor: Activity; link: Predecessor }[]>(schedule.activities.map(({ id }) => [id, []]));
+  for (const successor of schedule.activities) for (const link of successor.predecessors) successors.get(link.id)!.push({ successor, link });
+
+  function restrains(predecessor: Activity, { type }: Predecessor, successor: Activity): boolean {
+    if (predecessor.kind === "level-of-effort" || successor.kind === "level-of-effort") return false;
+    if (successor.progress.status === "complete") return false;
+    if (successor.progress.status === "not-started" || options.outOfSequence === "retained-logic") return true;
+    return SUCCESSOR_END[type] === "finish";
+  }
+
+  function lagFrom(predecessor: Activity, { type, lag }: Predecessor): number {
+    if (type !== "SS" || lag <= 0 || predecessor.progress.status !== "in-progress") return lag;
+    const usedUp = calendarOf(predecessor).workBetween(momentFrom(predecessor.progress.actualStart), dataDate);
+    return Math.max(0, lag - Math.max(0, usedUp));
+  }
+
+  function lagCalendar(predecessor: Activity, successor: Activity): WorkCalendar {
+    const byOption = {
+      predecessor: () => calendarOf(predecessor),
+      successor: () => calendarOf(successor),
+      "24-hour": twentyFourHourCalendar,
+      "project-default": () => calendars.get(project.calendar)!,
+    };
+    return byOption[options.lagCalendar]();
+  }
+
+  function datesFedForward(predecessor: Activity): Dates | undefined {
+    const actuals = actualsOf(predecessor);
+    if (!actuals) return earlyOf(results.get(predecessor.id)!);
+    return { start: Math.min(actuals.start, dataDate) as Moment, finish: Math.min(actuals.finish, dataDate) as Moment };
+  }
+
+  function noEarlierThan(activity: Activity, early: Dates, reported: readonly string[]): Limit[] {
+    const limits: Limit[] = [{ end: "start", at: dataDate, from: "data-date" }];
+    for (const link of activity.predecessors) {
+      const predecessor = activities.get(link.id)!;
+      if (!restrains(predecessor, link, activity)) continue;
+      const end = SUCCESSOR_END[link.type];
+      const from = relationshipName(link.id, link.type);
+      const dates = datesFedForward(predecessor);
+      if (dates) limits.push({ end, at: lagCalendar(predecessor, activity).walk(dates[PREDECESSOR_END[link.type]], lagFrom(predecessor, link)), from });
+      else if (reported.includes(from)) limits.push({ end, at: early[end], from });
+    }
+    const { constraint } = activity;
+    if ((constraint?.kind === "start-on" || constraint?.kind === "start-on-or-after") && activity.progress.status === "not-started") {
+      limits.push({ end: "start", at: momentFrom(constraint.at), from: "constraint" });
+    }
+    if (constraint?.kind === "finish-on" || constraint?.kind === "finish-on-or-after") {
+      const at = momentFrom(constraint.at);
+      limits.push({ end: "finish", at: workLeft(activity) > 0 ? calendarOf(activity).prevFinish(at) : at, from: "constraint" });
+    }
+    return limits;
+  }
+
+  function noLaterThan(activity: Activity, late: Dates, early: Dates | undefined): Limit[] {
+    const limits: Limit[] = [];
+    const finishBy = project.finishBy ?? calculated.project.finish;
+    if (finishBy !== undefined) limits.push({ end: "finish", at: momentFrom(finishBy), from: "project finish" });
+    const links = successors.get(activity.id)!;
+    if (options.openEndsCritical && links.length === 0) limits.push({ end: "finish", at: early?.finish ?? late.finish, from: "open end" });
+    for (const { successor, link } of links) {
+      const following = lateOf(results.get(successor.id)!);
+      if (!following || !restrains(activity, link, successor)) continue;
+      const at = lagCalendar(activity, successor).walk(following[SUCCESSOR_END[link.type]], -lagFrom(activity, link));
+      limits.push({ end: PREDECESSOR_END[link.type], at, from: `${link.type} ${successor.id}` });
+    }
+    const { constraint } = activity;
+    if ((constraint?.kind === "start-on" || constraint?.kind === "start-on-or-before") && activity.progress.status === "not-started") {
+      limits.push({ end: "start", at: momentFrom(constraint.at), from: "constraint" });
+    }
+    if (constraint?.kind === "finish-on" || constraint?.kind === "finish-on-or-before") limits.push({ end: "finish", at: momentFrom(constraint.at), from: "constraint" });
+    return limits;
+  }
+
+  function checkDates(activity: Activity, name: "early" | "late", dates: Dates, holding: readonly Limit[]) {
+    if (dates.start > dates.finish) broken.push(`${activity.id}: ${name} start is after ${name} finish`);
+    const { walk } = calendarOf(activity);
+    const work = workLeft(activity);
+    const fits = { start: walk(dates.start, work) === dates.finish, finish: walk(dates.finish, -work) === dates.start };
+    if (holding.length === 0) broken.push(`${activity.id}: nothing holds its ${name} dates`);
+    else if (!holding.some(({ end }) => fits[end])) broken.push(`${activity.id}: ${name} start and ${name} finish aren't its duration apart`);
+  }
+
+  for (const activity of schedule.activities) {
+    const { id } = activity;
+    const result = results.get(id);
+    if (result?.result !== resultExpectedOf(activity)) {
+      broken.push(`${id}: the result is ${result?.result ?? "missing"}, not ${resultExpectedOf(activity)}`);
+      continue;
+    }
+    const calendar = calendarOf(activity);
+    const early = earlyOf(result);
+    const late = lateOf(result);
+
+    if (early && result.result === "scheduled") {
+      const reported = result.drivenBy.map(driverName);
+      const limits = noEarlierThan(activity, early, reported).map((limit) => ({ ...limit, at: earlySnap(activity, calendar, limit.end)(limit.at) }));
+      for (const { end, at, from } of limits) if (early[end] < at) broken.push(`${id}: early ${end} is before ${from} allows`);
+      const driving = limits.filter(({ end, at }) => early[end] === at);
+      checkDates(activity, "early", early, driving);
+      const expected = driving.map(({ from }) => from);
+      if (reported.sort().join() !== expected.sort().join()) broken.push(`${id}: driven by ${reported.join(", ") || "nothing"}, but its early dates sit on ${expected.join(", ") || "nothing"}`);
+    }
+
+    if (late) {
+      const limits = noLaterThan(activity, late, early).map((limit) => ({ ...limit, at: lateSnap(activity, calendar, limit.end)(limit.at) }));
+      for (const { end, at, from } of limits) if (late[end] > at) broken.push(`${id}: late ${end} is after ${from} allows`);
+      checkDates(activity, "late", late, limits.filter(({ end, at }) => late[end] === at));
+    }
+  }
+
+  const latestEarlyFinish = Math.max(...calculated.activities.map((result) => earlyOf(result)?.finish ?? -Infinity));
+  const finish = calculated.project.finish === undefined ? -Infinity : momentFrom(calculated.project.finish);
+  const hasUnseenEarlyDates = calculated.activities.some((result) => result.result === "late-only");
+  if (hasUnseenEarlyDates ? finish < latestEarlyFinish : finish !== latestEarlyFinish) broken.push("The project finish isn't the latest early finish");
+  return broken;
+}

@@ -261,3 +261,19 @@ test("a code read from a file goes back to that file", () => {
   const files = Object.fromEntries(writeProject(scheduleOf({ ...codeBasics, "dictionary/area.cpm": "code Area\n    value N\n" })).map((file) => [file.path, file.source]));
   assert.equal(files["dictionary/area.cpm"], "code Area\n    value N\n");
 });
+
+describe("readSchedule refuses data that wouldn't come back from text the same (CPM-60)", () => {
+  const pour = { id: "A1", name: "Pour", kind: "activity", duration: 480 } as const;
+
+  test("an activity in a WBS node nobody named", () => {
+    assert.deepEqual(readSchedule({ project, calendars: [fiveDay], activities: [{ ...pour, wbs: ["X", "Y"] }] }), {
+      diagnostics: [{ code: "C0503", where: { path: "activities[0].wbs" }, message: "WBS X.Y is never named" }],
+    });
+  });
+
+  test("a WBS node named twice, whose second name the text would lose", () => {
+    const { schedule, diagnostics } = readSchedule({ project, calendars: [fiveDay], wbs: [{ path: ["X"], name: "Slab" }, { path: ["X"], name: "Footings" }], activities: [pour] });
+    assert.equal(schedule, undefined);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0502", { path: "wbs[1].path" }]]);
+  });
+});

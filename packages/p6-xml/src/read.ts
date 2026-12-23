@@ -84,7 +84,7 @@ const parser = new XMLParser({
   ignoreAttributes: true,
   ignoreDeclaration: true,
   removeNSPrefix: true,
-  trimValues: true,
+  trimValues: false,
   parseTagValue: false,
 });
 
@@ -97,7 +97,7 @@ function toElement(name: string, nodes: OrderedNode[]): XmlElement {
       else children.push(toElement(key, value));
     }
   }
-  return { name, text, children };
+  return { name, text: children.length > 0 ? "" : text, children };
 }
 
 export function parseXml(xml: string): XmlElement {
@@ -108,13 +108,14 @@ export function parseXml(xml: string): XmlElement {
 
 const children = (element: XmlElement, name: string) => element.children.filter((child) => child.name === name);
 
-function text(element: XmlElement, name: string): string | undefined {
-  const found = element.children.find((child) => child.name === name)?.text.trim();
-  return found === "" ? undefined : found;
-}
+const nonEmpty = (value: string | undefined) => (value === "" ? undefined : value);
 
-function required(element: XmlElement, name: string, where: string): string {
-  const found = text(element, name);
+const textAsWritten = (element: XmlElement, name: string) => nonEmpty(element.children.find((child) => child.name === name)?.text);
+
+const text = (element: XmlElement, name: string) => nonEmpty(textAsWritten(element, name)?.trim());
+
+function required(element: XmlElement, name: string, where: string, read = text): string {
+  const found = read(element, name);
   if (found === undefined) throw new Error(`${where}: missing <${name}>`);
   return found;
 }
@@ -188,7 +189,7 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
   const type = text(element, "Type");
   return {
     id,
-    name: text(element, "Name") ?? "",
+    name: textAsWritten(element, "Name") ?? "",
     ...(type === undefined ? {} : { scope: fromP6(CALENDAR_SCOPE, type, "calendar Type") }),
     hoursPerDay: Number(required(element, "HoursPerDay", where)),
     week,
@@ -212,7 +213,7 @@ function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
   const secure = text(element, "IsSecureCode");
   const sortOrder = optionalNumber(element, "SequenceNumber");
   return {
-    name: required(element, "Name", where),
+    name: required(element, "Name", where, textAsWritten),
     ...(scope === undefined ? {} : { scope: fromP6(CODE_SCOPE, scope, "code type Scope") }),
     ...(maxLength === undefined ? {} : { maxLength }),
     ...(secure === undefined ? {} : { secure: fromP6(SECURE, secure, "IsSecureCode") === "yes" }),
@@ -221,11 +222,11 @@ function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
 }
 
 function codeValueInput({ element, where }: Located): CodeValueInput {
-  const value = required(element, "CodeValue", where);
+  const value = required(element, "CodeValue", where, textAsWritten);
   if (text(element, "ParentObjectId") !== undefined) {
     throw new Error(`${where}: the code value ${value} sits under another value, which OpenCPM doesn't bring in yet (${HIERARCHICAL_CODES_ISSUE})`);
   }
-  const description = text(element, "Description");
+  const description = textAsWritten(element, "Description");
   const sortOrder = optionalNumber(element, "SequenceNumber");
   const color = text(element, "Color")?.replace(/^#/, "");
   return {
@@ -303,7 +304,7 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
   const constraint = constraintOf(element, where, diagnostics);
   const common = {
     id,
-    name: text(element, "Name") ?? "",
+    name: textAsWritten(element, "Name") ?? "",
     wbs: context.wbsOf(objectIdAt(element, "WBSObjectId")),
     calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at, `Activity ${id}: its calendar`),
     ...(constraint ? { constraint } : {}),
@@ -390,14 +391,14 @@ export function importP6Xml(xml: string): ImportResult {
 
   const allCalendars = topThenProject("Calendar");
   const isResource = ({ element }: { element: XmlElement }) => text(element, "Type") === RESOURCE_CALENDAR_TYPE;
-  const resourceCalendarNames = new Map(allCalendars.filter(isResource).map(({ element, where }) => [objectIdOf(element, where), text(element, "Name") ?? ""]));
+  const resourceCalendarNames = new Map(allCalendars.filter(isResource).map(({ element, where }) => [objectIdOf(element, where), textAsWritten(element, "Name") ?? ""]));
   const nextCalendarId = calendarIdMaker();
   const calendars = allCalendars
     .filter((calendar) => !isResource(calendar))
     .map(({ element, where }) => ({
       element,
       objectId: objectIdOf(element, where),
-      id: nextCalendarId(text(element, "Name") ?? ""),
+      id: nextCalendarId(textAsWritten(element, "Name") ?? ""),
     }));
   const calendarIdByObjectId = new Map(calendars.map((calendar) => [calendar.objectId, calendar.id]));
   const calendarIdOf = (objectId: P6ObjectId | undefined, where: string, whose: string) => {
@@ -412,13 +413,13 @@ export function importP6Xml(xml: string): ImportResult {
   const wbsNodes: P6Wbs[] = children(project, "WBS").map((element, i) => {
     const where = `Project.WBS[${i}]`;
     const parent = objectIdAt(element, "ParentObjectId");
-    const code = text(element, "Code");
+    const code = textAsWritten(element, "Code");
     const sequenceNumber = text(element, "SequenceNumber");
     return {
       objectId: objectIdOf(element, where),
       ...(parent === undefined ? {} : { parent }),
       ...(code === undefined ? {} : { code }),
-      name: text(element, "Name") ?? "",
+      name: textAsWritten(element, "Name") ?? "",
       ...(sequenceNumber === undefined ? {} : { sequenceNumber: Number(sequenceNumber) }),
       where: `${where}.Code`,
     };
@@ -483,7 +484,7 @@ export function importP6Xml(xml: string): ImportResult {
   const finishBy = optionalDateTime(project, "MustFinishByDate");
   const input: ScheduleInput = {
     project: {
-      name: text(project, "Name") ?? "",
+      name: textAsWritten(project, "Name") ?? "",
       id,
       start: dateTime(required(project, "PlannedStartDate", where)),
       dataDate: dateTime(required(project, "DataDate", where)),

@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Schedule } from "@opencpm/lang";
@@ -17,7 +17,7 @@ type P6Schema = { kind: "found"; path: string } | { kind: "absent"; reason: stri
 
 function findP6Schema(): P6Schema {
   const fromEnv = process.env.OPENCPM_P6_SCHEMA;
-  const path = fromEnv || join(SCRATCH, "p6apibo.xsd");
+  const path = fromEnv ? resolve(fromEnv) : join(SCRATCH, "p6apibo.xsd");
   if (existsSync(path)) return { kind: "found", path };
   if (fromEnv) throw new Error(`OPENCPM_P6_SCHEMA points at ${path}, which doesn't exist`);
   return { kind: "absent", reason: `no P6 schema at ${path}; set OPENCPM_P6_SCHEMA to its path` };

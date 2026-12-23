@@ -40,5 +40,5 @@ test("every test exports through p6Schema.ts, so every export is checked", () =>
 });
 
 test("Oracle's schema never enters this repo", () => {
-  assert.equal(execFileSync("git", ["ls-files", ":/*.xsd"], { cwd: import.meta.dirname, encoding: "utf8" }), "");
+  assert.equal(execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", ":/*.xsd"], { cwd: import.meta.dirname, encoding: "utf8" }), "");
 });

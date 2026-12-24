@@ -1,9 +1,9 @@
 import { existsSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 const REPO = join(import.meta.dirname, "..");
 
-process.env.OPENCPM_P6_SCHEMA ??= join(REPO, ".scratch/p6apibo.xsd");
+process.env.OPENCPM_P6_SCHEMA = resolve(process.env.OPENCPM_P6_SCHEMA || join(REPO, ".scratch/p6apibo.xsd"));
 if (!existsSync(process.env.OPENCPM_P6_SCHEMA)) throw new Error(`Mutation testing needs P6's XML schema; there is none at ${process.env.OPENCPM_P6_SCHEMA}`);
 
 const testRun = (files) => `node --import ./mutation/fixed-seed.mjs --test --test-isolation=none ${files.map((file) => `"${file}"`).join(" ")}`;

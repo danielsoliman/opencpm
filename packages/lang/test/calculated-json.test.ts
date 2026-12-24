@@ -56,11 +56,11 @@ describe("every kind of hand-built result passes calculatedSchema", () => {
 });
 
 describe("the project's must-finish-by date", () => {
-  const finishByShown = (project: string) => calculatedOf(withBasics({ "project.cpm": project, "activities.cpm": ACTIVITIES })).project.finishBy;
+  const projectShown = (project: string) => calculatedOf(withBasics({ "project.cpm": project, "activities.cpm": ACTIVITIES })).project;
 
   test("is in the calculated result when the project has one, and left out when it doesn't", () => {
-    assert.equal(finishByShown(`${PROJECT}    finish-by 2027-03-12\n`), "2027-03-12T16:00");
-    assert.equal(finishByShown(PROJECT), undefined);
+    assert.equal(projectShown(`${PROJECT}    finish-by 2027-03-12\n`).finishBy, "2027-03-12T16:00");
+    assert.equal("finishBy" in projectShown(PROJECT), false);
   });
 });
 

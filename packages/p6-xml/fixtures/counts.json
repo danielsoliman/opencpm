@@ -168,26 +168,22 @@
   },
   "p12": {
     "compared": {
-      "earlyStart": 1799,
-      "earlyFinish": 1799,
-      "lateStart": 1799,
-      "lateFinish": 1799
+      "earlyStart": 1803,
+      "earlyFinish": 1803,
+      "lateStart": 1803,
+      "lateFinish": 1803
     },
-    "pins": {
-      "stale": 4
-    },
+    "pins": {},
     "dropped": 0
   },
   "p13": {
     "compared": {
-      "earlyStart": 1550,
-      "earlyFinish": 1550,
-      "lateStart": 1550,
-      "lateFinish": 1550
+      "earlyStart": 1563,
+      "earlyFinish": 1563,
+      "lateStart": 1563,
+      "lateFinish": 1563
     },
-    "pins": {
-      "stale": 13
-    },
+    "pins": {},
     "dropped": 0
   },
   "p14": {
@@ -226,6 +222,16 @@
       "earlyFinish": 35,
       "lateStart": 35,
       "lateFinish": 35
+    },
+    "pins": {},
+    "dropped": 0
+  },
+  "p18": {
+    "compared": {
+      "earlyStart": 34,
+      "earlyFinish": 34,
+      "lateStart": 34,
+      "lateFinish": 34
     },
     "pins": {},
     "dropped": 0

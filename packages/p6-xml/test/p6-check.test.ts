@@ -3,9 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
 import { checkAgainstP6, droppedByHandFrom, summary } from "../testkit/check.ts";
-import { importP6Xml } from "../src/read.ts";
-import { exportP6Xml } from "./p6Schema.ts";
-import { FIXTURES, P6_SCHEDULES, fixtureXml, loadCpm, readFixture } from "./fixtures.ts";
+import { FIXTURES, P6_SCHEDULES, fixtureXml, readFixture } from "./fixtures.ts";
 
 const fixtureFile = (name: string) => readFileSync(new URL(`../fixtures/${name}`, import.meta.url), "utf8");
 
@@ -51,61 +49,6 @@ describe("AC 69: the summary", () => {
   });
 });
 
-describe("AC 6: an activity completed after P6 last calculated", () => {
-  const schedule = loadCpm({
-    "project.cpm": `project "Probe"
-    id PROBE
-    start 2027-01-04
-    data-date 2027-01-11
-    calendar 5day
-    out-of-sequence progress-override
-`,
-    "calendars/5day.cpm": `calendar 5day "Standard"
-    hours-per-day 8
-    mon-fri 08:00-16:00
-`,
-    "activities.cpm": `P "Finished first" 2d
-    progress complete 2027-01-04 2027-01-05
-
-A "Open predecessor" 2d
-
-C "Completed after the last calculation" 2d
-    preds P FS, A FS
-    progress complete 2027-01-06 2027-01-07
-
-S "Open successor" 2d
-    preds C FS
-
-X "Unrelated" 2d
-`,
-  });
-  const open = { EarlyStartDate: "2027-01-11T08:00:00", EarlyFinishDate: "2027-01-12T16:00:00", LateStartDate: "2027-01-11T08:00:00", LateFinishDate: "2027-01-12T16:00:00" };
-
-  function pinsWithStoredStartOfC(earlyStart: string) {
-    const stored: Record<string, Record<string, string>> = { A: open, S: open, X: open, C: { EarlyStartDate: earlyStart, EarlyFinishDate: "2027-01-12T16:00:00" } };
-    const { xml } = exportP6Xml(schedule);
-    assert.ok(xml);
-    const withStored = xml.replace(/<Id>(\w+)<\/Id>/g, (id, activity: string) =>
-      Object.entries(stored[activity] ?? {}).reduce((element, [name, date]) => `${element}<${name}>${date}</${name}>`, id),
-    );
-    const { read } = importP6Xml(withStored);
-    assert.ok(read);
-    return [...checkAgainstP6(read, []).pins];
-  }
-
-  test("a complete activity whose stored early start is after the data date pins its open successors and its open predecessors as stale", () => {
-    assert.deepEqual(pinsWithStoredStartOfC("2027-01-11T08:00:00"), [
-      ["A", "stale"],
-      ["S", "stale"],
-    ]);
-  });
-
-  test("one whose stored early start is on or before the data date pins nothing", () => {
-    assert.deepEqual(pinsWithStoredStartOfC("2027-01-11T00:00:00"), []);
-    assert.deepEqual(pinsWithStoredStartOfC("2027-01-06T08:00:00"), []);
-  });
-});
-
 describe("AC 12: the out-of-sequence test schedule", () => {
   const exports = [
     ["p14", "progress-override"],
@@ -137,4 +80,12 @@ describe("the out-of-sequence test schedule as P6 Professional 23.12 exported it
       assert.deepEqual(result.counts, checkAgainstP6(readFixture(cloud), []).counts);
     });
   }
+
+  test("CPM-135: p18, after C01A is completed ahead of its open predecessor and F9 under Retained Logic, holds C01B behind that predecessor, and every date checks", () => {
+    const read = readFixture("p18");
+    assert.equal(read.schedule.project.options.outOfSequence, "retained-logic");
+    assert.equal(read.schedule.activities.find((activity) => activity.id === "C01A")?.progress.status, "complete");
+    assert.equal(read.activities.get("C01B")?.stored.earlyStart, "2027-01-18T08:00");
+    assert.deepEqual(checkAgainstP6(read, []).differences, []);
+  });
 });

@@ -82,18 +82,28 @@ describe("Progress Override: which relationships count", () => {
 });
 
 describe("Retained Logic: which relationships count", () => {
-  const expected: Record<Status, boolean> = { "not-started": true, "in-progress": true, complete: false };
-  for (const successor of STATUSES) {
+  for (const successor of ["not-started", "in-progress"] as const) {
     for (const type of RELATIONSHIP_TYPES) {
-      const verdict = expected[successor];
-      test(`${type} into a ${successor} successor ${verdict ? "counts" : "is moot"}, whatever the predecessor`, () => {
+      test(`${type} into a ${successor} successor counts, whatever the predecessor`, () => {
         for (const predecessor of STATUSES) {
           const graph = graphOf(pair(predecessor, successor, type), new Map(), RETAINED_LOGIC);
-          assert.equal(counts(graph, onlyLinkInto(graph, "S")), verdict, `predecessor ${predecessor}`);
+          assert.equal(counts(graph, onlyLinkInto(graph, "S")), true, `predecessor ${predecessor}`);
         }
       });
     }
   }
+  for (const type of RELATIONSHIP_TYPES) {
+    test(`${type} into a complete successor counts only from a predecessor that isn't complete`, () => {
+      for (const predecessor of STATUSES) {
+        const graph = graphOf(pair(predecessor, "complete", type), new Map(), RETAINED_LOGIC);
+        assert.equal(counts(graph, onlyLinkInto(graph, "S")), predecessor !== "complete", `predecessor ${predecessor}`);
+      }
+    });
+  }
+  test("a complete level of effort carries no logic, since its relationships are ignored", () => {
+    const graph = graphOf(`A "Open" 1d\n\nL "Supervision" level-of-effort\n    preds A SS\n    progress complete 2027-02-01 2027-02-12\n`, new Map(), RETAINED_LOGIC);
+    assert.equal(graph.nodes[indexOf(graph, "L")]!.role.kind, "complete");
+  });
 });
 
 describe("the predecessor's dates, as used by a counted relationship", () => {

@@ -101,6 +101,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - The P6 XML import keeps a space at the start or end of a name, a WBS code, a code value or a code description. It dropped them before, so WBS siblings `SITE` and `SITE ` came in with one path.
 - `node_modules` can't be a WBS code: text gives C0204, and data or a P6 import C0801. `writeProject` names a folder after each WBS code and `readProjectFolder` skips `node_modules`, so those activities used to go missing.
 - The P6 XML import stops with C0801, naming the activities, when an activity has no planned duration, an activity in progress has no remaining duration, or a relationship has no lag. Each used to come in as zero. A project set to Critical Float with no float limit still reads as `float-at-most 0d`.
+- Under Retained Logic, a complete activity whose predecessor isn't complete passes that predecessor's logic on to its successors, as in P6: a successor waits for the open predecessor's early finish, and the open predecessor's late finish waits for the successor's late start, along any chain of complete activities. Those successors used to start at the data date.
 
 ## 0.4.0
 

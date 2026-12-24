@@ -332,6 +332,45 @@ describe("Retained Logic", () => {
   });
 });
 
+describe("CPM-135: Retained Logic carries logic through a complete activity whose predecessor isn't complete", () => {
+  const COMPLETE_OUT_OF_SEQUENCE = `L "Lead-in" 5d\n\nC "Done out of sequence" 3d\n    preds L FS\n    progress complete 2027-02-22 2027-02-24\n\nB "Started" 4d\n    preds C FS\n    progress started 2027-02-22 remaining 2d\n\nX "Long" 10d\n`;
+
+  test("the successor waits for the open predecessor's early finish, and the open predecessor's late finish waits for the successor's late start", () => {
+    assert.deepEqual(passes(COMPLETE_OUT_OF_SEQUENCE, RETAINED_LOGIC), {
+      L: "2027-03-01T08:00 2027-03-05T16:00 / 2027-03-04T08:00 2027-03-10T16:00",
+      C: "none",
+      B: "2027-03-08T08:00 2027-03-09T16:00 / 2027-03-11T08:00 2027-03-12T16:00",
+      X: "2027-03-01T08:00 2027-03-12T16:00 / 2027-03-01T08:00 2027-03-12T16:00",
+    });
+  });
+
+  test("the successor is driven by its relationship from the complete activity", () => {
+    const b = calculated(COMPLETE_OUT_OF_SEQUENCE, RETAINED_LOGIC).activities.find((r) => r.id === "B");
+    assert.ok(b?.result === "scheduled");
+    assert.deepEqual(b.drivenBy, [{ kind: "relationship", predecessor: "C", type: "FS" }]);
+  });
+
+  test("the logic passes along a chain of complete activities", () => {
+    const activities = `L "Lead-in" 5d\n\nC1 "Done first" 2d\n    preds L FS\n    progress complete 2027-02-22 2027-02-23\n\nC2 "Done second" 2d\n    preds C1 FS\n    progress complete 2027-02-24 2027-02-25\n\nS "Next" 1d\n    preds C2 FS\n`;
+    assert.equal(passes(activities, RETAINED_LOGIC).S, "2027-03-08T08:00 2027-03-08T16:00 / 2027-03-08T08:00 2027-03-08T16:00");
+  });
+
+  test("a negative lag on the relationship out of the complete activity doesn't pull the successor before the open predecessor's early finish", () => {
+    const activities = `L "Lead-in" 5d\n\nC "Done out of sequence" 3d\n    preds L FS\n    progress complete 2027-02-22 2027-02-24\n\nS "Next" 1d\n    preds C FS-2d\n`;
+    assert.equal(passes(activities, RETAINED_LOGIC).S, "2027-03-08T08:00 2027-03-08T16:00 / 2027-03-08T08:00 2027-03-08T16:00");
+  });
+
+  test("the complete activity has no remaining dates, so it never sets the project finish, even when a lag into it ends past every open activity", () => {
+    const activities = `L "Lead-in" 5d\n\nC "Done out of sequence" 3d\n    preds L FS+2d\n    progress complete 2027-02-22 2027-02-24\n`;
+    assert.equal(calculated(activities, RETAINED_LOGIC).project.finish, "2027-03-05T16:00");
+  });
+
+  test("under Progress Override the complete activity carries nothing, and its successor starts at the data date", () => {
+    const activities = `L "Lead-in" 5d\n\nC "Done out of sequence" 3d\n    preds L FS\n    progress complete 2027-02-22 2027-02-24\n\nS "Next" 1d\n    preds C FS\n`;
+    assert.equal(passes(activities).S, "2027-03-01T08:00 2027-03-01T16:00 / 2027-03-05T08:00 2027-03-05T16:00");
+  });
+});
+
 describe("AC 52: SS from an in-progress predecessor", () => {
   test("uses the remaining lag, never below 0, and in the backward pass holds the predecessor's late start", () => {
     const activities = `P "Started" 5d\n    progress started 2027-02-25 remaining 3d\n\nS3 "SS+3d" 1d\n    preds P SS+3d\n    constraint finish-on-or-before 2027-03-01\n\nS1 "SS+1d" 1d\n    preds P SS+1d\n`;

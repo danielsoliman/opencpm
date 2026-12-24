@@ -8,24 +8,24 @@ import { parseXml, type XmlElement } from "../src/read.ts";
 import { describeProblem, ownerNames, readForbiddenList, scanForForbiddenWords } from "../testkit/safety.ts";
 import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
 
-test("AC 9: there are 17 fixtures, with the spec's activity counts", () => {
-  assert.equal(FIXTURES.length, 17);
+test("AC 9: there are 18 fixtures, with the spec's activity counts", () => {
+  assert.equal(FIXTURES.length, 18);
   const reads = FIXTURES.map(readFixture);
   const activities = reads.flatMap((read) => [...read.activities.values()]);
-  assert.equal(activities.length, 15_832);
-  assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 13_161);
+  assert.equal(activities.length, 15_867);
+  assert.equal(activities.filter((activity) => activity.stored.earlyStart !== undefined).length, 13_195);
 });
 
-test("each fixture reads its project ID, P01 to P17", () => {
+test("each fixture reads its project ID, P01 to P18", () => {
   assert.deepEqual(
     FIXTURES.map((name) => readFixture(name).schedule.project.id),
     FIXTURES.map((name) => name.toUpperCase()),
   );
 });
 
-test("AC 9: the fixtures hold 50 calendars, p01 to p11's 37 all global, and no not-read report holds a calendar's Type", () => {
+test("AC 9: the fixtures hold 51 calendars, p01 to p11's 37 all global, and no not-read report holds a calendar's Type", () => {
   const scopesOf = (names: readonly string[]) => names.flatMap((name) => readFixture(name).schedule.calendars.map((calendar) => calendar.scope));
-  assert.equal(scopesOf(FIXTURES).length, 50);
+  assert.equal(scopesOf(FIXTURES).length, 51);
   const first11 = scopesOf(FIXTURES.slice(0, 11));
   assert.equal(first11.length, 37);
   assert.deepEqual(new Set(first11), new Set(["global"]));

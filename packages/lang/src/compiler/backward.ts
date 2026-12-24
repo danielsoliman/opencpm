@@ -1,12 +1,14 @@
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";
-import { backwardBound, counts, type Bound } from "./relationships.ts";
+import { backwardBound, carriedBackwardBound, counts, type Bound } from "./relationships.ts";
 
 const earliest = (bounds: readonly Bound[]) => Math.min(...bounds.map((b) => b.at)) as Moment;
 
-export function projectFinish(early: readonly (Dates | undefined)[]): Moment | undefined {
+function projectFinish(graph: Graph, early: readonly (Dates | undefined)[]): Moment | undefined {
   let finish: Moment | undefined;
-  for (const dates of early) if (dates && (finish === undefined || dates.finish > finish)) finish = dates.finish;
+  early.forEach((dates, index) => {
+    if (dates && graph.nodes[index]!.role.kind !== "carries-logic" && (finish === undefined || dates.finish > finish)) finish = dates.finish;
+  });
   return finish;
 }
 
@@ -33,6 +35,12 @@ function backwardBounds(graph: Graph, index: number, anchor: Moment, early: Date
   return bounds;
 }
 
+function carriedLate(graph: Graph, index: number, anchor: Moment, late: readonly (Dates | undefined)[]): Dates {
+  const bounds = graph.nodes[index]!.successors.flatMap((link) => (counts(graph, link) ? [carriedBackwardBound(graph, link, late)] : []));
+  const at = Math.min(anchor, ...bounds.filter((bound) => bound !== undefined)) as Moment;
+  return { start: at, finish: at };
+}
+
 function lateDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound[]): Dates {
   if (shape.kind === "point") {
     const snap = shape.edge === "start" ? calendar.prevStart : calendar.prevFinish;
@@ -49,7 +57,7 @@ function lateDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound[
 
 export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]): { late: (Dates | undefined)[]; finish?: Moment } {
   const late: (Dates | undefined)[] = new Array(graph.nodes.length);
-  const finish = projectFinish(early);
+  const finish = projectFinish(graph, early);
   if (finish === undefined) return { late };
   const finishBy = graph.schedule.project.finishBy;
   const anchor = finishBy === undefined ? finish : momentFrom(finishBy);
@@ -59,6 +67,7 @@ export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]
     const role = node.role;
     const own = early[index];
     if (role.kind === "pinned") late[index] = role.late;
+    else if (role.kind === "carries-logic") late[index] = carriedLate(graph, index, anchor, late);
     else if (role.kind === "scheduled" && own) late[index] = lateDates(node.calendar, role.shape, backwardBounds(graph, index, anchor, own, late));
   }
   return { late, finish };

@@ -160,8 +160,9 @@ describe("the landing page", () => {
   });
 
   test("the P6 comparison counts the real exports and excludes the sample clinic and the out-of-sequence test schedule", () => {
-    const { "clinic-from-p6": clinic, p14, p15, p16, p17, ...exports } = p6Counts;
+    const { "clinic-from-p6": clinic, p14, p15, p16, p17, p18, ...exports } = p6Counts;
     for (const testSchedule of [p14, p15, p16, p17]) assert.deepEqual(Object.values(testSchedule.compared), [35, 35, 35, 35]);
+    assert.deepEqual(Object.values(p18.compared), [34, 34, 34, 34]);
     const matched = (field: keyof typeof clinic.compared) =>
       Object.values(exports).reduce((sum, { compared }) => sum + compared[field], 0).toLocaleString("en-US");
     const total = Object.values(exports).flatMap(({ compared }) => Object.values(compared)).reduce((sum, count) => sum + count, 0);

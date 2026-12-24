@@ -26,15 +26,13 @@ const WORDS_CPM_AND_XML_USE = ["project", "calendar", "code", "wbs", "milestone"
 const WITH_CONTROL_CHARACTERS = ["a\rb", "a\u0001b"];
 
 const text = (longest: number) =>
-  fc
-    .oneof(
-      { withCrossShrink: true },
-      { weight: 60, arbitrary: fc.string({ unit: fc.constantFrom(...CHARACTERS), maxLength: 6 }) },
-      { weight: 1, arbitrary: fc.constantFrom(...WITH_CONTROL_CHARACTERS) },
-      { weight: 40, arbitrary: fc.constantFrom(...NAMES_ALIKE_ON_DISK, ...FOLDERS_TOOLS_SKIP, ...WORDS_CPM_AND_XML_USE) },
-      { weight: 10, arbitrary: fc.constantFrom(...CHARACTERS).map((character) => character.repeat(longest / character.length)) },
-    )
-    .filter(({ length }) => length <= longest);
+  fc.oneof(
+    { withCrossShrink: true },
+    { weight: 60, arbitrary: fc.string({ unit: fc.constantFrom(...CHARACTERS), maxLength: 6 }) },
+    { weight: 1, arbitrary: fc.constantFrom(...WITH_CONTROL_CHARACTERS) },
+    { weight: 40, arbitrary: fc.constantFrom(...NAMES_ALIKE_ON_DISK, ...FOLDERS_TOOLS_SKIP, ...WORDS_CPM_AND_XML_USE) },
+    { weight: 10, arbitrary: fc.constantFrom(...CHARACTERS).map((character) => character.repeat(longest / character.length)) },
+  );
 
 const accepted = (schema: z.ZodType, longest: number) => text(longest).filter((value) => schema.safeParse(value).success);
 

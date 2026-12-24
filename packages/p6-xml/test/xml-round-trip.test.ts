@@ -30,6 +30,7 @@ const calculatedWbsOrder = (schedule: Schedule) => calculate(schedule).wbs.map((
 function asReadBack(schedule: Schedule, again: Schedule): Schedule {
   const globalFirst = (["global", "project"] as const).flatMap((scope) => schedule.calendars.filter((calendar) => calendar.scope === scope));
   const newIds = new Map(globalFirst.map(({ id }, i) => [id, again.calendars[i]?.id]));
+  assert.equal(new Set(newIds.values()).size, schedule.calendars.length, "two calendars came back with one ID");
   const renamed = (id: Schedule["project"]["calendar"]) => {
     const newId = newIds.get(id);
     assert.ok(newId, `calendar ${id} didn't come back`);

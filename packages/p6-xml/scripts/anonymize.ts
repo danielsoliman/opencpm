@@ -2,9 +2,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { anonymize, forbiddenWords, projectIdentity, selectOriginals } from "../src/anonymize.ts";
+import { anonymize, forbiddenWords, projectIdentity, selectOriginals } from "../testkit/anonymize.ts";
 import { parseXml } from "../src/read.ts";
-import { mainCheckoutScratch } from "../src/safety.ts";
+import { mainCheckoutScratch } from "../testkit/safety.ts";
 
 const [originalsArg, forbiddenArg] = process.argv.slice(2);
 if (!originalsArg || !forbiddenArg) {

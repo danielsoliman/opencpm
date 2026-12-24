@@ -1,11 +1,11 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { codeOrder, parseProject, scheduleSchema, writeProject } from "@opencpm/lang";
-import { canonical } from "@opencpm/lang/testing";
+import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { elementPaths, isKept } from "../src/fields.ts";
 import { parseXml, type XmlElement } from "../src/read.ts";
-import { checkFixture, describeProblem, ownerNames, readForbiddenList } from "../src/safety.ts";
+import { describeProblem, ownerNames, readForbiddenList, scanForForbiddenWords } from "../testkit/safety.ts";
 import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
 
 test("AC 9: there are 17 fixtures, with the spec's activity counts", () => {
@@ -129,7 +129,7 @@ describe("each fixture", () => {
     });
 
     test(`${name} holds no owner's name and no element the reader doesn't read`, () => {
-      assert.deepEqual(checkFixture(fixtureXml(name), [], ownerNames()), []);
+      assert.deepEqual(scanForForbiddenWords(fixtureXml(name), [], ownerNames()), []);
     });
 
     test(`${name} holds no word from the forbidden list`, (t) => {
@@ -138,7 +138,7 @@ describe("each fixture", () => {
         t.skip(list.reason);
         return;
       }
-      const problems = checkFixture(fixtureXml(name), list.words, []);
+      const problems = scanForForbiddenWords(fixtureXml(name), list.words, []);
       assert.deepEqual(
         problems.map((problem) => describeProblem(problem, list.words)),
         [],

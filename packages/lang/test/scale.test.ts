@@ -6,7 +6,7 @@ import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
-import { calendarFor, MAX_TIME_RATIO, timeRatio } from "../src/testing.ts";
+import { calendarFor, MAX_TIME_RATIO, timeRatio } from "../testkit/index.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { generate } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";

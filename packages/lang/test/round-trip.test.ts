@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { canonical } from "../src/schema/canonical.ts";
+import { canonical } from "../testkit/canonical.ts";
 import { MAX_LENGTH } from "../src/schema/limits.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";

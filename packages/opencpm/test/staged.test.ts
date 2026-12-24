@@ -5,7 +5,7 @@ import { join, relative } from "node:path";
 import { describe, test } from "node:test";
 import { z } from "zod";
 import { VERSION } from "@opencpm/lang";
-import { describeProblem, readForbiddenList, wordProblems } from "../../p6-xml/src/safety.ts";
+import { describeProblem, readForbiddenList, wordProblems } from "../../p6-xml/testkit/safety.ts";
 import { CHANGELOG, DIST, GUIDE, LANGUAGE, LICENSE, SCHEMAS, SOURCE_MANIFEST } from "../scripts/bundle.ts";
 
 const LANG_MANIFEST = join(import.meta.dirname, "../../lang/package.json");

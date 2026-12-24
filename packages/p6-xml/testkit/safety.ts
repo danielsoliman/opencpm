@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { forbiddenWords } from "./anonymize.ts";
-import { elementPaths, isKept } from "./fields.ts";
-import { parseXml } from "./read.ts";
+import { elementPaths, isKept } from "../src/fields.ts";
+import { parseXml } from "../src/read.ts";
 
 const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
@@ -62,7 +62,7 @@ export function wordProblems(text: string, forbidden: readonly string[], owner: 
   ];
 }
 
-export function checkFixture(xml: string, forbidden: readonly string[], owner: readonly string[]): SafetyProblem[] {
+export function scanForForbiddenWords(xml: string, forbidden: readonly string[], owner: readonly string[]): SafetyProblem[] {
   return [
     ...wordProblems(xml, forbidden, owner),
     ...[...elementPaths(parseXml(xml))].filter((path) => !isKept(path)).map((path) => ({ kind: "element-not-read" as const, path })),

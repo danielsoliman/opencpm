@@ -6,7 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./limitations": "./src/limitations.ts"
+    "./limitations": "./testkit/limitations.ts"
   },
   "scripts": {
     "test": "tsc -p . && tsc -p tsconfig.browser.json && node --test \"test/**/*.test.ts\"",

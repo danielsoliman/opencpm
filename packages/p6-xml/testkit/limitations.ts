@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { diagnosticCodes } from "@opencpm/lang";
-import type { NotRead } from "./fields.ts";
-import { NOT_READ_GROUPS } from "./notReadIssues.ts";
+import type { NotRead } from "../src/fields.ts";
+import { NOT_READ_GROUPS } from "../src/notReadIssues.ts";
 
 const FIXTURES = new URL("../fixtures/", import.meta.url);
 

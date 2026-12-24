@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { calculate } from "./helpers/calculate.ts";
 import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
-import { sameCalculated } from "../src/testing.ts";
+import { sameCalculated } from "../testkit/index.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
 const fiveDay = {

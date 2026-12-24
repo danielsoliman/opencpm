@@ -4,7 +4,7 @@ import { momentFrom } from "../src/compiler/calendar.ts";
 import { criticalPath, freeFloat, isCritical, totalFloat } from "../src/compiler/float.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
-import { calendarFor } from "../src/testing.ts";
+import { calendarFor } from "../testkit/index.ts";
 import { generate } from "./helpers/generate.ts";
 import { calculatedOf, passesOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 

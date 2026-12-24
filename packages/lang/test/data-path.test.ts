@@ -105,6 +105,7 @@ describe("bad states can't be written", () => {
       "project.options.outOfSequence",
     ));
   test("a reserved word as an Activity ID", () => rejects(schedule([activity({ id: "wbs" })]), "activities[0].id"));
+  test("node_modules as a WBS code", () => rejects(schedule([], { wbs: [{ path: ["SITE", "node_modules"], name: "Slab" }] }), "wbs[0].path[1]"));
   test("a calendar ID with a dot", () => rejects(schedule([], { calendars: [{ ...fiveDay, id: "5.day" }] }), "calendars[0].id"));
   test("an Activity ID of 41 characters", () => rejects(schedule([activity({ id: "A".repeat(41) })]), "activities[0].id"));
 });

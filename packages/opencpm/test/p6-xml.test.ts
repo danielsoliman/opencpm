@@ -121,6 +121,17 @@ describe("opencpm import p6-xml", () => {
     assert.equal(opencpm("check", folder).status, 0);
   });
 
+  test("a WBS code of node_modules stops the import, and nothing is written", () => {
+    const folder = join(scratch, "reserved");
+    const file = scratchFile("reserved.xml", p6({ activities: "" }).replace("<Code>SITE</Code>", "<Code>node_modules</Code>"));
+    assert.deepEqual(opencpm("import", "p6-xml", file, folder), {
+      status: 1,
+      stdout: "",
+      stderr: "wbs[0].path[0] C0801 node_modules is reserved and can't be a WBS code\n",
+    });
+    assert.equal(existsSync(folder), false);
+  });
+
   test("the report counts every group's fields, names the fields no group names, and lists each change", () => {
     const folder = join(scratch, "everything", "nested");
     const { status, stdout, stderr } = opencpm("import", "p6-xml", scratchFile("everything.xml", EVERYTHING), folder);

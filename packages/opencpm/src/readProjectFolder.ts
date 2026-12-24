@@ -1,7 +1,7 @@
-import type { SourceFile } from "@opencpm/lang";
+import { RESERVED_WBS_CODE, type SourceFile } from "@opencpm/lang";
 import { nodeModules } from "./node.ts";
 
-const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
+const SKIPPED_FOLDERS = new Set<string>([RESERVED_WBS_CODE, ".git"]);
 
 /** Reads every `.cpm` file under a folder, skipping `node_modules` and `.git`, sorted by path, for `parseProject`. Paths are relative to the folder and use `/`. Needs Node: throws `readProjectFolder needs Node` without it, and `<folder> is not a folder` for a missing path or a file. */
 export function readProjectFolder(folder: string): SourceFile[] {

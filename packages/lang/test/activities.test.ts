@@ -124,6 +124,13 @@ describe("structure", () => {
     assert.deepEqual(parsed('wbs SITE "Sitework"\n    preds A0 FS').codes, ["C0110"]);
   });
 
+  test("node_modules as a WBS code gives C0204 at any level, bare or quoted", () => {
+    for (const path of ["node_modules", '"node_modules"', "SITE.node_modules", "node_modules.SITE"]) {
+      const { diagnostics } = parse(withBasics({ "a.cpm": `wbs ${path} "x"\n` }));
+      assert.deepEqual(diagnostics.map((d) => [d.code, d.message]), [["C0204", "node_modules is reserved and can't be a WBS code"]], path);
+    }
+  });
+
   test("bad WBS paths give C0204", () => {
     for (const path of ["SITE..UTIL", ".SITE", "SITE.", '""', '"A""B"', "SITE/UTIL"]) {
       assert.deepEqual(parsed(`wbs ${path} "x"`).codes, ["C0204"], path);

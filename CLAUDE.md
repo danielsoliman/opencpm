@@ -58,7 +58,8 @@ Branded types for values of the same plain type that mean different things (Acti
 - **The one sentence that says what OpenCPM is:** the `description` in `packages/opencpm/package.json`, with the site's address as its `homepage`. The landing page's description, `llms.txt` and `README.md` carry it word for word; the GitHub repo's About is set by hand to match. `pnpm docs:generate` gives every generated page a description and lists each page in `llms.txt` by its title and description. → `docs/test/description.test.ts`, `docs/test/generated.test.ts`
 - **The docs' voice:** a CPM scheduler writing for a construction scheduler, in P6's words. The site's own words never say task, dependency, slack, deadline, graph or DAG; it says activity, relationship or logic, float, constraint, logic diagram. Copied text (`LANGUAGE.md`, the guide, command output) keeps its own voice. → `docs/test/voice.test.ts`
 - **The README's example schedule:** `examples/clinic`, shown file for file in `README.md` with its `opencpm check` output, and its `opencpm schedule` output committed as `examples/clinic/calculated.json`, which `pnpm docs:generate` writes along with the docs pages that carry the version. → `packages/opencpm/test/readme.test.ts`
-- **Temporary files:** `.scratch/` (gitignored), never `/tmp`.
+- **Temporary files:** `.scratch/` (gitignored), never `/tmp`. → `tests/rules.test.mjs`
+- **Rules on how code is written:** in `src`, no comments except doc comments, every zod object strict, and no clock, random number or machine locale, so the same text always gives the same output. No test skips itself, except the ones `tests/rules.test.mjs` lists, and in CI those fail instead (`tests/fail-on-skip.mjs`, which `pnpm test` turns on when `CI` is set). → `tests/rules.test.mjs`
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → `packages/p6-xml/test/safety.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
 - **The P6 originals, the Python simulator and the forbidden-words list:** the owner's private `opencpm-private` repo, whose README says how to use them. `OPENCPM_FORBIDDEN_WORDS` holds the list's path, and CI reads the list from the `FORBIDDEN_WORDS` secret. → `packages/p6-xml/test/safety.test.ts`
 - **P6's XML schema:** every P6 XML export the P6 XML tests make is checked with `xmllint` against P6's own schema, `p6apibo.xsd`. It is Oracle's file, so it lives in the owner's private `opencpm-private` repo and never enters this one. `OPENCPM_P6_SCHEMA` holds its path (default `.scratch/p6apibo.xsd`; without it the check is skipped), and CI reads it from the `P6_SCHEMA` secret. → `packages/p6-xml/test/p6-schema.test.ts`
@@ -69,4 +70,5 @@ Branded types for values of the same plain type that mean different things (Acti
 pnpm install
 pnpm test
 pnpm test:quiet   # the same run, printing only the failures
+pnpm test ./packages/lang   # one package
 ```

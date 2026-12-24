@@ -24,7 +24,7 @@ describe("pnpm test:quiet's reporter", () => {
   test("a green run is one line, with the skipped tests counted", () => {
     const { status, stdout } = runQuietly(`
       test("passes", (t) => { console.log("printed"); t.diagnostic("noted"); });
-      test("waits", { skip: true }, () => {});
+      test("waits", { "skip": true }, () => {});
     `);
     assert.equal(status, 0);
     assert.match(stdout, /^1 of 2 tests passed, 1 skipped in \d+\.\ds\n$/);

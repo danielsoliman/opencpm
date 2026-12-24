@@ -1,8 +1,9 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { readSchedule, type Schedule } from "@opencpm/lang";
+import { readSchedule, whereOf, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
+import { checkEvery, randomNamedSchedule, textOf } from "../../lang/test/helpers/randomNamedSchedule.ts";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES } from "./fixtures.ts";
@@ -11,8 +12,8 @@ function exported(schedule: Schedule): string {
   const { xml, diagnostics } = exportP6Xml(schedule);
   assert.ok(xml);
   assert.deepEqual(
-    diagnostics.filter((diagnostic) => diagnostic.code !== "C1002"),
-    [],
+    diagnostics.flatMap(({ code, where }) => (code === "C1002" ? [] : [{ code, where }])),
+    schedule.codes.flatMap(({ scope, source }, i) => (scope === "eps" ? [{ code: "C1003", where: whereOf(source, `codes[${i}]`) }] : [])),
   );
   return xml;
 }
@@ -27,15 +28,17 @@ function readBack(xml: string): Schedule {
 const calculatedWbsOrder = (schedule: Schedule) => calculate(schedule).wbs.map((rollup) => rollup.path.join("."));
 
 function asReadBack(schedule: Schedule, again: Schedule): Schedule {
-  const idByName = new Map(again.calendars.map((calendar) => [calendar.name, calendar.id]));
+  const globalFirst = (["global", "project"] as const).flatMap((scope) => schedule.calendars.filter((calendar) => calendar.scope === scope));
+  const newIds = new Map(globalFirst.map(({ id }, i) => [id, again.calendars[i]?.id]));
   const renamed = (id: Schedule["project"]["calendar"]) => {
-    const name = schedule.calendars.find((calendar) => calendar.id === id)?.name;
-    const newId = name === undefined ? undefined : idByName.get(name);
-    assert.ok(newId, `calendar ${id} came back under no name`);
+    const newId = newIds.get(id);
+    assert.ok(newId, `calendar ${id} didn't come back`);
     return newId;
   };
+  const numbered = numberedAsP6Would(schedule);
   return {
-    ...numberedAsP6Would(schedule),
+    ...numbered,
+    codes: numbered.codes.map((code) => (code.scope === "eps" ? { ...code, scope: "project" } : code)),
     project: { ...schedule.project, calendar: renamed(schedule.project.calendar) },
     calendars: schedule.calendars.map((calendar) => ({
       ...calendar,
@@ -126,5 +129,16 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
       again.calendars.map(({ id, exceptions }) => ({ id, exceptions })),
       [{ id: "standard-5-day", exceptions: [{ date: "2027-01-18", kind: "holiday" }] }],
     );
+  });
+});
+
+const hasControlCharacterCpm171 = (schedule: Schedule) => /\\r|\\u0001/.test(JSON.stringify(schedule));
+const hasHalfHourWorkdayCpm173 = (schedule: Schedule) => schedule.calendars.some(({ hoursPerDay }) => hoursPerDay < 1);
+
+test("a random schedule with odd names, WBS and codes comes back from P6 XML the same, except calendar IDs, exception names, EPS codes and missing sort orders", async () => {
+  const schedules = randomNamedSchedule.filter((schedule) => !hasControlCharacterCpm171(schedule) && !hasHalfHourWorkdayCpm173(schedule));
+  await checkEvery(schedules, 300, (schedule) => {
+    const again = readBack(exported(schedule));
+    assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)), textOf(schedule));
   });
 });

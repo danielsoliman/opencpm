@@ -21,7 +21,7 @@ describe("CI runs the suite in a release PR's state", () => {
     assert.ok(job.includes(STEP), "test.yml has no release-state job with the release step");
     assert.ok(job.indexOf(STEP) < job.indexOf("- run: pnpm test\n"));
     assert.match(job, /fetch-depth: 0\n/);
-    assert.match(job, /OPENCPM_FORBIDDEN_WORDS/);
+    assert.match(job, /write-private-file\.mjs FORBIDDEN_WORDS\n/);
   });
 
   const scratch = join(REPO, ".scratch");

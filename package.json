@@ -4,7 +4,7 @@
   "packageManager": "pnpm@11.18.0",
   "scripts": {
     "test": "node tests/run.mjs",
-    "test:quiet": "NODE_OPTIONS=\"--test-reporter=$PWD/tests/quiet-reporter.mjs\" pnpm test",
+    "test:quiet": "NODE_OPTIONS=\"--test-reporter=$PWD/tests/quiet-reporter.mjs --test-reporter-destination=stdout\" pnpm test",
     "opencpm": "node packages/opencpm/src/index.ts",
     "branch-rules": "node scripts/branch-rules.mjs",
     "bundle": "pnpm --filter ./packages/opencpm bundle",

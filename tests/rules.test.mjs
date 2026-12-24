@@ -126,6 +126,14 @@ describe("CI fails when a run skips a test", () => {
     assert.equal(runTests('test("sample", () => { throw new Error("no"); });', { CI: "true" }).status, 1);
   });
 
+  test("pnpm test:quiet fails on a skip in CI too, and still prints its own summary", () => {
+    const [, quietOptions] = JSON.parse(read("package.json")).scripts["test:quiet"].match(/^NODE_OPTIONS="(.+)" pnpm test$/);
+    const { status, stdout } = runTests(SKIPS["a test that skips itself"], { CI: "true", NODE_OPTIONS: quietOptions.replace("$PWD", REPO) });
+    assert.equal(status, 1, stdout);
+    assert.match(stdout, /^✖ skipped, and CI allows no skipped test: sample /m);
+    assert.match(stdout, /^0 of 1 tests passed, 1 skipped in /m);
+  });
+
   test("every workflow runs the tests through pnpm test, which is tests/run.mjs", () => {
     assert.equal(JSON.parse(read("package.json")).scripts.test, "node tests/run.mjs");
     const workflows = repoFiles.filter((path) => path.startsWith(".github/workflows/"));

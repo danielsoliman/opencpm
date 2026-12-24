@@ -1,7 +1,11 @@
 const reporter = (target) => `--test-reporter=${target} --test-reporter-destination=stdout`;
 
-export const testEnv = (env) =>
-  env.CI ? { ...env, NODE_OPTIONS: [env.NODE_OPTIONS, reporter("spec"), reporter(import.meta.url)].filter(Boolean).join(" ") } : env;
+export function testEnv(env) {
+  if (!env.CI) return env;
+  const { NODE_OPTIONS = "" } = env;
+  const output = NODE_OPTIONS.includes("--test-reporter=") ? NODE_OPTIONS : `${NODE_OPTIONS} ${reporter("spec")}`;
+  return { ...env, NODE_OPTIONS: `${output} ${reporter(import.meta.url)}`.trim() };
+}
 
 export default async function* failOnSkip(events) {
   for await (const { type, data } of events) {

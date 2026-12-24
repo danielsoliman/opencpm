@@ -137,6 +137,28 @@ describe("units", () => {
     assert.deepEqual(a2.predecessors, [{ id: "A1", type: "SS", lag: -270 }]);
   });
 
+  for (const [how, value] of [
+    ["left out", undefined],
+    ["empty", ""],
+  ] as const) {
+    test(`a Planned Duration, Remaining Duration or Lag ${how} stops the load, naming the activities`, () => {
+      const first = nextObjectId;
+      const inProgress = { Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" };
+      const inside =
+        wbs("100", "SITE", "Sitework") +
+        activity("A1", { PlannedDuration: value }) +
+        activity("A2", { ...inProgress, RemainingDuration: value }) +
+        relationship(first, first + 1, "Finish to Start", "MISSING").replace("<Lag>MISSING</Lag>", value === undefined ? "" : "<Lag/>");
+      const result = importP6Xml(p6({ inside }));
+      assert.equal(result.read, undefined);
+      assert.deepEqual(result.diagnostics, [
+        { code: "C0801", where: { path: "Project.Relationship[0].Lag" }, message: "The relationship from A1 to A2 has no <Lag>" },
+        { code: "C0801", where: { path: "Project.Activity[0].PlannedDuration" }, message: "Activity A1 has no <PlannedDuration>" },
+        { code: "C0801", where: { path: "Project.Activity[1].RemainingDuration" }, message: "Activity A2 has no <RemainingDuration>" },
+      ]);
+    });
+  }
+
   test("every work period's finish gains one minute, in the week and in a work exception", () => {
     const day = `${workTime("06:00:00", "15:59:00")}${workTime("16:00:00", "16:29:00")}${workTime("18:00:00", "22:29:00")}`;
     const schedule = scheduleOf(
@@ -475,6 +497,10 @@ describe("the project and its options", () => {
     assert.equal(options({ ComputeTotalFloatType: "Smallest of Start Float and Finish Float" }).totalFloat, "smallest");
     assert.deepEqual(options({ CriticalActivityPathType: "Longest Path" }).critical, { kind: "longest-path" });
     assert.equal(options({ MakeOpenEndedActivitiesCritical: "0" }).openEndsCritical, false);
+  });
+
+  test("Critical Float with no float limit, as a real export writes it, reads as Total Float at most 0", () => {
+    assert.deepEqual(scheduleOf(p6({ project: { CriticalActivityFloatLimit: undefined } })).project.options.critical, { kind: "float-at-most", threshold: 0 });
   });
 
   test("a Must Finish By date becomes finish-by", () => {

@@ -4,9 +4,11 @@ import { backwardBound, carriedBackwardBound, counts, type Bound } from "./relat
 
 const earliest = (bounds: readonly Bound[]) => Math.min(...bounds.map((b) => b.at)) as Moment;
 
-export function projectFinish(early: readonly (Dates | undefined)[]): Moment | undefined {
+function projectFinish(graph: Graph, early: readonly (Dates | undefined)[]): Moment | undefined {
   let finish: Moment | undefined;
-  for (const dates of early) if (dates && (finish === undefined || dates.finish > finish)) finish = dates.finish;
+  early.forEach((dates, index) => {
+    if (dates && graph.nodes[index]!.role.kind !== "carries-logic" && (finish === undefined || dates.finish > finish)) finish = dates.finish;
+  });
   return finish;
 }
 
@@ -55,7 +57,7 @@ function lateDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound[
 
 export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]): { late: (Dates | undefined)[]; finish?: Moment } {
   const late: (Dates | undefined)[] = new Array(graph.nodes.length);
-  const finish = projectFinish(early);
+  const finish = projectFinish(graph, early);
   if (finish === undefined) return { late };
   const finishBy = graph.schedule.project.finishBy;
   const anchor = finishBy === undefined ? finish : momentFrom(finishBy);

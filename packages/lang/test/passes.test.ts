@@ -360,6 +360,11 @@ describe("CPM-135: Retained Logic carries logic through a complete activity whos
     assert.equal(passes(activities, RETAINED_LOGIC).S, "2027-03-08T08:00 2027-03-08T16:00 / 2027-03-08T08:00 2027-03-08T16:00");
   });
 
+  test("the complete activity has no remaining dates, so it never sets the project finish, even when a lag into it ends past every open activity", () => {
+    const activities = `L "Lead-in" 5d\n\nC "Done out of sequence" 3d\n    preds L FS+2d\n    progress complete 2027-02-22 2027-02-24\n`;
+    assert.equal(calculated(activities, RETAINED_LOGIC).project.finish, "2027-03-05T16:00");
+  });
+
   test("under Progress Override the complete activity carries nothing, and its successor starts at the data date", () => {
     const activities = `L "Lead-in" 5d\n\nC "Done out of sequence" 3d\n    preds L FS\n    progress complete 2027-02-22 2027-02-24\n\nS "Next" 1d\n    preds C FS\n`;
     assert.equal(passes(activities).S, "2027-03-01T08:00 2027-03-01T16:00 / 2027-03-05T08:00 2027-03-05T16:00");

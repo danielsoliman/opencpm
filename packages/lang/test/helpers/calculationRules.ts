@@ -63,9 +63,23 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
   const successors = new Map<ActivityId, { successor: Activity; link: Predecessor }[]>(schedule.activities.map(({ id }) => [id, []]));
   for (const successor of schedule.activities) for (const link of successor.predecessors) successors.get(link.id)!.push({ successor, link });
 
+  const carries = new Map<ActivityId, boolean>();
+  function carriesLogic(activity: Activity): boolean {
+    if (options.outOfSequence !== "retained-logic" || activity.progress.status !== "complete" || activity.kind === "level-of-effort") return false;
+    let known = carries.get(activity.id);
+    if (known === undefined) {
+      known = activity.predecessors.some(({ id }) => {
+        const predecessor = activities.get(id)!;
+        return predecessor.kind !== "level-of-effort" && (predecessor.progress.status !== "complete" || carriesLogic(predecessor));
+      });
+      carries.set(activity.id, known);
+    }
+    return known;
+  }
+
   function restrains(predecessor: Activity, { type }: Predecessor, successor: Activity): boolean {
     if (predecessor.kind === "level-of-effort" || successor.kind === "level-of-effort") return false;
-    if (successor.progress.status === "complete") return false;
+    if (successor.progress.status === "complete") return carriesLogic(successor);
     if (successor.progress.status === "not-started" || options.outOfSequence === "retained-logic") return true;
     return SUCCESSOR_END[type] === "finish";
   }
@@ -92,6 +106,44 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     return { start: Math.min(actuals.start, dataDate) as Moment, finish: Math.min(actuals.finish, dataDate) as Moment };
   }
 
+  function fedForward(predecessor: Activity, link: Predecessor, successor: Activity): Moment | undefined {
+    const dates = datesFedForward(predecessor);
+    if (!dates) return undefined;
+    const at = lagCalendar(predecessor, successor).walk(dates[PREDECESSOR_END[link.type]], lagFrom(predecessor, link));
+    if (!carriesLogic(predecessor)) return at;
+    const point = carriedEarly(predecessor);
+    return point === undefined ? undefined : (Math.max(point, at) as Moment);
+  }
+
+  const carriedEarlies = new Map<ActivityId, Moment | undefined>();
+  function carriedEarly(activity: Activity): Moment | undefined {
+    if (!carriedEarlies.has(activity.id)) {
+      const limits = activity.predecessors.flatMap((link) => {
+        const predecessor = activities.get(link.id)!;
+        return restrains(predecessor, link, activity) ? [fedForward(predecessor, link, activity)] : [];
+      });
+      carriedEarlies.set(activity.id, limits.includes(undefined) ? undefined : (Math.max(dataDate, ...(limits as Moment[])) as Moment));
+    }
+    return carriedEarlies.get(activity.id);
+  }
+
+  const anchor = project.finishBy ?? calculated.project.finish;
+  const carriedLates = new Map<ActivityId, Moment | undefined>();
+  function carriedLate(activity: Activity): Moment | undefined {
+    if (anchor === undefined) return undefined;
+    if (!carriedLates.has(activity.id)) {
+      const limits = successors.get(activity.id)!.flatMap(({ successor, link }) => (restrains(activity, link, successor) ? (datesFedBack(successor)?.[SUCCESSOR_END[link.type]] ?? []) : []));
+      carriedLates.set(activity.id, Math.min(momentFrom(anchor), ...limits) as Moment);
+    }
+    return carriedLates.get(activity.id);
+  }
+
+  function datesFedBack(successor: Activity): Dates | undefined {
+    if (!carriesLogic(successor)) return lateOf(results.get(successor.id)!);
+    const at = carriedLate(successor);
+    return at === undefined ? undefined : { start: at, finish: at };
+  }
+
   function noEarlierThan(activity: Activity, early: Dates, reported: readonly string[]): Limit[] {
     const limits: Limit[] = [{ end: "start", at: dataDate, from: "data-date" }];
     for (const link of activity.predecessors) {
@@ -99,8 +151,8 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
       if (!restrains(predecessor, link, activity)) continue;
       const end = SUCCESSOR_END[link.type];
       const from = relationshipName(link.id, link.type);
-      const dates = datesFedForward(predecessor);
-      if (dates) limits.push({ end, at: lagCalendar(predecessor, activity).walk(dates[PREDECESSOR_END[link.type]], lagFrom(predecessor, link)), from });
+      const at = fedForward(predecessor, link, activity);
+      if (at !== undefined) limits.push({ end, at, from });
       else if (reported.includes(from)) limits.push({ end, at: early[end], from });
     }
     const { constraint } = activity;
@@ -121,7 +173,7 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     const links = successors.get(activity.id)!;
     if (options.openEndsCritical && links.length === 0) limits.push({ end: "finish", at: early?.finish ?? late.finish, from: "open end" });
     for (const { successor, link } of links) {
-      const following = lateOf(results.get(successor.id)!);
+      const following = datesFedBack(successor);
       if (!following || !restrains(activity, link, successor)) continue;
       const at = lagCalendar(activity, successor).walk(following[SUCCESSOR_END[link.type]], -lagFrom(activity, link));
       limits.push({ end: PREDECESSOR_END[link.type], at, from: `${link.type} ${successor.id}` });

@@ -1,6 +1,6 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate, type Schedule } from "@opencpm/lang";
+import { calculate, readSchedule, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
@@ -90,6 +90,33 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
     assert.ok(first?.sortOrder !== undefined && second?.sortOrder !== undefined && first.sortOrder !== second.sortOrder);
     const swapped = { ...again, codes: [{ ...first, sortOrder: second.sortOrder }, { ...second, sortOrder: first.sortOrder }] };
     assert.notDeepEqual(canonical(swapped), canonical(asReadBack(schedule, again)));
+  });
+
+  test("every name, WBS code, code value and description with a space at either end", () => {
+    const spaced = (text: string) => ` ${text} `;
+    const clinic = clinicSchedule();
+    const wbsPath = (path: readonly string[]) => path.map(spaced);
+    const { schedule, diagnostics } = readSchedule({
+      ...clinic,
+      project: { ...clinic.project, name: spaced(clinic.project.name) },
+      calendars: clinic.calendars.map((calendar) => ({ ...calendar, name: spaced(calendar.name) })),
+      codes: clinic.codes.map((code) => ({
+        ...code,
+        name: spaced(code.name),
+        values: code.values.map((value) => ({ ...value, value: spaced(value.value), description: spaced(value.description) })),
+      })),
+      wbs: clinic.wbs.map((node) => ({ ...node, path: wbsPath(node.path), name: spaced(node.name) })),
+      activities: clinic.activities.map((activity) => ({
+        ...activity,
+        name: spaced(activity.name),
+        wbs: wbsPath(activity.wbs),
+        codes: activity.codes.map(({ type, value }) => ({ type: spaced(type), value: spaced(value) })),
+      })),
+    });
+    assert.deepEqual(diagnostics, []);
+    assert.ok(schedule);
+    const again = readBack(exported(schedule));
+    assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)));
   });
 
   test("the clinic's calendar comes back as standard-5-day, its holiday with no name", () => {

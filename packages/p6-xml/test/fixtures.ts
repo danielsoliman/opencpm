@@ -46,11 +46,34 @@ export function loadCpm(files: Readonly<Record<string, string>>): Schedule {
 
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
-export function clinicSchedule(): Schedule {
-  const folder = `${repo}examples/clinic/`;
+function folderSchedule(folder: string): Schedule {
   const paths = readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".cpm"));
   return loadCpm(Object.fromEntries(paths.map((path) => [path, readFileSync(`${folder}${path}`, "utf8")])));
 }
+
+export const clinicSchedule = (): Schedule => folderSchedule(`${repo}examples/clinic/`);
+
+type AnsweredSchedule = { name: string; schedule: () => Schedule; answersPath: string };
+
+const answeredFolder = (name: string, folder: string): AnsweredSchedule => ({
+  name,
+  schedule: () => folderSchedule(folder),
+  answersPath: `${folder}primavera-cloud.json`,
+});
+
+const answeredFixture = (name: string): AnsweredSchedule => ({
+  name,
+  schedule: () => readFixture(name).schedule,
+  answersPath: `${dir}${name}.primavera-cloud.json`,
+});
+
+export const ANSWERED_BY_PRIMAVERA_CLOUD: readonly AnsweredSchedule[] = [
+  answeredFolder("open-ends-yes", `${dir}open-ends-yes/`),
+  answeredFolder("open-ends-no", `${dir}open-ends-no/`),
+  answeredFixture("p14"),
+  answeredFixture("p15"),
+  answeredFolder("medical-office", `${repo}examples/medical-office/`),
+];
 
 export function languageSchedule(): Schedule {
   const language = readFileSync(`${repo}LANGUAGE.md`, "utf8");

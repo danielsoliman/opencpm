@@ -1,0 +1,5 @@
+[
+  {"id":"A1","earlyStart":"2027-01-04T08:00","earlyFinish":"2027-01-15T17:00","lateStart":"2027-01-04T08:00","lateFinish":"2027-01-15T17:00","totalFloatHours":0,"freeFloatHours":0,"critical":true},
+  {"id":"A2","earlyStart":"2027-01-18T08:00","earlyFinish":"2027-02-12T17:00","lateStart":"2027-01-18T08:00","lateFinish":"2027-02-12T17:00","totalFloatHours":0,"freeFloatHours":0,"critical":true},
+  {"id":"A3","earlyStart":"2027-01-18T08:00","earlyFinish":"2027-01-22T17:00","lateStart":"2027-01-18T08:00","lateFinish":"2027-01-22T17:00","totalFloatHours":0,"freeFloatHours":120,"critical":true}
+]

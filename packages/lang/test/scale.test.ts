@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
-import { calculate } from "../src/compiler/calculate.ts";
+import { calculate, calculateUnchecked } from "./helpers/calculate.ts";
 import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
@@ -104,9 +104,10 @@ test(`AC 70: 20,000 activities in 200 files calculate in under ${CALCULATE_BUDGE
   const small = scheduleOf(generate(2000));
   assert.equal(Object.keys(files).length - 5, 200);
   assert.ok(big.activities.some((a) => a.kind === "activity" && a.duration === 2000 * 480), "some activities last 2,000 days");
+  for (const schedule of [small, big]) assert.equal(calculate(schedule).calculated, true);
   const { smallMs, bigMs, ratio } = timeRatio(
-    () => assert.equal(calculate(small).calculated, true),
-    () => assert.equal(calculate(big).calculated, true),
+    () => calculateUnchecked(small),
+    () => calculateUnchecked(big),
     () => performance.now(),
   );
   assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
@@ -120,9 +121,10 @@ for (const outOfSequence of ["progress-override", "retained-logic"] as const) {
     const small = scheduleOf(generate(2000, options));
     assert.equal(big.project.options.outOfSequence, outOfSequence);
     assert.equal(big.activities.filter((a) => a.progress.status === "in-progress").length, 2000);
+    for (const schedule of [small, big]) assert.equal(calculate(schedule).calculated, true);
     const { smallMs, bigMs, ratio } = timeRatio(
-      () => assert.equal(calculate(small).calculated, true),
-      () => assert.equal(calculate(big).calculated, true),
+      () => calculateUnchecked(small),
+      () => calculateUnchecked(big),
       () => performance.now(),
     );
     assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);

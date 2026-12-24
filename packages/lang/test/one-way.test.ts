@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate } from "../src/compiler/calculate.ts";
+import { calculate } from "./helpers/calculate.ts";
 import type { Schedule } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";

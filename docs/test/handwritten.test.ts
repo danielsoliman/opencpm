@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { calculate, exportP6Xml, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
+import { exportP6Xml, importP6Xml, parseProject, readProjectFolder, readSchedule } from "opencpm";
 import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
+import { calculate } from "../../packages/lang/test/helpers/calculate.ts";
 import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
 import { PACKAGE_MANIFEST, REPO } from "../gen/pages.ts";
 import { run, withRunFolder } from "../gen/run.ts";

@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import * as fc from "fast-check";
-import { calculate } from "../src/compiler/calculate.ts";
+import { calculate, calculateUnchecked } from "./helpers/calculate.ts";
 import { buildGraph } from "../src/compiler/graph.ts";
 import type { Calculated } from "../src/schema/calculated.ts";
 import { projectChecks } from "../src/schema/projectChecks.ts";
@@ -23,7 +23,7 @@ describe("the calculation's rules, on random logic", () => {
   test("every date is allowed by the logic and held by something, so early dates are the earliest possible and late dates the latest", async () => {
     await fc.assert(
       fc.property(randomSchedule, (schedule) => {
-        const broken = brokenRules(schedule, calculate(schedule));
+        const broken = brokenRules(schedule, calculateUnchecked(schedule));
         assert.deepEqual(broken, [], `${broken.join("\n")}\n\n${textOf(schedule)}`);
       }),
       SCHEDULES,

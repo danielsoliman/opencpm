@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate, parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
+import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
+import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { importP6Xml, parseXml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
 

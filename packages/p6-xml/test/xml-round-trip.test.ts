@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { calculate, readSchedule, type Schedule } from "@opencpm/lang";
+import { readSchedule, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testing";
+import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES } from "./fixtures.ts";

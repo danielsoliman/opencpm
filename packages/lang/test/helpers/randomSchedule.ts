@@ -10,14 +10,14 @@ type CalendarInput = ScheduleInput["calendars"][number];
 
 const DATA_DATE = "2027-03-01T08:00";
 const HALF_HOURS_PER_DAY = 48;
-const MOST_ACTIVITIES = 10;
+export const MOST_ACTIVITIES = 10;
 
 const dayShift = [{ start: "08:00", end: "12:00" }, { start: "13:00", end: "17:00" }];
 const longShift = [{ start: "07:00", end: "17:00" }];
 const nightShift = [{ start: "00:00", end: "04:00" }, { start: "20:00", end: "24:00" }];
 const allDay = [{ start: "00:00", end: "24:00" }];
 
-const CALENDARS: CalendarInput[] = [
+export const CALENDARS: CalendarInput[] = [
   {
     id: "5day",
     name: "Five days",
@@ -50,6 +50,7 @@ const constraint = fc.oneof(
 
 const sharedFields = { calendar: fc.option(calendarId, { nil: undefined }), constraint: fc.option(constraint, { nil: undefined, freq: 2 }) };
 const notStarted = fc.constant({ status: "not-started" as const });
+const started = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2) });
 const complete = actualDates.map((actuals) => ({ status: "complete" as const, ...actuals }));
 
 const task = fc.record({
@@ -70,7 +71,7 @@ const milestone = fc.record({
   progress: fc.oneof({ weight: 5, arbitrary: notStarted }, { weight: 1, arbitrary: fc.record({ status: fc.constant("complete" as const), at: dateWithin(-30, 2) }) }),
 });
 
-const levelOfEffort = fc.record({ ...sharedFields, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, complete) });
+const levelOfEffort = fc.record({ ...sharedFields, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, started, complete) });
 
 const activityFields = fc.oneof({ weight: 7, arbitrary: task }, { weight: 3, arbitrary: milestone }, { weight: 1, arbitrary: levelOfEffort });
 

@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../src/schema/canonical.ts";
+import { MAX_LENGTH } from "../src/schema/limits.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { FIVE_DAY, PROJECT, parse, scheduleOf } from "./helpers/project.ts";
+import { checkEvery, randomNamedSchedule, randomScheduleMaybeBroken, textOf } from "./helpers/randomNamedSchedule.ts";
 
 function fromData(input: ScheduleInput): Schedule {
   const { schedule, diagnostics } = readSchedule(input);
@@ -15,8 +17,10 @@ function fromData(input: ScheduleInput): Schedule {
   return schedule;
 }
 
+const parseWritten = (schedule: Schedule) => parse(Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source])));
+
 function reparsed(schedule: Schedule): Schedule {
-  const { schedule: again, diagnostics } = parse(Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source])));
+  const { schedule: again, diagnostics } = parseWritten(schedule);
   assert.deepEqual(diagnostics, []);
   assert.ok(again);
   return again;
@@ -273,5 +277,24 @@ describe("readSchedule refuses data that wouldn't come back from text the same (
     const { schedule, diagnostics } = readSchedule({ project, calendars: [fiveDay], wbs: [{ path: ["X"], name: "Slab" }, { path: ["X"], name: "Footings" }], activities: [pour] });
     assert.equal(schedule, undefined);
     assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0502", { path: "wbs[1].path" }]]);
+  });
+});
+
+const namesAWbsNodeTwiceCpm172 = ({ wbs }: Schedule) => new Set(wbs.map(({ path }) => JSON.stringify(path))).size < wbs.length;
+const countsAnEmojiTwiceCpm175 = ({ project, wbs }: Schedule) => project.name.length > MAX_LENGTH.projectName || wbs.some(({ name }) => name.length > MAX_LENGTH.wbsName);
+
+describe("random schedules with odd names, WBS and codes", () => {
+  test("the text written from a schedule reads back the same", async () => {
+    await checkEvery(randomNamedSchedule, 1000, (schedule) => {
+      assert.deepEqual(canonical(reparsed(schedule)), canonical(schedule), textOf(schedule));
+    });
+  });
+
+  test("readSchedule accepts a schedule exactly when parseProject accepts the text written from it", async () => {
+    await checkEvery(randomScheduleMaybeBroken.filter((schedule) => !namesAWbsNodeTwiceCpm172(schedule) && !countsAnEmojiTwiceCpm175(schedule)), 1000, (schedule) => {
+      const fromData = readSchedule(schedule).diagnostics;
+      const fromText = parseWritten(schedule).diagnostics;
+      assert.equal(fromData.length === 0, fromText.length === 0, `data: ${JSON.stringify(fromData)}\ntext: ${JSON.stringify(fromText)}\n\n${textOf(schedule)}`);
+    });
   });
 });

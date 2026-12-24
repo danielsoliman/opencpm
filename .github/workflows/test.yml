@@ -31,23 +31,12 @@ jobs:
       - name: Write the forbidden-words list
         env:
           FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
-        run: |
-          if [ -z "$FORBIDDEN_WORDS" ]; then
-            echo "::error::The FORBIDDEN_WORDS secret is missing, so the fixtures can't be checked for client names."
-            exit 1
-          fi
-          printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
-          echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
+        run: node scripts/write-private-file.mjs FORBIDDEN_WORDS
       - name: Write P6's XML schema and install xmllint
         env:
           P6_SCHEMA: ${{ secrets.P6_SCHEMA }}
         run: |
-          if [ -z "$P6_SCHEMA" ]; then
-            echo "::error::The P6_SCHEMA secret is missing, so the P6 XML exports can't be checked against P6's XML schema."
-            exit 1
-          fi
-          printf '%s' "$P6_SCHEMA" | base64 -d | gunzip > "$RUNNER_TEMP/p6apibo.xsd"
-          echo "OPENCPM_P6_SCHEMA=$RUNNER_TEMP/p6apibo.xsd" >> "$GITHUB_ENV"
+          node scripts/write-private-file.mjs P6_SCHEMA
           sudo apt-get update -qq
           sudo apt-get install -qq -y libxml2-utils
       - run: pnpm test
@@ -72,23 +61,12 @@ jobs:
       - name: Write the forbidden-words list
         env:
           FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
-        run: |
-          if [ -z "$FORBIDDEN_WORDS" ]; then
-            echo "::error::The FORBIDDEN_WORDS secret is missing, so the fixtures can't be checked for client names."
-            exit 1
-          fi
-          printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
-          echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
+        run: node scripts/write-private-file.mjs FORBIDDEN_WORDS
       - name: Write P6's XML schema and install xmllint
         env:
           P6_SCHEMA: ${{ secrets.P6_SCHEMA }}
         run: |
-          if [ -z "$P6_SCHEMA" ]; then
-            echo "::error::The P6_SCHEMA secret is missing, so the P6 XML exports can't be checked against P6's XML schema."
-            exit 1
-          fi
-          printf '%s' "$P6_SCHEMA" | base64 -d | gunzip > "$RUNNER_TEMP/p6apibo.xsd"
-          echo "OPENCPM_P6_SCHEMA=$RUNNER_TEMP/p6apibo.xsd" >> "$GITHUB_ENV"
+          node scripts/write-private-file.mjs P6_SCHEMA
           sudo apt-get update -qq
           sudo apt-get install -qq -y libxml2-utils
       - name: Release the next version, uncommitted
@@ -125,13 +103,7 @@ jobs:
       - name: Write the forbidden-words list
         env:
           FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
-        run: |
-          if [ -z "$FORBIDDEN_WORDS" ]; then
-            echo "::error::The FORBIDDEN_WORDS secret is missing, so the fixtures can't be checked for client names."
-            exit 1
-          fi
-          printf '%s\n' "$FORBIDDEN_WORDS" > "$RUNNER_TEMP/forbidden-words.txt"
-          echo "OPENCPM_FORBIDDEN_WORDS=$RUNNER_TEMP/forbidden-words.txt" >> "$GITHUB_ENV"
+        run: node scripts/write-private-file.mjs FORBIDDEN_WORDS
       - run: pnpm test ./packages/opencpm
 
   docs:

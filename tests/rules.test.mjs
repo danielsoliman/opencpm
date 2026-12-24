@@ -4,6 +4,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { testEnv } from "./fail-on-skip.mjs";
+import { eventEnv, FORK, NOT_FORKS } from "./github-events.mjs";
 
 const REPO = join(import.meta.dirname, "..");
 const THIS_FILE = "tests/rules.test.mjs";
@@ -93,7 +94,7 @@ for (const rule of RULES) {
 }
 
 describe("CI fails when a run skips a test", () => {
-  function runTests(source, ci) {
+  function runTests(source, ci, event = NOT_FORKS["the owner's own pull request"]) {
     const scratch = join(REPO, ".scratch");
     mkdirSync(scratch, { recursive: true });
     const dir = mkdtempSync(join(scratch, "fail-on-skip-"));
@@ -101,7 +102,7 @@ describe("CI fails when a run skips a test", () => {
       const file = join(dir, "sample.test.mjs");
       writeFileSync(file, `import { describe, test } from "node:test";\n${source}\n`);
       const { NODE_TEST_CONTEXT: _context, NODE_OPTIONS: _options, CI: _ci, ...outside } = process.env;
-      const { status, stdout } = spawnSync(process.execPath, ["--test", file], { encoding: "utf8", env: testEnv({ ...outside, ...ci }) });
+      const { status, stdout } = spawnSync(process.execPath, ["--test", file], { encoding: "utf8", env: testEnv({ ...outside, ...eventEnv(event, dir), ...ci }) });
       return { status, stdout };
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -122,6 +123,22 @@ describe("CI fails when a run skips a test", () => {
       assert.equal(runTests(source, {}).status, 0);
     });
   }
+
+  test("a fork's pull request may skip a test that misses a private file, and still fails on any other skip, a todo and a failing test", () => {
+    const missing = "no P6 schema at /a.xsd; set OPENCPM_P6_SCHEMA to its path";
+    const runOnFork = (source) => runTests(source, { CI: "true" }, FORK);
+    const allowed = runOnFork(`test("sample", (t) => t.skip(${JSON.stringify(missing)}));`);
+    assert.equal(allowed.status, 0, allowed.stdout);
+    for (const source of [
+      ...Object.values(SKIPS),
+      'test("sample", { skip: true }, () => {});',
+      'test("sample", (t) => t.skip("no P6 schema"));',
+      `test("sample", (t) => t.skip(${JSON.stringify(`flaky; ${missing}`)}));`,
+      `test("sample", { todo: ${JSON.stringify(missing)} }, () => {});`,
+      'test("sample", () => { throw new Error("no"); });',
+    ])
+      assert.equal(runOnFork(source).status, 1, source);
+  });
 
   test("a run with nothing skipped passes in CI, and a failing test still fails", () => {
     assert.equal(runTests('test("sample", () => {});', { CI: "true" }).status, 0);

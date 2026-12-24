@@ -514,6 +514,48 @@ describe("the project and its options", () => {
   });
 });
 
+describe("a file that would lose or misread something is refused, saying what is wrong and where", () => {
+  const site = wbs("100", "SITE", "Sitework");
+  const one = (fields: Fields) => p6({ inside: `${site}${activity("A1", fields)}` });
+  const linked = (predecessor: number, successor: number) => p6({ inside: `${site}${activity("A1", { ObjectId: "501" })}${relationship(predecessor, successor, "Finish to Start")}` });
+  const phase = element("ActivityCodeType", { Name: "Phase", ObjectId: "700", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "700", CodeValue: "N", ObjectId: "701" });
+  const coded = (type: string, value: string) =>
+    p6({ codes: phase, inside: `${site}${element("Activity", { ...ACTIVITY_DEFAULTS, Id: "A1", Name: "Pour", ObjectId: "501" }, element("Code", { TypeObjectId: type, ValueObjectId: value }))}` });
+  const startingAt = (start: string) => p6({ calendars: calendar("5", "Days", { day: workTime(start, "15:59:00") }) });
+
+  const refused: [string, string, string][] = [
+    ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "Expected one <Project>, found 2"],
+    ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "Expected one <Project>, found 0"],
+    ["a second root element", `${p6({})}<Extra/>`, "Expected one root element, found 2"],
+    ["a relationship from an activity in another project", linked(999, 501), "Project.Relationship[0] links an activity outside this project"],
+    ["a relationship to an activity in another project", linked(501, 999), "Project.Relationship[0] links an activity outside this project"],
+    ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Unknown WBS ObjectId 555"],
+    ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Project.Activity[0] (A1): unknown calendar ObjectId 55"],
+    ["an activity code of a type that isn't in the file", coded("999", "701"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
+    ["an activity code with a value that isn't in the file", coded("700", "999"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
+    ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), "WBS ObjectId 100 is its own ancestor"],
+    ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Bad P6 date "2027-03-01T00:00:00Z"'],
+    ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Bad P6 date "12027-03-01T00:00:00"'],
+    ["a time with something before it", startingAt("108:00:00"), 'Bad P6 time "108:00:00"'],
+    ["a time that isn't one", startingAt("8am"), 'Bad P6 time "8am"'],
+    ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), 'Unknown milestone Status "In Progress"'],
+    ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Project.Activity[0] (A1): Completed without <ActualFinishDate>"],
+    ["a started activity with no actual start", one({ Status: "In Progress" }), "Project.Activity[0] (A1): In Progress without <ActualStartDate>"],
+  ];
+  for (const [what, xml, message] of refused) {
+    test(what, () => assert.throws(() => importP6Xml(xml), { message }));
+  }
+
+  test("a mandatory constraint, a secondary constraint and a WBS code holding the separator each name the element", () => {
+    const inside = `${wbs("100", "SITE.A", "Sitework")}${activity("A1", { PrimaryConstraintType: "Mandatory Start", SecondaryConstraintType: "Finish On" })}`;
+    assert.deepEqual(importP6Xml(p6({ inside })).diagnostics, [
+      { code: "C0509", where: { path: "Project.WBS[0].Code" }, message: 'WBS code "SITE.A" contains "." or the WBS separator "."' },
+      { code: "C0901", where: { path: "Project.Activity[0].SecondaryConstraintType" }, message: 'Secondary constraint "Finish On"' },
+      { code: "C0902", where: { path: "Project.Activity[0].PrimaryConstraintType" }, message: 'Mandatory constraint "Mandatory Start"' },
+    ]);
+  });
+});
+
 describe("recorded per activity", () => {
   test("expected finish, suspend and resume, the stored P6 dates and the ObjectId", () => {
     const result = read(

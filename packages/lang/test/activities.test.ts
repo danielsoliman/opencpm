@@ -5,7 +5,7 @@ import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
 import { calculate } from "./helpers/calculate.ts";
 import { calculatedSchema } from "../src/schema/calculated.ts";
-import { readShape } from "../src/schema/readSchedule.ts";
+import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import { PROJECT, codesOf, calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 
 function parsed(source: string) {
@@ -435,5 +435,66 @@ describe("AC 29 and AC 30: warnings still calculate", () => {
       calculated.diagnostics.filter((d) => d.code !== "C0605" && d.code !== "C0606").map((d) => [d.code, d.severity, d.where]),
       [["C0703", "warning", { file: "a.cpm", line: 3 }]],
     );
+  });
+
+  test("a complete activity whose actual finish is after the data date gives C0703", () => {
+    const calculated = calculatedOf(withBasics({ "a.cpm": 'A1 "y" 5d\n    progress complete 2027-02-24 2027-03-03\n' }));
+    assert.deepEqual(
+      calculated.diagnostics.filter((d) => d.code === "C0703").map((d) => d.message),
+      ["A1 has an actual date 2027-03-03T16:00 after the data date; its successors use the data date"],
+    );
+  });
+
+  test("actual dates on or before the data date, and a data date on the start, give no warning", () => {
+    const project = `project "Clinic"\n    id CLINIC\n    start 2027-03-01 08:00\n    data-date 2027-03-01 08:00\n    calendar 5day\n    out-of-sequence progress-override\n`;
+    const activities = 'A1 "x" 1d\n    progress complete 2027-02-15 2027-02-16\n\nA2 "y" 5d\n    preds A1 FS\n    progress started 2027-03-01 08:00 remaining 2d\n';
+    assert.deepEqual(
+      calculatedOf(withBasics({ "project.cpm": project, "a.cpm": activities })).diagnostics.map((d) => d.code),
+      ["C0605", "C0606"],
+    );
+  });
+
+  test("every warning and limitation says what is wrong and where, by its place in the data when there is no file", () => {
+    const day = [{ start: "08:00", end: "16:00" }];
+    const { schedule, diagnostics } = readSchedule({
+      project: {
+        name: "Clinic",
+        id: "CLINIC",
+        start: "2027-03-15T08:00",
+        dataDate: "2027-03-01T08:00",
+        calendar: "5day",
+        options: { outOfSequence: "actual-dates", ssLagFrom: "actual-start", critical: { kind: "longest-path" } },
+      },
+      calendars: [{ id: "5day", name: "Standard", hoursPerDay: 8, week: { mon: day, tue: day, wed: day, thu: day, fri: day } }],
+      activities: [
+        { id: "A", name: "Zero", kind: "activity", duration: 0 },
+        { id: "L", name: "Supervision", kind: "level-of-effort", predecessors: [{ id: "A", type: "SS", lag: 0 }] },
+        { id: "X", name: "Late", kind: "activity", duration: 480, predecessors: [{ id: "L", type: "FS", lag: 0 }], constraint: { kind: "as-late-as-possible" } },
+        {
+          id: "D",
+          name: "Done",
+          kind: "activity",
+          duration: 480,
+          predecessors: [{ id: "X", type: "FS", lag: 0 }],
+          progress: { status: "complete", actualStart: "2027-03-02T08:00", actualFinish: "2027-03-02T16:00" },
+        },
+      ],
+    });
+    assert.deepEqual(diagnostics, []);
+    assert.ok(schedule);
+    const warning = "warning";
+    const limitation = "limitation";
+    assert.deepEqual(calculate(schedule).diagnostics, [
+      { code: "C0303", severity: warning, where: { path: "project.dataDate" }, message: "Data date 2027-03-01T08:00 is before the start 2027-03-15T08:00" },
+      { code: "C0508", severity: warning, where: { path: "activities[0]" }, message: "A has a zero duration", suggestion: "milestone start or milestone finish" },
+      { code: "C0605", severity: warning, where: { path: "activities[0]" }, message: "A has no predecessors" },
+      { code: "C0606", severity: warning, where: { path: "activities[3]" }, message: "D has no successors" },
+      { code: "C0703", severity: warning, where: { path: "activities[3]" }, message: "D has an actual date 2027-03-02T08:00 after the data date; its successors use the data date" },
+      { code: "C0910", severity: limitation, where: { path: "activities[1]" }, message: "L is a level of effort; it gets no dates yet" },
+      { code: "C0911", severity: limitation, where: { path: "activities[2]" }, message: "X is As Late As Possible; it shows late dates only" },
+      { code: "C0913", severity: limitation, where: { path: "project.options.critical" }, message: "Longest Path critical activities aren't calculated yet" },
+      { code: "C0915", severity: limitation, where: { path: "project.options.outOfSequence" }, message: "Actual Dates isn't calculated yet; no dates are calculated" },
+      { code: "C0916", severity: limitation, where: { path: "project.options.ssLagFrom" }, message: "SS lag from the actual start isn't calculated yet; no dates are calculated" },
+    ]);
   });
 });

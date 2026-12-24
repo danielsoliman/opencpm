@@ -1,6 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { backwardPass } from "../src/compiler/backward.ts";
 import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
+import { forwardPass } from "../src/compiler/forward.ts";
 import { buildGraph, type Dates, type Graph, type Pin, type Pins } from "../src/compiler/graph.ts";
 import { OUT_OF_SEQUENCE_RULES, backwardBound, counts, forwardBound, lagCalendar, lagInUse, predecessorDates, successorDates } from "../src/compiler/relationships.ts";
 import type { ActivityId } from "../src/schema/ids.ts";
@@ -232,6 +234,13 @@ describe("pins", () => {
     const bound = backwardBound(graph, onlyLinkInto(graph, "P"), []);
     assert.deepEqual([bound?.side, shown(bound?.at)], ["finish", "2027-03-15T08:00"]);
     assert.deepEqual(successorDates(graph, indexOf(graph, "P"), []), dates("2027-03-15T08:00", "2027-03-17T16:00"));
+  });
+
+  test("a pinned activity keeps its stored dates in both passes, and the latest one sets the project finish", () => {
+    const graph = graphOf(`P "Pinned" 3d\n`, pins("P", PINNED));
+    const early = forwardPass(graph);
+    const { late, finish } = backwardPass(graph, early);
+    assert.deepEqual([early[0], late[0], shown(finish)], [dates("2027-03-08T08:00", "2027-03-10T16:00"), dates("2027-03-15T08:00", "2027-03-17T16:00"), "2027-03-10T16:00"]);
   });
 
   test("a no-dates activity's relationships are ignored both ways", () => {

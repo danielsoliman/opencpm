@@ -67,6 +67,32 @@ test("the same schedule exports to the same text twice", () => {
   assert.equal(exported(schedule), exported(schedule));
 });
 
+test("the file starts with the XML declaration", () => {
+  assert.ok(exported(languageSchedule()).startsWith('<?xml version="1.0" encoding="UTF-8"?>\n<APIBusinessObjects '));
+});
+
+test("WBS nodes and codes whose names run together the same, such as 1.11 and 11.1, stay apart", () => {
+  const schedule = load(
+    `wbs 1 "One"\n\nwbs 1.11 "One, eleven"\n\nA "Pour" 1d\n    codes P=11\n\nwbs 11 "Eleven"\n\nwbs 11.1 "Eleven, one"\n\nB "Strip" 1d\n    codes P1=1\n`,
+    { "P.cpm": "code P\n    value 11\n", "P1.cpm": "code P1\n    value 1\n" },
+  );
+  const again = readBack(exported(schedule));
+  assert.deepEqual(
+    again.activities.map(({ id, wbs, codes }) => ({ id, wbs, codes })),
+    [
+      { id: "A", wbs: ["1", "11"], codes: [{ type: "P", value: "11" }] },
+      { id: "B", wbs: ["11", "1"], codes: [{ type: "P1", value: "1" }] },
+    ],
+  );
+});
+
+test("a Longest Path project writes no critical float limit", () => {
+  const [project] = records(exported(load('A "Pour" 1d\n', { "project.cpm": `${PROJECT}    critical longest-path\n` })), "Project");
+  assert.ok(project);
+  assert.equal(field(project, "CriticalActivityPathType"), "Longest Path");
+  assert.equal(field(project, "CriticalActivityFloatLimit"), undefined);
+});
+
 describe("field order", () => {
   const KIND_AT: Readonly<Record<string, RecordKind>> = {
     "ProjectList/Project": "projectListEntry",

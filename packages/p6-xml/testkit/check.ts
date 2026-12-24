@@ -13,12 +13,17 @@ import {
 } from "@opencpm/lang";
 import { calendarFor, calculateWithPins, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testkit";
 import { LIMITATION_ISSUES, type CpmIssue, type P6Read, type RecordedLimitation, type StoredDates } from "../src/read.ts";
+import type { Answer } from "./answers.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
 export type DateField = keyof ActivityDates;
 export type Relationship = { predecessor: ActivityId; successor: ActivityId; type: RelationshipType };
 export type DroppedByHand = { predecessor: string; successor: string; type: RelationshipType; reason: string };
-export type Difference = { id: ActivityId; field: DateField; p6: LocalDateTime; computed?: LocalDateTime };
+type CheckedField = Exclude<keyof Answer, "id">;
+type CheckedValues = Partial<Omit<Answer, "id">>;
+type CheckedValue = LocalDateTime | number | boolean;
+export type Difference = { id: ActivityId; field: CheckedField; p6: CheckedValue; computed?: CheckedValue };
+type Comparison<Field extends CheckedField> = { compared: Record<Field, number>; differences: Difference[] };
 
 export type CheckCounts = {
   compared: Record<DateField, number>;
@@ -34,7 +39,10 @@ export type CheckResult = {
   differences: Difference[];
 };
 
+const FLOAT_TOLERANCE_HOURS = 1 / 120;
+
 const DATE_FIELDS = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const satisfies readonly DateField[];
+const ANSWER_FIELDS = [...DATE_FIELDS, "totalFloatHours", "freeFloatHours", "critical"] as const satisfies readonly CheckedField[];
 
 const PIN_CAUSES = [
   "level-of-effort",
@@ -185,16 +193,58 @@ export function droppedByHandFrom(json: unknown): ReadonlyMap<string, DroppedByH
   );
 }
 
-function dateIn(result: ActivityResult, field: DateField): LocalDateTime | undefined {
-  switch (result.result) {
+function valuesIn(result: ActivityResult | undefined): CheckedValues {
+  switch (result?.result) {
     case "scheduled":
-      return result[field];
     case "late-only":
-      return field === "lateStart" || field === "lateFinish" ? result[field] : undefined;
+      return result;
     case "complete":
     case "not-calculated":
-      return undefined;
+    case undefined:
+      return {};
   }
+}
+
+const sameValue = (p6: CheckedValue, computed: CheckedValue | undefined) =>
+  typeof p6 === "number" && typeof computed === "number" ? Math.abs(p6 - computed) < FLOAT_TOLERANCE_HOURS : p6 === computed;
+
+function compare<Field extends CheckedField>(
+  fields: readonly Field[],
+  calculated: Calculated,
+  p6Values: readonly (readonly [ActivityId, CheckedValues])[],
+): Comparison<Field> {
+  const results = new Map(calculated.activities.map((result) => [result.id, result]));
+  const compared = Object.fromEntries(fields.map((field) => [field, 0])) as Record<Field, number>;
+  const differences: Difference[] = [];
+  for (const [id, values] of p6Values) {
+    const ours = valuesIn(results.get(id));
+    for (const field of fields) {
+      const p6 = values[field];
+      if (p6 === undefined) continue;
+      compared[field]++;
+      const computed = ours[field];
+      if (!sameValue(p6, computed)) differences.push({ id, field, p6, ...(computed === undefined ? {} : { computed }) });
+    }
+  }
+  return { compared, differences };
+}
+
+const datesPrimaveraCloudLeavesBlank = (activity: Activity): readonly DateField[] =>
+  activity.kind !== "milestone" ? [] : activity.edge === "start" ? ["earlyFinish", "lateFinish"] : ["earlyStart", "lateStart"];
+
+export function checkAgainstAnswers(schedule: Schedule, calculated: Calculated, answers: readonly Answer[]): Difference[] {
+  const byId = new Map(answers.map((answer) => [answer.id, answer]));
+  const answered = schedule.activities.map((activity) => {
+    const answer = byId.get(activity.id);
+    if (!answer) throw new Error(`Primavera Cloud has no answer for ${activity.id}`);
+    byId.delete(activity.id);
+    const blank = datesPrimaveraCloudLeavesBlank(activity);
+    const missing = DATE_FIELDS.find((field) => answer[field] === undefined && !blank.includes(field));
+    if (missing) throw new Error(`Primavera Cloud's answer for ${activity.id} has no ${missing}`);
+    return [activity.id, answer] as const;
+  });
+  if (byId.size > 0) throw new Error(`The schedule doesn't have ${[...byId.keys()].join(", ")}, which Primavera Cloud answered`);
+  return compare(ANSWER_FIELDS, calculated, answered).differences;
 }
 
 export function checkAgainstP6(read: P6Read, droppedByHand: readonly DroppedByHand[]): CheckResult {
@@ -218,22 +268,10 @@ export function checkAgainstP6(read: P6Read, droppedByHand: readonly DroppedByHa
 
   const dropped = [...byStaleRule, ...droppedByHand.map((entry) => listedRelationship(schedule, entry))];
   const calculated = calculateWithPins(withoutRelationships(schedule, dropped), { pins: pinDates });
-  const results = new Map(calculated.activities.map((result) => [result.id, result]));
-
-  const compared: Record<DateField, number> = { earlyStart: 0, earlyFinish: 0, lateStart: 0, lateFinish: 0 };
-  const differences: Difference[] = [];
-  for (const activity of schedule.activities) {
-    if (activity.progress.status === "complete" || pins.has(activity.id)) continue;
-    const stored = storedOf(read, activity.id).stored;
-    const result = results.get(activity.id);
-    for (const field of DATE_FIELDS) {
-      const p6 = stored[field];
-      if (p6 === undefined) continue;
-      compared[field]++;
-      const computed = result && dateIn(result, field);
-      if (computed !== p6) differences.push({ id: activity.id, field, p6, ...(computed ? { computed } : {}) });
-    }
-  }
+  const stored = schedule.activities
+    .filter((activity) => activity.progress.status !== "complete" && !pins.has(activity.id))
+    .map((activity) => [activity.id, storedOf(read, activity.id).stored] as const);
+  const { compared, differences } = compare(DATE_FIELDS, calculated, stored);
 
   const pinCounts: Partial<Record<PinCause, number>> = {};
   for (const cause of pins.values()) pinCounts[cause] = (pinCounts[cause] ?? 0) + 1;

@@ -1,0 +1,87 @@
+import { describe, test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { calculate } from "../../lang/test/helpers/calculate.ts";
+import { answersFile, answersFrom, answersFromPrimaveraCloud, type Answer } from "../testkit/answers.ts";
+import { checkAgainstAnswers } from "../testkit/check.ts";
+import { ANSWERED_BY_PRIMAVERA_CLOUD, loadCpm } from "./fixtures.ts";
+
+const REFRESH = "Primavera Cloud is the answer key: never edit its answers. CLAUDE.md, \"Primavera Cloud's answers\", says how to refresh them";
+
+describe("the dates, float and critical flags Primavera Cloud calculated", () => {
+  for (const { name, schedule: load, answersPath } of ANSWERED_BY_PRIMAVERA_CLOUD) {
+    test(`${name}: every early and late date, total float, free float and critical flag matches`, (t) => {
+      const schedule = load();
+      const answers = answersFrom(readFileSync(answersPath, "utf8"));
+      const differences = checkAgainstAnswers(schedule, calculate(schedule), answers);
+      if (differences.length > 0) t.diagnostic(REFRESH);
+      assert.deepEqual(differences, []);
+    });
+  }
+});
+
+describe("checking against Primavera Cloud's answers", () => {
+  const schedule = loadCpm({
+    "project.cpm": `project "Probe"
+    id PROBE
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence retained-logic
+`,
+    "5day.cpm": `calendar 5day "Standard"
+    hours-per-day 8
+    mon-fri 08:00-16:00
+`,
+    "activities.cpm": `A "Work" 1d
+
+M "Done" milestone finish
+    preds A FS
+`,
+  });
+  const calculated = calculate(schedule);
+  const row = (activityCode: string, own: Record<string, unknown> = {}) => ({
+    activityCode,
+    projectId: 1234567,
+    earlyStart: "2027-01-04T08:00:00",
+    earlyFinish: "2027-01-04T16:00:00",
+    lateStart: "2027-01-04T08:00:00",
+    lateFinish: "2027-01-04T16:00:00",
+    totalFloat: 0,
+    freeFloat: 0,
+    critical: true,
+    ...own,
+  });
+  const rows = [row("A"), row("M", { earlyStart: null, lateStart: null })];
+  const answers = answersFromPrimaveraCloud(rows);
+  const changed = (change: Partial<Answer>) => checkAgainstAnswers(schedule, calculated, answers.map((answer) => (answer.id === "A" ? { ...answer, ...change } : answer)));
+
+  test("a finish milestone's blank start dates aren't compared, and everything else matches", () => {
+    assert.deepEqual(changed({}), []);
+  });
+
+  test("a different total float, free float or critical flag is a difference", () => {
+    assert.deepEqual(changed({ totalFloatHours: 8 }), [{ id: "A", field: "totalFloatHours", p6: 8, computed: 0 }]);
+    assert.deepEqual(changed({ freeFloatHours: 0.5 }), [{ id: "A", field: "freeFloatHours", p6: 0.5, computed: 0 }]);
+    assert.deepEqual(changed({ critical: false }), [{ id: "A", field: "critical", p6: false, computed: true }]);
+  });
+
+  test("an activity without an answer, an answer without an activity, or a blank date that isn't a milestone's fails", () => {
+    assert.throws(() => checkAgainstAnswers(schedule, calculated, answers.slice(1)), /no answer for A/);
+    assert.throws(() => checkAgainstAnswers(schedule, calculated, [...answers, ...answersFromPrimaveraCloud([row("Z")])]), /doesn't have Z/);
+    assert.throws(() => checkAgainstAnswers(schedule, calculated, answersFromPrimaveraCloud([row("A", { lateStart: null }), rows[1]])), /A has no lateStart/);
+  });
+
+  test("the saved file keeps only the compared values, and one with anything else, such as a project ID, is refused", () => {
+    const file = answersFile(answers);
+    assert.doesNotMatch(file, /project|1234567/);
+    assert.equal(answersFile(answersFrom(file)), file);
+    assert.throws(() => answersFrom(JSON.stringify(answers.map((answer) => ({ ...answer, projectId: 1234567 })))), /projectId/);
+  });
+
+  test("an activity with no float or critical flag, or answered twice, is refused", () => {
+    assert.throws(() => answersFromPrimaveraCloud([row("A", { freeFloat: null })]), /freeFloatHours/);
+    assert.throws(() => answersFromPrimaveraCloud([row("A", { critical: null })]), /critical/);
+    assert.throws(() => answersFromPrimaveraCloud([row("A"), row("A")]), /answered twice/);
+  });
+});

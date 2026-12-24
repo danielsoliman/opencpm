@@ -10,7 +10,8 @@
   },
   "scripts": {
     "test": "tsc -p . && tsc -p tsconfig.browser.json && node --test \"test/**/*.test.ts\"",
-    "anonymize": "node scripts/anonymize.ts"
+    "anonymize": "node scripts/anonymize.ts",
+    "primavera-cloud": "node scripts/primavera-cloud.ts"
   },
   "dependencies": {
     "@opencpm/lang": "workspace:*",

@@ -1,0 +1,7 @@
+A1 "Start" 10d
+
+A2 "Long path" 20d
+    preds A1 FS
+
+A3 "Short open end" 5d
+    preds A1 FS

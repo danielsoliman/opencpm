@@ -1,0 +1,7 @@
+project "FF test"
+    id FFTEST
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence progress-override
+    open-ends-critical no

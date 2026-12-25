@@ -239,3 +239,30 @@ describe("dates without a time", () => {
     assert.deepEqual(activityOf(schedule, "A1").constraint, { kind: "finish-on", at: "2027-03-06T00:00" });
   });
 });
+
+describe("24:00 on 9999-12-31 gives C0201, naming the activity or project that holds it and its line", () => {
+  const constrained = (constraint: string) => `wbs S "Site"\n\nA1 "x" 1d\n    constraint ${constraint}\n`;
+  const activityAt = { file: "a.cpm", line: 3 };
+  const projectAt = { file: "project.cpm", line: 1 };
+  const cases: [string, Record<string, string>, { where: { file: string; line: number }; whose: string }][] = [
+    ["a finish constraint on a round-the-clock calendar", { "calendars/5day.cpm": ROUND_THE_CLOCK, "a.cpm": constrained("finish-on-or-before 9999-12-31") }, { where: activityAt, whose: "A1's" }],
+    ["a finish constraint on a holiday", { "calendars/5day.cpm": `${FIVE_DAY}    holiday 9999-12-31\n`, "a.cpm": constrained("finish-on 9999-12-31") }, { where: activityAt, whose: "A1's" }],
+    ["a written 24:00", { "a.cpm": constrained("start-on 9999-12-31 24:00") }, { where: activityAt, whose: "A1's" }],
+    ["an actual finish", { "calendars/5day.cpm": ROUND_THE_CLOCK, "a.cpm": 'wbs S "Site"\n\nA1 "x" 1d\n    progress complete 2027-02-08 9999-12-31\n' }, { where: activityAt, whose: "A1's" }],
+    ["a complete finish milestone", { "calendars/5day.cpm": ROUND_THE_CLOCK, "a.cpm": 'wbs S "Site"\n\nM1 "x" milestone finish\n    progress complete 9999-12-31\n' }, { where: activityAt, whose: "M1's" }],
+    ["finish-by", { "calendars/5day.cpm": ROUND_THE_CLOCK, "project.cpm": `${PROJECT}    finish-by 9999-12-31\n` }, { where: projectAt, whose: "The project's" }],
+    ["the data date", { "project.cpm": PROJECT.replace("data-date 2027-03-01", "data-date 9999-12-31 24:00") }, { where: projectAt, whose: "The project's" }],
+  ];
+  for (const [name, files, { where, whose }] of cases) {
+    test(name, () => {
+      const { schedule, diagnostics } = parse({ "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY, ...files });
+      assert.equal(schedule, undefined);
+      assert.deepEqual(diagnostics, [{ code: "C0201", where, message: `${whose} date 9999-12-31 means 24:00, which falls past the year 9999: write an earlier date or time` }]);
+    });
+  }
+
+  test("23:59 on 9999-12-31 still loads", () => {
+    const schedule = projectOf({ "calendars/5day.cpm": ROUND_THE_CLOCK, "a.cpm": constrained("finish-on 9999-12-31 23:59") });
+    assert.deepEqual(activityOf(schedule, "A1").constraint, { kind: "finish-on", at: "9999-12-31T23:59" });
+  });
+});

@@ -36,6 +36,8 @@ function reportAsModule(report: string): string {
   return block.replace(/^(export )?(const|function) /gm, (line, exported: string | undefined) => `${exported ?? ""}declare ${line.slice(exported?.length ?? 0)}`);
 }
 
+const libraryFiles = new Map<string, ts.SourceFile | undefined>();
+
 function programFor(source: string): ts.Program {
   const options: ts.CompilerOptions = {
     strict: true,
@@ -49,8 +51,11 @@ function programFor(source: string): ts.Program {
   };
   const host = ts.createCompilerHost(options);
   const { getSourceFile, fileExists, readFile } = host;
-  host.getSourceFile = (fileName, languageVersion, ...rest) =>
-    fileName === REPORT_AS_MODULE ? ts.createSourceFile(fileName, source, languageVersion, true) : getSourceFile(fileName, languageVersion, ...rest);
+  host.getSourceFile = (fileName, languageVersion, ...rest) => {
+    if (fileName === REPORT_AS_MODULE) return ts.createSourceFile(fileName, source, languageVersion, true);
+    if (!libraryFiles.has(fileName)) libraryFiles.set(fileName, getSourceFile(fileName, languageVersion, ...rest));
+    return libraryFiles.get(fileName);
+  };
   host.fileExists = (fileName) => fileName === REPORT_AS_MODULE || fileExists(fileName);
   host.readFile = (fileName) => (fileName === REPORT_AS_MODULE ? source : readFile(fileName));
   return ts.createProgram([REPORT_AS_MODULE], options, host);
@@ -58,7 +63,15 @@ function programFor(source: string): ts.Program {
 
 const byLength = (a: string, b: string) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0);
 
-export function surfaceOf(report: string): Item[] {
+const surfaces = new Map<string, readonly Item[]>();
+
+export function surfaceOf(report: string): readonly Item[] {
+  const surface = surfaces.get(report) ?? readSurface(report);
+  surfaces.set(report, surface);
+  return surface;
+}
+
+function readSurface(report: string): Item[] {
   const program = programFor(reportAsModule(report));
   const diagnostics = ts.getPreEmitDiagnostics(program);
   if (diagnostics.length > 0) {

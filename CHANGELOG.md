@@ -124,6 +124,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - A calculated date outside the years 0000 to 9999 stops the calculation with C0803, naming the activity where the dates first pass the limit, so `calculate` returns `calculated: false` and `opencpm schedule` exits 1. A duration or a lag typed with too many zeros used to print a finish such as `10038-04-09T16:00`, which the published schema rejects, and a long chain of them never finished calculating.
 - A date that means 24:00 on 9999-12-31, such as `finish-by 9999-12-31` on a round-the-clock calendar, gives C0201 with the file and line of its activity or project, and says it falls past the year 9999. It used to give C0801 with a pattern and no file or line.
 - The P6 XML import refuses a file with a number code for a character XML doesn't allow, such as `&#1;`, and names the code. Most of these characters used to be dropped from the name with no message.
+- `writeProject` writes a finish at 0000-01-01 00:00 in full. It used to write `00-1-12-31`, which didn't read back.
 
 ## 0.4.0
 

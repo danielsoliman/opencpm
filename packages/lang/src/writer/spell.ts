@@ -2,6 +2,7 @@ import { defaultClock, isBareWord, type DateEdge, type PeriodsOn } from "../pars
 import { addDays, dateOf, type LocalDateTime } from "../schema/time.ts";
 import { formatWorkTime } from "../schema/workTime.ts";
 
+const FIRST_DATE = "0000-01-01";
 const ESCAPED: Readonly<Record<string, string>> = { '"': '\\"', "\\": "\\\\", "\n": "\\n", "\t": "\\t" };
 
 export const quote = (text: string) => `"${text.replace(/["\\\n\t]/g, (c) => ESCAPED[c] ?? c)}"`;
@@ -20,6 +21,7 @@ export function spellMoment(moment: LocalDateTime, edge: DateEdge, periods: Peri
   const clock = moment.slice(11);
   const withClock = `${date} ${clock}`;
   if (edge === "finish" && clock === "00:00") {
+    if (date === FIRST_DATE) return withClock;
     const dayBefore = addDays(date, -1);
     return defaultClock(edge, periods(dayBefore)) === "24:00" ? dayBefore : withClock;
   }

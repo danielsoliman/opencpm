@@ -51,17 +51,46 @@ describe("only the first line of a long output is read", () => {
   }
 });
 
-describe("an output with nowhere to go", () => {
-  const withNoRoom = (...args: string[]) => {
-    const script = 'saved="$1"; shift; ulimit -f 0; "$@" > "$saved"';
-    const { status, stderr } = spawnSync("sh", ["-c", script, "sh", join(scratch, "saved"), process.execPath, MAIN, ...args], { encoding: "utf8" });
-    return { status, stderr };
-  };
+type Limited = { readonly blocks: 0 | 1; readonly saved: "standard output" | "standard error" };
 
+function withLimitedSpace({ blocks, saved }: Limited, ...args: string[]) {
+  const file = join(scratch, "saved");
+  const redirect = saved === "standard output" ? '> "$saved"' : '2> "$saved"';
+  const script = `saved="$1"; shift; ulimit -f ${blocks}; "$@" ${redirect}`;
+  const { status, stdout, stderr } = spawnSync("sh", ["-c", script, "sh", file, process.execPath, MAIN, ...args], { encoding: "utf8", maxBuffer: 2 ** 26 });
+  return { status, stdout, stderr, saved: readFileSync(file, "utf8") };
+}
+
+describe("an output with nowhere to go", () => {
   test("says standard output can't be written, and why, and exits 1", () => {
-    const { status, stderr } = withNoRoom("schedule", CLINIC);
+    const { status, stderr } = withLimitedSpace({ blocks: 0, saved: "standard output" }, "schedule", CLINIC);
     assert.ok(stderr.endsWith("opencpm: standard output can't be written: file too large\n"), stderr);
     assert.doesNotMatch(stderr, /^ {3,}at /m);
+    assert.equal(status, 1);
+  });
+});
+
+describe("an output that runs out of space partway", () => {
+  for (const args of [
+    ["schedule", BIG],
+    ["export", "p6-xml", BIG],
+    ["check", BIG],
+  ]) {
+    test(`${args.slice(0, -1).join(" ")} says standard output can't be written, and why, and exits 1`, () => {
+      const whole = opencpm(...args);
+      assert.equal(whole.status, 0, whole.stderr);
+      const { status, stderr, saved } = withLimitedSpace({ blocks: 1, saved: "standard output" }, ...args);
+      assert.ok(saved.length > 0 && saved.length < whole.stdout.length, `${saved.length} of ${whole.stdout.length} characters saved`);
+      assert.equal(stderr, `${whole.stderr}opencpm: standard output can't be written: file too large\n`);
+      assert.equal(status, 1);
+    });
+  }
+
+  test("warnings cut off in a saved standard error make the command exit 1, with the schedule still whole", () => {
+    const whole = opencpm("schedule", BIG);
+    const { status, stdout, saved } = withLimitedSpace({ blocks: 1, saved: "standard error" }, "schedule", BIG);
+    assert.ok(saved.length > 0 && saved.length < whole.stderr.length, `${saved.length} of ${whole.stderr.length} characters saved`);
+    assert.equal(stdout, whole.stdout);
     assert.equal(status, 1);
   });
 });

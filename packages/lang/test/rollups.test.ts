@@ -55,6 +55,39 @@ describe("AC 60: WBS rollups on a three-level tree with a complete-only node and
   });
 });
 
+describe("a WBS node with As Late As Possible activities", () => {
+  test("rolls up their late dates, and the actual start of one that has started, though they have no early dates", () => {
+    const { activities, wbs } = calculate(
+      scheduleOf(
+        withBasics({
+          "activities.cpm": `A "Long" 10d
+
+wbs LATE "Late"
+
+X "Late as possible" 1d
+    constraint as-late-as-possible
+
+wbs BEGUN "Begun"
+
+Y "Late as possible, started" 5d
+    constraint as-late-as-possible
+    progress started 2027-02-24 remaining 2d
+`,
+        }),
+      ),
+    );
+    const lateDatesOf = (id: string) => {
+      const result = activities.find((activity) => activity.id === id);
+      assert.ok(result?.result === "late-only");
+      return { lateStart: result.lateStart, lateFinish: result.lateFinish };
+    };
+    assert.deepEqual(wbs, [
+      { path: ["BEGUN"], start: "2027-02-24T08:00", ...lateDatesOf("Y"), activities: 1 },
+      { path: ["LATE"], ...lateDatesOf("X"), activities: 1 },
+    ]);
+  });
+});
+
 describe("criterion 17: rollups come in display order", () => {
   const schedule = scheduleOf(
     withBasics({

@@ -7,7 +7,7 @@ import { calculatedSchema } from "../src/schema/calculated.ts";
 import { VERSION } from "../src/version.ts";
 import { sameCalculated } from "../testkit/index.ts";
 import { generate } from "./helpers/generate.ts";
-import { calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
+import { PROJECT, calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const ACTIVITIES = `M1 "Start" milestone start\n    progress complete 2027-02-01\n\nA "Pour" 2d\n    preds M1 FS\n\nB "Strip" 1d\n    preds A FS+1d\n\nL "Supervision" level-of-effort\n    preds A SS\n\nX "Late as possible" 1d\n    preds A FS\n    constraint as-late-as-possible\n\nM2 "Finish" milestone finish\n    preds B FS, X FS\n`;
 
@@ -52,6 +52,15 @@ describe("every kind of hand-built result passes calculatedSchema", () => {
     const { schedule } = parse(generate(300));
     assert.ok(schedule);
     assert.ok(calculatedSchema.safeParse(calculate(schedule)).success);
+  });
+});
+
+describe("the project's must-finish-by date", () => {
+  const projectShown = (project: string) => calculatedOf(withBasics({ "project.cpm": project, "activities.cpm": ACTIVITIES })).project;
+
+  test("is in the calculated result when the project has one, and left out when it doesn't", () => {
+    assert.equal(projectShown(`${PROJECT}    finish-by 2027-03-12\n`).finishBy, "2027-03-12T16:00");
+    assert.equal("finishBy" in projectShown(PROJECT), false);
   });
 });
 

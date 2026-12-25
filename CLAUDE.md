@@ -81,4 +81,8 @@ pnpm install
 pnpm test
 pnpm test:quiet   # the same run, printing only the failures
 pnpm test ./packages/lang   # one package
+pnpm mutation mutation/calculation.config.mjs   # breaks the calculation about 1,000 ways and lists each break no test caught; about 20 minutes
+pnpm mutation mutation/p6-xml.config.mjs   # the same for the P6 XML reader and writer
 ```
+
+Mutation testing is run by hand, never in CI. Its reports are `.scratch/mutation/*.html`. The random tests use one fixed seed there; `MUTATION_SEED=<n>` changes it.

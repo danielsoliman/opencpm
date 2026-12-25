@@ -301,6 +301,17 @@ describe("AC 45: random moments on a calendar with holidays, work days and a shi
     }
   });
 
+  test("the work between two moments agrees with counting it minute by minute, and is the same number negative when counted backwards", () => {
+    for (let i = 0; i < 200; i++) {
+      const start = randomMoment();
+      const finish = (start + Math.floor(random() * (i % 2 === 0 ? 1440 : 60 * 1440))) as Moment;
+      let work = 0;
+      for (let minute = start as number; minute < finish; minute++) if (isWork(minute)) work++;
+      assert.equal(calendar.workBetween(start, finish), work, `${shown(start)} to ${shown(finish)}`);
+      assert.equal(calendar.workBetween(finish, start), 0 - work, `${shown(finish)} back to ${shown(start)}`);
+    }
+  });
+
   test("walks agree with counting work minute by minute", () => {
     for (let i = 0; i < 200; i++) {
       const t = randomMoment();

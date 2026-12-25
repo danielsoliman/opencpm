@@ -40,6 +40,11 @@ describe("AC 59: drivenBy", () => {
     ]);
   });
 
+  test("a relationship, a constraint and the data date that all tie are listed in that order", () => {
+    const activities = `P "Done" 1d\n    progress complete 2027-02-26 2027-02-26\n\nS "Tie" 1d\n    preds P FS\n    constraint start-on-or-after 2027-03-01\n`;
+    assert.deepEqual(drivers(activities, "S"), [{ kind: "relationship", predecessor: "P", type: "FS" }, { kind: "constraint" }, { kind: "data-date" }]);
+  });
+
   test("AC 4: under Retained Logic, a started activity held by an unfinished FS predecessor lists it", () => {
     const activities = `A "Started" 5d\n    progress started 2027-02-22 remaining 3d\n\nB "Started" 4d\n    preds A FS+1d\n    progress started 2027-02-22 remaining 2d\n`;
     const retainedLogic = PROJECT.replace("out-of-sequence progress-override", "out-of-sequence retained-logic");

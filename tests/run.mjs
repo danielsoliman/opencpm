@@ -18,5 +18,5 @@ function run(command, ...args) {
 
 const packages = parts.filter((part) => part !== "repo");
 if (parts.length === 0 || parts.includes("repo")) run("node", "--test", "tests/**/*.test.mjs");
-if (parts.length === 0) run("pnpm", "-r", "test");
+if (parts.length === 0) run("pnpm", "-r", "--no-sort", "test");
 if (packages.length > 0) run("pnpm", ...packages.flatMap((name) => ["--filter", name]), "--fail-if-no-match", "test");

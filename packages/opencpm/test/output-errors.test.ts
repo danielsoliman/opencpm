@@ -51,12 +51,12 @@ describe("only the first line of a long output is read", () => {
   }
 });
 
-type Limited = { readonly blocks: 0 | 1; readonly saved: "standard output" | "standard error" };
+const REDIRECTS = { "standard output": '> "$saved"', "standard error": '2> "$saved"', both: '> "$saved" 2>&1' } as const;
+type Limited = { readonly blocks: 0 | 1; readonly saved: keyof typeof REDIRECTS };
 
 function withLimitedSpace({ blocks, saved }: Limited, ...args: string[]) {
   const file = join(scratch, "saved");
-  const redirect = saved === "standard output" ? '> "$saved"' : '2> "$saved"';
-  const script = `saved="$1"; shift; ulimit -f ${blocks}; "$@" ${redirect}`;
+  const script = `saved="$1"; shift; ulimit -f ${blocks}; "$@" ${REDIRECTS[saved]}`;
   const { status, stdout, stderr } = spawnSync("sh", ["-c", script, "sh", file, process.execPath, MAIN, ...args], { encoding: "utf8", maxBuffer: 2 ** 26 });
   return { status, stdout, stderr, saved: readFileSync(file, "utf8") };
 }
@@ -91,6 +91,12 @@ describe("an output that runs out of space partway", () => {
     const { status, stdout, saved } = withLimitedSpace({ blocks: 1, saved: "standard error" }, "schedule", BIG);
     assert.ok(saved.length > 0 && saved.length < whole.stderr.length, `${saved.length} of ${whole.stderr.length} characters saved`);
     assert.equal(stdout, whole.stdout);
+    assert.equal(status, 1);
+  });
+
+  test("warnings and schedule saved to one file that runs out of space exit 1", () => {
+    const { status, saved } = withLimitedSpace({ blocks: 1, saved: "both" }, "schedule", BIG);
+    assert.ok(saved.length > 0 && opencpm("schedule", BIG).stderr.startsWith(saved), saved);
     assert.equal(status, 1);
   });
 });

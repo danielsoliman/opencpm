@@ -13,14 +13,14 @@ import {
 } from "@opencpm/lang";
 import { calendarFor, calculateWithPins, momentFrom, type ActivityDates, type Pin, type WorkCalendar } from "@opencpm/lang/testkit";
 import { LIMITATION_ISSUES, type CpmIssue, type P6Read, type RecordedLimitation, type StoredDates } from "../src/read.ts";
-import type { Answer } from "./answers.ts";
+import type { Answer, CompleteAnswer, ScheduledAnswer } from "./answers.ts";
 
 export type PinCause = "level-of-effort" | "as-late-as-possible" | RecordedLimitation | "no-dates" | "stale";
 export type DateField = keyof ActivityDates;
 export type Relationship = { predecessor: ActivityId; successor: ActivityId; type: RelationshipType };
 export type DroppedByHand = { predecessor: string; successor: string; type: RelationshipType; reason: string };
-type CheckedField = Exclude<keyof Answer, "id">;
-type CheckedValues = Partial<Omit<Answer, "id">>;
+type CheckedValues = Partial<Omit<ScheduledAnswer, "id"> & Omit<CompleteAnswer, "id" | "result">>;
+type CheckedField = keyof CheckedValues;
 type CheckedValue = LocalDateTime | number | boolean;
 export type Difference = { id: ActivityId; field: CheckedField; p6: CheckedValue; computed?: CheckedValue };
 type Comparison<Field extends CheckedField> = { compared: Record<Field, number>; differences: Difference[] };
@@ -42,7 +42,7 @@ export type CheckResult = {
 const FLOAT_TOLERANCE_HOURS = 1 / 120;
 
 const DATE_FIELDS = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const satisfies readonly DateField[];
-const ANSWER_FIELDS = [...DATE_FIELDS, "totalFloatHours", "freeFloatHours", "critical"] as const satisfies readonly CheckedField[];
+const ANSWER_FIELDS = [...DATE_FIELDS, "totalFloatHours", "freeFloatHours", "critical", "actualStart", "actualFinish"] as const satisfies readonly CheckedField[];
 
 const PIN_CAUSES = [
   "level-of-effort",
@@ -181,8 +181,8 @@ function valuesIn(result: ActivityResult | undefined): CheckedValues {
   switch (result?.result) {
     case "scheduled":
     case "late-only":
-      return result;
     case "complete":
+      return result;
     case "not-calculated":
     case undefined:
       return {};
@@ -222,6 +222,7 @@ export function checkAgainstAnswers(schedule: Schedule, calculated: Calculated, 
     const answer = byId.get(activity.id);
     if (!answer) throw new Error(`Primavera Cloud has no answer for ${activity.id}`);
     byId.delete(activity.id);
+    if ("result" in answer) return [activity.id, answer] as const;
     const blank = datesPrimaveraCloudLeavesBlank(activity);
     const missing = DATE_FIELDS.find((field) => answer[field] === undefined && !blank.includes(field));
     if (missing) throw new Error(`Primavera Cloud's answer for ${activity.id} has no ${missing}`);

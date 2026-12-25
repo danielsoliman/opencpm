@@ -15,6 +15,7 @@ import {
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
 import { P6FileError } from "./p6FileError.ts";
+import { charactersNotInXml } from "./print.ts";
 import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
@@ -126,10 +127,25 @@ const hasStrayMarkup = (root: string) => root.replace(MARKUP, "").includes("<");
 
 const withoutInstructions = (root: string) => root.replace(MARKUP, (markup) => (markup.startsWith("<?") ? "" : markup));
 
+const withoutPlainText = (root: string) => root.replace(MARKUP, (markup) => (/^<[!?]/.test(markup) ? "" : markup));
+
+const NUMBER_CODE = /&#(x?)([\da-f]+);/gi;
+const LAST_CODE_POINT = 0x10ffff;
+
+function isInXml(codePoint: number): boolean {
+  return codePoint <= LAST_CODE_POINT && charactersNotInXml(String.fromCodePoint(codePoint)).length === 0;
+}
+
+function codeNotInXml(text: string): string | undefined {
+  return [...text.matchAll(NUMBER_CODE)].find(([, hex, digits = ""]) => !isInXml(parseInt(digits, hex ? 16 : 10)))?.[0];
+}
+
 export function parseXml(xml: string): XmlElement {
   const before = BEFORE_ROOT.exec(xml);
   const root = xml.slice(before?.[0].length);
   if (XMLValidator.validate(root) !== true || hasStrayMarkup(root)) throw new P6FileError("This P6 XML file is incomplete or damaged. Export it from P6 again.");
+  const badCode = codeNotInXml(root) && codeNotInXml(withoutPlainText(root));
+  if (badCode) throw new P6FileError(`This P6 XML file holds ${badCode}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`);
   const top = toElement("", parseNodes((before?.groups?.["doctype"] ?? "") + withoutInstructions(root))).children;
   if (top.length !== 1 || !top[0]) throw new P6FileError(`Expected one root element, found ${top.length}`);
   return top[0];
@@ -412,7 +428,7 @@ function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates
   return stored;
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Throws when the file isn't a P6 project OpenCPM can read: cut off, a tag that isn't closed or doesn't match, not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, or an activity code whose value belongs to another code type. Throws too when `xml` isn't text. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Throws when the file isn't a P6 project OpenCPM can read: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, or an activity code whose value belongs to another code type. Throws too when `xml` isn't text. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   const original = parseXml(xml);

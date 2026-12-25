@@ -122,6 +122,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - The P6 XML export keeps an activity on its own WBS node and code value when a WBS code, a code or a value holds the invisible character 0. The export used to take the WBS code `A`, character 0, `B` for the path `A.B`, and could put the activity on the other one.
 - The P6 XML import refuses an activity code whose value belongs to another code type, naming the activity and both ObjectIds. The activity used to come in with the value's name under the wrong code type.
 - A calculated date outside the years 0000 to 9999 stops the calculation with C0803, naming the activity where the dates first pass the limit, so `calculate` returns `calculated: false` and `opencpm schedule` exits 1. A duration or a lag typed with too many zeros used to print a finish such as `10038-04-09T16:00`, which the published schema rejects, and a long chain of them never finished calculating.
+- The P6 XML import refuses a file with a number code for a character XML doesn't allow, such as `&#1;`, and names the code. Most of these characters used to be dropped from the name with no message.
 
 ## 0.4.0
 

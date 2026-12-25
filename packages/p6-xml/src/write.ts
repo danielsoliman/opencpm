@@ -15,10 +15,11 @@ import {
   type Period,
   type Project,
   type Schedule,
+  type Source,
   type WbsNode,
 } from "@opencpm/lang";
 import { ORDER, type FieldOf, type RecordKind } from "./order.ts";
-import { serialize, type PrintedElement } from "./print.ts";
+import { asXmlHoldsIt, charactersNotInXml, serialize, type PrintedElement } from "./print.ts";
 import {
   ACTIVITY_STATUS,
   ACTIVITY_TYPE,
@@ -147,6 +148,35 @@ function writtenAsProjectCodes(codes: readonly CodeDefinition[]): WarningDiagnos
         ]
       : [],
   );
+}
+
+const codePoint = (character: string) => `U+${character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, "0")}`;
+
+function writtenWithoutSomeCharacters({ project, calendars, codes, wbs, activities }: Schedule): WarningDiagnostic[] {
+  const replaced = (what: string, text: string, source: Source | undefined, path: string): WarningDiagnostic[] => {
+    const characters = charactersNotInXml(text);
+    if (characters.length === 0) return [];
+    const message = `The ${what} holds ${characters.map(codePoint).join(" and ")}, which P6 XML can't hold; the export writes "${asXmlHoldsIt(text)}"`;
+    return [{ code: "C1004", severity: "warning", where: whereOf(source, path), message }];
+  };
+  return [
+    ...replaced("project name", project.name, project.source, "project.name"),
+    ...replaced("project ID", project.id, project.source, "project.id"),
+    ...replaced("WBS separator", project.wbsSeparator, project.source, "project.wbsSeparator"),
+    ...calendars.flatMap(({ name, source }, i) => replaced("calendar name", name, source, `calendars[${i}].name`)),
+    ...codes.flatMap(({ name, source, values }, i) => [
+      ...replaced("code name", name, source, `codes[${i}].name`),
+      ...values.flatMap((value, j) => [
+        ...replaced("code value", value.value, value.source, `codes[${i}].values[${j}].value`),
+        ...replaced("code description", value.description, value.source, `codes[${i}].values[${j}].description`),
+      ]),
+    ]),
+    ...wbs.flatMap(({ path, name, source }, i) => [
+      ...replaced("WBS code", path.at(-1) ?? "", source, `wbs[${i}].path[${path.length - 1}]`),
+      ...replaced("WBS name", name, source, `wbs[${i}].name`),
+    ]),
+    ...activities.flatMap(({ name, source }, i) => replaced("activity name", name, source, `activities[${i}].name`)),
+  ];
 }
 
 const ownOrNext = (sortOrder: number | undefined, position: number) => (sortOrder === undefined ? sequenceNumber(position) : String(sortOrder));
@@ -326,10 +356,10 @@ function exportChecked(schedule: Schedule): ExportResult {
     attributes: { xmlns: NAMESPACE },
     children: [projectList, ...calendarRecords("global"), ...codeTypeRecords(true), ...codeValueRecords(true), projectRecord],
   };
-  return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes)] };
+  return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes), ...writtenWithoutSomeCharacters(schedule)] };
 }
 
-/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. A character XML can't hold, such as an invisible control character in a name, is written as `�` with a C1004 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
 export function exportP6Xml(schedule: Schedule): ExportResult {
   return exportChecked(requireSchedule(schedule, "exportP6Xml"));
 }

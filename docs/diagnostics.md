@@ -76,3 +76,4 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | [C0916](/limitations) | limitation | SS lag from the actual start |
 | C1002 | warning | Ignored by P6 Professional |
 | C1003 | warning | Written as a Project code |
+| C1004 | warning | Holds a character P6 XML can't hold |

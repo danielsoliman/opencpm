@@ -176,6 +176,7 @@ const calculatedSchema: z.ZodObject<{
             C0703: "C0703";
             C1002: "C1002";
             C1003: "C1003";
+            C1004: "C1004";
         }>;
         severity: z.ZodLiteral<"warning">;
     }, z.core.$strict>, z.ZodObject<{
@@ -442,6 +443,10 @@ export const diagnosticCodes: {
         readonly summary: "Written as a Project code";
         readonly severity: "warning";
     };
+    readonly C1004: {
+        readonly summary: "Holds a character P6 XML can't hold";
+        readonly severity: "warning";
+    };
 };
 
 // @public
@@ -527,6 +532,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0703: "C0703";
         C1002: "C1002";
         C1003: "C1003";
+        C1004: "C1004";
     }>;
     severity: z.ZodLiteral<"warning">;
 }, z.core.$strict>, z.ZodObject<{

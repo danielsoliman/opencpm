@@ -5,7 +5,12 @@ export type PrintedElement = {
   children: readonly PrintedElement[];
 };
 
-const escapeText = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const NOT_IN_XML = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu;
+
+export const charactersNotInXml = (text: string): string[] => [...new Set(text.match(NOT_IN_XML))];
+export const asXmlHoldsIt = (text: string) => text.replace(NOT_IN_XML, "\uFFFD");
+
+const escapeText = (text: string) => asXmlHoldsIt(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r/g, "&#xD;");
 const escapeAttribute = (text: string) => escapeText(text).replace(/"/g, "&quot;");
 
 const openTag = ({ name, attributes = {} }: PrintedElement) =>

@@ -352,6 +352,26 @@ describe("spellings", () => {
     assert.equal(writtenFrom({ ...basics, "a.cpm": tuesday })["a.cpm"], tuesday);
   });
 
+  describe("a finish at 0000-01-01 00:00 is written in full and reads back the same (CPM-190)", () => {
+    const always = 'calendar 5day "Always"\n    hours-per-day 24\n    mon-sun 00:00-24:00\n';
+    const fridayOff = 'calendar 5day "Fridays off"\n    hours-per-day 8\n    mon-thu 08:00-16:00\n';
+    const cases: [string, Files][] = [
+      ["a finish constraint on a round-the-clock calendar", { "calendars/5day.cpm": always, "a.cpm": 'A1 "x" 1d\n    constraint finish-on 0000-01-01 00:00\n' }],
+      ["a finish constraint when the day before is off", { "calendars/5day.cpm": fridayOff, "a.cpm": 'A1 "x" 1d\n    constraint finish-on 0000-01-01 00:00\n' }],
+      ["an actual finish", { "calendars/5day.cpm": always, "a.cpm": 'A1 "x" 0d\n    progress complete 0000-01-01 0000-01-01 00:00\n' }],
+      ["a complete finish milestone", { "calendars/5day.cpm": always, "a.cpm": 'M1 "x" milestone finish\n    progress complete 0000-01-01 00:00\n' }],
+      ["finish-by", { "calendars/5day.cpm": always, "project.cpm": PROJECT.replace("    out-of-sequence", "    finish-by 0000-01-01 00:00\n    out-of-sequence") }],
+    ];
+    for (const [name, files] of cases) {
+      test(name, () => {
+        const before: Files = { ...basics, ...files };
+        const after = writtenFrom(before);
+        for (const path of Object.keys(files)) assert.equal(after[path], before[path]);
+        assert.deepEqual(scheduleOf(after), scheduleOf(before));
+      });
+    }
+  });
+
   test("a 00:00 data date is written with no time, and 17:00 comes back unchanged", () => {
     assert.match(writtenFrom(basics)["project.cpm"] ?? "", /\n {4}data-date 2027-03-01\n/);
     const timed = PROJECT.replace("data-date 2027-03-01", "data-date 2027-03-01 17:00");

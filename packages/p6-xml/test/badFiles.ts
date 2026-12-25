@@ -13,6 +13,11 @@ export const BAD_FILES: readonly BadFile[] = [
   { what: "an XER file", text: "ERMHDR\t19.12\t2027-03-01\tProject\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n%E\n", message: INCOMPLETE },
   { what: "an export cut off inside a tag", text: CLINIC.slice(0, INSIDE_A_NAME_TAG), message: INCOMPLETE },
   { what: "an export with a stray <!foo> between two activities", text: CLINIC.replace("</Activity>", "</Activity><!foo>"), message: INCOMPLETE },
+  {
+    what: "a name with a number code for a character XML doesn't allow",
+    text: CLINIC.replace("Footings<", "Footings&#1;<"),
+    message: "This P6 XML file holds &#1;, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.",
+  },
   { what: "a project with no Id", text: CLINIC.replace("<Id>CLINIC</Id>", ""), message: "Project: missing <Id>" },
   {
     what: "whole XML that the XML parser refuses",

@@ -109,16 +109,16 @@ function parseNodes(xml: string): OrderedNode[] {
   }
 }
 
-const NOT_AN_ELEMENT = /<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<\?[^]*?\?>/g;
+const NOT_AN_ELEMENT = /<!--[^]*?-->|<!\[CDATA\[[^]*?\]\]>|<\?[\p{L}_:][^]*?\?>/gu;
 
 const LEADING_DOCTYPE = /^\s*<!DOCTYPE[^[>]*(?:\[[^]*?\]\s*)?>/;
 
-const hasStrayDeclaration = (xml: string) => xml.replace(NOT_AN_ELEMENT, "").replace(LEADING_DOCTYPE, "").includes("<!");
+const hasStrayMarkup = (xml: string) => /<[!?]/.test(xml.replace(NOT_AN_ELEMENT, "").replace(LEADING_DOCTYPE, ""));
 
 const withoutProcessingInstructions = (xml: string) => xml.replace(NOT_AN_ELEMENT, (markup) => (markup.startsWith("<?") ? "" : markup));
 
 export function parseXml(xml: string): XmlElement {
-  if (XMLValidator.validate(xml) !== true || hasStrayDeclaration(xml)) throw new P6FileError("This P6 XML file is incomplete or damaged. Export it from P6 again.");
+  if (XMLValidator.validate(xml) !== true || hasStrayMarkup(xml)) throw new P6FileError("This P6 XML file is incomplete or damaged. Export it from P6 again.");
   const top = toElement("", parseNodes(withoutProcessingInstructions(xml))).children;
   if (top.length !== 1 || !top[0]) throw new P6FileError(`Expected one root element, found ${top.length}`);
   return top[0];

@@ -1,0 +1,21 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const CLINIC = readFileSync(join(import.meta.dirname, "clinic-from-p6.xml"), "utf8");
+const INSIDE_A_NAME_TAG = CLINIC.indexOf("<Name>", CLINIC.indexOf("<Activity>")) + "<Na".length;
+const INCOMPLETE = "This P6 XML file is incomplete or damaged. Export it from P6 again.";
+
+export type BadFile = { readonly what: string; readonly text: string; readonly message: string };
+
+export const BAD_FILES: readonly BadFile[] = [
+  { what: "an unclosed tag", text: "<APIBusinessObjects><Project></APIBusinessObjects>", message: INCOMPLETE },
+  { what: "an empty file", text: "", message: INCOMPLETE },
+  { what: "an XER file", text: "ERMHDR\t19.12\t2027-03-01\tProject\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n%E\n", message: INCOMPLETE },
+  { what: "an export cut off inside a tag", text: CLINIC.slice(0, INSIDE_A_NAME_TAG), message: INCOMPLETE },
+  { what: "a project with no Id", text: CLINIC.replace("<Id>CLINIC</Id>", ""), message: "Project: missing <Id>" },
+  {
+    what: "whole XML that the XML parser refuses",
+    text: CLINIC.replace("<APIBusinessObjects>", '<!DOCTYPE APIBusinessObjects [<!ENTITY other SYSTEM "other.xml">]>\n<APIBusinessObjects>'),
+    message: "External entities are not supported",
+  },
+];

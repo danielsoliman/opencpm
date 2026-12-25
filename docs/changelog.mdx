@@ -112,6 +112,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - A file or folder the command can't read or write gets one line that names it and says why, such as `can't be read: permission denied`, and exit code 1. It used to print a stack trace.
 - Reading only the first line of a long output, as `opencpm schedule <folder> | head -1` does, no longer crashes, and the exit code is the one the command earned. When the output can't be saved in full, one line says why and the command exits 1; a file cut off when space ran out partway used to exit 0.
 - The P6 XML import stops with C0502, naming both nodes, when two WBS nodes side by side have one code. They used to come in as one node, and the second name was lost. `writeProject` keeps both names when it's handed such a schedule, so its text gives C0502 too.
+- `writeProject` adds `-2` to a WBS folder or a file whose name a Mac's disk would treat as the same as another's: `é` stored as one character or as `e` plus an accent, `ß` and `ss`, `ﬁ` and `fi`, `σ` and `ς`. On a Mac the second used to replace the first, and its activities or its activity code were lost with no message.
 
 ## 0.4.0
 

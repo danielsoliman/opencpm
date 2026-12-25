@@ -273,7 +273,7 @@ describe("readSchedule refuses data that wouldn't come back from text the same (
     });
   });
 
-  test("a WBS node named twice, whose second name the text would lose", () => {
+  test("a WBS node named twice", () => {
     const { schedule, diagnostics } = readSchedule({ project, calendars: [fiveDay], wbs: [{ path: ["X"], name: "Slab" }, { path: ["X"], name: "Footings" }], activities: [pour] });
     assert.equal(schedule, undefined);
     assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0502", { path: "wbs[1].path" }]]);

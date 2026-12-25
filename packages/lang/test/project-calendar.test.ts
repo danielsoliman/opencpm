@@ -179,11 +179,11 @@ describe("calendar file", () => {
     assert.deepEqual(calendar('calendar 5day "Standard"\n    mon-fri 08:00-16:00').codes, ["C0402"]);
   });
 
-  test("hours-per-day of 0, 25 and 7.3 give C0407; 0.5, 7.5 and 24 are accepted", () => {
-    for (const bad of ["0", "25", "7.3", "eight"]) {
+  test("hours-per-day of 0, 0.5, 25 and 7.3 give C0407; 1, 7.5 and 24 are accepted", () => {
+    for (const bad of ["0", "0.5", "25", "7.3", "eight"]) {
       assert.deepEqual(calendar(`calendar 5day "Standard"\n    hours-per-day ${bad}\n    mon 08:00-16:00`).codes, ["C0407"], bad);
     }
-    for (const good of ["0.5", "7.5", "24"]) {
+    for (const good of ["1", "7.5", "24"]) {
       assert.equal(calendar(`calendar 5day "Standard"\n    hours-per-day ${good}\n    mon 08:00-16:00`).parsed?.hoursPerDay, Number(good));
     }
   });

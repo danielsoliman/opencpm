@@ -150,6 +150,36 @@ describe("P6's limits in a schedule built in code", () => {
   });
 });
 
+describe("P6's hours per day, 1 to 24, in text and in data (CPM-173)", () => {
+  const RANGE = "Hours per day is from 1 to 24, in steps of 0.5";
+  const inText = (hoursPerDay: number) => parse(withBasics({ "calendars/5day.cpm": FIVE_DAY.replace(/hours-per-day \S+/, `hours-per-day ${hoursPerDay}`) }));
+  const inData = (hoursPerDay: number) =>
+    readSchedule({
+      project: { name: "Clinic", id: "CLINIC", start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
+      calendars: [{ id: "5day", name: "Standard", hoursPerDay, week: { mon: [{ start: "08:00", end: "16:00" }] } }],
+      wbs: [],
+      activities: [{ id: "A1", name: "Pour", kind: "activity", duration: 480 }],
+    });
+
+  for (const hoursPerDay of [1, 1.5, 24]) {
+    test(`${hoursPerDay} loads`, () => {
+      assert.ok(inText(hoursPerDay).schedule);
+      assert.ok(inData(hoursPerDay).schedule);
+    });
+  }
+
+  for (const hoursPerDay of [0, 0.4, 0.5, 1.25, 24.5]) {
+    test(`${hoursPerDay} is refused once, with the range`, () => {
+      const text = inText(hoursPerDay);
+      assert.equal(text.schedule, undefined);
+      assert.deepEqual(text.diagnostics.map((d) => [d.code, d.where, d.message]), [["C0407", { file: "calendars/5day.cpm", line: 2 }, RANGE]]);
+      const data = inData(hoursPerDay);
+      assert.equal(data.schedule, undefined);
+      assert.deepEqual(data.diagnostics.map((d) => [d.code, d.where, d.message]), [["C0801", { path: "calendars[0].hoursPerDay" }, RANGE]]);
+    });
+  }
+});
+
 describe("P6 counts an emoji as two characters, and so do text and data (CPM-175)", () => {
   const plain = {
     projectName: "Clinic",

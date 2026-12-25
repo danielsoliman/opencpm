@@ -67,7 +67,7 @@ calendar 6day "Six-Day Sitework"
 
 - The calendar name is at most 255 characters, P6's limit.
 - `scope global` marks a Global calendar, one P6 shares across projects. Leave it out for a project calendar.
-- `hours-per-day` is required: from 0.5 to 24, in steps of 0.5. It's how many hours a `d` means for every activity on this calendar.
+- `hours-per-day` is required: from 1 to 24, in steps of 0.5. It's how many hours a `d` means for every activity on this calendar.
 - A work-hours line names a day (`mon`), a range (`mon-fri`) or a list (`mon,wed,fri`), then the work periods, `HH:MM-HH:MM`, in order and not overlapping. P6 calendars work in half hours, so every period starts and ends on `:00` or `:30`. `24:00` can end a period. Each day appears on one line at most; a day not listed has no work.
 - `holiday <date> "name"` makes a day non-work. `work <date> <periods> "name"` replaces that day's hours. The name is optional. One exception line per date.
 

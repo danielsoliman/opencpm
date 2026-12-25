@@ -178,7 +178,7 @@
           },
           "hoursPerDay": {
             "type": "number",
-            "minimum": 0.5,
+            "minimum": 1,
             "maximum": 24,
             "multipleOf": 0.5
           },

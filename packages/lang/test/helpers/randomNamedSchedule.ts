@@ -57,7 +57,7 @@ const calendar = fc.record({
   id: accepted(calendarIdSchema, MAX_LENGTH.identifier),
   name: text(MAX_LENGTH.calendarName),
   scope: fc.constantFrom(...CALENDAR_SCOPES),
-  hoursPerDay: fc.integer({ min: 1, max: 48 }).map((halves) => halves / 2),
+  hoursPerDay: fc.integer({ min: 2, max: 48 }).map((halves) => halves / 2),
   week,
   exceptions: fc.uniqueArray(exception, { maxLength: 3, selector: ({ date }) => date }),
   source,

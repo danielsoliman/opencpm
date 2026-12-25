@@ -1,6 +1,6 @@
 import { didYouMean } from "../schema/didYouMean.ts";
 import { CALENDAR_PROPERTIES, CALENDAR_SCOPES, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
-import { MAX_LENGTH } from "../schema/limits.ts";
+import { HOURS_PER_DAY_RANGE, hoursPerDaySchema, MAX_LENGTH } from "../schema/limits.ts";
 import type { Period, ScheduleInput } from "../schema/schedule.ts";
 import { periodEndSchema, periodStartSchema } from "../schema/time.ts";
 import { bareText, expectEnd, failAt, quotedText, type Fail, type LexedFile, type Line, type Report, type Word } from "./lines.ts";
@@ -9,7 +9,7 @@ import { readCalendarId, readChoice, readClock, readDate, checkLength, written }
 export type ParsedCalendar = ScheduleInput["calendars"][number];
 type ParsedException = NonNullable<ParsedCalendar["exceptions"]>[number];
 
-const HOURS_PER_DAY = /^\d+(?:\.\d+)?$/;
+const DECIMAL_NUMBER = /^\d+(?:\.\d+)?$/;
 const PERIOD_SHAPE = /^[^-]+-[^-]+$/;
 
 function readPeriod(text: string | undefined, fail: Fail): Period | undefined {
@@ -56,9 +56,7 @@ function readHoursPerDay(line: Line, report: Report): number | undefined {
   const fail = failAt(report, line);
   const text = written(line.words[1]) ?? "";
   const hours = Number(text);
-  if (!HOURS_PER_DAY.test(text) || hours < 0.5 || hours > 24 || !Number.isInteger(hours * 2)) {
-    return fail("C0407", `hours-per-day is from 0.5 to 24, in steps of 0.5`);
-  }
+  if (!DECIMAL_NUMBER.test(text) || !hoursPerDaySchema.safeParse(hours).success) return fail("C0407", HOURS_PER_DAY_RANGE);
   return expectEnd(line.words, 2, fail, "C0407") ? hours : undefined;
 }
 

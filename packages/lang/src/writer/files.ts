@@ -196,10 +196,10 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
     const key = keyOf(path);
     const nodes = unsourcedNodes.get(key) ?? [];
     const activities = [...(activitiesByPath.get(key) ?? [])].sort(byId);
-    const named = nodes[0];
+    const wbsLines: Entry[] = nodes.length === 0 ? [{ kind: "wbs", path }] : nodes.map((named) => ({ kind: "wbs", path, named }));
     files.push({
       path: claim(`${ROOT}/${folderPath(path)}/${fileNameOf(nameByPath.get(key), path)}`),
-      entries: [{ kind: "wbs", path, ...(named && { named }) }, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
+      entries: [...wbsLines, ...activities.map((activity): Entry => ({ kind: "activity", activity }))],
       ...first(activities, nodes),
     });
   }

@@ -4,7 +4,7 @@ import { canonical } from "../testkit/canonical.ts";
 import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
-import { FIVE_DAY, PROJECT, scheduleOf, type Files } from "./helpers/project.ts";
+import { FIVE_DAY, PROJECT, parse, scheduleOf, type Files } from "./helpers/project.ts";
 
 const written = (schedule: Schedule): Files => Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source]));
 const writtenFrom = (files: Files) => written(scheduleOf(files));
@@ -170,6 +170,23 @@ describe("files", () => {
       Object.keys(written(schedule)).filter((path) => path.startsWith("activities/")),
       [`activities/SITE/${name}.cpm`, `activities/SITE/${"東".repeat(83)}-2.cpm`],
     );
+  });
+
+  test("a WBS node named twice keeps both names in the text, which reads back as C0502 (CPM-172)", () => {
+    const schedule = fromData(
+      {
+        project: dataProject,
+        calendars: [dataCalendar],
+        wbs: [{ path: ["X"], name: "Slab" }, { path: ["X"], name: "Footings" }],
+        activities: [{ id: "A1", name: "Pour", wbs: ["X"], kind: "activity", duration: 480 }],
+      },
+      readShape,
+    );
+    const files = written(schedule);
+    assert.equal(files["activities/X/Slab.cpm"], 'wbs X "Slab"\n\nwbs X "Footings"\n\nA1 "Pour" 1d\n');
+    assert.deepEqual(parse(files).diagnostics, [
+      { code: "C0502", where: { file: "activities/X/Slab.cpm", line: 3 }, message: 'WBS X is named "Footings" here and "Slab" at activities/X/Slab.cpm:1' },
+    ]);
   });
 
   test("a node named in a written file names the default file that holds its new activities", () => {

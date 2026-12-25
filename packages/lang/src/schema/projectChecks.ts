@@ -94,6 +94,19 @@ export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
   return problems;
 }
 
+export function wbsNameChecks(schedule: Schedule): ErrorDiagnostic[] {
+  const firstNamed = new Map<string, { name: string; where: Where }>();
+  return schedule.wbs.flatMap(({ path, name, source }, i): ErrorDiagnostic[] => {
+    const where = at(source, `wbs[${i}].path`);
+    const first = firstNamed.get(pathKey(path));
+    if (first) {
+      return [{ code: "C0502", where, message: `WBS ${path.join(".")} is named ${JSON.stringify(name)} here and ${JSON.stringify(first.name)} at ${describeWhere(first.where)}` }];
+    }
+    firstNamed.set(pathKey(path), { name, where });
+    return [];
+  });
+}
+
 function activityChecks(
   activity: Activity,
   i: number,
@@ -225,13 +238,9 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
     report("C0301", at(schedule.project.source, "project.calendar"), `Unknown calendar ${schedule.project.calendar}`);
   }
 
-  const wbsAt = new Map<string, Where>();
+  problems.push(...wbsNameChecks(schedule));
+  const wbsPaths = new Set(schedule.wbs.map((node) => pathKey(node.path)));
   schedule.wbs.forEach((node, i) => {
-    const where = at(node.source, `wbs[${i}].path`);
-    const key = pathKey(node.path);
-    const first = wbsAt.get(key);
-    if (first) report("C0502", where, `WBS ${node.path.join(".")} is also named at ${describeWhere(first)}`);
-    else wbsAt.set(key, where);
     node.path.forEach((code, j) => {
       if (code.includes(".") || code.includes(schedule.project.wbsSeparator)) {
         report("C0509", at(node.source, `wbs[${i}].path[${j}]`), `WBS code "${code}" contains "." or the WBS separator "${schedule.project.wbsSeparator}"`);
@@ -240,7 +249,7 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   });
   schedule.wbs.forEach((node, i) => {
     const parent = node.path.slice(0, -1);
-    if (parent.length > 0 && !wbsAt.has(pathKey(parent))) {
+    if (parent.length > 0 && !wbsPaths.has(pathKey(parent))) {
       report("C0504", at(node.source, `wbs[${i}].path`), `Parent WBS ${parent.join(".")} of ${node.path.join(".")} is never named`);
     }
   });
@@ -276,7 +285,7 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   });
 
   const codes = new Map(schedule.codes.map((code) => [code.name, code.values.map((value) => value.value)]));
-  const known = { calendars: new Set(calendarAt.keys()), activities: indexOf, wbsPaths: new Set(wbsAt.keys()), codes };
+  const known = { calendars: new Set(calendarAt.keys()), activities: indexOf, wbsPaths, codes };
   schedule.activities.forEach((activity, i) => problems.push(...activityChecks(activity, i, known)));
 
   for (const loop of logicLoops(schedule.activities, indexOf)) {

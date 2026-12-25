@@ -134,7 +134,15 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
   const calendarSources = schedule.calendars.map((calendar) => ownFile(calendar.source));
   const codeSources = schedule.codes.map((code) => ownFile(code.source));
   const blocked = new Set([projectSource, ...calendarSources, ...codeSources].filter((file) => file !== undefined).map(asAMacCompares));
-  const activityFileOf = (source: Source | undefined) => (source && !blocked.has(asAMacCompares(source.file)) ? paths.take(source.file) : undefined);
+  const activityFiles = new Map<string, string>();
+  const lookalikes = new Set<string>();
+  for (const { source } of [...schedule.wbs, ...schedule.activities]) {
+    if (!source || blocked.has(asAMacCompares(source.file)) || activityFiles.has(source.file)) continue;
+    if (paths.has(source.file)) lookalikes.add(source.file);
+    else activityFiles.set(source.file, paths.take(source.file));
+  }
+  for (const file of lookalikes) activityFiles.set(file, claim(file));
+  const activityFileOf = (source: Source | undefined) => source && activityFiles.get(source.file);
 
   const activityIndex = new Map(schedule.activities.map((activity, i) => [activity, i]));
   const nodeIndex = new Map(schedule.wbs.map((node, i) => [node, i]));

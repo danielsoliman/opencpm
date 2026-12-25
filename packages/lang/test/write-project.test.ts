@@ -170,6 +170,22 @@ describe("files", () => {
     assert.deepEqual(Object.keys(written(schedule)), ["project.cpm", "\u00e9.cpm", "activities/activities.cpm"]);
   });
 
+  for (const [difference, first, second, renamed] of [
+    ["capitals", "Slab.cpm", "slab.cpm", "slab-3.cpm"],
+    ["how an accent is stored", "\u00e9.cpm", "e\u0301.cpm", "e\u0301-3.cpm"],
+  ] as const) {
+    test(`activities from two files whose names differ only in ${difference} stay in two files (CPM-185)`, () => {
+      const taken = second.replace(".cpm", "-2.cpm");
+      const files: Files = {
+        ...basics,
+        [first]: 'wbs SITE "Sitework"\n\nA1 "Form" 1d\n\nA2 "Strip" 1d\n',
+        [second]: 'wbs BLDG "Building"\n\nB1 "Pour" 1d\n\nB2 "Cure" 1d\n',
+        [taken]: 'C1 "Backfill" 1d\n',
+      };
+      assert.deepEqual(writtenFrom(files), { ...basics, [first]: files[first], [renamed]: files[second], [taken]: files[taken] });
+    });
+  }
+
   test("a WBS node with no usable name names its file by its last code", () => {
     const nodes = [
       { path: ["E"], name: "" },

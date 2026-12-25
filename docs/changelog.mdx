@@ -30,6 +30,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `Diagnostic.code` value `"C1004"`
 - `diagnosticCodes.C0803`
 - `Diagnostic.code` value `"C0803"`
+- `diagnosticCodes.C0802`
+- `Diagnostic.code` value `"C0802"`
 
 ### Changed
 
@@ -128,6 +130,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - A date that means 24:00 on 9999-12-31, such as `finish-by 9999-12-31` on a round-the-clock calendar, gives C0201 with the file and line of its activity or project, and says it falls past the year 9999. It used to give C0801 with a pattern and no file or line.
 - The P6 XML import refuses a file with a number code for a character XML doesn't allow, such as `&#1;`, and names the code. Most of these characters used to be dropped from the name with no message.
 - `writeProject` writes a finish at 0000-01-01 00:00 in full. It used to write `00-1-12-31`, which didn't read back.
+- `importP6Xml` no longer throws when it can't import a P6 file. It returns no `read` and the new code C0802, with the message it used to throw. An app that caught the error checks for a missing `read` instead. An error thrown on a file's text is now always a bug in OpenCPM.
 
 ## 0.4.0
 

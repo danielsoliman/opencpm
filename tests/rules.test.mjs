@@ -64,17 +64,26 @@ const RULES = [
     keeps: ["{ Date: `${exception.date}T00:00:00` }", "required(exception, \"Date\", where)", "HolidayOrException/Date"],
   },
   {
-    name: "the P6 XML import refuses a file only with P6FileError, so the command never reports a bad P6 file as a bug in OpenCPM",
+    name: "the P6 XML import refuses a file only with P6FileError, so neither an app nor the command takes a file OpenCPM can't import for a bug in OpenCPM",
     files: /^packages\/p6-xml\/src\/.*\.ts$/,
     pattern: /\bthrow\b(?!\s+new\s+P6FileError\b)/g,
     allowed: [
       "packages/p6-xml/src/notReadIssues.ts: if (Object.prototype.toString.call(report) !== \"[object Object]\") throw new TypeError(`${needs}, not ${describeValue(report)}`);",
       "packages/p6-xml/src/notReadIssues.ts: if (bad) throw new TypeError(`${needs}, not ${describeValue(bad[1])} for ${bad[0]}`);",
       "packages/p6-xml/src/read.ts: if (typeof xml !== \"string\") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);",
+      "packages/p6-xml/src/read.ts: if (!(error instanceof P6FileError)) throw error;",
       "packages/p6-xml/src/write.ts: if (objectId === undefined) throw new Error(`The schedule names a ${what} it doesn't hold: ${String(key)}`);",
     ],
     breaks: ['throw new Error("x")', 'throw Error("x")', 'throw new TypeError("x")', "throw error", 'throw new P6FileErrors("x")'],
-    keeps: ['throw new P6FileError("x")', "Throws when the file isn't a P6 project", "assert.throws(f)"],
+    keeps: ['throw new P6FileError("x")', "Throws only when `xml` isn't text", "assert.throws(f)"],
+  },
+  {
+    name: "only the P6 XML import's own files name P6FileError; an app and the command look for C0802",
+    files: /^packages\/(?:opencpm\/src\/.*|p6-xml\/src\/index)\.ts$/,
+    pattern: /\bP6FileError\b/g,
+    allowed: [],
+    breaks: ['export { P6FileError } from "./p6FileError.ts";', "if (error instanceof P6FileError) return;"],
+    keeps: ['diagnostics.find(({ code }) => code === "C0802")'],
   },
   {
     name: "src prints only through print(), so an output that can't be saved in full is never reported as saved",

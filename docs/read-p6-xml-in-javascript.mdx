@@ -108,8 +108,7 @@ The four dates are early start, early finish, late start and late finish. An act
 ## What the import leaves out
 
 - **Fields OpenCPM doesn't model yet.** They're counted by name in `read.notRead`, never dropped without a word, and `summarizeNotRead` groups the counts for a report. [Limitations](/limitations) lists them.
-- **A schedule OpenCPM can't hold**, such as one with a mandatory constraint. `importP6Xml` returns diagnostics and no `read`.
-- **A file that isn't a P6 project.** `importP6Xml` throws.
+- **A file OpenCPM can't import**, such as one that's cut off, or one with a mandatory constraint or a WBS Summary activity. `importP6Xml` returns no `read`, and the diagnostics say why, each with a code from [Diagnostics](/diagnostics). An error thrown on a file's text is a bug in OpenCPM.
 - **XER files.** OpenCPM doesn't read XER yet. Export XML from P6 instead.
 
 ## Next

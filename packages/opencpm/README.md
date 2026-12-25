@@ -136,6 +136,7 @@ const exported = exportP6Xml(schedule);
 for (const diagnostic of exported.diagnostics) console.error(diagnostic.code, diagnostic.message);
 
 const imported = importP6Xml(exported.xml);
+for (const diagnostic of imported.diagnostics) console.error(diagnostic.code, diagnostic.message);
 if (!imported.read) process.exit(1);
 console.log(`Imported ${imported.read.schedule.activities.length} activities`);
 
@@ -144,7 +145,7 @@ for (const { group, fields } of groups) console.log(`Not brought in: ${group.wha
 for (const { path, fields } of unnamed) console.log(`Not brought in: ${path}, ${fields} fields`);
 ```
 
-`importP6Xml` returns diagnostics and no `read` for a schedule OpenCPM can't hold, such as one with a mandatory constraint. It throws when the file isn't a P6 project it can read. Turn the imported schedule into text with `writeProject`.
+When `importP6Xml` can't import a file, it returns no `read`, and the diagnostics say why. A problem with its own code gets that code, such as C0902 for a mandatory constraint. Anything else is C0802: a file that's cut off, or one that holds something OpenCPM can't bring in yet, such as a WBS Summary activity. Show the user the message. An error thrown on a file's text is a bug in OpenCPM. Passing something that isn't text throws too. Turn the imported schedule into text with `writeProject`.
 
 ## 7. Use it in a browser
 

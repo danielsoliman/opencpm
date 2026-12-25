@@ -89,7 +89,7 @@ test("diagnostics.md has one row per code, in code order, with its kind, and the
   const rows = page("diagnostics.md")
     .split("\n")
     .filter((line) => /^\| (\[)?C\d{4}/.test(line));
-  assert.equal(rows.length, 65);
+  assert.equal(rows.length, 66);
   assert.deepEqual(
     rows.map((row) => /C\d{4}/.exec(row)?.[0]),
     Object.keys(diagnosticCodes),
@@ -100,6 +100,7 @@ test("diagnostics.md has one row per code, in code order, with its kind, and the
   }
   assert.ok(rows.includes("| C0605 | warning | No predecessors |"));
   assert.ok(rows.includes("| C0604 | error | Logic loop |"));
+  assert.ok(rows.includes("| C0802 | error | P6 file can't be imported |"));
 });
 
 test("limitations.md is the limitations report, its first heading as the title, and the root LIMITATIONS.md is gone", () => {

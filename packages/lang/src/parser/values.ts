@@ -1,7 +1,7 @@
 import { activityIdSchema, calendarIdSchema, type ActivityId, type CalendarId } from "../schema/ids.ts";
 import type { ErrorCode } from "../schema/codes.ts";
 import { RESERVED_WORDS, type Weekday } from "../schema/keywords.ts";
-import { MAX_LENGTH } from "../schema/limits.ts";
+import { MAX_LENGTH, lengthInP6 } from "../schema/limits.ts";
 import type { Period } from "../schema/schedule.ts";
 import { atClock, localDateSchema, weekday, type LocalDate, type LocalDateTime } from "../schema/time.ts";
 import { formatWorkTime, parseWorkTime, type WorkTimeParts } from "../schema/workTime.ts";
@@ -22,13 +22,13 @@ const isReserved = (text: string) => RESERVED_WORDS.some((reserved) => reserved 
 
 function identifierProblem(text: string, what: "Activity ID" | "calendar ID"): string {
   if (isReserved(text)) return `${text} is reserved and can't be an ${what}`;
-  if (text.length > MAX_LENGTH.identifier) return `${text} is longer than ${MAX_LENGTH.identifier} characters`;
+  if (lengthInP6(text) > MAX_LENGTH.identifier) return `${text} is longer than ${MAX_LENGTH.identifier} characters`;
   const allowed = what === "Activity ID" ? "letters, digits, ., _ and -" : "letters, digits, _ and -";
   return `${text} isn't an ${what}: use ${allowed}, starting with a letter or digit, and no spaces or quotes`;
 }
 
 export function checkLength(text: string, max: number, what: string, fail: Fail, code: ErrorCode): string {
-  if (text.length > max) fail(code, `The ${what} is ${text.length} characters long; P6 holds at most ${max}`);
+  if (lengthInP6(text) > max) fail(code, `The ${what} is ${lengthInP6(text)} characters long; P6 holds at most ${max}`);
   return text;
 }
 

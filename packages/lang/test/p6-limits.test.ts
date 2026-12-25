@@ -149,3 +149,71 @@ describe("P6's limits in a schedule built in code", () => {
     ]);
   });
 });
+
+describe("P6 counts an emoji as two characters, and so do text and data (CPM-175)", () => {
+  const plain = {
+    projectName: "Clinic",
+    projectId: "CLINIC",
+    calendarName: "Standard",
+    wbsCode: "SITE",
+    wbsName: "Site",
+    activityName: "Pour",
+    codeName: "Zone",
+    codeValue: "N",
+    codeDescription: "North",
+  };
+  type Texts = typeof plain;
+  const limits: Record<keyof Texts, number> = {
+    projectName: 100,
+    projectId: 40,
+    calendarName: 255,
+    wbsCode: 40,
+    wbsName: 100,
+    activityName: 120,
+    codeName: 40,
+    codeValue: 60,
+    codeDescription: 120,
+  };
+
+  const hours = [{ start: "08:00", end: "16:00" }];
+  const asData = (texts: Texts, maxLength?: number) => ({
+    project: { name: texts.projectName, id: texts.projectId, start: "2027-01-04T00:00", dataDate: "2027-03-01T00:00", calendar: "5day", options: { outOfSequence: "progress-override" } },
+    calendars: [{ id: "5day", name: texts.calendarName, hoursPerDay: 8, week: { mon: hours, tue: hours, wed: hours, thu: hours, fri: hours } }],
+    codes: [{ name: texts.codeName, maxLength, values: [{ value: texts.codeValue, description: texts.codeDescription }] }],
+    wbs: [{ path: [texts.wbsCode], name: texts.wbsName }],
+    activities: [{ id: "A1", name: texts.activityName, kind: "activity", duration: 480, wbs: [texts.wbsCode], codes: [{ type: texts.codeName, value: texts.codeValue }] }],
+  });
+  const asText = (texts: Texts, maxLength?: number): Files => ({
+    "project.cpm": PROJECT.replace(`"Clinic"`, `"${texts.projectName}"`).replace("id CLINIC", `id "${texts.projectId}"`),
+    "calendars/5day.cpm": FIVE_DAY.replace(`"Standard"`, `"${texts.calendarName}"`),
+    "codes/a.cpm": `code "${texts.codeName}"\n${maxLength === undefined ? "" : `    max-length ${maxLength}\n`}    value "${texts.codeValue}" "${texts.codeDescription}"\n`,
+    "a.cpm": `wbs "${texts.wbsCode}" "${texts.wbsName}"\n\nA1 "${texts.activityName}" 1d\n    codes "${texts.codeName}"="${texts.codeValue}"\n`,
+  });
+  const loads = (changes: Partial<Texts>, maxLength?: number) => {
+    const texts = { ...plain, ...changes };
+    return { data: readSchedule(asData(texts, maxLength)).schedule !== undefined, text: parse(asText(texts, maxLength)).schedule !== undefined };
+  };
+  const emoji = (length: number) => x(length % 2) + "🏗".repeat(Math.floor(length / 2));
+
+  for (const [field, limit] of Object.entries(limits)) {
+    test(`${field}: ${limit} loads and ${limit + 1} is refused`, () => {
+      assert.deepEqual(loads({ [field]: emoji(limit) }), { data: true, text: true });
+      assert.deepEqual(loads({ [field]: emoji(limit + 1) }), { data: false, text: false });
+    });
+  }
+
+  test("a code value against its code's max-length: 5 loads and 6 is refused", () => {
+    assert.deepEqual(loads({ codeValue: emoji(5) }, 5), { data: true, text: true });
+    assert.deepEqual(loads({ codeValue: emoji(6) }, 5), { data: false, text: false });
+  });
+
+  test("a name one over gives one diagnostic, at its place", () => {
+    const { diagnostics } = readSchedule(asData({ ...plain, projectName: emoji(101) }));
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "project.name" }]]);
+  });
+
+  test("a project ID that is too long and ends in a space gives a diagnostic for each", () => {
+    const { diagnostics } = readSchedule(asData({ ...plain, projectId: `${x(41)} ` }));
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "project.id" }], ["C0801", { path: "project.id" }]]);
+  });
+});

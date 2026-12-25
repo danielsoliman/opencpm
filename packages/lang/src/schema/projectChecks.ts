@@ -3,6 +3,7 @@ import type { Diagnostic, ErrorDiagnostic, Where } from "./diagnostic.ts";
 import { sortDiagnostics, whereOf as at } from "./diagnostic.ts";
 import { didYouMean } from "./didYouMean.ts";
 import { SORT_ORDER, WEEKDAYS } from "./keywords.ts";
+import { lengthInP6 } from "./limits.ts";
 import type { Activity, Calendar, Period, Schedule, Source } from "./schedule.ts";
 import { clockMinutes } from "./time.ts";
 
@@ -70,8 +71,8 @@ export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
       const firstValue = valueAt.get(value.value);
       if (firstValue) report("C0515", valueWhere, `Value ${value.value} of code ${code.name} is also defined at ${describeWhere(firstValue)}`);
       else valueAt.set(value.value, valueWhere);
-      if (code.maxLength !== undefined && value.value.length > code.maxLength) {
-        report("C0513", valueWhere, `Value ${value.value} is ${value.value.length} characters long; code ${code.name} has max-length ${code.maxLength}`);
+      if (code.maxLength !== undefined && lengthInP6(value.value) > code.maxLength) {
+        report("C0513", valueWhere, `Value ${value.value} is ${lengthInP6(value.value)} characters long; code ${code.name} has max-length ${code.maxLength}`);
       }
     });
 

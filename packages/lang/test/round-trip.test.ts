@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { canonical } from "../testkit/canonical.ts";
-import { MAX_LENGTH } from "../src/schema/limits.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
@@ -280,8 +279,6 @@ describe("readSchedule refuses data that wouldn't come back from text the same (
   });
 });
 
-const countsAnEmojiTwiceCpm175 = ({ project, wbs }: Schedule) => project.name.length > MAX_LENGTH.projectName || wbs.some(({ name }) => name.length > MAX_LENGTH.wbsName);
-
 describe("random schedules with odd names, WBS and codes", () => {
   test("the text written from a schedule reads back the same", async () => {
     await checkEvery(randomNamedSchedule, 1000, (schedule) => {
@@ -290,7 +287,7 @@ describe("random schedules with odd names, WBS and codes", () => {
   });
 
   test("readSchedule accepts a schedule exactly when parseProject accepts the text written from it", async () => {
-    await checkEvery(randomScheduleMaybeBroken.filter((schedule) => !countsAnEmojiTwiceCpm175(schedule)), 1000, (schedule) => {
+    await checkEvery(randomScheduleMaybeBroken, 1000, (schedule) => {
       const fromData = readSchedule(schedule).diagnostics;
       const fromText = parseWritten(schedule).diagnostics;
       assert.equal(fromData.length === 0, fromText.length === 0, `data: ${JSON.stringify(fromData)}\ntext: ${JSON.stringify(fromText)}\n\n${textOf(schedule)}`);

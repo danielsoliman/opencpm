@@ -11,7 +11,7 @@ import {
   SS_LAG_FROM,
   TOTAL_FLOAT,
 } from "./keywords.ts";
-import { MAX_LENGTH } from "./limits.ts";
+import { MAX_LENGTH, textUpTo } from "./limits.ts";
 import { localDateSchema, localDateTimeSchema, periodEndSchema, periodStartSchema } from "./time.ts";
 import { durationMinutesSchema, lagMinutesSchema } from "./workTime.ts";
 
@@ -48,7 +48,7 @@ const exceptionSchema = z.discriminatedUnion("kind", [
 
 const calendarSchema = z.strictObject({
   id: calendarIdSchema,
-  name: z.string().max(MAX_LENGTH.calendarName),
+  name: textUpTo(MAX_LENGTH.calendarName),
   scope: z.enum(CALENDAR_SCOPES).default(DEFAULTS.calendarScope),
   hoursPerDay: z.number().min(0.5).max(24).multipleOf(0.5),
   week: z.strictObject({
@@ -79,7 +79,7 @@ const optionsSchema = z.strictObject({
 });
 
 const projectSchema = z.strictObject({
-  name: z.string().max(MAX_LENGTH.projectName),
+  name: textUpTo(MAX_LENGTH.projectName),
   id: projectIdSchema,
   start: localDateTimeSchema,
   dataDate: localDateTimeSchema,
@@ -97,7 +97,7 @@ export const colorSchema = z.string().regex(/^[0-9A-Fa-f]{6}$/);
 
 const codeValueEntrySchema = z.strictObject({
   value: codeValueSchema,
-  description: z.string().max(MAX_LENGTH.codeDescription).default(""),
+  description: textUpTo(MAX_LENGTH.codeDescription).default(""),
   sortOrder: sortOrderSchema.optional(),
   color: colorSchema.optional(),
   source: sourceSchema.optional(),
@@ -115,7 +115,7 @@ const codeDefinitionSchema = z.strictObject({
 
 const wbsNodeSchema = z.strictObject({
   path: wbsPathSchema.min(1),
-  name: z.string().max(MAX_LENGTH.wbsName),
+  name: textUpTo(MAX_LENGTH.wbsName),
   sortOrder: sortOrderSchema.optional(),
   source: sourceSchema.optional(),
 });
@@ -135,7 +135,7 @@ const codeSchema = z.strictObject({ type: codeTypeSchema, value: codeValueSchema
 
 const common = {
   id: activityIdSchema,
-  name: z.string().max(MAX_LENGTH.activityName),
+  name: textUpTo(MAX_LENGTH.activityName),
   wbs: wbsPathSchema.default(() => []),
   calendar: calendarIdSchema.optional(),
   constraint: constraintSchema.optional(),

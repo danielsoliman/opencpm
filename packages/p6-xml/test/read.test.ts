@@ -885,6 +885,25 @@ describe("a character written as a number code", () => {
     assert.equal(nameFrom("&amp;copy;"), "&copy;");
   });
 
+  for (const code of ["&#1;", "&#x1;", "&#0;", "&#0031;", "&#x1F;", "&#55356;", "&#xDFD7;", "&#65534;", "&#xFFFE;", "&#xffff;", "&#1114112;", "&#x110000;"]) {
+    test(`${code}, a character XML doesn't allow, stops the import by its code`, () => {
+      const message = `This P6 XML file holds ${code}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`;
+      assert.throws(() => nameFrom(`Caf&#233; <![CDATA[&#2;]]><!-- &#3; -->Pour${code}Slab`), { message });
+      assert.throws(() => importP6Xml(p6({ inside: activity("A1").replace("<Activity>", `<Activity a="${code}">`) })), { message });
+    });
+  }
+
+  test("a code for a character XML doesn't allow is plain text in an escaped ampersand, a CDATA, a comment or an instruction", () => {
+    assert.equal(nameFrom("Pour&amp;#1;Slab"), "Pour&#1;Slab");
+    assert.equal(nameFrom("Pour<![CDATA[&#1;]]>Slab"), "Pour&#1;Slab");
+    assert.equal(nameFrom("Pour<!-- &#1; -->Slab"), "PourSlab");
+    assert.equal(nameFrom("Pour<?a &#1;?>Slab"), "PourSlab");
+  });
+
+  test("the first and last characters XML allows on each side of the ones it doesn't come in", () => {
+    assert.equal(nameFrom("a&#x20;&#xD7FF;&#xE000;&#xFFFD;&#x10000;&#x10FFFF;"), "a \uD7FF\uE000\uFFFD\u{10000}\u{10FFFF}");
+  });
+
   test("a name the file's DOCTYPE defines reads as the DOCTYPE says", () => {
     assert.equal(nameFrom("&copy; Slab", '<!DOCTYPE APIBusinessObjects [<!ENTITY copy "Copy of">]>'), "Copy of Slab");
   });

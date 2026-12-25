@@ -43,7 +43,8 @@ const THROWS: Record<string, Bad[]> = {
   ],
   importP6Xml: [
     ...[undefined, NaN, {}].map((value) => ({ args: [value], message: /^importP6Xml needs P6 XML text, not / })),
-    { args: ["x"], message: /^Expected one root element, found 0$/ },
+    { args: ["x"], message: /^This P6 XML file is incomplete or damaged\. Export it from P6 again\.$/ },
+    { args: ["<A/><B/>"], message: /^Expected one root element, found 2$/ },
   ],
   readProjectFolder: [
     ...[undefined, NaN, {}].map((value) => ({ args: [value], message: /The "path" argument must be of type string/ })),

@@ -280,7 +280,6 @@ describe("readSchedule refuses data that wouldn't come back from text the same (
   });
 });
 
-const namesAWbsNodeTwiceCpm172 = ({ wbs }: Schedule) => new Set(wbs.map(({ path }) => JSON.stringify(path))).size < wbs.length;
 const countsAnEmojiTwiceCpm175 = ({ project, wbs }: Schedule) => project.name.length > MAX_LENGTH.projectName || wbs.some(({ name }) => name.length > MAX_LENGTH.wbsName);
 
 describe("random schedules with odd names, WBS and codes", () => {
@@ -291,7 +290,7 @@ describe("random schedules with odd names, WBS and codes", () => {
   });
 
   test("readSchedule accepts a schedule exactly when parseProject accepts the text written from it", async () => {
-    await checkEvery(randomScheduleMaybeBroken.filter((schedule) => !namesAWbsNodeTwiceCpm172(schedule) && !countsAnEmojiTwiceCpm175(schedule)), 1000, (schedule) => {
+    await checkEvery(randomScheduleMaybeBroken.filter((schedule) => !countsAnEmojiTwiceCpm175(schedule)), 1000, (schedule) => {
       const fromData = readSchedule(schedule).diagnostics;
       const fromText = parseWritten(schedule).diagnostics;
       assert.equal(fromData.length === 0, fromText.length === 0, `data: ${JSON.stringify(fromData)}\ntext: ${JSON.stringify(fromText)}\n\n${textOf(schedule)}`);

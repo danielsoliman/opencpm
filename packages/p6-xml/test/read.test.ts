@@ -342,6 +342,20 @@ describe("WBS", () => {
     roundTrips(schedule);
   });
 
+  test("two siblings with one code stop the import with C0502, naming both (CPM-172)", () => {
+    const inside = wbs("100", "X", "Slab") + wbs("101", "X", "Footings") + activity("A1") + activity("A2", { WBSObjectId: "101" });
+    assert.deepEqual(importP6Xml(p6({ inside })), {
+      diagnostics: [{ code: "C0502", where: { path: "wbs[1].path" }, message: 'WBS X is named "Footings" here and "Slab" at wbs[0].path' }],
+    });
+  });
+
+  test("one code under two parents is two nodes", () => {
+    const inside = wbs("100", "NORTH", "North") + wbs("101", "SOUTH", "South") + wbs("102", "X", "Slab", "100") + wbs("103", "X", "Footings", "101") + activity("A1", { WBSObjectId: "103" });
+    const schedule = scheduleOf(p6({ inside }));
+    assert.deepEqual(schedule.wbs.map(({ path, name }) => [path, name]), [[["NORTH"], "North"], [["SOUTH"], "South"], [["NORTH", "X"], "Slab"], [["SOUTH", "X"], "Footings"]]);
+    roundTrips(schedule);
+  });
+
   test("each node's SequenceNumber is its sort order; a node with none has none", () => {
     const schedule = scheduleOf(
       p6({

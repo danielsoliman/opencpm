@@ -1,4 +1,5 @@
 import type { Diagnostic } from "@opencpm/lang";
+import { P6FileError } from "./p6FileError.ts";
 import type { P6ObjectId } from "./read.ts";
 
 export type P6Wbs = { objectId: P6ObjectId; parent?: P6ObjectId; code?: string; name: string; sequenceNumber?: number; where: string };
@@ -47,7 +48,7 @@ export function wbsPaths(nodes: readonly P6Wbs[], separator: string): { paths: M
   const pathOf = (node: Coded): string[] => {
     const known = paths.get(node.objectId);
     if (known) return known;
-    if (visiting.has(node.objectId)) throw new Error(`WBS ObjectId ${node.objectId} is its own ancestor`);
+    if (visiting.has(node.objectId)) throw new P6FileError(`WBS ObjectId ${node.objectId} is its own ancestor`);
     visiting.add(node.objectId);
     const parent = node.parent === undefined ? undefined : coded.get(node.parent);
     const path = parent ? [...pathOf(parent), node.segment] : [node.segment];

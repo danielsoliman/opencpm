@@ -5,6 +5,7 @@ import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { importP6Xml, parseXml, type P6Read } from "../src/read.ts";
 import { isKept } from "../src/fields.ts";
+import { BAD_FILES } from "./badFiles.ts";
 
 type Fields = Record<string, string | undefined>;
 
@@ -980,4 +981,19 @@ test("a P6 file with a logic loop imports, and calculate and the written text re
   );
   assert.deepEqual(calculate(schedule).diagnostics.map((d) => d.code), ["C0604"]);
   assert.deepEqual(parseProject(writeProject(schedule)).diagnostics.map((d) => d.code), ["C0604"]);
+});
+
+describe("a file the import refuses", () => {
+  for (const { what, text, message } of BAD_FILES) {
+    test(`${what} throws an Error named Error, saying why`, () => {
+      assert.throws(
+        () => importP6Xml(text),
+        (error) => {
+          assert.ok(error instanceof Error);
+          assert.deepEqual({ name: error.name, message: error.message }, { name: "Error", message });
+          return true;
+        },
+      );
+    });
+  }
 });

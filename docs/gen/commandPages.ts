@@ -65,7 +65,7 @@ function commandPage(entry: (typeof COMMANDS)[number], run: Run): Part[] {
     own("\n"),
     ...streamBlock(STREAM_TITLES.messages, run.stderr),
     own(
-      `\n## Exit code\n\n\`${run.status}\`. The exit code is the number the command hands back when it ends, for a script or another program to check: \`0\` means it worked, \`1\` that it stopped on an error, \`2\` that the command was typed wrong and the help was printed.\n`,
+      `\n## Exit code\n\n\`${run.status}\`. The exit code is the number the command hands back when it ends, for a script or another program to check: \`0\` means it worked, \`1\` that it stopped on an error in the schedule or a file, \`2\` that the command was typed wrong or the schedule folder doesn't exist, \`3\` that OpenCPM itself broke and the schedule isn't the cause.\n`,
     ),
   ];
 }

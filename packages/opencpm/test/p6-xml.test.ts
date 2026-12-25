@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { after, describe, test } from "node:test";
 import { importP6Xml } from "@opencpm/p6-xml";
+import { BAD_FILES } from "../../p6-xml/test/badFiles.ts";
 
 const MAIN = join(import.meta.dirname, "../src/index.ts");
 const P05 = join(import.meta.dirname, "../../p6-xml/fixtures/p05.xml.gz");
@@ -217,6 +218,15 @@ describe("opencpm import p6-xml", () => {
     assert.deepEqual(opencpm("import", "p6-xml", noId, folder), { status: 1, stdout: "", stderr: `opencpm: ${noId} can't be imported: Project: missing <Id>\n` });
     assert.equal(existsSync(folder), false);
   });
+
+  for (const [i, { what, text, message }] of BAD_FILES.entries()) {
+    test(`${what} is blamed on the file, in the import's own words`, () => {
+      const file = scratchFile(`bad-${i}.xml`, text);
+      const folder = join(scratch, `bad-${i}`);
+      assert.deepEqual(opencpm("import", "p6-xml", file, folder), { status: 1, stdout: "", stderr: `opencpm: ${file} can't be imported: ${message}\n` });
+      assert.equal(existsSync(folder), false);
+    });
+  }
 
   test("a mandatory constraint is reported in check's format, and nothing is written", () => {
     const folder = join(scratch, "mandatory");

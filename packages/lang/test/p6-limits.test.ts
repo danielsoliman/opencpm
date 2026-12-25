@@ -211,4 +211,9 @@ describe("P6 counts an emoji as two characters, and so do text and data (CPM-175
     const { diagnostics } = readSchedule(asData({ ...plain, projectName: emoji(101) }));
     assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "project.name" }]]);
   });
+
+  test("a project ID that is too long and ends in a space gives a diagnostic for each", () => {
+    const { diagnostics } = readSchedule(asData({ ...plain, projectId: `${x(41)} ` }));
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "project.id" }], ["C0801", { path: "project.id" }]]);
+  });
 });

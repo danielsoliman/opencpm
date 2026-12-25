@@ -18,6 +18,6 @@ export const textUpTo = (maximum: number) =>
   z
     .string()
     .check(({ value, issues }) => {
-      if (lengthInP6(value) > maximum) issues.push({ code: "too_big", origin: "string", maximum, inclusive: true, input: value });
+      if (lengthInP6(value) > maximum) issues.push({ code: "too_big", origin: "string", maximum, inclusive: true, input: value, continue: true });
     })
     .meta({ maxLength: maximum });

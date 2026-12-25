@@ -167,6 +167,12 @@ jobs:
     name: opencpm on Node 22.18
     needs: merged-tree
     if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - ./packages/opencpm --shard=1/2
+          - ./packages/opencpm --shard=2/2
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -184,7 +190,7 @@ jobs:
         env:
           FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
         run: node scripts/write-private-file.mjs FORBIDDEN_WORDS
-      - run: pnpm test ./packages/opencpm
+      - run: pnpm test ${{ matrix.part }}
 
   docs:
     name: docs site's Mint check

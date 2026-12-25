@@ -30,10 +30,11 @@ function shardsByTarget(parts) {
 const everyShard = (count) => Array.from({ length: count }, (_, i) => `${i + 1}/${count}`);
 
 describe("CI's parts add up to the whole suite", () => {
-  for (const jobName of ["test", "release-state"])
-    test(`${jobName} runs the repo's own tests and every package's, each shard once`, () => {
+  const wholeSuite = [...packagesWithTests, "repo"];
+  for (const [jobName, targets] of Object.entries({ test: wholeSuite, "release-state": wholeSuite, "node-22": ["./packages/opencpm"] }))
+    test(`${jobName} runs ${targets.join(", ")}, each shard once`, () => {
       const shards = shardsByTarget(partsOf(jobName));
-      assert.deepEqual(Object.keys(shards).sort(), [...packagesWithTests, "repo"].sort());
+      assert.deepEqual(Object.keys(shards).sort(), [...targets].sort());
       for (const [name, found] of Object.entries(shards)) assert.deepEqual(found.sort(), everyShard(found.length), name);
     });
 });

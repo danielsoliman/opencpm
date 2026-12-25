@@ -63,31 +63,33 @@ function grouped<T>(map: Map<string, T[]>, key: string, item: T) {
   else map.set(key, [item]);
 }
 
-function caseInsensitiveNames() {
+const asAMacCompares = (name: string) => name.normalize("NFD").toLowerCase().toUpperCase().normalize("NFD");
+
+function namesOnDisk() {
   const taken = new Set<string>();
-  const has = (name: string) => taken.has(name.toLowerCase());
+  const has = (name: string) => taken.has(asAMacCompares(name));
   return {
     has,
     take(name: string) {
-      taken.add(name.toLowerCase());
+      taken.add(asAMacCompares(name));
       return name;
     },
     claim(name: string, suffixed: (n: number) => string) {
       let candidate = name;
       for (let n = 2; has(candidate); n++) candidate = suffixed(n);
-      taken.add(candidate.toLowerCase());
+      taken.add(asAMacCompares(candidate));
       return candidate;
     },
   };
 }
 
 function siblingNames(paths: readonly WbsPath[]): (path: WbsPath) => string {
-  const namesByFolder = new Map<string, { names: ReturnType<typeof caseInsensitiveNames>; byCode: Map<string, string> }>();
+  const namesByFolder = new Map<string, { names: ReturnType<typeof namesOnDisk>; byCode: Map<string, string> }>();
   for (const path of paths) {
     path.forEach((code, level) => {
       const folderKey = keyOf(path.slice(0, level));
       let folder = namesByFolder.get(folderKey);
-      if (!folder) namesByFolder.set(folderKey, (folder = { names: caseInsensitiveNames(), byCode: new Map() }));
+      if (!folder) namesByFolder.set(folderKey, (folder = { names: namesOnDisk(), byCode: new Map() }));
       if (folder.byCode.has(code)) return;
       const name = safeName(code);
       folder.byCode.set(code, folder.names.claim(name, (n) => `${name}-${n}`));
@@ -123,7 +125,7 @@ function sourcedEntries(nodes: readonly WbsNode[], activities: readonly Activity
 }
 
 export function planFiles(schedule: Schedule): PlannedFile[] {
-  const paths = caseInsensitiveNames();
+  const paths = namesOnDisk();
   const claim = (path: string) => paths.claim(path, (n) => suffixed(path, n));
 
   const projectSource = schedule.project.source?.file;
@@ -131,8 +133,8 @@ export function planFiles(schedule: Schedule): PlannedFile[] {
   const ownFile = (source: Source | undefined) => (source !== undefined && !paths.has(source.file) ? paths.take(source.file) : undefined);
   const calendarSources = schedule.calendars.map((calendar) => ownFile(calendar.source));
   const codeSources = schedule.codes.map((code) => ownFile(code.source));
-  const blocked = new Set([projectSource, ...calendarSources, ...codeSources].filter((file) => file !== undefined).map((file) => file.toLowerCase()));
-  const activityFileOf = (source: Source | undefined) => (source && !blocked.has(source.file.toLowerCase()) ? paths.take(source.file) : undefined);
+  const blocked = new Set([projectSource, ...calendarSources, ...codeSources].filter((file) => file !== undefined).map(asAMacCompares));
+  const activityFileOf = (source: Source | undefined) => (source && !blocked.has(asAMacCompares(source.file)) ? paths.take(source.file) : undefined);
 
   const activityIndex = new Map(schedule.activities.map((activity, i) => [activity, i]));
   const nodeIndex = new Map(schedule.wbs.map((node, i) => [node, i]));

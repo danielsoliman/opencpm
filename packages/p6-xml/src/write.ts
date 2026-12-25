@@ -100,7 +100,7 @@ function calendarRecord(calendar: Calendar, objectId: string): PrintedElement {
   });
 }
 
-const pathKey = (path: readonly string[]) => path.join("\u0000");
+const pathKey = (path: readonly string[]) => JSON.stringify(path);
 
 function lookup<Key>(what: string, objectIds: ReadonlyMap<Key, string>): (key: Key) => string {
   return (key) => {

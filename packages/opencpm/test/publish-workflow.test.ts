@@ -18,6 +18,8 @@ function stepsBeforePnpmTest(workflow: string, job: string): string {
 
 const withoutStep = (steps: string, name: string) => steps.replace(new RegExp(` {6}- name: ${name}\\n(?: {8}.*\\n)*`), "");
 
+const onEveryPart = (steps: string) => steps.replace(/^ {8}if: contains\(matrix\.part, '\.\/packages\/p6-xml'\)\n/m, "");
+
 const indexOf = (text: string) => {
   const at = WORKFLOW.indexOf(text);
   assert.notEqual(at, -1, `publish.yml has no ${JSON.stringify(text)}`);
@@ -48,18 +50,18 @@ test("publish.yml checks out the full history, which the owner-name test reads",
   assert.match(WORKFLOW, /actions\/checkout@.+\n\s+with:\n\s+fetch-depth: 0\n/);
 });
 
-test("publish.yml writes the forbidden-words list and P6's XML schema, checks the version, runs pnpm test, then publishes dist/ as tested", () => {
-  const order = ["- name: Write the forbidden-words list", "- name: Write P6's XML schema and install xmllint", `- name: ${VERSION_CHECK}`, "- run: pnpm test\n", "- run: npm publish ./packages/opencpm/dist\n"].map(indexOf);
+test("publish.yml writes the forbidden-words list and P6's XML schema, installs xmllint, checks the version, runs pnpm test, then publishes dist/ as tested", () => {
+  const order = ["- name: Write the forbidden-words list", "- name: Write P6's XML schema", "- name: Install xmllint", `- name: ${VERSION_CHECK}`, "- run: pnpm test\n", "- run: npm publish ./packages/opencpm/dist\n"].map(indexOf);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
   assert.equal(WORKFLOW.includes("pnpm bundle"), false);
   assert.equal(WORKFLOW.trimEnd().endsWith("- run: npm publish ./packages/opencpm/dist"), true);
 });
 
-test("a PR's CI sets up exactly as publish.yml does before pnpm test, in today's state and in a release's", () => {
+test("a PR's CI sets up exactly as publish.yml does before pnpm test, in today's state and in a release's, with xmllint only where P6 XML is tested", () => {
   const publishSteps = withoutStep(stepsBeforePnpmTest(WORKFLOW, "publish"), VERSION_CHECK);
   const testWorkflow = readWorkflow("test.yml");
-  assert.equal(stepsBeforePnpmTest(testWorkflow, "test"), publishSteps);
-  assert.equal(withoutStep(stepsBeforePnpmTest(testWorkflow, "release-state"), "Release the next version, uncommitted"), publishSteps);
+  assert.equal(onEveryPart(stepsBeforePnpmTest(testWorkflow, "test")), publishSteps);
+  assert.equal(onEveryPart(withoutStep(stepsBeforePnpmTest(testWorkflow, "release-state"), "Release the next version, uncommitted")), publishSteps);
 });
 
 test("the version check passes for the tag v + VERSION and fails for any other", () => {

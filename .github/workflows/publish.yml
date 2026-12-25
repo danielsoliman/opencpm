@@ -21,24 +21,23 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          cache: pnpm
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
+      - run: npm install --global "$(node -p 'require("./package.json").packageManager')"
       - run: pnpm install --frozen-lockfile
       - name: Write the forbidden-words list
         env:
           FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
         run: node scripts/write-private-file.mjs FORBIDDEN_WORDS
-      - name: Write P6's XML schema and install xmllint
+      - name: Write P6's XML schema
         env:
           P6_SCHEMA: ${{ secrets.P6_SCHEMA }}
-        run: |
-          node scripts/write-private-file.mjs P6_SCHEMA
-          sudo apt-get update -qq
-          sudo apt-get install -qq -y libxml2-utils
+        run: node scripts/write-private-file.mjs P6_SCHEMA
+      - name: Install xmllint
+        run: sudo apt-get install -qq -y libxml2-utils || { sudo apt-get update -qq && sudo apt-get install -qq -y libxml2-utils; }
       - name: The tag and the package version are VERSION
         run: node --input-type=module -e 'import { readFileSync } from "node:fs"; import { VERSION } from "./packages/lang/src/version.ts"; const { version } = JSON.parse(readFileSync("packages/opencpm/package.json", "utf8")); if (process.env.GITHUB_REF_NAME !== `v${VERSION}`) throw new Error(`The tag ${process.env.GITHUB_REF_NAME} is not v${VERSION}`); if (version !== VERSION) throw new Error(`packages/opencpm/package.json says ${version}, but VERSION is ${VERSION}`);'
       - run: pnpm test

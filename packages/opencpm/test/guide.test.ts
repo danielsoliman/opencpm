@@ -37,6 +37,17 @@ describe("the agent guide", () => {
     assert.doesNotThrow(() => criticalPathBlock(GUIDE));
   });
 
+  test("prints why a P6 file couldn't be imported before it stops, and says a thrown error is a bug", () => {
+    assert.ok(
+      GUIDE.includes(`const imported = importP6Xml(exported.xml);
+for (const diagnostic of imported.diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!imported.read) process.exit(1);
+`),
+    );
+    assert.ok(GUIDE.includes("An error thrown on a file's text is a bug in OpenCPM."));
+    assert.ok(!GUIDE.includes("It throws when the file isn't a P6 project it can read."));
+  });
+
   test("every ts block type-checks against the staged opencpm.d.ts", () => {
     assert.ok(tsBlocks.length > 0);
     const { status, stdout, stderr } = typeCheck(folder);

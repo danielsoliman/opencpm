@@ -358,6 +358,11 @@ describe("Read a P6 XML file in JavaScript", () => {
     for (const script of shownScripts(reading)) assert.ok(script.source.includes('importP6Xml(readFileSync("clinic-p6.xml", "utf8"))'), script.path);
   });
 
+  test("says a file OpenCPM can't import gives diagnostics, and a thrown error is a bug", () => {
+    assert.ok(reading.includes("An error thrown on a file's text is a bug in OpenCPM."));
+    assert.ok(!reading.includes("`importP6Xml` throws."));
+  });
+
   test("the comparison shows every clinic activity with the same dates as P6", () => {
     const { read } = importP6Xml(readFileSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), "utf8"));
     assert.ok(read);

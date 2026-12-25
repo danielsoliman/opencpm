@@ -152,6 +152,7 @@ const calculatedSchema: z.ZodObject<{
             C0701: "C0701";
             C0702: "C0702";
             C0801: "C0801";
+            C0802: "C0802";
             C0803: "C0803";
             C0901: "C0901";
             C0902: "C0902";
@@ -386,6 +387,9 @@ export const diagnosticCodes: {
     readonly C0801: {
         readonly summary: "Data doesn't match the input schema";
     };
+    readonly C0802: {
+        readonly summary: "P6 file can't be imported";
+    };
     readonly C0803: {
         readonly summary: "Calculated dates outside the years 0000 to 9999";
     };
@@ -512,6 +516,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0701: "C0701";
         C0702: "C0702";
         C0801: "C0801";
+        C0802: "C0802";
         C0803: "C0803";
         C0901: "C0901";
         C0902: "C0902";

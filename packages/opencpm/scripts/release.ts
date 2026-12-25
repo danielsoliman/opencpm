@@ -11,14 +11,16 @@ export const VERSION_FILE = join(REPO, "packages/lang/src/version.ts");
 
 export type ReleaseFiles = { readonly changelog: string; readonly versionFile: string; readonly manifest: string };
 
+export const LOWEST = "lowest";
+
 export type ReleaseInput = ReleaseFiles & {
   readonly last: Version;
-  readonly version: Version;
+  readonly version: Version | typeof LOWEST;
   readonly comparison: Comparison;
   readonly surfaces: { readonly old: readonly Item[]; readonly now: readonly Item[] };
 };
 
-export type ReleasePlan = { readonly kind: "release"; readonly files: ReleaseFiles } | { readonly kind: "refused"; readonly reason: string };
+export type ReleasePlan = { readonly kind: "release"; readonly version: Version; readonly files: ReleaseFiles } | { readonly kind: "refused"; readonly reason: string };
 
 const notAbove = (version: Version, last: Version): string | undefined =>
   compareVersions(version, last) > 0 ? undefined : `${version} is not above the last release, ${last}.`;
@@ -42,8 +44,9 @@ function moveUnreleased(changelog: string, version: Version): string {
   return text.join("\n");
 }
 
-export function planRelease({ changelog, versionFile, manifest, last, version, comparison, surfaces }: ReleaseInput): ReleasePlan {
+export function planRelease({ changelog, versionFile, manifest, last, version: requested, comparison, surfaces }: ReleaseInput): ReleasePlan {
   const lowest = lowestAllowed(last, comparison.bump);
+  const version = requested === LOWEST ? lowest : requested;
   const tooLow = notAbove(version, last) ?? (compareVersions(version, lowest) < 0 ? `${version} is too small for what changed since ${last}.` : undefined);
   if (tooLow !== undefined) {
     const changes = formatLines(comparison.changes.map(lineFor));
@@ -54,6 +57,7 @@ export function planRelease({ changelog, versionFile, manifest, last, version, c
     return { kind: "refused", reason: `CHANGELOG.md already has ## ${pending.release}, above the last release, ${last}. If pnpm release stopped partway, run pnpm docs:generate to finish it.` };
   return {
     kind: "release",
+    version,
     files: {
       changelog: moveUnreleased(fillUnreleased(changelog, comparison, surfaces), version),
       versionFile: withVersion(versionFile, version),
@@ -69,13 +73,13 @@ function refuse(reason: string): never {
 
 if (import.meta.main) {
   const [requested, ...extra] = process.argv.slice(2);
-  const version = requested !== undefined && extra.length === 0 ? parseVersion(requested) : undefined;
+  const version = extra.length > 0 || requested === undefined ? undefined : requested === LOWEST ? LOWEST : parseVersion(requested);
   if (version === undefined) {
-    console.error("usage: pnpm release <major.minor.patch>");
+    console.error("usage: pnpm release <major.minor.patch | lowest>");
     process.exit(2);
   }
   const last = lastRelease();
-  const notAboveLast = notAbove(version, last);
+  const notAboveLast = version === LOWEST ? undefined : notAbove(version, last);
   if (notAboveLast !== undefined) refuse(notAboveLast);
 
   execFileSync(process.execPath, [join(import.meta.dirname, "bundle.ts")], { stdio: "inherit" });
@@ -97,10 +101,10 @@ if (import.meta.main) {
   writeFileSync(SOURCE_MANIFEST, plan.files.manifest);
   writeFileSync(CHANGELOG, plan.files.changelog);
   execFileSync("pnpm", ["docs:generate"], { cwd: REPO, stdio: "inherit" });
-  console.log(`Prepared ${version}: CHANGELOG.md, VERSION, the manifest, the API report and the docs. Nothing is committed or tagged.
+  console.log(`Prepared ${plan.version}: CHANGELOG.md, VERSION, the manifest, the API report and the docs. Nothing is committed or tagged.
 
 Next:
-1. Review ## ${version} in CHANGELOG.md. Fold a removal and an addition into one rename line if that's what happened, and add Notes for behavior.
+1. Review ## ${plan.version} in CHANGELOG.md. Fold a removal and an addition into one rename line if that's what happened, and add Notes for behavior.
 2. pnpm docs:generate if you edited CHANGELOG.md, then pnpm test, commit and merge.
-3. On main: git tag v${version} && git push origin v${version}. The publish workflow does the rest.`);
+3. On main: git tag v${plan.version} && git push origin v${plan.version}. The publish workflow does the rest.`);
 }

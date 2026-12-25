@@ -124,12 +124,7 @@ jobs:
             echo "VERSION is already above v$last: this is a release PR."
             exit 0
           fi
-          IFS=. read -r major minor patch <<< "$last"
-          for next in "$major.$minor.$((patch + 1))" "$major.$((minor + 1)).0" "$((major + 1)).0.0"; do
-            if pnpm release "$next"; then exit 0; fi
-          done
-          echo "::error::pnpm release refused every next version above v$last."
-          exit 1
+          pnpm release lowest
       - run: pnpm test ${{ matrix.part }}
 
   branch-rules:

@@ -7,7 +7,7 @@ import { VERSION } from "@opencpm/lang";
 import { CHANGELOG, SOURCE_MANIFEST } from "../scripts/bundle.ts";
 import { committedReport, compareSurfaces, reportAt, surfaceOf, type Item } from "../scripts/apiSurface.ts";
 import { checkChangelog, compareVersions, lowestAllowed, parseChangelog, parseVersion, releaseTags, type Version } from "../scripts/changelog.ts";
-import { VERSION_FILE, planRelease, type ReleaseFiles, type ReleasePlan } from "../scripts/release.ts";
+import { LOWEST, VERSION_FILE, planRelease, type ReleaseFiles, type ReleasePlan } from "../scripts/release.ts";
 
 const REPO = join(import.meta.dirname, "../../..");
 
@@ -24,7 +24,7 @@ const newestTag = tags.at(-1) ?? assert.fail("no release tag: run git fetch --ta
 const releases = compareVersions(version, newestTag.version) > 0 ? [...tags, { version, surface: now }] : tags;
 const last = releases.at(-1)!;
 
-const plan = (to: Version, surface: readonly Item[] = now, files: ReleaseFiles = today) =>
+const plan = (to: Version | typeof LOWEST, surface: readonly Item[] = now, files: ReleaseFiles = today) =>
   planRelease({ ...files, last: last.version, version: to, comparison: compareSurfaces(last.surface, surface), surfaces: { old: last.surface, now: surface } });
 
 const released = (result: ReleasePlan) => (result.kind === "release" ? result.files : assert.fail(`refused: ${result.reason}`));
@@ -70,9 +70,14 @@ describe("planRelease", () => {
     assert.deepEqual(checkChangelog({ changelog: files.changelog, version: minor, releases, now: renamedFloat }), []);
   });
 
+  test("lowest releases the lowest allowed version: the next patch with no change, the next minor with a breaking one", () => {
+    assert.deepEqual(plan(LOWEST, last.surface), plan(patch, last.surface));
+    assert.deepEqual(plan(LOWEST, renamedFloat), plan(minor, renamedFloat));
+  });
+
   test("releasing again before the tag refuses, at the same version or a higher one: CHANGELOG.md already has the section", () => {
     const once = released(plan(lowest));
-    for (const again of [lowest, minor])
+    for (const again of [lowest, minor, LOWEST] as const)
       assert.ok(refusal(plan(again, now, once)).startsWith(`CHANGELOG.md already has ## ${lowest}, above the last release, ${last.version}.`));
   });
 });
@@ -103,10 +108,10 @@ describe("pnpm release", () => {
   });
 
   test("anything but one version prints the usage and exits 2", () => {
-    for (const args of [[], ["next"], ["0.9.0", "0.9.1"]]) {
+    for (const args of [[], ["next"], ["0.9.0", "0.9.1"], ["lowest", "0.9.1"]]) {
       const { status, stderr } = release(...args);
       assert.equal(status, 2, args.join(" "));
-      assert.match(stderr, /^usage: pnpm release <major\.minor\.patch>\n/);
+      assert.match(stderr, /^usage: pnpm release <major\.minor\.patch \| lowest>\n/);
     }
   });
 });

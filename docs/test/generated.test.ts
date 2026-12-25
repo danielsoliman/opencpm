@@ -46,7 +46,9 @@ describe("the command pages", () => {
       assert.ok(text.includes(`\`\`\`bash\n${exampleLine(EXAMPLES[entry.name])}\n\`\`\``), "example");
       assert.ok(text.includes(`\`\`\`text ${STREAM_TITLES.output}\n`), "output block");
       assert.ok(text.includes(`\`\`\`text ${STREAM_TITLES.messages}\n`), "messages block");
-      assert.match(text, /\n## Exit code\n\n`\d`\. /);
+      const [, ends = "", exitCode = ""] = /\n## Exit code\n\n`(\d)`\. (.*)\n$/.exec(text) ?? [];
+      assert.equal(ends, "0");
+      assert.deepEqual([...exitCode.matchAll(/`(\d)`/g)].map(([, code]) => code), ["0", "1", "2", "3"]);
     });
   }
 

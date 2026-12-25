@@ -26,7 +26,7 @@ if (forbidden.length === 0) {
 const fixtures = fileURLToPath(new URL("../fixtures/", import.meta.url));
 mkdirSync(fixtures, { recursive: true });
 const regenerated = regenerateFixtures({ originals, fixtures, forbidden });
-for (const { fixture, bytes } of regenerated) console.log(`${fixture}  ${bytes} bytes`);
+for (const { fixture, bytes, isNew } of regenerated) console.log(`${fixture}  ${bytes} bytes${isNew ? "  new" : ""}`);
 
 const mapLines = [
   "fixture\toriginal\tproject ID\tproject-name words",

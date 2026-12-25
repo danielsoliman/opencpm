@@ -81,6 +81,7 @@ const answeredFixture = (name: string): AnsweredSchedule => ({
 export const ANSWERED_BY_PRIMAVERA_CLOUD: readonly AnsweredSchedule[] = [
   answeredFolder("open-ends-yes", `${dir}open-ends-yes/`),
   answeredFolder("open-ends-no", `${dir}open-ends-no/`),
+  answeredFolder("done-out-of-sequence", `${dir}done-out-of-sequence/`),
   answeredFixture("p14"),
   answeredFixture("p15"),
   answeredFixture("p18"),

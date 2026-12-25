@@ -1,0 +1,6 @@
+project "Complete out of sequence"
+    id COMPLETEOOS
+    start 2027-02-22
+    data-date 2027-03-01
+    calendar 5day
+    out-of-sequence retained-logic

@@ -1,0 +1,7 @@
+A "Open" 2d
+
+B "Finished out of sequence" 2d
+    preds A FS+10d
+    progress complete 2027-02-22 2027-02-23
+
+C "No relationships" 1d

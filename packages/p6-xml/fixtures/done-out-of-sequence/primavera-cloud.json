@@ -1,0 +1,5 @@
+[
+  {"id":"A","earlyStart":"2027-03-01T08:00","earlyFinish":"2027-03-02T16:00","lateStart":"2027-02-15T08:00","lateFinish":"2027-02-16T16:00","totalFloatHours":-80,"freeFloatHours":0,"critical":true},
+  {"id":"B","result":"complete","actualStart":"2027-02-22T08:00","actualFinish":"2027-02-23T16:00"},
+  {"id":"C","earlyStart":"2027-03-01T08:00","earlyFinish":"2027-03-01T16:00","lateStart":"2027-03-02T08:00","lateFinish":"2027-03-02T16:00","totalFloatHours":8,"freeFloatHours":8,"critical":false}
+]

@@ -13,7 +13,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  merged-tree:
+    name: did the merged pull request already pass these files
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.merged.outputs.passed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Look for a passing run of the same files
+        id: merged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git merge-base --is-ancestor HEAD^1 HEAD^2 && git diff --quiet HEAD^2 HEAD &&
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test.yml/runs?event=pull_request&status=success&head_sha=$(git rev-parse HEAD^2)" --jq '.workflow_runs[].head_repository.full_name' | grep -qxF "$GITHUB_REPOSITORY"; then
+            echo "passed=true" >> "$GITHUB_OUTPUT"
+          fi
+
   test:
+    needs: merged-tree
+    if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -44,6 +71,8 @@ jobs:
 
   release-state:
     name: the suite in a release PR's state
+    needs: merged-tree
+    if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -87,6 +116,8 @@ jobs:
 
   node-22:
     name: opencpm on Node 22.18
+    needs: merged-tree
+    if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -108,6 +139,8 @@ jobs:
 
   docs:
     name: docs site's Mint check
+    needs: merged-tree
+    if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

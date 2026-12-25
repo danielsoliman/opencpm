@@ -106,7 +106,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - The P6 XML import refuses a file with stray markup, such as a `<!foo>` between two activities, which used to hide everything after it in the project. A processing instruction, such as `<?note it's?>`, no longer blanks the name it sits in, hides activities or stops the import.
 - When OpenCPM itself breaks, every command says it's a bug in OpenCPM and not an error in the schedule, with the version, where to report it and the details, and exits with the new code 3. A crash used to exit 1, the same as a schedule with an error, or say the P6 file couldn't be imported.
 - A file or folder the command can't read or write gets one line that names it and says why, such as `can't be read: permission denied`, and exit code 1. It used to print a stack trace.
-- Reading only the first line of a long output, as `opencpm schedule <folder> | head -1` does, no longer crashes, and the exit code is the one the command earned. When the output can't be saved, one line says why and the command exits 1.
+- Reading only the first line of a long output, as `opencpm schedule <folder> | head -1` does, no longer crashes, and the exit code is the one the command earned. When the output can't be saved in full, one line says why and the command exits 1; a file cut off when space ran out partway used to exit 0.
 
 ## 0.4.0
 

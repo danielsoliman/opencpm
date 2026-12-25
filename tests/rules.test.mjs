@@ -76,6 +76,14 @@ const RULES = [
     breaks: ['throw new Error("x")', 'throw Error("x")', 'throw new TypeError("x")', "throw error", 'throw new P6FileErrors("x")'],
     keeps: ['throw new P6FileError("x")', "Throws when the file isn't a P6 project", "assert.throws(f)"],
   },
+  {
+    name: "src prints only through print(), so an output that can't be saved in full is never reported as saved",
+    files: SRC,
+    pattern: /\.\s*write\s*\(|\bconsole\s*\./g,
+    allowed: ["packages/opencpm/src/print.ts: output.write(text);"],
+    breaks: ["process.stdout.write(text)", "(failed ? process.stderr : process.stdout).write(text)", "stream\n  .write(text)", "console.log(text)"],
+    keeps: ["print(process.stdout, text)", "fs.writeFileSync(target, source)", "written.xml"],
+  },
 ];
 
 function hits({ pattern }, text) {

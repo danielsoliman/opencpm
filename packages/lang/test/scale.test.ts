@@ -6,7 +6,7 @@ import { parseProject } from "../src/parser/parseProject.ts";
 import { calendarIdSchema } from "../src/schema/ids.ts";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
-import { calendarFor, MAX_TIME_RATIO, timeRatio } from "../testkit/index.ts";
+import { calendarFor, cpuMs, MAX_TIME_RATIO, timeRatio } from "../testkit/index.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { generate } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
@@ -44,7 +44,7 @@ test(`parseProject then writeProject on 20,000 activities take at most ${MAX_TIM
       writeProject(schedule);
     };
   };
-  const { smallMs, bigMs, ratio } = timeRatio(textAndBack(2000), textAndBack(20000), () => performance.now());
+  const { smallMs, bigMs, ratio } = timeRatio(textAndBack(2000), textAndBack(20000), cpuMs);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 });
 
@@ -67,7 +67,7 @@ test(`writeProject's default layout on 20,000 activities under 2,000 WBS nodes t
   };
   const small = fromData(200);
   const big = fromData(2000);
-  const { smallMs, bigMs, ratio } = timeRatio(() => writeProject(small), () => writeProject(big), () => performance.now());
+  const { smallMs, bigMs, ratio } = timeRatio(() => writeProject(small), () => writeProject(big), cpuMs);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 });
 
@@ -92,7 +92,7 @@ test(
         calendar.walk(start, i % 2 === 0 ? minutes : -minutes);
       }
     };
-    const { smallMs, bigMs, ratio } = timeRatio(walks(2000), walks(20000), () => performance.now());
+    const { smallMs, bigMs, ratio } = timeRatio(walks(2000), walks(20000), cpuMs);
     assert.ok(bigMs < WALK_BUDGET_MS, `20,000 walks took ${bigMs.toFixed(0)} ms`);
     assert.ok(ratio <= MAX_TIME_RATIO, `2,000 walks took ${smallMs.toFixed(1)} ms and 20,000 took ${bigMs.toFixed(1)} ms: ${ratio.toFixed(1)} times`);
   },
@@ -108,7 +108,7 @@ test(`AC 70: 20,000 activities in 200 files calculate in under ${CALCULATE_BUDGE
   const { smallMs, bigMs, ratio } = timeRatio(
     () => calculateUnchecked(small),
     () => calculateUnchecked(big),
-    () => performance.now(),
+    cpuMs,
   );
   assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
@@ -125,7 +125,7 @@ for (const outOfSequence of ["progress-override", "retained-logic"] as const) {
     const { smallMs, bigMs, ratio } = timeRatio(
       () => calculateUnchecked(small),
       () => calculateUnchecked(big),
-      () => performance.now(),
+      cpuMs,
     );
     assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
     assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);

@@ -21,6 +21,12 @@ function medianOf(values: number[]): number {
   return [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? Number.NaN;
 }
 
+/** Milliseconds of CPU this process has used, which a busy machine doesn't stretch the way it stretches the clock on the wall. */
+export function cpuMs(): number {
+  const { user, system } = process.cpuUsage();
+  return (user + system) / 1000;
+}
+
 /** How many times as long `big` takes as `small`: the median over five pairs, each timed back to back after one warm-up of each, so a change in machine load between pairs slows both sides alike. */
 export function timeRatio(small: () => void, big: () => void, now: () => number) {
   const timed = (run: () => void) => {

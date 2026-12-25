@@ -932,6 +932,10 @@ describe("markup that isn't an element", () => {
   const putAt = (at: number, markup: string) => CLINIC.slice(0, at) + markup + CLINIC.slice(at);
   const aroundTheOtherActivities = (open: string, close: string) =>
     CLINIC.slice(0, FIRST_ACTIVITY_END) + open + CLINIC.slice(FIRST_ACTIVITY_END, PROJECT_END) + close + CLINIC.slice(PROJECT_END);
+  const withAttributes = (first: string, last: string) => {
+    const at = CLINIC.lastIndexOf("<Activity>");
+    return `${CLINIC.slice(0, at).replace("<Activity>", `<Activity a="${first}">`)}<Activity a="${last}">${CLINIC.slice(at + "<Activity>".length)}`;
+  };
 
   const damaged = {
     "<!foo>": putAt(FIRST_ACTIVITY_END, "<!foo>"),
@@ -946,6 +950,9 @@ describe("markup that isn't an element", () => {
     "a DOCTYPE inside the project with an open quote": aroundTheOtherActivities("<!DOCTYPE a '>", "'>"),
     "a <?>": putAt(FIRST_ACTIVITY_END, "<?>"),
     "a <?> with a processing instruction later": aroundTheOtherActivities("<?>", "<?a?>"),
+    "a <!foo> between attributes holding comment marks": withAttributes("<!--", "-->").replace("</Activity>", "</Activity><!foo>"),
+    "a <!foo> after a DOCTYPE whose bracket never closes": putAt(DECLARATION_END, "<!DOCTYPE a [>").replace("</Activity>", "</Activity><!foo>").replace("Footings<", "Footings]><"),
+    "a <!foo> after a DOCTYPE holding a comment mark": `${putAt(DECLARATION_END, '<!DOCTYPE a [<!ENTITY b "><!--">]>').replace("</Activity>", "</Activity><!foo>")}<!-- c -->`,
   };
   for (const [what, xml] of Object.entries(damaged)) {
     test(`${what} is refused`, () => {
@@ -964,6 +971,10 @@ describe("markup that isn't an element", () => {
     "two processing instructions with an apostrophe": aroundTheOtherActivities("<?a it's?>", "<?a it's?>"),
     "a DOCTYPE before the root": putAt(DECLARATION_END, "<!DOCTYPE APIBusinessObjects SYSTEM 'p6.dtd'>"),
     "a DOCTYPE with declarations, after a comment": putAt(DECLARATION_END, '<!-- a -->\n<!DOCTYPE APIBusinessObjects [<!ENTITY a "<b>c</b>"> <!ENTITY d "e">]>'),
+    "a DOCTYPE with a bracket in its address": putAt(DECLARATION_END, '<!DOCTYPE APIBusinessObjects SYSTEM "http://[::1]/p6.dtd">'),
+    "a DOCTYPE with its own ending inside a quote": putAt(DECLARATION_END, '<!DOCTYPE APIBusinessObjects [<!ENTITY a "<b]>"> <!ENTITY c "d">]>'),
+    "a DOCTYPE with half an instruction inside a quote": putAt(DECLARATION_END, '<!DOCTYPE APIBusinessObjects [<!ENTITY a "><?b">]>').replace("</Activity>", "</Activity><?c d?>"),
+    "attributes holding the two halves of an instruction": withAttributes("<?b", "?>"),
     "a comment and a processing instruction after the root": `${CLINIC}<!-- a --><?a it's?>`,
   };
   for (const [what, xml] of Object.entries(valid)) {

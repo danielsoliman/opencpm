@@ -36,6 +36,7 @@ export type {
   P6ObjectId,
   P6Read,
   RecordedLimitation,
+  ShortenedName,
   StoredDates,
   WarningDiagnostic,
 } from "@opencpm/p6-xml";

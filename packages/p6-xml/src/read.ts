@@ -2,6 +2,8 @@ import { XMLParser, XMLValidator } from "fast-xml-parser";
 import {
   codeChecks,
   describeValue,
+  lengthInP6,
+  MAX_LENGTH,
   projectIdSchema,
   readShape,
   sortDiagnostics,
@@ -68,9 +70,13 @@ export type StoredDates = {
 /** What the import kept about one activity beyond the `Schedule`: its ObjectId, its recorded limitations and its stored dates. */
 export type P6Activity = { objectId: P6ObjectId; limitations: RecordedLimitation[]; stored: StoredDates };
 
-/** A P6 XML file, imported: the `Schedule`, the names of the Resource calendars it left out, what it kept about each activity by Activity ID, whether the project uses expected finish dates, and `notRead`, the count of every element it didn't bring in. */
+/** A project, WBS or activity name the import cut because it was longer than P6 Professional holds, as Primavera Cloud allows: what it names, by project ID, WBS path or Activity ID, the full name P6 XML held, and how many of its characters the `Schedule` keeps. */
+export type ShortenedName = { of: "project" | "wbs" | "activity"; id: string; fullName: string; keptLength: number };
+
+/** A P6 XML file, imported: the `Schedule`, the names it cut to P6 Professional's limits, the names of the Resource calendars it left out, what it kept about each activity by Activity ID, whether the project uses expected finish dates, and `notRead`, the count of every element it didn't bring in. */
 export type P6Read = {
   schedule: Schedule;
+  shortenedNames: readonly ShortenedName[];
   resourceCalendars: readonly string[];
   activities: ReadonlyMap<string, P6Activity>;
   useExpectedFinishDates: boolean;
@@ -223,6 +229,23 @@ function periods(holder: XmlElement) {
   });
 }
 
+const LONGEST_NAME = { project: MAX_LENGTH.projectName, wbs: MAX_LENGTH.wbsName, activity: MAX_LENGTH.activityName } as const satisfies Record<ShortenedName["of"], number>;
+
+const HALF_AN_EMOJI_AT_END = /[\uD800-\uDBFF]$/;
+
+type NameReader = (fullName: string, of: ShortenedName["of"], id: string) => string;
+
+function nameReader(): { nameOf: NameReader; shortenedNames: ShortenedName[] } {
+  const shortenedNames: ShortenedName[] = [];
+  const nameOf: NameReader = (fullName, of, id) => {
+    if (lengthInP6(fullName) <= LONGEST_NAME[of]) return fullName;
+    const kept = fullName.slice(0, LONGEST_NAME[of]).replace(HALF_AN_EMOJI_AT_END, "");
+    shortenedNames.push({ of, id, fullName, keptLength: lengthInP6(kept) });
+    return kept;
+  };
+  return { nameOf, shortenedNames };
+}
+
 type CalendarInput = ScheduleInput["calendars"][number];
 
 function calendarInput(element: XmlElement, id: string): CalendarInput {
@@ -322,6 +345,7 @@ function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] 
 type ActivityInput = ScheduleInput["activities"][number];
 
 type ActivityContext = {
+  nameOf: NameReader;
   calendarIdOf: (objectId: P6ObjectId | undefined, where: string, whose: string) => string;
   wbsOf: (objectId: P6ObjectId | undefined) => string[];
   codeOf: (code: XmlElement, where: string) => { type: string; value: string };
@@ -359,7 +383,7 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
   const constraint = constraintOf(element, where, diagnostics);
   const common = {
     id,
-    name: textAsWritten(element, "Name") ?? "",
+    name: context.nameOf(textAsWritten(element, "Name") ?? "", "activity", id),
     wbs: context.wbsOf(objectIdAt(element, "WBSObjectId")),
     calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at, `Activity ${id}: its calendar`),
     ...(constraint ? { constraint } : {}),
@@ -479,6 +503,12 @@ function importProject(xml: string): ImportResult {
   });
   const wbs = wbsPaths(wbsNodes, separator);
   diagnostics.push(...wbs.diagnostics);
+  const { nameOf, shortenedNames } = nameReader();
+  const projectName = nameOf(textAsWritten(project, "Name") ?? "", "project", id);
+  const wbsInput = wbsNodes.map((node) => {
+    const path = wbs.paths.get(node.objectId) ?? [];
+    return { path, name: nameOf(node.name, "wbs", path.join(".")), ...(node.sequenceNumber === undefined ? {} : { sortOrder: node.sequenceNumber }) };
+  });
   const projectWbs = objectIdAt(project, "WBSObjectId");
   const wbsOf = (objectId: P6ObjectId | undefined) => {
     if (objectId === undefined || objectId === projectWbs) return [];
@@ -530,7 +560,7 @@ function importProject(xml: string): ImportResult {
     list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), "relationship Type"), lag });
     predecessors.set(successor, list);
   });
-  const context: ActivityContext = { calendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
+  const context: ActivityContext = { nameOf, calendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
 
   const read = activityElements.map((element, i) => {
     const where = `Project.Activity[${i}]`;
@@ -542,7 +572,7 @@ function importProject(xml: string): ImportResult {
   const finishBy = optionalDateTime(project, "MustFinishByDate");
   const input: ScheduleInput = {
     project: {
-      name: textAsWritten(project, "Name") ?? "",
+      name: projectName,
       id,
       start: dateTime(required(project, "PlannedStartDate", where)),
       dataDate: dateTime(required(project, "DataDate", where)),
@@ -553,11 +583,7 @@ function importProject(xml: string): ImportResult {
     },
     calendars: calendars.map((calendar) => calendarInput(calendar.element, calendar.id)),
     codes,
-    wbs: wbsNodes.map((node) => ({
-      path: wbs.paths.get(node.objectId) ?? [],
-      name: node.name,
-      ...(node.sequenceNumber === undefined ? {} : { sortOrder: node.sequenceNumber }),
-    })),
+    wbs: wbsInput,
     activities: read.map((activity) => activity.input),
   };
 
@@ -568,6 +594,7 @@ function importProject(xml: string): ImportResult {
   return {
     read: {
       schedule,
+      shortenedNames,
       resourceCalendars: [...resourceCalendarNames.values()],
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
       useExpectedFinishDates: scheduleOption(project, "UseExpectedFinishDates") === "1",
@@ -577,7 +604,7 @@ function importProject(xml: string): ImportResult {
   };
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, or an activity code whose value belongs to another code type. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, or an activity code whose value belongs to another code type. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   try {

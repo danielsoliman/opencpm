@@ -1,5 +1,5 @@
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type RecordedLimitation } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type RecordedLimitation, type ShortenedName } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { print, type Output } from "./print.ts";
@@ -16,6 +16,11 @@ const CHANGES = {
 
 const CHANGE_ORDER = ["resource-dependent", "expected-finish", "suspend-resume"] as const satisfies readonly RecordedLimitation[];
 
+const NAMED = { project: "project", wbs: "WBS", activity: "activity" } as const satisfies Record<ShortenedName["of"], string>;
+
+const shortenedLine = ({ of, id, fullName, keptLength }: ShortenedName) =>
+  `  The name of ${NAMED[of]} ${id} cut from ${fullName.length} to ${keptLength} characters, the most P6 Professional holds. In full: ${JSON.stringify(fullName)}`;
+
 function importReport(read: P6Read, files: number, folder: string): string[] {
   const { groups, unnamed } = summarizeNotRead(read.notRead);
   const notBroughtIn = [
@@ -30,6 +35,7 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
       return n === 0 ? [] : [`  ${CHANGES[limitation](n)} (${LIMITATION_ISSUES[limitation]})`];
     }),
     ...(resourceCalendars === 0 ? [] : [`  ${counted(resourceCalendars, "Resource calendar", "Resource calendars")} not brought in (${RESOURCE_CALENDARS_ISSUE})`]),
+    ...read.shortenedNames.map(shortenedLine),
   ];
   return [
     `Wrote ${counted(files, ".cpm file", ".cpm files")} to ${folder}`,

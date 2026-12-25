@@ -196,12 +196,41 @@ describe("units", () => {
     );
   });
 
-  test("a name over P6's limit, or a period off the half hour, stops the load with C0801", () => {
-    const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "x".repeat(101))}${activity("A1")}` })), [["C0801", { path: "wbs[0].name" }]]);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", { Name: "x".repeat(121) })}` })), [
-      ["C0801", { path: "activities[0].name" }],
+  test("CPM-165: a project, WBS or activity name longer than P6 Professional holds loads cut to the limit, and the full name is listed", () => {
+    const names = { project: "P".repeat(255), wbs: "W".repeat(101), activity: `${"A".repeat(120)}, level 2 east` };
+    const { schedule, shortenedNames } = read(
+      p6({
+        project: { Name: names.project },
+        inside: `${wbs("100", "SITE", "Sitework")}${wbs("101", "UTIL", names.wbs, "100")}${activity("A1", { Name: names.activity })}${activity("A2", { Name: "x".repeat(120) })}`,
+      }),
+    );
+    assert.equal(schedule.project.name, "P".repeat(100));
+    assert.deepEqual(
+      schedule.wbs.map((node) => node.name),
+      ["Sitework", "W".repeat(100)],
+    );
+    assert.equal(activityOf(schedule, "A1").name, "A".repeat(120));
+    assert.equal(activityOf(schedule, "A2").name, "x".repeat(120));
+    assert.deepEqual(shortenedNames, [
+      { of: "project", id: "7001", fullName: names.project, keptLength: 100 },
+      { of: "wbs", id: "SITE.UTIL", fullName: names.wbs, keptLength: 100 },
+      { of: "activity", id: "A1", fullName: names.activity, keptLength: 120 },
     ]);
+    roundTrips(schedule);
+  });
+
+  test("CPM-165: a cut never splits an emoji, which P6 counts as two characters", () => {
+    const fullName = `${"x".repeat(119)}\u{1F3D7} crane`;
+    const { schedule, shortenedNames } = read(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("A1", { Name: fullName })}` }));
+    assert.equal(activityOf(schedule, "A1").name, "x".repeat(119));
+    assert.deepEqual(shortenedNames, [{ of: "activity", id: "A1", fullName, keptLength: 119 }]);
+  });
+
+  test("a WBS code or an Activity ID over P6's limit, or a period off the half hour, stops the load with C0801", () => {
+    const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
+    const long = "X".repeat(41);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "wbs[0].path[0]" }]]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "activities[0].id" }]]);
     assert.deepEqual(where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })), [
       ["C0801", { path: "calendars[0].week.fri[0].start" }],
       ["C0801", { path: "calendars[0].week.mon[0].start" }],

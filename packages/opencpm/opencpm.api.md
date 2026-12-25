@@ -684,6 +684,7 @@ export type P6ObjectId = string & {
 // @public
 export type P6Read = {
     schedule: Schedule;
+    shortenedNames: readonly ShortenedName[];
     resourceCalendars: readonly string[];
     activities: ReadonlyMap<string, P6Activity>;
     useExpectedFinishDates: boolean;
@@ -1001,6 +1002,14 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>], "status">>;
     }, z.core.$strict>], "kind">>;
 }, z.core.$strict>;
+
+// @public
+export type ShortenedName = {
+    of: "project" | "wbs" | "activity";
+    id: string;
+    fullName: string;
+    keptLength: number;
+};
 
 // Warning: (ae-forgotten-export) The symbol "sourceFilesSchema" needs to be exported by the entry point index.d.ts
 //

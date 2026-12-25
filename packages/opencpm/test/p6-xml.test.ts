@@ -198,6 +198,22 @@ describe("opencpm import p6-xml", () => {
     ]);
   });
 
+  test("CPM-165: a name longer than P6 Professional holds is cut, and the report gives it in full", () => {
+    const fullName = `${"Pour level 2 deck ".repeat(8)}"east"`;
+    const folder = join(scratch, "long-name");
+    assert.deepEqual(opencpm("import", "p6-xml", scratchFile("long-name.xml", p6({ activities: activity(1, { Name: fullName }) })), folder), {
+      status: 0,
+      stdout: [
+        `Wrote 3 .cpm files to ${folder}`,
+        "Changed on the way in:",
+        `  The name of activity A1 cut from 150 to 120 characters, the most P6 Professional holds. In full: ${JSON.stringify(fullName)}`,
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+    assert.equal(opencpm("check", folder).status, 0);
+  });
+
   test("a folder that isn't empty is left as it was", () => {
     const folder = join(scratch, "full");
     mkdirSync(folder);

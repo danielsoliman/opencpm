@@ -149,7 +149,7 @@ describe("the predecessor's dates, as used by a counted relationship", () => {
   });
 });
 
-describe("SS lag from an in-progress predecessor", () => {
+describe("the lag left from an in-progress predecessor", () => {
   const expiredTwoDays = (lag: string) => {
     const graph = graphOf(pair("in-progress", "not-started", "SS", lag));
     return lagInUse(graph, onlyLinkInto(graph, "S"));
@@ -163,16 +163,26 @@ describe("SS lag from an in-progress predecessor", () => {
     assert.equal(expiredTwoDays("+1d"), 0);
   });
 
-  test("a lag of 0 or less is used as written", () => {
-    assert.equal(expiredTwoDays(""), 0);
-    assert.equal(expiredTwoDays("-1d"), -480);
+  test("a negative lag counts as 0", () => {
+    assert.equal(expiredTwoDays("-1d"), 0);
   });
 
-  test("only SS, and only from an in-progress predecessor", () => {
-    const fs = graphOf(pair("in-progress", "not-started", "FS", "+3d"));
-    const notStarted = graphOf(pair("not-started", "not-started", "SS", "+3d"));
-    assert.equal(lagInUse(fs, onlyLinkInto(fs, "S")), 1440);
-    assert.equal(lagInUse(notStarted, onlyLinkInto(notStarted, "S")), 1440);
+  test("SS and SF lags shrink, since they start at its actual start; FS and FF lags, and every lag from a predecessor not started, don't", () => {
+    const left = (predecessor: Status, type: RelationshipType) => {
+      const graph = graphOf(pair(predecessor, "not-started", type, "+3d"));
+      return lagInUse(graph, onlyLinkInto(graph, "S"));
+    };
+    assert.deepEqual(RELATIONSHIP_TYPES.map((type) => `${type} ${left("in-progress", type)}`), ["FS 1440", "SS 480", "FF 1440", "SF 480"]);
+    assert.deepEqual(RELATIONSHIP_TYPES.map((type) => left("not-started", type)), [1440, 1440, 1440, 1440]);
+  });
+
+  test("the lag used up is counted on the lag calendar", () => {
+    const left = (option: string) => {
+      const project = `${PROJECT.trimEnd()}\n    lag-calendar ${option}\n`;
+      const graph = graphOf(pair("in-progress", "not-started", "SS", "+12d"), new Map(), project);
+      return lagInUse(graph, onlyLinkInto(graph, "S"));
+    };
+    assert.deepEqual([left("predecessor"), left("24-hour")], [(12 - 2) * 480, 12 * 480 - 88 * 60]);
   });
 
   test("both passes use the remaining lag", () => {

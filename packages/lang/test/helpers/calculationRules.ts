@@ -84,12 +84,6 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     return SUCCESSOR_END[type] === "finish";
   }
 
-  function lagFrom(predecessor: Activity, { type, lag }: Predecessor): number {
-    if (type !== "SS" || lag <= 0 || predecessor.progress.status !== "in-progress") return lag;
-    const usedUp = calendarOf(predecessor).workBetween(momentFrom(predecessor.progress.actualStart), dataDate);
-    return Math.max(0, lag - Math.max(0, usedUp));
-  }
-
   function lagCalendar(predecessor: Activity, successor: Activity): WorkCalendar {
     const byOption = {
       predecessor: () => calendarOf(predecessor),
@@ -100,7 +94,29 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     return byOption[options.lagCalendar]();
   }
 
+  function lagBegan(predecessor: Activity, { type }: Predecessor): Moment | undefined {
+    const end = PREDECESSOR_END[type];
+    if (predecessor.progress.status === "in-progress") return end === "start" ? momentFrom(predecessor.progress.actualStart) : undefined;
+    return actualsOf(predecessor)?.[end];
+  }
+
+  function lagLeft(predecessor: Activity, link: Predecessor, successor: Activity): number {
+    const began = lagBegan(predecessor, link);
+    if (began === undefined || (predecessor.progress.status === "complete" && !carriesLogic(predecessor))) return link.lag;
+    const usedUp = lagCalendar(predecessor, successor).workBetween(began, dataDate);
+    return Math.max(0, link.lag - Math.max(0, usedUp));
+  }
+
+  function lagFedForward(predecessor: Activity, link: Predecessor, successor: Activity): number {
+    const droppedByP6 = successor.progress.status === "complete" && lagBegan(predecessor, link) !== undefined;
+    return droppedByP6 ? 0 : lagLeft(predecessor, link, successor);
+  }
+
   function datesFedForward(predecessor: Activity): Dates | undefined {
+    if (carriesLogic(predecessor)) {
+      const at = carriedEarly(predecessor);
+      return at === undefined ? undefined : { start: at, finish: at };
+    }
     const actuals = actualsOf(predecessor);
     if (!actuals) return earlyOf(results.get(predecessor.id)!);
     return { start: Math.min(actuals.start, dataDate) as Moment, finish: Math.min(actuals.finish, dataDate) as Moment };
@@ -109,10 +125,7 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
   function fedForward(predecessor: Activity, link: Predecessor, successor: Activity): Moment | undefined {
     const dates = datesFedForward(predecessor);
     if (!dates) return undefined;
-    const at = lagCalendar(predecessor, successor).walk(dates[PREDECESSOR_END[link.type]], lagFrom(predecessor, link));
-    if (!carriesLogic(predecessor)) return at;
-    const point = carriedEarly(predecessor);
-    return point === undefined ? undefined : (Math.max(point, at) as Moment);
+    return lagCalendar(predecessor, successor).walk(dates[PREDECESSOR_END[link.type]], lagFedForward(predecessor, link, successor));
   }
 
   const carriedEarlies = new Map<ActivityId, Moment | undefined>();
@@ -132,7 +145,7 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
   function carriedLate(activity: Activity): Moment | undefined {
     if (anchor === undefined) return undefined;
     if (!carriedLates.has(activity.id)) {
-      const limits = successors.get(activity.id)!.flatMap(({ successor, link }) => (restrains(activity, link, successor) ? (datesFedBack(successor)?.[SUCCESSOR_END[link.type]] ?? []) : []));
+      const limits = successors.get(activity.id)!.flatMap(({ successor, link }) => (restrains(activity, link, successor) ? (fedBack(activity, link, successor) ?? []) : []));
       carriedLates.set(activity.id, Math.min(momentFrom(anchor), ...limits) as Moment);
     }
     return carriedLates.get(activity.id);
@@ -142,6 +155,11 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     if (!carriesLogic(successor)) return lateOf(results.get(successor.id)!);
     const at = carriedLate(successor);
     return at === undefined ? undefined : { start: at, finish: at };
+  }
+
+  function fedBack(predecessor: Activity, link: Predecessor, successor: Activity): Moment | undefined {
+    const dates = datesFedBack(successor);
+    return dates && lagCalendar(predecessor, successor).walk(dates[SUCCESSOR_END[link.type]], -lagLeft(predecessor, link, successor));
   }
 
   function noEarlierThan(activity: Activity, early: Dates, reported: readonly string[]): Limit[] {
@@ -173,10 +191,8 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     const links = successors.get(activity.id)!;
     if (options.openEndsCritical && links.length === 0) limits.push({ end: "finish", at: early?.finish ?? late.finish, from: "open end" });
     for (const { successor, link } of links) {
-      const following = datesFedBack(successor);
-      if (!following || !restrains(activity, link, successor)) continue;
-      const at = lagCalendar(activity, successor).walk(following[SUCCESSOR_END[link.type]], -lagFrom(activity, link));
-      limits.push({ end: PREDECESSOR_END[link.type], at, from: `${link.type} ${successor.id}` });
+      const at = restrains(activity, link, successor) ? fedBack(activity, link, successor) : undefined;
+      if (at !== undefined) limits.push({ end: PREDECESSOR_END[link.type], at, from: `${link.type} ${successor.id}` });
     }
     const { constraint } = activity;
     if ((constraint?.kind === "start-on" || constraint?.kind === "start-on-or-before") && activity.progress.status === "not-started") {

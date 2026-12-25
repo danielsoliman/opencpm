@@ -42,6 +42,15 @@ jobs:
   test:
     needs: merged-tree
     if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - ./packages/lang
+          - ./packages/p6-xml --shard=1/2
+          - ./packages/p6-xml --shard=2/2
+          - ./packages/opencpm
+          - ./docs repo
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -67,13 +76,21 @@ jobs:
           node scripts/write-private-file.mjs P6_SCHEMA
           sudo apt-get update -qq
           sudo apt-get install -qq -y libxml2-utils
-      - run: pnpm test
-      - run: pnpm branch-rules
+      - run: pnpm test ${{ matrix.part }}
 
   release-state:
     name: the suite in a release PR's state
     needs: merged-tree
     if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - ./packages/lang
+          - ./packages/p6-xml --shard=1/2
+          - ./packages/p6-xml --shard=2/2
+          - ./packages/opencpm
+          - ./docs repo
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -113,7 +130,38 @@ jobs:
           done
           echo "::error::pnpm release refused every next version above v$last."
           exit 1
-      - run: pnpm test
+      - run: pnpm test ${{ matrix.part }}
+
+  branch-rules:
+    name: the branch keeps its fix or chore rules
+    needs: merged-tree
+    if: ${{ !cancelled() && needs.merged-tree.outputs.passed != 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: Write the forbidden-words list
+        env:
+          FORBIDDEN_WORDS: ${{ secrets.FORBIDDEN_WORDS }}
+        run: node scripts/write-private-file.mjs FORBIDDEN_WORDS
+      - name: Write P6's XML schema and install xmllint
+        env:
+          P6_SCHEMA: ${{ secrets.P6_SCHEMA }}
+        run: |
+          node scripts/write-private-file.mjs P6_SCHEMA
+          sudo apt-get update -qq
+          sudo apt-get install -qq -y libxml2-utils
+      - run: pnpm branch-rules
 
   node-22:
     name: opencpm on Node 22.18

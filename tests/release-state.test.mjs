@@ -16,10 +16,10 @@ const step = stepLines
   .join("\n");
 
 describe("CI runs the suite in a release PR's state", () => {
-  test("on every pull request, the release-state job releases the next version, then runs pnpm test", () => {
+  test("on every pull request, the release-state job releases the next version, then runs pnpm test on each part", () => {
     assert.match(WORKFLOW, /^on:\n {2}pull_request:\n/m);
     assert.ok(job.includes(STEP), "test.yml has no release-state job with the release step");
-    assert.ok(job.indexOf(STEP) < job.indexOf("- run: pnpm test\n"));
+    assert.ok(job.indexOf(STEP) < job.indexOf("- run: pnpm test ${{ matrix.part }}\n"));
     assert.match(job, /fetch-depth: 0\n/);
     assert.match(job, /write-private-file\.mjs FORBIDDEN_WORDS\n/);
   });

@@ -10,8 +10,8 @@ const readWorkflow = (name: string) => readFileSync(join(REPO, ".github/workflow
 const WORKFLOW = readWorkflow("publish.yml");
 const VERSION_CHECK = "The tag and the package version are VERSION";
 
-function stepsUpToPnpmTest(workflow: string, job: string): string {
-  const steps = new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n)*? {4}steps:\\n((?: {6}.*\\n)*? {6}- run: pnpm test\\n)`).exec(workflow);
+function stepsBeforePnpmTest(workflow: string, job: string): string {
+  const steps = new RegExp(`\\n {2}${job}:\\n(?: {4}.*\\n)*? {4}steps:\\n((?: {6}.*\\n)*?) {6}- run: pnpm test(?: \\$\\{\\{ matrix\\.part \\}\\})?\\n`).exec(workflow);
   assert.ok(steps?.[1], `no ${job} job that runs pnpm test`);
   return steps[1];
 }
@@ -55,11 +55,11 @@ test("publish.yml writes the forbidden-words list and P6's XML schema, checks th
   assert.equal(WORKFLOW.trimEnd().endsWith("- run: npm publish ./packages/opencpm/dist"), true);
 });
 
-test("a PR's CI sets up and runs pnpm test exactly as publish.yml does, in today's state and in a release's", () => {
-  const publishSteps = withoutStep(stepsUpToPnpmTest(WORKFLOW, "publish"), VERSION_CHECK);
+test("a PR's CI sets up exactly as publish.yml does before pnpm test, in today's state and in a release's", () => {
+  const publishSteps = withoutStep(stepsBeforePnpmTest(WORKFLOW, "publish"), VERSION_CHECK);
   const testWorkflow = readWorkflow("test.yml");
-  assert.equal(stepsUpToPnpmTest(testWorkflow, "test"), publishSteps);
-  assert.equal(withoutStep(stepsUpToPnpmTest(testWorkflow, "release-state"), "Release the next version, uncommitted"), publishSteps);
+  assert.equal(stepsBeforePnpmTest(testWorkflow, "test"), publishSteps);
+  assert.equal(withoutStep(stepsBeforePnpmTest(testWorkflow, "release-state"), "Release the next version, uncommitted"), publishSteps);
 });
 
 test("the version check passes for the tag v + VERSION and fails for any other", () => {

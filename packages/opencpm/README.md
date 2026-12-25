@@ -124,7 +124,7 @@ Each file is `{ path, source }`. Write each `source` to its `path` under the pro
 
 ## 6. Import and export P6 XML
 
-`importP6Xml` reads one P6 project from P6 XML text. Pass it `readFileSync("schedule.xml", "utf8")` from `node:fs`. Anything OpenCPM doesn't model yet is counted in `notRead`, never dropped silently, and `summarizeNotRead` groups those counts for a report. `exportP6Xml` writes P6 XML for P6 to import and calculate.
+`importP6Xml` reads one P6 project from P6 XML text. Pass it `readFileSync("schedule.xml", "utf8")` from `node:fs`. Anything OpenCPM doesn't model yet is counted in `notRead`, never dropped silently, and `summarizeNotRead` groups those counts for a report. A project, WBS or activity name longer than P6 Professional holds is cut to its limit, and `shortenedNames` lists it in full. `exportP6Xml` writes P6 XML for P6 to import and calculate.
 
 ```ts run
 import { exportP6Xml, importP6Xml, parseProject, readProjectFolder, summarizeNotRead } from "opencpm";

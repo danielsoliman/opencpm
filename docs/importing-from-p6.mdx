@@ -23,6 +23,8 @@ The last word names a new folder for the `.cpm` files. OpenCPM won't write into 
 
 This file came in whole. When an export holds data OpenCPM doesn't read, such as dates P6 calculated or fields OpenCPM doesn't model yet, the import lists it under "Not brought in", counted by field, instead of dropping it without a word. The [import page](/commands/import-p6-xml) shows that list, and [Limitations](/limitations) says what OpenCPM doesn't bring in yet.
 
+Primavera Cloud allows longer names than P6 Professional. The import cuts a project or WBS name to 100 characters and an activity name to 120, so the schedule fits both, and prints each full name under "Changed on the way in".
+
 ## 3. Check it
 
 ```bash

@@ -29,6 +29,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `Diagnostic.code` value `"C0803"`
 - `diagnosticCodes.C0802`
 - `Diagnostic.code` value `"C0802"`
+- `ShortenedName`
+- `P6Read.shortenedNames`
 
 ### Changed
 
@@ -128,6 +130,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - The P6 XML import refuses a file with a number code for a character XML doesn't allow, such as `&#1;`, and names the code. Most of these characters used to be dropped from the name with no message.
 - `writeProject` writes a finish at 0000-01-01 00:00 in full. It used to write `00-1-12-31`, which didn't read back.
 - `importP6Xml` no longer throws when it can't import a P6 file. It returns no `read` and the new code C0802, with the message it used to throw. An app that caught the error checks for a missing `read` instead. An error thrown on a file's text is now always a bug in OpenCPM.
+- The P6 XML import cuts a project or WBS name over 100 characters, or an activity name over 120, to the most P6 Professional holds, and lists the full name in `shortenedNames` and in what `opencpm import p6-xml` prints. Primavera Cloud allows 255, and one long name used to stop the whole import with C0801. An ID, a WBS code or an activity code over its limit still does.
 
 ## 0.4.0
 

@@ -1,6 +1,6 @@
 export * from "./schema/keywords.ts";
 export { projectIdSchema } from "./schema/ids.ts";
-export { MAX_LENGTH } from "./schema/limits.ts";
+export { lengthInP6, MAX_LENGTH } from "./schema/limits.ts";
 export type { ActivityId, CalendarId, CodeType, CodeValue, ProjectId, WbsCode, WbsPath } from "./schema/ids.ts";
 export type { LocalDate, LocalDateTime } from "./schema/time.ts";
 export type { DurationMinutes, LagMinutes, WorkTimeParts } from "./schema/workTime.ts";

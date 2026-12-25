@@ -8,12 +8,38 @@ import { importP6Xml } from "../src/read.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 import { clinicSchedule, languageSchedule, numberedAsP6Would, P6_SCHEDULES } from "./fixtures.ts";
 
+const asP6XmlHoldsIt = (text: string) => text.replace(/\u0001/g, "\uFFFD");
+
+function namesP6XmlCannotHold({ project, calendars, codes, wbs, activities }: Schedule) {
+  const names = [
+    { text: project.name, source: project.source, path: "project.name" },
+    { text: project.id, source: project.source, path: "project.id" },
+    ...calendars.map(({ name, source }, i) => ({ text: name, source, path: `calendars[${i}].name` })),
+    ...codes.flatMap(({ name, source, values }, i) => [
+      { text: name, source, path: `codes[${i}].name` },
+      ...values.flatMap(({ value, description, source }, j) => [
+        { text: value, source, path: `codes[${i}].values[${j}].value` },
+        { text: description, source, path: `codes[${i}].values[${j}].description` },
+      ]),
+    ]),
+    ...wbs.flatMap(({ path, name, source }, i) => [
+      { text: path.at(-1) ?? "", source, path: `wbs[${i}].path[${path.length - 1}]` },
+      { text: name, source, path: `wbs[${i}].name` },
+    ]),
+    ...activities.map(({ name, source }, i) => ({ text: name, source, path: `activities[${i}].name` })),
+  ];
+  return names.flatMap(({ text, source, path }) => (text === asP6XmlHoldsIt(text) ? [] : [{ code: "C1004", where: whereOf(source, path) }]));
+}
+
 function exported(schedule: Schedule): string {
   const { xml, diagnostics } = exportP6Xml(schedule);
   assert.ok(xml);
   assert.deepEqual(
     diagnostics.flatMap(({ code, where }) => (code === "C1002" ? [] : [{ code, where }])),
-    schedule.codes.flatMap(({ scope, source }, i) => (scope === "eps" ? [{ code: "C1003", where: whereOf(source, `codes[${i}]`) }] : [])),
+    [
+      ...schedule.codes.flatMap(({ scope, source }, i) => (scope === "eps" ? [{ code: "C1003", where: whereOf(source, `codes[${i}]`) }] : [])),
+      ...namesP6XmlCannotHold(schedule),
+    ],
   );
   return xml;
 }
@@ -27,7 +53,10 @@ function readBack(xml: string): Schedule {
 
 const calculatedWbsOrder = (schedule: Schedule) => calculate(schedule).wbs.map((rollup) => rollup.path.join("."));
 
-function asReadBack(schedule: Schedule, again: Schedule): Schedule {
+const heldByP6Xml = (schedule: Schedule): Schedule => JSON.parse(JSON.stringify(schedule), (_, value) => (typeof value === "string" ? asP6XmlHoldsIt(value) : value));
+
+function asReadBack(written: Schedule, again: Schedule): Schedule {
+  const schedule = heldByP6Xml(written);
   const globalFirst = (["global", "project"] as const).flatMap((scope) => schedule.calendars.filter((calendar) => calendar.scope === scope));
   const newIds = new Map(globalFirst.map(({ id }, i) => [id, again.calendars[i]?.id]));
   assert.equal(new Set(newIds.values()).size, schedule.calendars.length, "two calendars came back with one ID");
@@ -133,11 +162,10 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
   });
 });
 
-const hasControlCharacterCpm171 = (schedule: Schedule) => /\\r|\\u0001/.test(JSON.stringify(schedule));
 const hasHalfHourWorkdayCpm173 = (schedule: Schedule) => schedule.calendars.some(({ hoursPerDay }) => hoursPerDay < 1);
 
-test("a random schedule with odd names, WBS and codes comes back from P6 XML the same, except calendar IDs, exception names, EPS codes and missing sort orders", async () => {
-  const schedules = randomNamedSchedule.filter((schedule) => !hasControlCharacterCpm171(schedule) && !hasHalfHourWorkdayCpm173(schedule));
+test("a random schedule with odd names, WBS and codes comes back from P6 XML the same, except calendar IDs, exception names, EPS codes, missing sort orders and characters XML can't hold", async () => {
+  const schedules = randomNamedSchedule.filter((schedule) => !hasHalfHourWorkdayCpm173(schedule));
   await checkEvery(schedules, 300, (schedule) => {
     const again = readBack(exported(schedule));
     assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)), textOf(schedule));

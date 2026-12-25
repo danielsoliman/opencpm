@@ -109,9 +109,26 @@ function parseNodes(xml: string): OrderedNode[] {
   }
 }
 
+const COMMENT = String.raw`<!--[^]*?-->`;
+const CDATA = String.raw`<!\[CDATA\[[^]*?\]\]>`;
+const INSTRUCTION = String.raw`<\?[\p{L}_:][^]*?\?>`;
+const QUOTED = `"[^"]*"|'[^']*'`;
+const TAG = `<[^!?<>](?:[^<>"']|${QUOTED})*>`;
+const DECLARATION = `<!(?!--)(?:[^<>"']|${QUOTED})*>`;
+const DOCTYPE = String.raw`<!DOCTYPE(?:[^[<>"']|${QUOTED})*(?:\[(?:[^\]<>"']|${QUOTED}|${COMMENT}|${DECLARATION})*\]\s*)?>`;
+
+const BEFORE_ROOT = new RegExp(String.raw`^(?:\s|${COMMENT}|${INSTRUCTION})*(?<doctype>${DOCTYPE})?`, "u");
+const MARKUP = new RegExp([COMMENT, CDATA, INSTRUCTION, TAG].join("|"), "gu");
+
+const hasStrayMarkup = (root: string) => root.replace(MARKUP, "").includes("<");
+
+const withoutInstructions = (root: string) => root.replace(MARKUP, (markup) => (markup.startsWith("<?") ? "" : markup));
+
 export function parseXml(xml: string): XmlElement {
-  if (XMLValidator.validate(xml) !== true) throw new P6FileError("This P6 XML file is incomplete or damaged. Export it from P6 again.");
-  const top = toElement("", parseNodes(xml)).children;
+  const before = BEFORE_ROOT.exec(xml);
+  const root = xml.slice(before?.[0].length);
+  if (XMLValidator.validate(root) !== true || hasStrayMarkup(root)) throw new P6FileError("This P6 XML file is incomplete or damaged. Export it from P6 again.");
+  const top = toElement("", parseNodes((before?.groups?.["doctype"] ?? "") + withoutInstructions(root))).children;
   if (top.length !== 1 || !top[0]) throw new P6FileError(`Expected one root element, found ${top.length}`);
   return top[0];
 }

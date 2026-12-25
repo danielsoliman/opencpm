@@ -1,5 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
@@ -917,6 +920,94 @@ describe("a file that isn't whole", () => {
     const afterFirstObjectId = xml.indexOf("</ObjectId>", xml.indexOf("<Activity>"));
     const endOfLastActivity = xml.lastIndexOf("</Activity>");
     assert.equal(outcomeOf(xml.slice(0, afterFirstObjectId) + xml.slice(endOfLastActivity)), INCOMPLETE);
+  });
+});
+
+describe("markup that isn't an element", () => {
+  const CLINIC = readFileSync(join(import.meta.dirname, "clinic-from-p6.xml"), "utf8");
+  const DECLARATION_END = CLINIC.indexOf("?>") + "?>".length;
+  const FIRST_ACTIVITY_END = CLINIC.indexOf("</Activity>") + "</Activity>".length;
+  const PROJECT_END = CLINIC.lastIndexOf("</Project>");
+  const INSIDE_A_NAME = CLINIC.indexOf("<Name>", FIRST_ACTIVITY_END) + "<Name>Fo".length;
+  const putAt = (at: number, markup: string) => CLINIC.slice(0, at) + markup + CLINIC.slice(at);
+  const aroundTheOtherActivities = (open: string, close: string) =>
+    CLINIC.slice(0, FIRST_ACTIVITY_END) + open + CLINIC.slice(FIRST_ACTIVITY_END, PROJECT_END) + close + CLINIC.slice(PROJECT_END);
+  const withAttributes = (first: string, last: string) => {
+    const at = CLINIC.lastIndexOf("<Activity>");
+    return `${CLINIC.slice(0, at).replace("<Activity>", `<Activity a="${first}">`)}<Activity a="${last}">${CLINIC.slice(at + "<Activity>".length)}`;
+  };
+
+  const damaged = {
+    "<!foo>": putAt(FIRST_ACTIVITY_END, "<!foo>"),
+    "<!foo/>": putAt(FIRST_ACTIVITY_END, "<!foo/>"),
+    "<!>": putAt(FIRST_ACTIVITY_END, "<!>"),
+    "an <!ENTITY> outside a DOCTYPE": putAt(FIRST_ACTIVITY_END, "<!ENTITY a 'b'>"),
+    "a <!foo> inside a name": putAt(INSIDE_A_NAME, "<!foo>"),
+    "a <! before the root": putAt(DECLARATION_END, "<! "),
+    "a CDATA opening that lost its letters": aroundTheOtherActivities("<![x>", "<![CDATA[]]>"),
+    "a CDATA opening in lower case": aroundTheOtherActivities("<![cdata[", "]]>"),
+    "a DOCTYPE inside the project": putAt(FIRST_ACTIVITY_END, "<!DOCTYPE a>"),
+    "a DOCTYPE inside the project with an open quote": aroundTheOtherActivities("<!DOCTYPE a '>", "'>"),
+    "a <?>": putAt(FIRST_ACTIVITY_END, "<?>"),
+    "a <?> with a processing instruction later": aroundTheOtherActivities("<?>", "<?a?>"),
+    "a <!foo> between attributes holding comment marks": withAttributes("<!--", "-->").replace("</Activity>", "</Activity><!foo>"),
+    "a <!foo> after a DOCTYPE whose bracket never closes": putAt(DECLARATION_END, "<!DOCTYPE a [>").replace("</Activity>", "</Activity><!foo>").replace("Footings<", "Footings]><"),
+    "a <!foo> after a DOCTYPE holding a comment mark": `${putAt(DECLARATION_END, '<!DOCTYPE a [<!ENTITY b "><!--">]>').replace("</Activity>", "</Activity><!foo>")}<!-- c -->`,
+  };
+  for (const [what, xml] of Object.entries(damaged)) {
+    test(`${what} is refused`, () => {
+      assert.throws(() => importP6Xml(xml), { message: "This P6 XML file is incomplete or damaged. Export it from P6 again." });
+    });
+  }
+
+  const valid = {
+    "a comment between activities": putAt(FIRST_ACTIVITY_END, "<!-- it's > <!foo> <?a -->"),
+    "a comment inside a name": putAt(INSIDE_A_NAME, "<!-- a -->"),
+    "a CDATA between activities": putAt(FIRST_ACTIVITY_END, "<![CDATA[<!foo> <!-- <?a]]>"),
+    "a CDATA inside a name": putAt(INSIDE_A_NAME, "<![CDATA[]]>"),
+    "a processing instruction between activities": putAt(FIRST_ACTIVITY_END, "<?a <!foo> <!-- ?>"),
+    "a processing instruction inside a name": putAt(INSIDE_A_NAME, "<?a b?>"),
+    "a processing instruction with an apostrophe": putAt(FIRST_ACTIVITY_END, "<?a it's?>"),
+    "two processing instructions with an apostrophe": aroundTheOtherActivities("<?a it's?>", "<?a it's?>"),
+    "a DOCTYPE before the root": putAt(DECLARATION_END, "<!DOCTYPE APIBusinessObjects SYSTEM 'p6.dtd'>"),
+    "a DOCTYPE with declarations, after a comment": putAt(DECLARATION_END, '<!-- a -->\n<!DOCTYPE APIBusinessObjects [<!ENTITY a "<b>c</b>"> <!ENTITY d "e">]>'),
+    "a DOCTYPE with a bracket in its address": putAt(DECLARATION_END, '<!DOCTYPE APIBusinessObjects SYSTEM "http://[::1]/p6.dtd">'),
+    "a DOCTYPE with its own ending inside a quote": putAt(DECLARATION_END, '<!DOCTYPE APIBusinessObjects [<!ENTITY a "<b]>"> <!ENTITY c "d">]>'),
+    "a DOCTYPE with half an instruction inside a quote": putAt(DECLARATION_END, '<!DOCTYPE APIBusinessObjects [<!ENTITY a "><?b">]>').replace("</Activity>", "</Activity><?c d?>"),
+    "attributes holding the two halves of an instruction": withAttributes("<?b", "?>"),
+    "a comment and a processing instruction after the root": `${CLINIC}<!-- a --><?a it's?>`,
+  };
+  for (const [what, xml] of Object.entries(valid)) {
+    test(`${what} changes nothing`, () => {
+      assert.deepEqual(read(xml), read(CLINIC));
+    });
+  }
+
+  test("no character after <! or <? hides an activity", () => {
+    const clean = read(CLINIC);
+    const outcomeOf = (xml: string) => {
+      try {
+        return isDeepStrictEqual(importP6Xml(xml).read, clean) ? "identical" : "changed";
+      } catch {
+        return "refused";
+      }
+    };
+    const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
+    const ends = [">", "/>", "?>", "]]>", "'>"];
+    const changed = ["<!", "<?"].flatMap((start) =>
+      printable.flatMap((next) =>
+        ends.flatMap((end) => {
+          const markup = `${start}${next}${end}`;
+          return [putAt(FIRST_ACTIVITY_END, markup), putAt(INSIDE_A_NAME, markup)].some((xml) => outcomeOf(xml) === "changed") ? [markup] : [];
+        }),
+      ),
+    );
+    assert.deepEqual(changed, []);
+  });
+
+  test("a CDATA keeps text that looks like markup", () => {
+    const xml = putAt(INSIDE_A_NAME, "<![CDATA[<?a?><!-- b --><!foo>]]>");
+    assert.equal(read(xml).schedule.activities[1]?.name, "Fo<?a?><!-- b --><!foo>rm and Pour Footings");
   });
 });
 

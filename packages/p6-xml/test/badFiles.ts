@@ -12,6 +12,7 @@ export const BAD_FILES: readonly BadFile[] = [
   { what: "an empty file", text: "", message: INCOMPLETE },
   { what: "an XER file", text: "ERMHDR\t19.12\t2027-03-01\tProject\n%T\tPROJECT\n%F\tproj_id\n%R\t1\n%E\n", message: INCOMPLETE },
   { what: "an export cut off inside a tag", text: CLINIC.slice(0, INSIDE_A_NAME_TAG), message: INCOMPLETE },
+  { what: "an export with a stray <!foo> between two activities", text: CLINIC.replace("</Activity>", "</Activity><!foo>"), message: INCOMPLETE },
   { what: "a project with no Id", text: CLINIC.replace("<Id>CLINIC</Id>", ""), message: "Project: missing <Id>" },
   {
     what: "whole XML that the XML parser refuses",

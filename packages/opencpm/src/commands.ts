@@ -1,4 +1,5 @@
 import { calculate, parseProject, VERSION, type Diagnostic } from "@opencpm/lang";
+import { usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { runExportP6Xml, runImportP6Xml } from "./p6Xml.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
@@ -28,7 +29,7 @@ function failWith(report: "check" | "schedule", diagnostics: readonly Diagnostic
 }
 
 function calculateFolder(report: "check" | "schedule", folder: string): number {
-  const { schedule, diagnostics } = parseProject(readProjectFolder(folder));
+  const { schedule, diagnostics } = parseProject(usingFiles(folder, "read", () => readProjectFolder(folder)));
   if (!schedule) return failWith(report, diagnostics);
   const calculated = calculate(schedule);
   if (calculated.diagnostics.some(isError)) return failWith(report, calculated.diagnostics);
@@ -98,7 +99,7 @@ function refuse(): number {
   return 2;
 }
 
-const isFolder = (path: string) => nodeModules("opencpm").fs.statSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+const isFolder = (path: string) => usingFiles(path, "read", () => nodeModules("opencpm").fs.statSync(path, { throwIfNoEntry: false })?.isDirectory() === true);
 
 export function runCommand(args: readonly string[]): number {
   const entry = COMMANDS.find((candidate) => wordsOf(candidate).every((word, i) => args[i] === word));

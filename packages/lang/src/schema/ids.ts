@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { RESERVED_WBS_CODE, RESERVED_WORDS } from "./keywords.ts";
-import { MAX_LENGTH } from "./limits.ts";
+import { MAX_LENGTH, textUpTo } from "./limits.ts";
 
 const notReserved = `(?!(?:${RESERVED_WORDS.join("|")})$)`;
 
@@ -18,24 +18,20 @@ export const calendarIdSchema = z
   .max(MAX_LENGTH.identifier)
   .brand<"CalendarId">();
 
-export const projectIdSchema = z
-  .string()
+export const projectIdSchema = textUpTo(MAX_LENGTH.identifier)
   .min(1)
-  .max(MAX_LENGTH.identifier)
   .regex(/^\S(?:[^\r\n]*\S)?$/)
   .brand<"ProjectId">();
 
 export const RESERVED_WBS_CODE_PROBLEM = `${RESERVED_WBS_CODE} is reserved and can't be a WBS code`;
 
 /** The shape of a `WbsCode`. */
-export const wbsCodeSchema = z
-  .string()
+export const wbsCodeSchema = textUpTo(MAX_LENGTH.wbsCode)
   .min(1)
-  .max(MAX_LENGTH.wbsCode)
   .regex(new RegExp(`^(?!${RESERVED_WBS_CODE}$)`), RESERVED_WBS_CODE_PROBLEM)
   .brand<"WbsCode">();
-export const codeTypeSchema = z.string().min(1).max(MAX_LENGTH.codeType).brand<"CodeType">();
-export const codeValueSchema = z.string().min(1).max(MAX_LENGTH.codeValue).brand<"CodeValue">();
+export const codeTypeSchema = textUpTo(MAX_LENGTH.codeType).min(1).brand<"CodeType">();
+export const codeValueSchema = textUpTo(MAX_LENGTH.codeValue).min(1).brand<"CodeValue">();
 
 /** An Activity ID, as P6 shows it: a letter or digit, then letters, digits, `.`, `_` or `-`, and not a word `.cpm` reserves. Activities link by it. */
 export type ActivityId = z.infer<typeof activityIdSchema>;

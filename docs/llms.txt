@@ -40,7 +40,7 @@ You write only `.cpm` text. The compiler does the CPM math. Never work out a dat
 
 Every `.cpm` file under the project folder belongs to the project, and they compile as one schedule. Folders and file names carry no meaning: organize them however reads best. Each file is one of four kinds, told apart by its first word.
 
-Header lines start at the left margin. The lines under a header are indented exactly 4 spaces. Blank lines are fine anywhere. Names are always in double quotes; inside them write `\"`, `\\`, `\n` or `\t`. There are no comments: a `#` outside quotes is an error.
+Header lines start at the left margin. The lines under a header are indented exactly 4 spaces. Blank lines are fine anywhere. Names are always in double quotes; inside them write `\"`, `\\`, `\n` or `\t`. Every length limit below counts an emoji as two characters, as P6 does. There are no comments: a `#` outside quotes is an error.
 
 ### The project file
 

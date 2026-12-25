@@ -180,7 +180,7 @@ console.log(VERSION);
 
 - `node_modules/opencpm/LANGUAGE.md` is the `.cpm` language reference, written for agents that write schedules. Read it from disk; it isn't a module.
 - `node_modules/opencpm/CHANGELOG.md` lists what changed in the public API by version. Read it when a call that used to work fails.
-- `opencpm/schemas/schedule.schema.json` describes the shape of the data `readSchedule` accepts.
+- `opencpm/schemas/schedule.schema.json` describes the shape of the data `readSchedule` accepts. JSON Schema counts an emoji as one character and `readSchedule` counts it as two, as P6 does, so a long name full of emoji can pass the schema and still be refused.
 - `opencpm/schemas/calculated.schema.json` describes what `calculate` returns and `opencpm schedule` prints.
 
 ## 10. Bundling opencpm into your own command

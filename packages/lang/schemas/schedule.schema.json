@@ -12,8 +12,8 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "maxLength": 40,
-          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$"
+          "pattern": "^\\S(?:[^\\r\\n]*\\S)?$",
+          "maxLength": 40
         },
         "start": {
           "type": "string",
@@ -564,8 +564,8 @@
             "items": {
               "type": "string",
               "minLength": 1,
-              "maxLength": 40,
-              "pattern": "^(?!node_modules$)"
+              "pattern": "^(?!node_modules$)",
+              "maxLength": 40
             }
           },
           "name": {
@@ -625,8 +625,8 @@
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 40,
-                  "pattern": "^(?!node_modules$)"
+                  "pattern": "^(?!node_modules$)",
+                  "maxLength": 40
                 }
               },
               "calendar": {
@@ -855,8 +855,8 @@
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 40,
-                  "pattern": "^(?!node_modules$)"
+                  "pattern": "^(?!node_modules$)",
+                  "maxLength": 40
                 }
               },
               "calendar": {
@@ -1058,8 +1058,8 @@
                 "items": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 40,
-                  "pattern": "^(?!node_modules$)"
+                  "pattern": "^(?!node_modules$)",
+                  "maxLength": 40
                 }
               },
               "calendar": {

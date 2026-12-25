@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export const MAX_LENGTH = {
   identifier: 40,
   wbsCode: 40,
@@ -9,3 +11,13 @@ export const MAX_LENGTH = {
   codeValue: 60,
   codeDescription: 120,
 } as const;
+
+export const lengthInP6 = (text: string) => text.length;
+
+export const textUpTo = (maximum: number) =>
+  z
+    .string()
+    .check(({ value, issues }) => {
+      if (lengthInP6(value) > maximum) issues.push({ code: "too_big", origin: "string", maximum, inclusive: true, input: value });
+    })
+    .meta({ maxLength: maximum });

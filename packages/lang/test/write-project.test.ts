@@ -135,6 +135,41 @@ describe("files", () => {
     assert.deepEqual(wbsFiles(nodes), ["activities/Fdn/a.cpm", "activities/FDN-2/b.cpm", "activities/fdn-2-2/c.cpm"]);
   });
 
+  for (const [first, second] of [
+    ["\u00e9", "e\u0301"],
+    ["\u00df", "ss"],
+    ["\u00df", "\u1e9e"],
+    ["\ufb01", "fi"],
+    ["\u03c3", "\u03c2"],
+    ["\u0390", "\u0399\u0308\u0301"],
+    ["\u03b1\u0345\u0301", "\u03ac\u0345"],
+  ] as const) {
+    const points = (name: string) => [...name].map((character) => character.codePointAt(0)!.toString(16)).join("+");
+
+    test(`names a Mac's disk treats as one, ${points(first)} and ${points(second)}, get their own folder and code file`, () => {
+      const schedule = fromData({
+        project: dataProject,
+        calendars: [dataCalendar],
+        codes: [first, second].map((name) => ({ name, values: [{ value: "1", description: "One" }] })),
+        wbs: [first, second].map((code) => ({ path: [code], name: "Slab" })),
+        activities: [],
+      });
+      assert.deepEqual(
+        writeProject(schedule).map(({ path }) => path),
+        ["project.cpm", "calendars/5day.cpm", `codes/${first}.cpm`, `codes/${second}-2.cpm`, `activities/${first}/Slab.cpm`, `activities/${second}-2/Slab.cpm`],
+      );
+    });
+  }
+
+  test("an activity never goes back to a calendar's file when only the accent is stored differently", () => {
+    const schedule = fromData({
+      project: dataProject,
+      calendars: [{ ...dataCalendar, source: { file: "\u00e9.cpm", line: 1 } }],
+      activities: [{ id: "A1", name: "x", kind: "activity", duration: 480, source: { file: "e\u0301.cpm", line: 1 } }],
+    });
+    assert.deepEqual(Object.keys(written(schedule)), ["project.cpm", "\u00e9.cpm", "activities/activities.cpm"]);
+  });
+
   test("a WBS node with no usable name names its file by its last code", () => {
     const nodes = [
       { path: ["E"], name: "" },

@@ -20,7 +20,7 @@ const DEEPEST_WBS = 3;
 
 const CHARACTERS = ["a", "B", "1", " ", "-", "_", ".", '"', "\\", "/", ":", "*", "?", "<", ">", "|", "&", ";", "'", "#", "=", ",", "+", "\n", "\t", "é", "e\u0301", "ß", "施", "🏗"];
 const FOLDERS_TOOLS_SKIP = ["node_modules", ".git", ".github", ".scratch", ".DS_Store", "dist", "build", "out", "coverage", "tmp", "vendor", "target", "bin"];
-const NAMES_ALIKE_ON_DISK = ["Slab", "SLAB", "Slab-2", "A/B", "A:B", "A-B", "é", "e\u0301"];
+const NAMES_ALIKE_ON_DISK = ["Slab", "SLAB", "Slab-2", "A/B", "A:B", "A-B", "é", "e\u0301", "ß", "ẞ", "ss", "ﬁ", "fi", "σ", "ς"];
 const WORDS_CPM_AND_XML_USE = ["project", "calendar", "code", "wbs", "milestone", "preds", "FS", "5d", "2027-03-01", "sort-order", "&amp;", "]]>", "<Name/>"];
 
 const WITH_CONTROL_CHARACTERS = ["a\rb", "a\u0001b"];

@@ -10,6 +10,7 @@ import {
   type ProjectId,
   type Schedule,
   type ScheduleInput,
+  wbsNameChecks,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
@@ -410,7 +411,7 @@ function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates
   return stored;
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514). Throws when the file isn't a P6 project OpenCPM can read: cut off, a tag that isn't closed or doesn't match, not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, or a code value under another value. Throws too when `xml` isn't text. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Throws when the file isn't a P6 project OpenCPM can read: cut off, a tag that isn't closed or doesn't match, not exactly one root element or one `<Project>`, a required element missing, a bad date or time, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, or a code value under another value. Throws too when `xml` isn't text. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   const original = parseXml(xml);
@@ -544,8 +545,8 @@ export function importP6Xml(xml: string): ImportResult {
 
   const { schedule, diagnostics: shapeDiagnostics } = readShape(input);
   if (!schedule) return { diagnostics: shapeDiagnostics };
-  const codeProblems = codeChecks(schedule);
-  if (codeProblems.length > 0) return { diagnostics: sortDiagnostics(codeProblems) };
+  const problems = [...codeChecks(schedule), ...wbsNameChecks(schedule)];
+  if (problems.length > 0) return { diagnostics: sortDiagnostics(problems) };
   return {
     read: {
       schedule,

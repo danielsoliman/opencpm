@@ -27,7 +27,7 @@ export type {
   WbsNode,
 } from "./schema/schedule.ts";
 export { codeOrder, codesInDisplayOrder, displayOrder, valuesInDisplayOrder, wbsInDisplayOrder } from "./schema/displayOrder.ts";
-export { codeChecks } from "./schema/projectChecks.ts";
+export { codeChecks, wbsNameChecks } from "./schema/projectChecks.ts";
 export { readSchedule, readShape, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
 export { calculatedSchema } from "./schema/calculated.ts";

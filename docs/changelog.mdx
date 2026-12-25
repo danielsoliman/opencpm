@@ -111,6 +111,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - When OpenCPM itself breaks, every command says it's a bug in OpenCPM and not an error in the schedule, with the version, where to report it and the details, and exits with the new code 3. A crash used to exit 1, the same as a schedule with an error, or say the P6 file couldn't be imported.
 - A file or folder the command can't read or write gets one line that names it and says why, such as `can't be read: permission denied`, and exit code 1. It used to print a stack trace.
 - Reading only the first line of a long output, as `opencpm schedule <folder> | head -1` does, no longer crashes, and the exit code is the one the command earned. When the output can't be saved in full, one line says why and the command exits 1; a file cut off when space ran out partway used to exit 0.
+- The P6 XML import stops with C0502, naming both nodes, when two WBS nodes side by side have one code. They used to come in as one node, and the second name was lost. `writeProject` keeps both names when it's handed such a schedule, so its text gives C0502 too.
 
 ## 0.4.0
 

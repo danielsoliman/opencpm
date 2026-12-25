@@ -83,6 +83,7 @@ export const ANSWERED_BY_PRIMAVERA_CLOUD: readonly AnsweredSchedule[] = [
   answeredFolder("open-ends-no", `${dir}open-ends-no/`),
   answeredFixture("p14"),
   answeredFixture("p15"),
+  answeredFixture("p18"),
   answeredFolder("medical-office", `${repo}examples/medical-office/`),
 ];
 

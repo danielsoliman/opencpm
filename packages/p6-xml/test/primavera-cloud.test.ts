@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { Schedule } from "@opencpm/lang";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { answersFile, answersFrom, answersFromPrimaveraCloud, type Answer } from "../testkit/answers.ts";
 import { checkAgainstAnswers } from "../testkit/check.ts";
@@ -21,7 +22,7 @@ describe("the dates, float and critical flags Primavera Cloud calculated", () =>
 });
 
 describe("checking against Primavera Cloud's answers", () => {
-  const schedule = loadCpm({
+  const FILES = {
     "project.cpm": `project "Probe"
     id PROBE
     start 2027-01-04
@@ -38,7 +39,8 @@ describe("checking against Primavera Cloud's answers", () => {
 M "Done" milestone finish
     preds A FS
 `,
-  });
+  };
+  const schedule = loadCpm(FILES);
   const calculated = calculate(schedule);
   const row = (activityCode: string, own: Record<string, unknown> = {}) => ({
     activityCode,
@@ -72,6 +74,23 @@ M "Done" milestone finish
     assert.throws(() => checkAgainstAnswers(schedule, calculated, answersFromPrimaveraCloud([row("A", { lateStart: null }), rows[1]])), /A has no lateStart/);
   });
 
+  test("a complete activity is compared by its actual dates alone, though Primavera Cloud gives it early and late dates and blank float", () => {
+    const actuals = { actualStart: "2027-01-04T08:00:00", actualFinish: "2027-01-04T16:00:00" };
+    const complete = answersFromPrimaveraCloud([row("A", { activityStatus: "COMPLETED", totalFloat: null, freeFloat: null, critical: false, ...actuals }), rows[1]]);
+    const done = loadCpm({
+      ...FILES,
+      "project.cpm": FILES["project.cpm"].replace("data-date 2027-01-04", "data-date 2027-01-05"),
+      "activities.cpm": FILES["activities.cpm"].replace("1d\n", "1d\n    progress complete 2027-01-04 2027-01-04\n"),
+    });
+    const differencesOnA = (own: Schedule, given: readonly Answer[]) => checkAgainstAnswers(own, calculate(own), given).filter(({ id }) => id === "A");
+    assert.deepEqual(differencesOnA(done, complete), []);
+    assert.deepEqual(differencesOnA(done, answersFrom(answersFile(complete).replace("T16:00", "T15:00"))), [
+      { id: "A", field: "actualFinish", p6: "2027-01-04T15:00", computed: "2027-01-04T16:00" },
+    ]);
+    assert.deepEqual(differencesOnA(schedule, complete).map(({ field }) => field), ["actualStart", "actualFinish"]);
+    assert.deepEqual(differencesOnA(done, answers).map(({ field }) => field), ["earlyStart", "earlyFinish", "lateStart", "lateFinish", "totalFloatHours", "freeFloatHours", "critical"]);
+  });
+
   test("the saved file keeps only the compared values, and one with anything else, such as a project ID, is refused", () => {
     const file = answersFile(answers);
     assert.doesNotMatch(file, /project|1234567/);
@@ -81,6 +100,7 @@ M "Done" milestone finish
 
   test("an activity with no float or critical flag, or answered twice, is refused", () => {
     assert.throws(() => answersFromPrimaveraCloud([row("A", { freeFloat: null })]), /freeFloatHours/);
+    assert.throws(() => answersFromPrimaveraCloud([row("A", { activityStatus: "IN_PROGRESS", totalFloat: null })]), /totalFloatHours/);
     assert.throws(() => answersFromPrimaveraCloud([row("A", { critical: null })]), /critical/);
     assert.throws(() => answersFromPrimaveraCloud([row("A"), row("A")]), /answered twice/);
   });

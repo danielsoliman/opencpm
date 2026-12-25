@@ -1,16 +1,21 @@
 import { calculatedSchema } from "@opencpm/lang";
 
-const [scheduledSchema] = calculatedSchema.shape.activities.element.options;
+const [scheduledSchema, completeAnswerSchema] = calculatedSchema.shape.activities.element.options;
 
-const answersSchema = scheduledSchema
+const scheduledAnswerSchema = scheduledSchema
   .omit({ result: true, drivenBy: true })
   .partial({ earlyStart: true, earlyFinish: true, lateStart: true, lateFinish: true })
-  .required({ critical: true })
+  .required({ critical: true });
+
+const answersSchema = scheduledAnswerSchema
+  .or(completeAnswerSchema)
   .array()
   .min(1)
   .refine((answers) => new Set(answers.map(({ id }) => id)).size === answers.length, "an activity is answered twice");
 
-export type Answer = ReturnType<typeof answersSchema.parse>[number];
+export type ScheduledAnswer = ReturnType<typeof scheduledAnswerSchema.parse>;
+export type CompleteAnswer = ReturnType<typeof completeAnswerSchema.parse>;
+export type Answer = ScheduledAnswer | CompleteAnswer;
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -18,6 +23,9 @@ const toTheMinute = (date: unknown) => (date === null ? undefined : typeof date 
 
 function answerFromPrimaveraCloud(row: unknown) {
   if (!isRecord(row)) throw new Error("An activity from Primavera Cloud isn't an object");
+  if (row.activityStatus === "COMPLETED") {
+    return { id: row.activityCode, result: "complete", actualStart: toTheMinute(row.actualStart), actualFinish: toTheMinute(row.actualFinish) };
+  }
   return {
     id: row.activityCode,
     earlyStart: toTheMinute(row.earlyStart),

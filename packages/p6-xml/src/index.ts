@@ -1,6 +1,5 @@
 export { importP6Xml, LIMITATION_ISSUES, RESOURCE_CALENDARS_ISSUE } from "./read.ts";
 export type { CpmIssue, P6Activity, P6ObjectId, P6Read, ImportResult, RecordedLimitation, StoredDates } from "./read.ts";
-export { P6FileError } from "./p6FileError.ts";
 export { exportP6Xml } from "./write.ts";
 export type { ExportResult, WarningDiagnostic } from "./write.ts";
 export type { NotRead } from "./fields.ts";

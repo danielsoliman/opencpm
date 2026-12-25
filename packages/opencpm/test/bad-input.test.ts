@@ -4,6 +4,7 @@ import { test } from "node:test";
 import * as opencpm from "../src/index.ts";
 
 type Bad = { args: unknown[]; message: RegExp };
+type Diagnosed = { inputs: unknown[]; missing: string; code: string };
 
 const clinic = opencpm.parseProject(opencpm.readProjectFolder(join(import.meta.dirname, "../../../examples/clinic"))).schedule;
 assert.ok(clinic);
@@ -41,24 +42,23 @@ const THROWS: Record<string, Bad[]> = {
     ...NOT_VALUES.map((value) => ({ args: [value], message: /^parseProject needs a list of \{ path, source \} files: / })),
     { args: [[{ path: "a.cpm" }]], message: /^parseProject needs a list of \{ path, source \} files: \[0\]\.source: / },
   ],
-  importP6Xml: [
-    ...[undefined, NaN, {}].map((value) => ({ args: [value], message: /^importP6Xml needs P6 XML text, not / })),
-    { args: ["x"], message: /^This P6 XML file is incomplete or damaged\. Export it from P6 again\.$/ },
-    { args: ["<A/><B/>"], message: /^Expected one root element, found 2$/ },
-  ],
+  importP6Xml: [undefined, NaN, {}].map((value) => ({ args: [value], message: /^importP6Xml needs P6 XML text, not / })),
   readProjectFolder: [
     ...[undefined, NaN, {}].map((value) => ({ args: [value], message: /The "path" argument must be of type string/ })),
     { args: ["x"], message: /^x is not a folder$/ },
   ],
 };
-const DIAGNOSED: Record<string, unknown[][]> = { readSchedule: NOT_VALUES.map((value) => [value]) };
+const DIAGNOSED: Record<string, Diagnosed> = {
+  readSchedule: { inputs: NOT_VALUES, missing: "schedule", code: "C0801" },
+  importP6Xml: { inputs: ["x", "<A/><B/>"], missing: "read", code: "C0802" },
+};
 
 const functions = new Map(Object.entries(opencpm).flatMap(([name, value]) => (typeof value === "function" ? [[name, value as (...args: unknown[]) => unknown] as const] : [])));
 const shown = (args: unknown[]) => args.map((arg) => (typeof arg === "number" ? String(arg) : arg === undefined ? "undefined" : arg === withoutDuration ? "<schedule without a duration>" : arg instanceof Map ? "<a Map>" : JSON.stringify(arg))).join(", ");
 const sorted = (names: Iterable<string>) => [...names].sort();
 
 test("every public function has bad inputs listed here", () => {
-  assert.deepEqual(sorted([...Object.keys(THROWS), ...Object.keys(DIAGNOSED)]), sorted(functions.keys()));
+  assert.deepEqual(sorted(new Set([...Object.keys(THROWS), ...Object.keys(DIAGNOSED)])), sorted(functions.keys()));
 });
 
 for (const [name, cases] of Object.entries(THROWS)) {
@@ -67,12 +67,14 @@ for (const [name, cases] of Object.entries(THROWS)) {
   }
 }
 
-for (const [value] of DIAGNOSED.readSchedule!) {
-  test(`readSchedule(${shown([value])}) returns no schedule, only C0801 errors`, () => {
-    const { schedule, diagnostics } = opencpm.readSchedule(value);
-    assert.equal(schedule, undefined);
-    assert.ok(diagnostics.length > 0 && diagnostics.every((diagnostic) => diagnostic.code === "C0801"));
-  });
+for (const [name, { inputs, missing, code }] of Object.entries(DIAGNOSED)) {
+  for (const value of inputs) {
+    test(`${name}(${shown([value])}) returns no ${missing}, only ${code} errors`, () => {
+      const result = functions.get(name)!(value) as { [field: string]: unknown; diagnostics: opencpm.Diagnostic[] };
+      assert.equal(result[missing], undefined);
+      assert.ok(result.diagnostics.length > 0 && result.diagnostics.every((diagnostic) => diagnostic.code === code));
+    });
+  }
 }
 
 test("formatWorkTime still spells zero as 0d and negative minutes with a leading -", () => {

@@ -1,5 +1,5 @@
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, importP6Xml, P6FileError, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type ImportResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type RecordedLimitation } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { print, type Output } from "./print.ts";
@@ -49,15 +49,6 @@ function readFile(file: string): string | Refused {
   }
 }
 
-function importXml(xml: string): ImportResult | Refused {
-  try {
-    return importP6Xml(xml);
-  } catch (error) {
-    if (error instanceof P6FileError) return { refused: error.message };
-    throw error;
-  }
-}
-
 const report = (lines: readonly string[], output: Output) => print(output, lines.map((line) => `${line}\n`).join(""));
 
 export function runImportP6Xml({ file, folder }: { readonly file: string; readonly folder: string }): number {
@@ -71,9 +62,11 @@ export function runImportP6Xml({ file, folder }: { readonly file: string; readon
   if (existing && usingFiles(folder, "read", () => fs.readdirSync(folder)).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
 
   const xml = readFile(file);
-  const result = typeof xml === "string" ? importXml(xml) : xml;
+  const result = typeof xml === "string" ? importP6Xml(xml) : xml;
   if ("refused" in result) return fail(`opencpm: ${file} can't be imported: ${result.refused}`);
   if (!result.read) {
+    const refusal = result.diagnostics.find(({ code }) => code === "C0802");
+    if (refusal) return fail(`opencpm: ${file} can't be imported: ${refusal.message}`);
     report(result.diagnostics.map(diagnosticLine), process.stderr);
     return 1;
   }

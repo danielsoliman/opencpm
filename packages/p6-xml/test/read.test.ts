@@ -117,6 +117,8 @@ function roundTrips(schedule: Schedule) {
   assert.deepEqual(canonical(again), canonical(schedule));
 }
 
+const refusedWith = (message: string) => ({ diagnostics: [{ code: "C0802", where: { path: "" }, message }] });
+
 const codesOf = (xml: string) => importP6Xml(xml).diagnostics.map((d) => d.code);
 
 describe("units", () => {
@@ -284,12 +286,14 @@ describe("calendars", () => {
 
   test("an activity or the project's default calendar on a Resource calendar stops the load, naming it and CPM-80", () => {
     const calendars = calendar("5", "Standard") + calendar("62", "Crew 2", { type: "Resource" });
-    assert.throws(() => importP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })), {
-      message: 'Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
-    });
-    assert.throws(() => importP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })), {
-      message: 'Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)',
-    });
+    assert.deepEqual(
+      importP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })),
+      refusedWith('Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)'),
+    );
+    assert.deepEqual(
+      importP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })),
+      refusedWith('Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)'),
+    );
   });
 
   test("a calendar with no Type reads as project", () => {
@@ -412,7 +416,10 @@ describe("activity types and constraints", () => {
   });
 
   test("a WBS Summary activity stops the load, naming it", () => {
-    assert.throws(() => importP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })), /WS1.*WBS Summary/);
+    assert.deepEqual(
+      importP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })),
+      refusedWith("Project.Activity[0] (WS1) is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type."),
+    );
   });
 
   test("primary constraints map to OpenCPM's names", () => {
@@ -474,12 +481,12 @@ describe("progress", () => {
 
 describe("the project and its options", () => {
   test("a file without a project ID is refused", () => {
-    assert.throws(() => importP6Xml(p6({ project: { Id: undefined } })), { message: "Project: missing <Id>" });
+    assert.deepEqual(importP6Xml(p6({ project: { Id: undefined } })), refusedWith("Project: missing <Id>"));
   });
 
   test("a project ID longer than 40 characters or holding a line break is refused", () => {
     for (const id of ["x".repeat(41), "July\n17"]) {
-      assert.throws(() => importP6Xml(p6({ project: { Id: id } })), { message: `the project ID "${id}" isn't 1 to 40 characters on one line` }, id);
+      assert.deepEqual(importP6Xml(p6({ project: { Id: id } })), refusedWith(`the project ID "${id}" isn't 1 to 40 characters on one line`), id);
     }
     assert.equal(scheduleOf(p6({ project: { Id: "x".repeat(40) } })).project.id, "x".repeat(40));
   });
@@ -566,8 +573,13 @@ describe("a file that would lose or misread something is refused, saying what is
     ["a started activity with no actual start", one({ Status: "In Progress" }), "Project.Activity[0] (A1): In Progress without <ActualStartDate>"],
   ];
   for (const [what, xml, message] of refused) {
-    test(what, () => assert.throws(() => importP6Xml(xml), { message }));
+    test(what, () => assert.deepEqual(importP6Xml(xml), refusedWith(message)));
   }
+
+  test("a WBS Summary activity after a mandatory constraint is the only one reported", () => {
+    const inside = `${site}${activity("A1", { PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" })}${activity("WS1", { Type: "WBS Summary" })}`;
+    assert.deepEqual(importP6Xml(p6({ inside })), refusedWith("Project.Activity[1] (WS1) is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type."));
+  });
 
   test("a mandatory constraint, a secondary constraint and a WBS code holding the separator each name the element", () => {
     const inside = `${wbs("100", "SITE.A", "Sitework")}${activity("A1", { PrimaryConstraintType: "Mandatory Start", SecondaryConstraintType: "Finish On" })}`;
@@ -757,17 +769,17 @@ describe("codes", () => {
       {
         codes: element("ActivityCodeType", { Name: "Phase", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" }),
         code: "<Code><ValueObjectId>710</ValueObjectId></Code>",
-        error: /ActivityCodeType\[0\]: missing <ObjectId>/,
+        message: "ActivityCodeType[0]: missing <ObjectId>",
       },
       {
         codes: element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site" }),
         code: "<Code><TypeObjectId>71</TypeObjectId></Code>",
-        error: /ActivityCode\[0\]: missing <ObjectId>/,
+        message: "ActivityCode[0]: missing <ObjectId>",
       },
     ];
-    for (const { codes, code, error } of cases) {
+    for (const { codes, code, message } of cases) {
       const inside = `${wbs("100", "SITE", "Sitework")}${activity("A1").replace("</Activity>", `${code}</Activity>`)}`;
-      assert.throws(() => importP6Xml(p6({ codes, inside })), error);
+      assert.deepEqual(importP6Xml(p6({ codes, inside })), refusedWith(message));
     }
   });
 });
@@ -821,16 +833,22 @@ describe("criterion 15: the code dictionary", () => {
   });
 
   test("a value under another value stops the load, naming CPM-65", () => {
-    assert.throws(() => importP6Xml(p6({ codes: codeType({}) + codeValue({ ParentObjectId: "700" }) })), /ActivityCode\[0\]: the code value N sits under another value, which OpenCPM doesn't bring in yet \(CPM-65\)/);
+    assert.deepEqual(
+      importP6Xml(p6({ codes: codeType({}) + codeValue({ ParentObjectId: "700" }) })),
+      refusedWith("ActivityCode[0]: the code value N sits under another value, which OpenCPM doesn't bring in yet (CPM-65)"),
+    );
   });
 
   test("a value whose code type isn't in the file stops the load", () => {
-    assert.throws(() => importP6Xml(p6({ codes: codeType({}) + codeValue({ CodeTypeObjectId: "99" }) })), /ActivityCode\[0\]: its CodeTypeObjectId 99 matches no activity code type/);
+    assert.deepEqual(
+      importP6Xml(p6({ codes: codeType({}) + codeValue({ CodeTypeObjectId: "99" }) })),
+      refusedWith("ActivityCode[0]: its CodeTypeObjectId 99 matches no activity code type"),
+    );
   });
 
   test("a scope or secure flag P6 doesn't write is refused by name", () => {
-    assert.throws(() => importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), { message: 'Unknown code type Scope "Company"' });
-    assert.throws(() => importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), { message: 'Unknown IsSecureCode "2"' });
+    assert.deepEqual(importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), refusedWith('Unknown code type Scope "Company"'));
+    assert.deepEqual(importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), refusedWith('Unknown IsSecureCode "2"'));
   });
 
   test("none of the dictionary's fields is left in the not-read report", () => {
@@ -859,10 +877,9 @@ describe("fields", () => {
 });
 
 describe("a character written as a number code", () => {
-  const nameFrom = (written: string, doctype = "") => {
-    const xml = p6({ inside: activity("A1", { Name: written, WBSObjectId: undefined }) }).replace("<APIBusinessObjects", () => `${doctype}<APIBusinessObjects`);
-    return activityOf(scheduleOf(xml), "A1").name;
-  };
+  const named = (written: string, doctype = "") =>
+    p6({ inside: activity("A1", { Name: written, WBSObjectId: undefined }) }).replace("<APIBusinessObjects", () => `${doctype}<APIBusinessObjects`);
+  const nameFrom = (written: string, doctype?: string) => activityOf(scheduleOf(named(written, doctype)), "A1").name;
 
   for (const [written, name] of [
     ["Caf&#233;", "Café"],
@@ -887,9 +904,9 @@ describe("a character written as a number code", () => {
 
   for (const code of ["&#1;", "&#x1;", "&#0;", "&#0031;", "&#x1F;", "&#55356;", "&#xDFD7;", "&#65534;", "&#xFFFE;", "&#xffff;", "&#1114112;", "&#x110000;"]) {
     test(`${code}, a character XML doesn't allow, stops the import by its code`, () => {
-      const message = `This P6 XML file holds ${code}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`;
-      assert.throws(() => nameFrom(`Caf&#233; <![CDATA[&#2;]]><!-- &#3; -->Pour${code}Slab`), { message });
-      assert.throws(() => importP6Xml(p6({ inside: activity("A1").replace("<Activity>", `<Activity a="${code}">`) })), { message });
+      const refused = refusedWith(`This P6 XML file holds ${code}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`);
+      assert.deepEqual(importP6Xml(named(`Caf&#233; <![CDATA[&#2;]]><!-- &#3; -->Pour${code}Slab`)), refused);
+      assert.deepEqual(importP6Xml(p6({ inside: activity("A1").replace("<Activity>", `<Activity a="${code}">`) })), refused);
     });
   }
 
@@ -977,12 +994,9 @@ describe("spaces at either end", () => {
 describe("a file that isn't whole", () => {
   const INCOMPLETE = "This P6 XML file is incomplete or damaged. Export it from P6 again.";
   const outcomeOf = (xml: string) => {
-    try {
-      importP6Xml(xml);
-      return "imported";
-    } catch (error) {
-      return error instanceof Error ? error.message : String(error);
-    }
+    const result = importP6Xml(xml);
+    if (result.read) return "imported";
+    return isDeepStrictEqual(result, refusedWith(INCOMPLETE)) ? INCOMPLETE : JSON.stringify(result);
   };
   const whole = () => {
     const first = nextObjectId;
@@ -1037,7 +1051,7 @@ describe("markup that isn't an element", () => {
   };
   for (const [what, xml] of Object.entries(damaged)) {
     test(`${what} is refused`, () => {
-      assert.throws(() => importP6Xml(xml), { message: "This P6 XML file is incomplete or damaged. Export it from P6 again." });
+      assert.deepEqual(importP6Xml(xml), refusedWith("This P6 XML file is incomplete or damaged. Export it from P6 again."));
     });
   }
 
@@ -1067,11 +1081,10 @@ describe("markup that isn't an element", () => {
   test("no character after <! or <? hides an activity", () => {
     const clean = read(CLINIC);
     const outcomeOf = (xml: string) => {
-      try {
-        return isDeepStrictEqual(importP6Xml(xml).read, clean) ? "identical" : "changed";
-      } catch {
-        return "refused";
-      }
+      const result = importP6Xml(xml);
+      if (isDeepStrictEqual(result.read, clean)) return "identical";
+      const [diagnostic] = result.diagnostics;
+      return diagnostic && isDeepStrictEqual(result, refusedWith(diagnostic.message)) ? "refused" : "changed";
     };
     const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
     const ends = [">", "/>", "?>", "]]>", "'>"];
@@ -1157,15 +1170,8 @@ test("a P6 file with a logic loop imports, and calculate and the written text re
 
 describe("a file the import refuses", () => {
   for (const { what, text, message } of BAD_FILES) {
-    test(`${what} throws an Error named Error, saying why`, () => {
-      assert.throws(
-        () => importP6Xml(text),
-        (error) => {
-          assert.ok(error instanceof Error);
-          assert.deepEqual({ name: error.name, message: error.message }, { name: "Error", message });
-          return true;
-        },
-      );
+    test(`${what} returns only C0802, saying why`, () => {
+      assert.deepEqual(importP6Xml(text), refusedWith(message));
     });
   }
 });

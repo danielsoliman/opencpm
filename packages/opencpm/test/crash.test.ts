@@ -9,6 +9,7 @@ import type { CommandName } from "../src/commands.ts";
 
 const SOURCE = join(import.meta.dirname, "../src/index.ts");
 const FORCE_BUG = join(import.meta.dirname, "helpers/force-bug.ts");
+const IMPORT_APP = join(import.meta.dirname, "helpers/import-app.ts");
 const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 const CLINIC_XML = join(import.meta.dirname, "../../p6-xml/test/clinic-from-p6.xml");
 
@@ -55,6 +56,12 @@ describe("a bug in OpenCPM", () => {
         assert.deepEqual({ status, stdout }, { status: 3, stdout: "" });
       });
     }
+  }
+
+  for (const [ran, library] of [["source", SOURCE], ["the built opencpm.mjs", STAGED_FILE]] as const) {
+    test(`in importP6Xml is thrown to the app that called it, never returned as a diagnostic, from ${ran}`, () => {
+      assert.deepEqual(crash(IMPORT_APP, { breaks: "importP6Xml", args: [library, CLINIC_XML] }), { status: 0, stdout: "threw TypeError: a forced bug\n", stderr: "" });
+    });
   }
 
   test("that came from another error shows both", () => {

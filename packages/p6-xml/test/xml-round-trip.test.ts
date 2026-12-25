@@ -65,7 +65,7 @@ function asReadBack(written: Schedule, again: Schedule): Schedule {
     assert.ok(newId, `calendar ${id} didn't come back`);
     return newId;
   };
-  const numbered = numberedAsP6Would(schedule);
+  const numbered = heldByP6Xml(numberedAsP6Would(written));
   return {
     ...numbered,
     codes: numbered.codes.map((code) => (code.scope === "eps" ? { ...code, scope: "project" } : code)),

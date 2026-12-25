@@ -62,6 +62,7 @@ Branded types for values of the same plain type that mean different things (Acti
 - **The README's example schedule:** `examples/clinic`, shown file for file in `README.md` with its `opencpm check` output, and its `opencpm schedule` output committed as `examples/clinic/calculated.json`, which `pnpm docs:generate` writes along with the docs pages that carry the version. → `packages/opencpm/test/readme.test.ts`
 - **Temporary files:** `.scratch/` (gitignored), never `/tmp`. → `tests/rules.test.mjs`
 - **Rules on how code is written:** in `src`, no comments except doc comments, every zod object strict, and no clock, random number or machine locale, so the same text always gives the same output. No test skips itself, except the ones `tests/rules.test.mjs` lists, and in CI those fail instead (`tests/fail-on-skip.mjs`, which `pnpm test` turns on when `CI` is set). → `tests/rules.test.mjs`
+- **The suite in CI:** split into parts that run at the same time, listed in `.github/workflows/test.yml`; a package missing from the list fails. → `tests/ci-parts.test.mjs`
 - **After a merge:** the push to `main` skips the suite only when the merge changed nothing: the branch already held all of `main`, the merged files are the branch's, and a run for a pull request from this repo into `main` passed on that commit (the run's title says which branch it goes into). Anything else, a failed lookup included, runs every job. → `tests/merged-tree.test.mjs`
 - **Pull requests from forks:** GitHub gives them no secrets, so there, and nowhere else, a missing `FORBIDDEN_WORDS` or `P6_SCHEMA` secret is a notice and the tests that need its file may skip; any other skip still fails. No workflow runs on an event that would give a fork's code the secrets, such as `pull_request_target`. → `tests/private-files-ci.test.mjs`
 - **Real P6 exports as test fixtures:** committed only after the anonymizer replaces project names and numbers. The originals never enter the repo. → `packages/p6-xml/test/safety.test.ts`, `packages/p6-xml/test/fixtures.test.ts`
@@ -82,6 +83,8 @@ pnpm install
 pnpm test
 pnpm test:quiet   # the same run, printing only the failures
 pnpm test ./packages/lang   # one package
+pnpm test repo   # only the repo's own tests, in tests/
+pnpm test ./packages/p6-xml --shard=1/2   # half of one package's test files
 pnpm mutation mutation/calculation.config.mjs   # breaks the calculation about 1,000 ways and lists each break no test caught; about 20 minutes
 pnpm mutation mutation/p6-xml.config.mjs   # the same for the P6 XML reader and writer
 ```

@@ -140,8 +140,8 @@ describe("a chore leaves the public API and the published schemas alone", { conc
   });
 });
 
-test("CI runs the branch rules on every pull request, after the suite", () => {
+test("CI runs the branch rules on every pull request", () => {
   const workflow = readFileSync(join(REPO, ".github/workflows/test.yml"), "utf8");
   assert.match(workflow, /^on:\n {2}pull_request:\n(?! {4})/m);
-  assert.match(workflow, /^ {6}- run: pnpm test\n {6}- run: pnpm branch-rules\n/m);
+  assert.match(workflow, /^ {6}- run: pnpm branch-rules\n/m);
 });

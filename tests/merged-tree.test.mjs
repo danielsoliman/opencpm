@@ -78,7 +78,7 @@ describe("a push to main skips the suite only when its pull request passed the s
 
   test("every other job waits for the answer, and runs unless it is yes: also on a pull request, which never asks, and when the lookup fails", () => {
     const others = jobs.filter((job) => job !== gate);
-    assert.equal(others.length, 4);
+    assert.equal(others.length, 5);
     for (const job of others) assert.match(job, /^ {4}needs: merged-tree\n {4}if: \$\{\{ !cancelled\(\) && needs\.merged-tree\.outputs\.passed != 'true' \}\}\n/m);
     assert.match(gate, /^ {4}if: github\.event_name == 'push'\n/m);
   });

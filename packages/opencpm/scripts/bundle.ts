@@ -57,8 +57,12 @@ function joinTypes() {
   if (errorCount > 0) throw new Error(`API Extractor found ${errorCount} errors`);
 }
 
+const sourceManifest = () => sourceManifestSchema.parse(JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")));
+
+const issuesUrl = () => `${sourceManifest().repository.url.replace(/^git\+/, "").replace(/\.git$/, "")}/issues`;
+
 function stagedManifest() {
-  const { name, version, description, keywords, homepage, license, author, repository, dependencies } = sourceManifestSchema.parse(JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")));
+  const { name, version, description, keywords, homepage, license, author, repository, dependencies } = sourceManifest();
   return {
     name,
     version,
@@ -107,6 +111,7 @@ async function stage() {
     target: "es2022",
     mainFields: ["module", "main"],
     banner: { js: `#!/usr/bin/env node\n// opencpm ${VERSION}` },
+    define: { OPENCPM_ISSUES_URL: JSON.stringify(issuesUrl()) },
     metafile: true,
     logLevel: "warning",
   });

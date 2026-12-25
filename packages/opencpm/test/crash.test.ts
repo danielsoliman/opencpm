@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { VERSION } from "@opencpm/lang";
+import { SOURCE_MANIFEST, STAGED_FILE } from "../scripts/bundle.ts";
 import type { CommandName } from "../src/commands.ts";
 
 const SOURCE = join(import.meta.dirname, "../src/index.ts");
@@ -37,15 +38,23 @@ const opening = (report: string) => `opencpm ${VERSION} failed: this is a bug in
 
 const FROM_SOURCE = opening("Report it with the lines below.");
 
+const repositoryUrl: string = JSON.parse(readFileSync(SOURCE_MANIFEST, "utf8")).repository.url;
+const FROM_BUILT_FILE = opening(`Report it at ${repositoryUrl.slice("git+".length, -".git".length)}/issues with the lines below.`);
+
 describe("a bug in OpenCPM", () => {
-  for (const [command, forced] of Object.entries(CRASHES)) {
-    test(`in ${command} says so, shows the error and its trace, prints no result and exits 3`, () => {
-      const { status, stdout, stderr } = crash(SOURCE, forced);
-      assert.ok(stderr.startsWith(`${FROM_SOURCE}TypeError: a forced bug\n    at `), stderr);
-      assert.match(stderr, new RegExp(`\\n    at ${forced.breaks} `));
-      assert.doesNotMatch(stderr, /can't be imported/);
-      assert.deepEqual({ status, stdout }, { status: 3, stdout: "" });
-    });
+  for (const { ran, entry, starts } of [
+    { ran: "the built opencpm.mjs, which gives the address to report to", entry: STAGED_FILE, starts: FROM_BUILT_FILE },
+    { ran: "source, which has no address", entry: SOURCE, starts: FROM_SOURCE },
+  ]) {
+    for (const [command, forced] of Object.entries(CRASHES)) {
+      test(`in ${command} says so, shows the error and its trace, prints no result and exits 3, from ${ran}`, () => {
+        const { status, stdout, stderr } = crash(entry, forced);
+        assert.ok(stderr.startsWith(`${starts}TypeError: a forced bug\n    at `), stderr);
+        assert.match(stderr, new RegExp(`\\n    at ${forced.breaks} `));
+        assert.doesNotMatch(stderr, /can't be imported/);
+        assert.deepEqual({ status, stdout }, { status: 3, stdout: "" });
+      });
+    }
   }
 
   test("that came from another error shows both", () => {

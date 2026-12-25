@@ -73,7 +73,7 @@ describe("a push to main skips the suite only when its pull request passed the s
     });
 
   test("a pull request's run is titled by the branch it goes into, since GitHub forgets that after the merge", () => {
-    assert.match(WORKFLOW, /^run-name: \$\{\{ github\.event_name == 'pull_request' && format\('into \{0\}: \{1\}', github\.base_ref, github\.event\.pull_request\.title\) \|\| '' \}\}$/m);
+    assert.match(WORKFLOW, /^run-name: "\$\{\{ github\.event_name == 'pull_request' && format\('into \{0\}: \{1\}', github\.base_ref, github\.event\.pull_request\.title\) \|\| '' \}\}"$/m);
   });
 
   test("every other job waits for the answer, and runs unless it is yes: also on a pull request, which never asks, and when the lookup fails", () => {

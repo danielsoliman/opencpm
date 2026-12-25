@@ -1,5 +1,5 @@
 name: test
-run-name: ${{ github.event_name == 'pull_request' && format('into {0}: {1}', github.base_ref, github.event.pull_request.title) || '' }}
+run-name: "${{ github.event_name == 'pull_request' && format('into {0}: {1}', github.base_ref, github.event.pull_request.title) || '' }}"
 
 on:
   pull_request:

@@ -62,6 +62,7 @@ export const diagnosticCodes = {
   C0702: { summary: "Actual finish before actual start" },
   C0703: { summary: "Actual date after the data date", severity: "warning" },
   C0801: { summary: "Data doesn't match the input schema" },
+  C0803: { summary: "Calculated dates outside the years 0000 to 9999" },
   C0901: { summary: "Secondary constraints", issue: "CPM-22", whatYouSee: DOES_NOT_LOAD },
   C0902: { summary: "Mandatory constraints", issue: "CPM-22", whatYouSee: DOES_NOT_LOAD },
   C0903: { summary: "Activity notes", issue: "CPM-30", whatYouSee: DOES_NOT_LOAD },

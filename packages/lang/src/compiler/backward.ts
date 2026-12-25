@@ -1,3 +1,4 @@
+import { FIRST_MINUTE } from "../schema/time.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";
 import { backwardBound, counts, type Bound } from "./relationships.ts";
@@ -55,20 +56,41 @@ function lateDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound[
   return held < start ? { start: held, finish: calendar.walk(held, shape.minutes) } : { start, finish };
 }
 
-export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]): { late: (Dates | undefined)[]; finish?: Moment } {
+function lateDatesAt(graph: Graph, index: number, anchor: Moment, early: readonly (Dates | undefined)[], late: readonly (Dates | undefined)[]): Dates | undefined {
+  const { role, calendar } = graph.nodes[index]!;
+  const own = early[index];
+  switch (role.kind) {
+    case "pinned":
+      return role.late;
+    case "carries-logic":
+      return carriedLate(graph, index, anchor, late);
+    case "scheduled":
+      return own && lateDates(calendar, role.shape, backwardBounds(graph, index, anchor, own, late));
+    case "complete":
+    case "no-dates":
+      return undefined;
+  }
+}
+
+export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]): { late: (Dates | undefined)[]; beforeFirstMinute: number[]; finish?: Moment } {
   const late: (Dates | undefined)[] = new Array(graph.nodes.length);
+  const beforeFirstMinute: number[] = [];
   const finish = projectFinish(graph, early);
-  if (finish === undefined) return { late };
+  if (finish === undefined) return { late, beforeFirstMinute };
   const finishBy = graph.schedule.project.finishBy;
   const anchor = finishBy === undefined ? finish : momentFrom(finishBy);
+  const stopped = new Set<number>();
   for (let i = graph.order.length - 1; i >= 0; i--) {
     const index = graph.order[i]!;
-    const node = graph.nodes[index]!;
-    const role = node.role;
-    const own = early[index];
-    if (role.kind === "pinned") late[index] = role.late;
-    else if (role.kind === "carries-logic") late[index] = carriedLate(graph, index, anchor, late);
-    else if (role.kind === "scheduled" && own) late[index] = lateDates(node.calendar, role.shape, backwardBounds(graph, index, anchor, own, late));
+    if (graph.nodes[index]!.successors.some((link) => stopped.has(link.successor) && counts(graph, link))) {
+      stopped.add(index);
+      continue;
+    }
+    const dates = lateDatesAt(graph, index, anchor, early, late);
+    if (dates && dates.start < FIRST_MINUTE) {
+      beforeFirstMinute.push(index);
+      stopped.add(index);
+    } else late[index] = dates;
   }
-  return { late, finish };
+  return { late, beforeFirstMinute, finish };
 }

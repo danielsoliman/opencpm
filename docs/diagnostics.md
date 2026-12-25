@@ -65,6 +65,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0702 | error | Actual finish before actual start |
 | C0703 | warning | Actual date after the data date |
 | C0801 | error | Data doesn't match the input schema |
+| C0803 | error | Calculated dates outside the years 0000 to 9999 |
 | [C0901](/limitations) | error | Secondary constraints |
 | [C0902](/limitations) | error | Mandatory constraints |
 | [C0903](/limitations) | error | Activity notes |

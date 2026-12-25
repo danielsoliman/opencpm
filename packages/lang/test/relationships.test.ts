@@ -248,7 +248,7 @@ describe("pins", () => {
 
   test("a pinned activity keeps its stored dates in both passes, and the latest one sets the project finish", () => {
     const graph = graphOf(`P "Pinned" 3d\n`, pins("P", PINNED));
-    const early = forwardPass(graph);
+    const { early } = forwardPass(graph);
     const { late, finish } = backwardPass(graph, early);
     assert.deepEqual([early[0], late[0], shown(finish)], [dates("2027-03-08T08:00", "2027-03-10T16:00"), dates("2027-03-15T08:00", "2027-03-17T16:00"), "2027-03-10T16:00"]);
   });
@@ -256,7 +256,7 @@ describe("pins", () => {
   test("under Retained Logic, a pinned activity's stored finish carries through a complete successor to the activity after it", () => {
     const activities = `P "Pinned" 3d\n\nC "Done early" 1d\n    preds P FS${PROGRESS.complete}\n\nB "Last" 1d\n    preds C FS\n`;
     const graph = graphOf(activities, pins("P", PINNED), RETAINED_LOGIC);
-    assert.deepEqual(forwardPass(graph)[indexOf(graph, "B")], dates("2027-03-11T08:00", "2027-03-11T16:00"));
+    assert.deepEqual(forwardPass(graph).early[indexOf(graph, "B")], dates("2027-03-11T08:00", "2027-03-11T16:00"));
   });
 
   test("a no-dates activity's relationships are ignored both ways", () => {

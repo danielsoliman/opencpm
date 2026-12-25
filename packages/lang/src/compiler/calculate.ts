@@ -102,11 +102,26 @@ const codesOf = (schedule: Schedule): Calculated["codes"] =>
 
 const byId = (a: { id: ActivityId }, b: { id: ActivityId }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+const OUT_OF_RANGE_MESSAGES = {
+  past: (id: ActivityId) => `The calculation runs past the year 9999 at ${id}: check its duration, lags, calendar and constraint`,
+  before: (id: ActivityId) => `The calculation runs back before the year 0000 at ${id}: check its duration, its constraint, the lags to its successors and the project's finish-by`,
+};
+
+function outOfRange(schedule: Schedule, indexes: readonly number[], direction: keyof typeof OUT_OF_RANGE_MESSAGES): Diagnostic[] {
+  return sortDiagnostics(
+    indexes.map((i) => {
+      const { id, source } = schedule.activities[i]!;
+      return { code: "C0803", where: whereOf(source, `activities[${i}]`), message: OUT_OF_RANGE_MESSAGES[direction](id) };
+    }),
+  );
+}
+
 export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Calculated {
   const { name, dataDate, finishBy } = schedule.project;
   const project = { name, dataDate, ...(finishBy === undefined ? {} : { finishBy }) };
+  const stoppedBy = (errors: Diagnostic[]): Calculated => ({ format: FORMAT, opencpm: VERSION, calculated: false, project, activities: [], wbs: [], codes: [], criticalPath: [], diagnostics: errors });
   const problems = projectChecks(schedule);
-  if (problems.length > 0) return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: [], wbs: [], codes: [], criticalPath: [], diagnostics: problems };
+  if (problems.length > 0) return stoppedBy(problems);
 
   const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule)]);
   if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
@@ -115,8 +130,10 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   }
 
   const graph = buildGraph(schedule, pins);
-  const early = forwardPass(graph);
-  const { late, finish } = backwardPass(graph, early);
+  const { early, pastLastMinute } = forwardPass(graph);
+  if (pastLastMinute.length > 0) return stoppedBy(outOfRange(schedule, pastLastMinute, "past"));
+  const { late, beforeFirstMinute, finish } = backwardPass(graph, early);
+  if (beforeFirstMinute.length > 0) return stoppedBy(outOfRange(schedule, beforeFirstMinute, "before"));
   const { totalFloat: floatKind, critical } = schedule.project.options;
   const onPath: { id: ActivityId; early: NonNullable<(typeof early)[number]> }[] = [];
 
@@ -159,5 +176,5 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   };
 }
 
-/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error leaves `activities`, `wbs` and `codes` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
+/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error, or dates outside the years 0000 to 9999, leaves `activities`, `wbs` and `codes` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
 export const calculate = (schedule: Schedule): Calculated => calculateWith(requireSchedule(schedule, "calculate"), { pins: new Map() });

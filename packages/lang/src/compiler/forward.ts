@@ -1,4 +1,5 @@
 import type { Driver } from "../schema/calculated.ts";
+import { LAST_MINUTE } from "../schema/time.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";
 import { counts, forwardBound, type Bound, type Side } from "./relationships.ts";
@@ -55,16 +56,37 @@ function earlyDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound
   return pushed > finish ? { start: calendar.walk(pushed, -shape.minutes), finish: pushed } : { start, finish };
 }
 
-export function forwardPass(graph: Graph): (Dates | undefined)[] {
-  const early: (Dates | undefined)[] = new Array(graph.nodes.length);
-  for (const index of graph.order) {
-    const node = graph.nodes[index]!;
-    const role = node.role;
-    if (role.kind === "pinned") early[index] = role.early;
-    else if (role.kind === "carries-logic") {
+function earlyDatesAt(graph: Graph, index: number, early: readonly (Dates | undefined)[]): Dates | undefined {
+  const { role, calendar } = graph.nodes[index]!;
+  switch (role.kind) {
+    case "pinned":
+      return role.early;
+    case "carries-logic": {
       const at = latest(logicBounds(graph, index, early));
-      early[index] = { start: at, finish: at };
-    } else if (role.kind === "scheduled") early[index] = earlyDates(node.calendar, role.shape, forwardBounds(graph, index, role.shape, early));
+      return { start: at, finish: at };
+    }
+    case "scheduled":
+      return earlyDates(calendar, role.shape, forwardBounds(graph, index, role.shape, early));
+    case "complete":
+    case "no-dates":
+      return undefined;
   }
-  return early;
+}
+
+export function forwardPass(graph: Graph): { early: (Dates | undefined)[]; pastLastMinute: number[] } {
+  const early: (Dates | undefined)[] = new Array(graph.nodes.length);
+  const pastLastMinute: number[] = [];
+  const stopped = new Set<number>();
+  for (const index of graph.order) {
+    if (graph.nodes[index]!.predecessors.some((link) => stopped.has(link.predecessor) && counts(graph, link))) {
+      stopped.add(index);
+      continue;
+    }
+    const dates = earlyDatesAt(graph, index, early);
+    if (dates && dates.finish > LAST_MINUTE) {
+      pastLastMinute.push(index);
+      stopped.add(index);
+    } else early[index] = dates;
+  }
+  return { early, pastLastMinute };
 }

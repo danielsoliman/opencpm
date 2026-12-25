@@ -64,6 +64,9 @@ function civilOf(dayNumber: number): { year: number; month: number; day: number 
   return { year: yearOfEra + era * 400 + (month <= 2 ? 1 : 0), month, day };
 }
 
+export const FIRST_MINUTE = dayNumberOf(0, 1, 1) * MINUTES_PER_DAY;
+export const LAST_MINUTE = dayNumberOf(10000, 1, 1) * MINUTES_PER_DAY - 1;
+
 const pad = (n: number, width: number) => String(n).padStart(width, "0");
 
 export function dayNumber(date: LocalDate): number {

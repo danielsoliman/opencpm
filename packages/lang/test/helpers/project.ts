@@ -48,7 +48,7 @@ export function passesOf(files: Files) {
   const schedule = scheduleOf(files);
   calculate(schedule);
   const graph = buildGraph(schedule, new Map());
-  const early = forwardPass(graph);
+  const { early } = forwardPass(graph);
   const { late, finish } = backwardPass(graph, early);
   assert.ok(finish !== undefined);
   const indexOf = (id: string) => {

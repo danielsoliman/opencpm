@@ -52,14 +52,14 @@ function activity(id: string, fields: Fields = {}) {
   return element("Activity", { ...ACTIVITY_DEFAULTS, Id: id, Name: `Activity ${id}`, ObjectId: String(nextObjectId++), ...fields });
 }
 
-const relationship = (predecessorObjectId: number, successorObjectId: number, type: string, lag = "0.0") =>
+const relationship = (predecessorObjectId: number, successorObjectId: number, type: string, lag = "0.0", projects: { predecessor?: string; successor?: string } = {}) =>
   element("Relationship", {
     Lag: lag,
     ObjectId: `9${predecessorObjectId}${successorObjectId}`,
     PredecessorActivityObjectId: String(predecessorObjectId),
-    PredecessorProjectObjectId: "888",
+    PredecessorProjectObjectId: projects.predecessor ?? "888",
     SuccessorActivityObjectId: String(successorObjectId),
-    SuccessorProjectObjectId: "888",
+    SuccessorProjectObjectId: projects.successor ?? "888",
     Type: type,
   });
 
@@ -577,7 +577,8 @@ describe("the project and its options", () => {
 describe("a file that would lose or misread something is refused, saying what is wrong and where", () => {
   const site = wbs("100", "SITE", "Sitework");
   const one = (fields: Fields) => p6({ inside: `${site}${activity("A1", fields)}` });
-  const linked = (predecessor: number, successor: number) => p6({ inside: `${site}${activity("A1", { ObjectId: "501" })}${relationship(predecessor, successor, "Finish to Start")}` });
+  const linked = (predecessor: number, successor: number, projects: { predecessor?: string; successor?: string } = {}) =>
+    p6({ inside: `${site}${activity("A1", { ObjectId: "501" })}${relationship(predecessor, successor, "Finish to Start", "0.0", projects)}` });
   const codes =
     element("ActivityCodeType", { Name: "Phase", ObjectId: "700", Scope: "Global" }) +
     element("ActivityCodeType", { Name: "Area", ObjectId: "710", Scope: "Global" }) +
@@ -591,8 +592,11 @@ describe("a file that would lose or misread something is refused, saying what is
     ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "Expected one <Project>, found 2"],
     ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "Expected one <Project>, found 0"],
     ["a second root element", `${p6({})}<Extra/>`, "Expected one root element, found 2"],
-    ["a relationship from an activity in another project", linked(999, 501), "Project.Relationship[0] links an activity outside this project"],
-    ["a relationship to an activity in another project", linked(501, 999), "Project.Relationship[0] links an activity outside this project"],
+    ["a relationship from an activity in another project", linked(999, 501, { predecessor: "777" }), "Project.Relationship[0] links an activity outside this project"],
+    ["a relationship to an activity in another project", linked(501, 999, { successor: "777" }), "Project.Relationship[0] links an activity outside this project"],
+    ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
+    ["a relationship to an activity of this project that isn't in the file", linked(501, 999), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
+    ["relationships and no activities", p6({ inside: `${site}${relationship(501, 502, "Finish to Start")}` }), "This P6 XML file has relationships but no activities. Export it from P6 again."],
     ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Unknown WBS ObjectId 555"],
     ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Project.Activity[0] (A1): unknown calendar ObjectId 55"],
     ["an activity code of a type that isn't in the file", coded("999", "701"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],

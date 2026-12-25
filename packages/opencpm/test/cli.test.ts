@@ -97,4 +97,13 @@ describe("opencpm schedule", () => {
     assert.equal(stderr, "activities.cpm:30 C0601 Unknown predecessor A9999\n");
     assert.equal(status, 1);
   });
+
+  test("with dates past the year 9999 writes nothing to standard output, names the activity and exits 1", () => {
+    const folder = sampleCopy("schedule-past-9999");
+    writeFileSync(join(folder, "activities.cpm"), readFileSync(join(SAMPLE, "activities.cpm"), "utf8") + `\nA1100 "Punch List" 5000000d\n    preds M1090 FS\n`);
+    const { status, stdout, stderr } = opencpm("schedule", folder);
+    assert.equal(stdout, "");
+    assert.equal(stderr, "activities.cpm:30 C0803 The calculation runs past the year 9999 at A1100: check its duration, lags, calendar and constraint\n");
+    assert.equal(status, 1);
+  });
 });

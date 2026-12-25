@@ -46,10 +46,13 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - ./packages/lang
-          - ./packages/p6-xml --shard=1/2
-          - ./packages/p6-xml --shard=2/2
-          - ./packages/opencpm
+          - ./packages/lang --shard=1/2
+          - ./packages/lang --shard=2/2
+          - ./packages/p6-xml --shard=1/3
+          - ./packages/p6-xml --shard=2/3
+          - ./packages/p6-xml --shard=3/3
+          - ./packages/opencpm --shard=1/2
+          - ./packages/opencpm --shard=2/2
           - ./docs repo
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -86,10 +89,13 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - ./packages/lang
-          - ./packages/p6-xml --shard=1/2
-          - ./packages/p6-xml --shard=2/2
-          - ./packages/opencpm
+          - ./packages/lang --shard=1/2
+          - ./packages/lang --shard=2/2
+          - ./packages/p6-xml --shard=1/3
+          - ./packages/p6-xml --shard=2/3
+          - ./packages/p6-xml --shard=3/3
+          - ./packages/opencpm --shard=1/2
+          - ./packages/opencpm --shard=2/2
           - ./docs repo
     runs-on: ubuntu-latest
     timeout-minutes: 15

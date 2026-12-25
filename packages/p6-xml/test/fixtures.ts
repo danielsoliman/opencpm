@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { displayOrder, parseProject, valuesInDisplayOrder, type Schedule, type WbsNode } from "@opencpm/lang";
 import type { NotRead } from "../src/fields.ts";
-import { importP6Xml, type P6Read } from "../src/read.ts";
+import { importP6Xml, parseXml, type P6Read } from "../src/read.ts";
 
 const dir = fileURLToPath(new URL("../fixtures/", import.meta.url));
 
@@ -13,7 +13,18 @@ export const FIXTURES = readdirSync(dir)
   .map((name) => name.replace(".xml.gz", ""))
   .sort();
 
-export const fixtureXml = (name: string) => gunzipSync(readFileSync(`${dir}${name}.xml.gz`)).toString("utf8");
+function oncePerName<T>(load: (name: string) => T): (name: string) => T {
+  const loaded = new Map<string, { value: T }>();
+  return (name) => {
+    const found = loaded.get(name) ?? { value: load(name) };
+    loaded.set(name, found);
+    return found.value;
+  };
+}
+
+export const fixtureXml = oncePerName((name) => gunzipSync(readFileSync(`${dir}${name}.xml.gz`)).toString("utf8"));
+
+export const fixtureRoot = oncePerName((name) => parseXml(fixtureXml(name)));
 
 export const notReadReport = (name: string): NotRead => JSON.parse(readFileSync(`${dir}${name}.not-read.json`, "utf8"));
 
@@ -24,7 +35,7 @@ function readXml(name: string, xml: string): P6Read {
   return read;
 }
 
-export const readFixture = (name: string): P6Read => readXml(name, fixtureXml(name));
+export const readFixture = oncePerName((name) => readXml(name, fixtureXml(name)));
 
 export const CLINIC_FROM_P6 = "clinic-from-p6";
 

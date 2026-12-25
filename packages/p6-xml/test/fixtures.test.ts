@@ -4,9 +4,9 @@ import { codeOrder, parseProject, scheduleSchema, writeProject } from "@opencpm/
 import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { elementPaths, isKept } from "../src/fields.ts";
-import { parseXml, type XmlElement } from "../src/read.ts";
-import { describeProblem, ownerNames, readForbiddenList, scanForForbiddenWords } from "../testkit/safety.ts";
-import { FIXTURES, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
+import type { XmlElement } from "../src/read.ts";
+import { describeProblem, ownerNames, readForbiddenList, scanForForbiddenWords, wordProblems } from "../testkit/safety.ts";
+import { FIXTURES, fixtureRoot, fixtureXml, notReadReport, readFixture } from "./fixtures.ts";
 
 test("AC 9: there are 18 fixtures, with the spec's activity counts", () => {
   assert.equal(FIXTURES.length, 18);
@@ -44,7 +44,7 @@ test("p05's Level 8 pour E is written to activities/C1/T/SS/8/E/Level 8 Pour E.c
 const childText = (element: XmlElement, name: string) => element.children.find((child) => child.name === name)?.text.trim();
 
 function xmlWbs(name: string) {
-  const project = parseXml(fixtureXml(name)).children.find((child) => child.name === "Project");
+  const project = fixtureRoot(name).children.find((child) => child.name === "Project");
   assert.ok(project);
   return project.children
     .filter((child) => child.name === "WBS")
@@ -81,7 +81,7 @@ describe("each fixture", () => {
     });
 
     test(`${name}: criterion 14, every code type and value in the XML is in the schedule, used or not, with its sort order, and no not-read report holds a code detail`, () => {
-      const root = parseXml(fixtureXml(name));
+      const root = fixtureRoot(name);
       const project = root.children.find((child) => child.name === "Project");
       const inFile = (kind: string) => [...root.children, ...(project?.children ?? [])].filter((child) => child.name === kind);
       const { codes } = readFixture(name).schedule;
@@ -138,7 +138,7 @@ describe("each fixture", () => {
         t.skip(list.reason);
         return;
       }
-      const problems = scanForForbiddenWords(fixtureXml(name), list.words, []);
+      const problems = wordProblems(fixtureXml(name), list.words, []);
       assert.deepEqual(
         problems.map((problem) => describeProblem(problem, list.words)),
         [],
@@ -147,7 +147,7 @@ describe("each fixture", () => {
 
     test(`${name}'s not-read report names only elements the reader skips, none of them in the fixture`, () => {
       const report = notReadReport(name);
-      const inFixture = elementPaths(parseXml(fixtureXml(name)));
+      const inFixture = elementPaths(fixtureRoot(name));
       assert.ok(Object.keys(report).length > 0);
       for (const [path, count] of Object.entries(report)) {
         assert.equal(isKept(path), false, path);

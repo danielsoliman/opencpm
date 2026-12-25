@@ -15,7 +15,7 @@ export type Shape = { kind: "span"; minutes: number } | { kind: "point"; edge: "
 
 export type Role =
   | { kind: "complete"; actualStart: Moment; actualFinish: Moment }
-  | { kind: "carries-logic"; actualStart: Moment; actualFinish: Moment }
+  | { kind: "carries-logic" }
   | { kind: "no-dates" }
   | { kind: "pinned"; early: Dates; late: Dates }
   | { kind: "scheduled"; shape: Shape };
@@ -107,7 +107,7 @@ export function buildGraph(schedule: Schedule, pins: Pins): Graph {
   if (schedule.project.options.outOfSequence === "retained-logic") {
     for (const index of order) {
       const node = nodes[index]!;
-      if (node.role.kind === "complete" && node.activity.kind !== "level-of-effort" && node.predecessors.some((link) => passesLogicOn(nodes[link.predecessor]!))) node.role = { ...node.role, kind: "carries-logic" };
+      if (node.role.kind === "complete" && node.activity.kind !== "level-of-effort" && node.predecessors.some((link) => passesLogicOn(nodes[link.predecessor]!))) node.role = { kind: "carries-logic" };
     }
   }
   return {

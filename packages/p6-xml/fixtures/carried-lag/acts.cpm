@@ -1,0 +1,121 @@
+L "Lead-In Hold" 5d
+
+C01A "Case 01 Predecessor" 0d
+    preds L FS
+    progress complete 2027-01-04 2027-01-08 08:00
+
+C01B "Case 01 Successor" 7d
+    preds C01A FS+10d
+    progress started 2027-01-04 remaining 2d
+
+C02A "Case 02 Predecessor" 5d
+    preds L FS
+
+C02B "Case 02 Successor" 7d
+    preds C02A FS+2d
+    progress started 2027-01-04 remaining 2d
+
+C03A "Case 03 Predecessor" 5d
+    preds L FS
+
+C03B "Case 03 Successor" 7d
+    preds C03A FS-2d
+    progress started 2027-01-04 remaining 2d
+
+C04A "Case 04 Predecessor" 5d
+    preds L FS
+
+C04B "Case 04 Successor" 7d
+    preds C04A SS
+    progress started 2027-01-04 remaining 2d
+
+C05A "Case 05 Predecessor" 5d
+    preds L FS
+
+C05B "Case 05 Successor" 7d
+    preds C05A SS+2d
+    progress started 2027-01-04 remaining 2d
+
+C06A "Case 06 Predecessor" 5d
+    preds L FS
+
+C06B "Case 06 Successor" 7d
+    preds C06A SS-2d
+    progress started 2027-01-04 remaining 2d
+
+C07A "Case 07 Predecessor" 5d
+    preds L FS
+
+C07B "Case 07 Successor" 7d
+    preds C07A FF
+    progress started 2027-01-04 remaining 2d
+
+C08A "Case 08 Predecessor" 5d
+    preds L FS
+
+C08B "Case 08 Successor" 7d
+    preds C08A FF+2d
+    progress started 2027-01-04 remaining 2d
+
+C09A "Case 09 Predecessor" 5d
+    preds L FS
+
+C09B "Case 09 Successor" 7d
+    preds C09A FF-2d
+    progress started 2027-01-04 remaining 2d
+
+C10A "Case 10 Predecessor" 5d
+    preds L FS
+
+C10B "Case 10 Successor" 7d
+    preds C10A SF
+    progress started 2027-01-04 remaining 2d
+
+C11A "Case 11 Predecessor" 5d
+    preds L FS
+
+C11B "Case 11 Successor" 7d
+    preds C11A SF+2d
+    progress started 2027-01-04 remaining 2d
+
+C12A "Case 12 Predecessor" 5d
+    preds L FS
+
+C12B "Case 12 Successor" 7d
+    preds C12A SF-2d
+    progress started 2027-01-04 remaining 2d
+
+C13A "Case 13 Predecessor" 10d
+    progress started 2027-01-04 remaining 5d
+
+C13B "Case 13 Successor" 7d
+    preds C13A FS
+    progress started 2027-01-04 remaining 2d
+
+C14A "Case 14 Predecessor" 10d
+    progress started 2027-01-04 remaining 5d
+
+C14B "Case 14 Successor" 7d
+    preds C14A SS
+    progress started 2027-01-04 remaining 2d
+
+C15A "Case 15 Predecessor" 10d
+    progress started 2027-01-04 remaining 5d
+
+C15B "Case 15 Successor" 7d
+    preds C15A FF
+    progress started 2027-01-04 remaining 2d
+
+C16A "Case 16 Predecessor" 5d
+    preds L FS
+
+C16B "Case 16 Successor" 7d
+    preds C16A FS
+    progress started 2027-01-04 remaining 2d
+
+C16C "Case 16 Second Successor" 7d
+    preds C16B FS
+    progress started 2027-01-04 remaining 2d
+
+END "Test Complete" milestone finish
+    preds C01B FS, C02B FS, C03B FS, C04B FS, C05B FS, C06B FS, C07B FS, C08B FS, C09B FS, C10B FS, C11B FS, C12B FS, C13B FS, C14B FS, C15B FS, C16C FS

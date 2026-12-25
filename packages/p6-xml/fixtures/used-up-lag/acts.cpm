@@ -1,0 +1,176 @@
+C01H "FS lag, none used up: hold" 5d
+
+C01A "FS lag, none used up: done early" 5d
+    preds C01H FS
+    progress complete 2027-01-04 2027-01-08
+
+C01B "FS lag, none used up: next" 2d
+    preds C01A FS+10d
+
+C02H "FS lag, two days used up: hold" 5d
+
+C02A "FS lag, two days used up: done early" 5d
+    preds C02H FS
+    progress complete 2027-01-04 2027-01-06
+
+C02B "FS lag, two days used up: next" 2d
+    preds C02A FS+10d
+
+C03H "FS lag, half a day more used up: hold" 5d
+
+C03A "FS lag, half a day more used up: done early" 5d
+    preds C03H FS
+    progress complete 2027-01-04 2027-01-06 12:00
+
+C03B "FS lag, half a day more used up: next" 2d
+    preds C03A FS+10d
+
+C04H "FS lag, all used up: hold" 5d
+
+C04A "FS lag, all used up: done early" 5d
+    preds C04H FS
+    progress complete 2027-01-04 2027-01-06
+
+C04B "FS lag, all used up: next" 2d
+    preds C04A FS+2d
+
+C05H "FS lag, finish after the data date: hold" 5d
+
+C05A "FS lag, finish after the data date: done early" 5d
+    preds C05H FS
+    progress complete 2027-01-04 2027-01-12
+
+C05B "FS lag, finish after the data date: next" 2d
+    preds C05A FS+10d
+
+C06H "Negative FS lag: hold" 5d
+
+C06A "Negative FS lag: done early" 5d
+    preds C06H FS
+    progress complete 2027-01-04 2027-01-08
+
+C06B "Negative FS lag: next" 2d
+    preds C06A FS-2d
+
+C07H "FF lag: hold" 5d
+
+C07A "FF lag: done early" 5d
+    preds C07H FS
+    progress complete 2027-01-04 2027-01-06
+
+C07B "FF lag: next" 2d
+    preds C07A FF+10d
+
+C08H "SS lag: hold" 5d
+
+C08A "SS lag: done early" 5d
+    preds C08H FS
+    progress complete 2027-01-04 2027-01-08
+
+C08B "SS lag: next" 2d
+    preds C08A SS+10d
+
+C09H "SF lag: hold" 5d
+
+C09A "SF lag: done early" 5d
+    preds C09H FS
+    progress complete 2027-01-04 2027-01-08
+
+C09B "SF lag: next" 2d
+    preds C09A SF+10d
+
+C10H "FS lag, seven day calendar: hold" 5d
+
+C10A "FS lag, seven day calendar: done early" 5d
+    preds C10H FS
+    calendar 7day
+    progress complete 2027-01-04 2027-01-06
+
+C10B "FS lag, seven day calendar: next" 2d
+    preds C10A FS+10d
+
+C11H "Lags in and out: hold" 5d
+
+C11A "Lags in and out: done early" 5d
+    preds C11H FS+3d
+    progress complete 2027-01-04 2027-01-06
+
+C11B "Lags in and out: next" 2d
+    preds C11A FS+10d
+
+C12H "Started hold, FS lag in: hold" 8d
+    progress started 2027-01-06 remaining 5d
+
+C12A "Started hold, FS lag in: done early" 5d
+    preds C12H FS+3d
+    progress complete 2027-01-04 2027-01-08
+
+C12B "Started hold, FS lag in: next" 2d
+    preds C12A FS
+
+C13H "Started hold, SS lag in: hold" 8d
+    progress started 2027-01-06 remaining 5d
+
+C13A "Started hold, SS lag in: done early" 5d
+    preds C13H SS+10d
+    progress complete 2027-01-04 2027-01-08
+
+C13B "Started hold, SS lag in: next" 2d
+    preds C13A FS
+
+C14H "Started hold, SF lag in: hold" 8d
+    progress started 2027-01-06 remaining 5d
+
+C14A "Started hold, SF lag in: done early" 5d
+    preds C14H SF+10d
+    progress complete 2027-01-04 2027-01-08
+
+C14B "Started hold, SF lag in: next" 2d
+    preds C14A FS
+
+C15H "Two done early: hold" 5d
+
+C15A "Two done early: done early" 5d
+    preds C15H FS
+    progress complete 2027-01-04 2027-01-08
+
+C15C "Two done early: done early too" 5d
+    preds C15A FS+10d
+    progress complete 2027-01-04 2027-01-08
+
+C15B "Two done early: next" 2d
+    preds C15C FS+10d
+
+C16H "Done in sequence and early: hold" 5d
+
+C16K "Done in sequence and early: done in sequence" 5d
+    progress complete 2027-01-04 2027-01-08
+
+C16A "Done in sequence and early: done early" 5d
+    preds C16H FS, C16K FS+10d
+    progress complete 2027-01-04 2027-01-08
+
+C16B "Done in sequence and early: next" 2d
+    preds C16A FS
+
+C17A "Started, SS lag: started" 8d
+    calendar 7day
+    progress started 2027-01-06 remaining 5d
+
+C17B "Started, SS lag: next" 2d
+    preds C17A SS+10d
+
+C18A "Started, SF lag: started" 8d
+    calendar 7day
+    progress started 2027-01-06 remaining 5d
+
+C18B "Started, SF lag: next" 2d
+    preds C18A SF+10d
+
+C19A "Started, negative SS lag: started" 8d
+    progress started 2027-01-06 remaining 5d
+
+C19B "Started, negative SS lag: next" 2d
+    preds C19A SS-2d
+
+Z "Sets the finish" 60d

@@ -1,0 +1,7 @@
+project "Used-up lag test"
+    id USEDUPLAG
+    start 2027-01-04
+    data-date 2027-01-11
+    calendar 5-day-8-hour
+    out-of-sequence retained-logic
+    lag-calendar successor

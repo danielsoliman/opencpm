@@ -1,0 +1,3 @@
+calendar 7day "Seven Day"
+    hours-per-day 8
+    mon-sun 08:00-12:00 13:00-17:00

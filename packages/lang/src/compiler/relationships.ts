@@ -47,23 +47,41 @@ export function lagCalendar(graph: Graph, link: Link): WorkCalendar {
   }
 }
 
+function lagBeganAt(graph: Graph, link: Link): Moment | undefined {
+  const actuals = actualsOf(graph.nodes[link.predecessor]!.activity);
+  const end = predecessorEnd(link);
+  switch (actuals.status) {
+    case "not-started":
+      return undefined;
+    case "in-progress":
+      return end === "start" ? momentFrom(actuals.start) : undefined;
+    case "complete":
+      return momentFrom(actuals[end]);
+  }
+}
+
 export function lagInUse(graph: Graph, link: Link): number {
-  const predecessor = graph.nodes[link.predecessor]!;
-  const actuals = actualsOf(predecessor.activity);
-  if (link.type !== "SS" || actuals.status !== "in-progress" || link.lag <= 0) return link.lag;
-  const expired = Math.max(0, predecessor.calendar.workBetween(momentFrom(actuals.start), graph.dataDate));
-  return Math.max(0, link.lag - expired);
+  const beganAt = lagBeganAt(graph, link);
+  const countsFromActualDate = graph.nodes[link.predecessor]!.role.kind === "complete";
+  if (beganAt === undefined || countsFromActualDate) return link.lag;
+  const usedUp = Math.max(0, lagCalendar(graph, link).workBetween(beganAt, graph.dataDate));
+  return Math.max(0, link.lag - usedUp);
+}
+
+function forwardLag(graph: Graph, link: Link): number {
+  const intoComplete = graph.nodes[link.successor]!.role.kind === "carries-logic";
+  return intoComplete && lagBeganAt(graph, link) !== undefined ? 0 : lagInUse(graph, link);
 }
 
 export function predecessorDates(graph: Graph, index: number, early: readonly (Dates | undefined)[]): Dates | undefined {
   const role = graph.nodes[index]!.role;
   switch (role.kind) {
     case "complete":
-    case "carries-logic":
       return { start: Math.min(role.actualStart, graph.dataDate) as Moment, finish: Math.min(role.actualFinish, graph.dataDate) as Moment };
     case "pinned":
       return role.early;
     case "scheduled":
+    case "carries-logic":
       return early[index];
     case "no-dates":
       return undefined;
@@ -84,19 +102,13 @@ export function successorDates(graph: Graph, index: number, late: readonly (Date
   }
 }
 
-export function carriedBackwardBound(graph: Graph, link: Link, late: readonly (Dates | undefined)[]): Moment | undefined {
-  return successorDates(graph, link.successor, late)?.[successorEnd(link)];
-}
-
 const predecessorEnd = (link: Link): Side => (link.type === "SS" || link.type === "SF" ? "start" : "finish");
 const successorEnd = (link: Link): Side => (link.type === "FS" || link.type === "SS" ? "start" : "finish");
 
 export function forwardBound(graph: Graph, link: Link, early: readonly (Dates | undefined)[]): Bound | undefined {
   const dates = predecessorDates(graph, link.predecessor, early);
   if (!dates) return undefined;
-  const at = lagCalendar(graph, link).walk(dates[predecessorEnd(link)], lagInUse(graph, link));
-  const carried = graph.nodes[link.predecessor]!.role.kind === "carries-logic" ? early[link.predecessor] : undefined;
-  return { side: successorEnd(link), at: carried && carried.finish > at ? carried.finish : at };
+  return { side: successorEnd(link), at: lagCalendar(graph, link).walk(dates[predecessorEnd(link)], forwardLag(graph, link)) };
 }
 
 export function backwardBound(graph: Graph, link: Link, late: readonly (Dates | undefined)[]): Bound | undefined {

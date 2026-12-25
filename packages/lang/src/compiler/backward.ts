@@ -1,6 +1,6 @@
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";
-import { backwardBound, carriedBackwardBound, counts, type Bound } from "./relationships.ts";
+import { backwardBound, counts, type Bound } from "./relationships.ts";
 
 const earliest = (bounds: readonly Bound[]) => Math.min(...bounds.map((b) => b.at)) as Moment;
 
@@ -36,8 +36,8 @@ function backwardBounds(graph: Graph, index: number, anchor: Moment, early: Date
 }
 
 function carriedLate(graph: Graph, index: number, anchor: Moment, late: readonly (Dates | undefined)[]): Dates {
-  const bounds = graph.nodes[index]!.successors.flatMap((link) => (counts(graph, link) ? [carriedBackwardBound(graph, link, late)] : []));
-  const at = Math.min(anchor, ...bounds.filter((bound) => bound !== undefined)) as Moment;
+  const limits = graph.nodes[index]!.successors.flatMap((link) => (counts(graph, link) ? (backwardBound(graph, link, late)?.at ?? []) : []));
+  const at = Math.min(anchor, ...limits) as Moment;
   return { start: at, finish: at };
 }
 

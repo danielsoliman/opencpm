@@ -371,6 +371,22 @@ describe("CPM-135: Retained Logic carries logic through a complete activity whos
   });
 });
 
+describe("CPM-139: a lag out of a complete activity that carries Retained Logic", () => {
+  const leadIn = (rest: string) => passes(`L "Lead-in" 5d\n\n${rest}`, RETAINED_LOGIC);
+
+  test("is measured from the open predecessor's early finish, less the days used up between the actual finish and the data date, in both passes", () => {
+    const dates = leadIn(`C "Done early" 3d\n    preds L FS\n    progress complete 2027-02-22 2027-02-24\n\nS "Next" 1d\n    preds C FS+10d\n`);
+    assert.equal(dates.S, "2027-03-18T08:00 2027-03-18T16:00 / 2027-03-18T08:00 2027-03-18T16:00");
+    assert.equal(dates.L, "2027-03-01T08:00 2027-03-05T16:00 / 2027-03-01T08:00 2027-03-05T16:00");
+  });
+
+  test("into another complete activity, holds back nothing in the forward pass and still counts in the backward pass", () => {
+    const dates = leadIn(`C1 "Done first" 2d\n    preds L FS\n    progress complete 2027-02-22 2027-02-23\n\nC2 "Done second" 2d\n    preds C1 FS+10d\n    progress complete 2027-02-24 2027-02-25\n\nS "Next" 1d\n    preds C2 FS\n`);
+    assert.equal(dates.S, "2027-03-08T08:00 2027-03-08T16:00 / 2027-03-08T08:00 2027-03-08T16:00");
+    assert.equal(dates.L, "2027-03-01T08:00 2027-03-05T16:00 / 2027-02-18T08:00 2027-02-24T16:00");
+  });
+});
+
 describe("AC 52: SS from an in-progress predecessor", () => {
   test("uses the remaining lag, never below 0, and in the backward pass holds the predecessor's late start", () => {
     const activities = `P "Started" 5d\n    progress started 2027-02-25 remaining 3d\n\nS3 "SS+3d" 1d\n    preds P SS+3d\n    constraint finish-on-or-before 2027-03-01\n\nS1 "SS+1d" 1d\n    preds P SS+1d\n`;

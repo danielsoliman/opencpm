@@ -1,5 +1,5 @@
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type ImportResult, type RecordedLimitation } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, P6FileError, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type ImportResult, type RecordedLimitation } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
@@ -37,12 +37,23 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
   ];
 }
 
-function readFile(file: string): ImportResult | { refused: string } {
+type Refused = { readonly refused: string };
+
+function readFile(file: string): string | Refused {
   try {
-    return importP6Xml(nodeModules("opencpm").fs.readFileSync(file, "utf8"));
+    return nodeModules("opencpm").fs.readFileSync(file, "utf8");
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") return { refused: "there's no such file" };
     return { refused: reasonFor(error) };
+  }
+}
+
+function importXml(xml: string): ImportResult | Refused {
+  try {
+    return importP6Xml(xml);
+  } catch (error) {
+    if (error instanceof P6FileError) return { refused: error.message };
+    throw error;
   }
 }
 
@@ -58,7 +69,8 @@ export function runImportP6Xml({ file, folder }: { readonly file: string; readon
   if (existing && !existing.isDirectory()) return fail(`opencpm: ${folder} is not a folder`);
   if (existing && usingFiles(folder, "read", () => fs.readdirSync(folder)).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
 
-  const result = readFile(file);
+  const xml = readFile(file);
+  const result = typeof xml === "string" ? importXml(xml) : xml;
   if ("refused" in result) return fail(`opencpm: ${file} can't be imported: ${result.refused}`);
   if (!result.read) {
     report(result.diagnostics.map(diagnosticLine), process.stderr);

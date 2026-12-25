@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { after, describe, test } from "node:test";
+import { VERSION } from "@opencpm/lang";
+import type { CommandName } from "../src/commands.ts";
+
+const SOURCE = join(import.meta.dirname, "../src/index.ts");
+const FORCE_BUG = join(import.meta.dirname, "helpers/force-bug.ts");
+const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
+const CLINIC_XML = join(import.meta.dirname, "../../p6-xml/test/clinic-from-p6.xml");
+
+const scratch = join(import.meta.dirname, "../../../.scratch/opencpm-crash-test");
+rmSync(scratch, { recursive: true, force: true });
+mkdirSync(scratch, { recursive: true });
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+type Crash = { readonly breaks: string; readonly args: readonly string[] };
+
+const CRASHES = {
+  check: { breaks: "calculateFolder", args: ["check", CLINIC] },
+  schedule: { breaks: "calculateFolder", args: ["schedule", CLINIC] },
+  "export p6-xml": { breaks: "runExportP6Xml", args: ["export", "p6-xml", CLINIC] },
+  "import p6-xml": { breaks: "importP6Xml", args: ["import", "p6-xml", CLINIC_XML, join(scratch, "never-made")] },
+} satisfies Record<Exclude<CommandName, "--version">, Crash>;
+
+function crash(entry: string, { breaks, args }: Crash, kind = "mistake") {
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--import", FORCE_BUG, entry, ...args], {
+    encoding: "utf8",
+    env: { ...process.env, FORCE_BUG_IN: breaks, FORCE_BUG_KIND: kind },
+  });
+  return { status, stdout, stderr };
+}
+
+const opening = (report: string) => `opencpm ${VERSION} failed: this is a bug in OpenCPM, not an error in your schedule.\n${report} Remove anything private first.\n\nNode.js ${process.version}\n`;
+
+const FROM_SOURCE = opening("Report it with the lines below.");
+
+describe("a bug in OpenCPM", () => {
+  for (const [command, forced] of Object.entries(CRASHES)) {
+    test(`in ${command} says so, shows the error and its trace, prints no result and exits 3`, () => {
+      const { status, stdout, stderr } = crash(SOURCE, forced);
+      assert.ok(stderr.startsWith(`${FROM_SOURCE}TypeError: a forced bug\n    at `), stderr);
+      assert.match(stderr, new RegExp(`\\n    at ${forced.breaks} `));
+      assert.doesNotMatch(stderr, /can't be imported/);
+      assert.deepEqual({ status, stdout }, { status: 3, stdout: "" });
+    });
+  }
+
+  test("that came from another error shows both", () => {
+    const { status, stderr } = crash(SOURCE, CRASHES.check, "cause");
+    assert.ok(stderr.startsWith(`${FROM_SOURCE}Error: the outer error\n`), stderr);
+    assert.match(stderr, /\[cause\]: RangeError: the error underneath\n/);
+    assert.equal(status, 3);
+  });
+
+  test("that throws plain text shows the text", () => {
+    assert.deepEqual(crash(SOURCE, CRASHES.check, "text"), { status: 3, stdout: "", stderr: `${FROM_SOURCE}'plain text, not an error'\n` });
+  });
+});

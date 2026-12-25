@@ -2,6 +2,7 @@ import { parseProject, writeProject } from "@opencpm/lang";
 import { LIMITATION_ISSUES, importP6Xml, P6FileError, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type ImportResult, type RecordedLimitation } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
+import { print, type Output } from "./print.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
 import { diagnosticLine } from "./report.ts";
 
@@ -57,7 +58,7 @@ function importXml(xml: string): ImportResult | Refused {
   }
 }
 
-const report = (lines: readonly string[], stream: NodeJS.WriteStream) => stream.write(lines.map((line) => `${line}\n`).join(""));
+const report = (lines: readonly string[], output: Output) => print(output, lines.map((line) => `${line}\n`).join(""));
 
 export function runImportP6Xml({ file, folder }: { readonly file: string; readonly folder: string }): number {
   const { fs, path } = nodeModules("opencpm");
@@ -95,6 +96,6 @@ export function runExportP6Xml({ folder }: { readonly folder: string }): number 
   if (!schedule) return 1;
   const written = exportP6Xml(schedule);
   report(written.diagnostics.map(diagnosticLine), process.stderr);
-  process.stdout.write(written.xml);
+  print(process.stdout, written.xml);
   return 0;
 }

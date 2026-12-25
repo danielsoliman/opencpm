@@ -2,6 +2,7 @@ import { calculate, parseProject, VERSION, type Diagnostic } from "@opencpm/lang
 import { usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { runExportP6Xml, runImportP6Xml } from "./p6Xml.ts";
+import { print } from "./print.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
 import { checkReport, diagnosticLine } from "./report.ts";
 
@@ -24,7 +25,7 @@ const isError = (diagnostic: Diagnostic) => diagnostic.severity === undefined;
 const linesOf = (lines: readonly string[]) => lines.map((line) => `${line}\n`).join("");
 
 function failWith(report: "check" | "schedule", diagnostics: readonly Diagnostic[]): number {
-  (report === "check" ? process.stdout : process.stderr).write(linesOf(diagnostics.map(diagnosticLine)));
+  print(report === "check" ? process.stdout : process.stderr, linesOf(diagnostics.map(diagnosticLine)));
   return 1;
 }
 
@@ -34,10 +35,10 @@ function calculateFolder(report: "check" | "schedule", folder: string): number {
   const calculated = calculate(schedule);
   if (calculated.diagnostics.some(isError)) return failWith(report, calculated.diagnostics);
   if (report === "check") {
-    process.stdout.write(linesOf(checkReport(schedule, calculated)));
+    print(process.stdout, linesOf(checkReport(schedule, calculated)));
   } else {
-    process.stderr.write(linesOf(calculated.diagnostics.map(diagnosticLine)));
-    process.stdout.write(`${JSON.stringify(calculated, null, 2)}\n`);
+    print(process.stderr, linesOf(calculated.diagnostics.map(diagnosticLine)));
+    print(process.stdout, `${JSON.stringify(calculated, null, 2)}\n`);
   }
   return 0;
 }
@@ -75,7 +76,7 @@ export const COMMANDS = [
     arguments: [],
     summary: "the version of this file",
     run: () => {
-      process.stdout.write(`${VERSION}\n`);
+      print(process.stdout, `${VERSION}\n`);
       return 0;
     },
   }),
@@ -95,7 +96,7 @@ export function helpText(): string {
 }
 
 function refuse(): number {
-  process.stderr.write(helpText());
+  print(process.stderr, helpText());
   return 2;
 }
 
@@ -109,7 +110,7 @@ export function runCommand(args: readonly string[]): number {
   if (values.length !== expected.length || values.includes("")) return refuse();
   const notAFolder = values.find((value, i) => expected[i]?.kind === "existing-folder" && !isFolder(value));
   if (notAFolder !== undefined) {
-    process.stderr.write(`opencpm: ${notAFolder} is not a folder\n`);
+    print(process.stderr, `opencpm: ${notAFolder} is not a folder\n`);
     return 2;
   }
   return entry.runWith(values);

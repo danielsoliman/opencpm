@@ -9,6 +9,7 @@ import { bareText, type Fail, type Word } from "./lines.ts";
 
 export type TextMoment = { date: LocalDate; clock?: string };
 
+const LAST_DATE = "9999-12-31";
 const CLOCK = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const TIME_SHAPE = /^\d+:\d+$/;
 const BARE_WORD = /^[A-Za-z0-9_-]+$/;
@@ -103,5 +104,8 @@ export function defaultClock(edge: DateEdge, periods: readonly Period[]): string
   return "00:00";
 }
 
-export const momentOf = (moment: TextMoment, edge: DateEdge, periods: PeriodsOn): LocalDateTime =>
-  atClock(moment.date, moment.clock ?? defaultClock(edge, periods(moment.date)));
+export function momentOf({ date, clock }: TextMoment, edge: DateEdge, periods: PeriodsOn, fail: Fail): LocalDateTime {
+  const time = clock ?? defaultClock(edge, periods(date));
+  if (date === LAST_DATE && time === "24:00") fail("C0201", `date ${date} means 24:00, which falls past the year 9999: write an earlier date or time`);
+  return atClock(date, time);
+}

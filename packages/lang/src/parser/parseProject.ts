@@ -4,12 +4,12 @@ import type { CalendarId } from "../schema/ids.ts";
 import { projectChecks } from "../schema/projectChecks.ts";
 import { readShape } from "../schema/readSchedule.ts";
 import { requireShape } from "../schema/requireInput.ts";
-import type { Schedule, ScheduleInput } from "../schema/schedule.ts";
+import type { Schedule, ScheduleInput, Source } from "../schema/schedule.ts";
 import { partsToMinutes, type WorkTimeParts } from "../schema/workTime.ts";
 import { parseActivityFile, type ParsedActivity, type ParsedConstraint } from "./activityFile.ts";
 import { parseCalendarFile, type ParsedCalendar } from "./calendarFile.ts";
 import { parseCodeFile } from "./codeFile.ts";
-import { readLines, reportInto, sourceFilesSchema, type LexedFile, type SourceFile } from "./lines.ts";
+import { readLines, reportInto, sourceFilesSchema, type Fail, type LexedFile, type SourceFile } from "./lines.ts";
 import { parseProjectFile, type ParsedProject } from "./projectFile.ts";
 import { momentOf, periodsOn, type PeriodsOn, type TextMoment } from "./values.ts";
 
@@ -38,7 +38,7 @@ function checkProjectFiles(lexed: readonly LexedFile[], errors: ErrorDiagnostic[
   return first;
 }
 
-function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], activities: readonly ParsedActivity[], projectFile: string) {
+function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], activities: readonly ParsedActivity[], projectFile: string, errors: ErrorDiagnostic[]) {
   const calendarById = firstById(calendars);
   const periodsById = new Map<string, PeriodsOn>();
   const periodsOf = (calendar: CalendarId): PeriodsOn => {
@@ -52,11 +52,19 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
   const activityById = firstById(activities);
   const calendarOf = (activity: ParsedActivity | undefined) => activity?.calendar ?? project.calendar;
 
+  const failOn =
+    (whose: string, where: Source): Fail =>
+    (code, message) => {
+      errors.push({ code, where, message: `${whose} ${message}` });
+      return undefined;
+    };
+
   function resolveActivity(activity: ParsedActivity): ActivityInput {
+    const fail = failOn(`${activity.id}'s`, activity.source);
     const calendar = calendarOf(activity);
     const periods = periodsOf(calendar);
-    const start = (moment: TextMoment) => momentOf(moment, "start", periods);
-    const finish = (moment: TextMoment) => momentOf(moment, "finish", periods);
+    const start = (moment: TextMoment) => momentOf(moment, "start", periods, fail);
+    const finish = (moment: TextMoment) => momentOf(moment, "finish", periods, fail);
     const constraint = (c: ParsedConstraint) =>
       c.kind === "as-late-as-possible" ? c : { kind: c.kind, at: c.kind.startsWith("start") ? start(c.at) : finish(c.at) };
 
@@ -95,7 +103,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
           ...common,
           kind: "milestone",
           edge,
-          progress: progress.status === "complete" ? { status: "complete", at: momentOf(progress.at, edge, periods) } : progress,
+          progress: progress.status === "complete" ? { status: "complete", at: momentOf(progress.at, edge, periods, fail) } : progress,
         };
       }
       case "level-of-effort": {
@@ -116,7 +124,9 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
 
   const { critical, ...options } = project.options;
   const projectPeriods = periodsOf(project.calendar);
-  const atMidnight = (moment: TextMoment) => momentOf(moment, "midnight", projectPeriods);
+  const source = { file: projectFile, line: project.line };
+  const failOnProject = failOn("The project's", source);
+  const atMidnight = (moment: TextMoment) => momentOf(moment, "midnight", projectPeriods, failOnProject);
 
   return {
     project: {
@@ -125,7 +135,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
       start: atMidnight(project.start),
       dataDate: atMidnight(project.dataDate),
       calendar: project.calendar,
-      ...(project.finishBy && { finishBy: momentOf(project.finishBy, "finish", projectPeriods) }),
+      ...(project.finishBy && { finishBy: momentOf(project.finishBy, "finish", projectPeriods, failOnProject) }),
       options: {
         ...options,
         ...(critical && {
@@ -133,7 +143,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
         }),
       },
       ...(project.wbsSeparator !== undefined && { wbsSeparator: project.wbsSeparator }),
-      source: { file: projectFile, line: project.line },
+      source,
     },
     calendars: [...calendars],
     activities: activities.map(resolveActivity),
@@ -164,7 +174,9 @@ export function parseProject(files: readonly SourceFile[]): { schedule?: Schedul
 
   if (errors.length > 0 || !project || !projectFile) return { diagnostics: sortDiagnostics(errors) };
 
-  const resolved = resolve(project, calendars, activityFiles.flatMap((file) => file.activities), projectFile.path);
+  const resolved = resolve(project, calendars, activityFiles.flatMap((file) => file.activities), projectFile.path, errors);
+  if (errors.length > 0) return { diagnostics: sortDiagnostics(errors) };
+
   const read = readShape({ ...resolved, codes, wbs: activityFiles.flatMap((file) => file.wbs) });
   if (!read.schedule) return read;
   const named = new Set(read.schedule.wbs.map((node) => JSON.stringify(node.path)));

@@ -4,7 +4,7 @@ import { test } from "node:test";
 import * as opencpm from "../src/index.ts";
 
 type Bad = { args: unknown[]; message: RegExp };
-type Diagnosed = { inputs: unknown[]; missing: string; code: string };
+type Diagnosed = { missing: string; code: string; inputs: { value: unknown; message: RegExp }[] };
 
 const clinic = opencpm.parseProject(opencpm.readProjectFolder(join(import.meta.dirname, "../../../examples/clinic"))).schedule;
 assert.ok(clinic);
@@ -49,8 +49,15 @@ const THROWS: Record<string, Bad[]> = {
   ],
 };
 const DIAGNOSED: Record<string, Diagnosed> = {
-  readSchedule: { inputs: NOT_VALUES, missing: "schedule", code: "C0801" },
-  importP6Xml: { inputs: ["x", "<A/><B/>"], missing: "read", code: "C0802" },
+  readSchedule: { missing: "schedule", code: "C0801", inputs: NOT_VALUES.map((value) => ({ value, message: /^Invalid input: expected (object|array), received / })) },
+  importP6Xml: {
+    missing: "read",
+    code: "C0802",
+    inputs: [
+      { value: "x", message: /^This P6 XML file is incomplete or damaged\. Export it from P6 again\.$/ },
+      { value: "<A/><B/>", message: /^Expected one root element, found 2$/ },
+    ],
+  },
 };
 
 const functions = new Map(Object.entries(opencpm).flatMap(([name, value]) => (typeof value === "function" ? [[name, value as (...args: unknown[]) => unknown] as const] : [])));
@@ -68,11 +75,11 @@ for (const [name, cases] of Object.entries(THROWS)) {
 }
 
 for (const [name, { inputs, missing, code }] of Object.entries(DIAGNOSED)) {
-  for (const value of inputs) {
-    test(`${name}(${shown([value])}) returns no ${missing}, only ${code} errors`, () => {
+  for (const { value, message } of inputs) {
+    test(`${name}(${shown([value])}) returns no ${missing}, only ${code} errors that say ${message}`, () => {
       const result = functions.get(name)!(value) as { [field: string]: unknown; diagnostics: opencpm.Diagnostic[] };
       assert.equal(result[missing], undefined);
-      assert.ok(result.diagnostics.length > 0 && result.diagnostics.every((diagnostic) => diagnostic.code === code));
+      assert.ok(result.diagnostics.length > 0 && result.diagnostics.every((diagnostic) => diagnostic.code === code && message.test(diagnostic.message)));
     });
   }
 }

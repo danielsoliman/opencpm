@@ -2,6 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { parseProject, writeProject, type Activity, type Schedule } from "@opencpm/lang";
 import { canonical } from "@opencpm/lang/testkit";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
@@ -943,6 +944,8 @@ describe("markup that isn't an element", () => {
     "a CDATA opening in lower case": aroundTheOtherActivities("<![cdata[", "]]>"),
     "a DOCTYPE inside the project": putAt(FIRST_ACTIVITY_END, "<!DOCTYPE a>"),
     "a DOCTYPE inside the project with an open quote": aroundTheOtherActivities("<!DOCTYPE a '>", "'>"),
+    "a <?>": putAt(FIRST_ACTIVITY_END, "<?>"),
+    "a <?> with a processing instruction later": aroundTheOtherActivities("<?>", "<?a?>"),
   };
   for (const [what, xml] of Object.entries(damaged)) {
     test(`${what} is refused`, () => {
@@ -968,6 +971,28 @@ describe("markup that isn't an element", () => {
       assert.deepEqual(read(xml), read(CLINIC));
     });
   }
+
+  test("no character after <! or <? hides an activity", () => {
+    const clean = read(CLINIC);
+    const outcomeOf = (xml: string) => {
+      try {
+        return isDeepStrictEqual(importP6Xml(xml).read, clean) ? "identical" : "changed";
+      } catch {
+        return "refused";
+      }
+    };
+    const printable = Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i));
+    const ends = [">", "/>", "?>", "]]>", "'>"];
+    const changed = ["<!", "<?"].flatMap((start) =>
+      printable.flatMap((next) =>
+        ends.flatMap((end) => {
+          const markup = `${start}${next}${end}`;
+          return [putAt(FIRST_ACTIVITY_END, markup), putAt(INSIDE_A_NAME, markup)].some((xml) => outcomeOf(xml) === "changed") ? [markup] : [];
+        }),
+      ),
+    );
+    assert.deepEqual(changed, []);
+  });
 
   test("a CDATA keeps text that looks like markup", () => {
     const xml = putAt(INSIDE_A_NAME, "<![CDATA[<?a?><!-- b --><!foo>]]>");

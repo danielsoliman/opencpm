@@ -889,6 +889,36 @@ describe("spaces at either end", () => {
   });
 });
 
+describe("a file that isn't whole", () => {
+  const INCOMPLETE = "This P6 XML file is incomplete or damaged. Export it from P6 again.";
+  const outcomeOf = (xml: string) => {
+    try {
+      importP6Xml(xml);
+      return "imported";
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  };
+  const whole = () => {
+    const first = nextObjectId;
+    return p6({ inside: wbs("100", "SITE", "Sitework") + activity("A1") + activity("A2") + relationship(first, first + 1, "Finish to Start") });
+  };
+
+  test("is refused wherever it was cut off", () => {
+    const xml = whole();
+    assert.equal(outcomeOf(xml), "imported");
+    const outcomes = new Set(Array.from({ length: xml.length }, (_, length) => outcomeOf(xml.slice(0, length))));
+    assert.deepEqual([...outcomes], [INCOMPLETE]);
+  });
+
+  test("is refused when a piece missing from the middle leaves a tag open", () => {
+    const xml = whole();
+    const afterFirstObjectId = xml.indexOf("</ObjectId>", xml.indexOf("<Activity>"));
+    const endOfLastActivity = xml.lastIndexOf("</Activity>");
+    assert.equal(outcomeOf(xml.slice(0, afterFirstObjectId) + xml.slice(endOfLastActivity)), INCOMPLETE);
+  });
+});
+
 describe("ObjectIds", () => {
   const renumbered = (xml: string) => {
     const fresh = new Map<string, string>();

@@ -23,6 +23,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `diagnosticCodes.C0512`
 - `Diagnostic.code` value `"C0511"`
 - `Diagnostic.code` value `"C0512"`
+- `diagnosticCodes.C1004`
+- `Diagnostic.code` value `"C1004"`
 
 ### Changed
 
@@ -111,6 +113,9 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - The P6 XML import stops with C0502, naming both nodes, when two WBS nodes side by side have one code. They used to come in as one node, and the second name was lost. `writeProject` keeps both names when it's handed such a schedule, so its text gives C0502 too.
 - `writeProject` adds `-2` to a WBS folder or a file whose name a Mac's disk would treat as the same as another's: `é` stored as one character or as `e` plus an accent, `ß` and `ss`, `ﬁ` and `fi`, `σ` and `ς`. On a Mac the second used to replace the first, and its activities or its activity code were lost with no message.
 - `readSchedule` and the P6 XML import count an emoji as two characters against P6's length limits, as P6 and `parseProject` do. A project name of 60 emoji used to load as data, and `parseProject` then refused the text `writeProject` made from it. A project ID now counts the same way, in text too.
+- The P6 XML export writes a character XML can't hold, such as an invisible control character in a name, as `�`, with the warning C1004 naming the character. Before, it wrote the character as it was with no warning, and the file wasn't valid XML.
+- A carriage return in a name survives a P6 XML export and import. It used to come back as a line break.
+- The P6 XML import reads a character written as a number code: `Caf&#233;` comes in as `Café`. It used to come in as the code.
 
 ## 0.4.0
 

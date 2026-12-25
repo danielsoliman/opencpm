@@ -630,3 +630,93 @@ describe("C1002: a schedule option P6 Professional ignores", () => {
     );
   });
 });
+
+describe("characters XML treats in its own way, in a name", () => {
+  const everyNameHolding = (character: string): Schedule => {
+    const name = (text: string) => `${text}${character}${text}`;
+    const { schedule, diagnostics } = readSchedule({
+      ...load(""),
+      project: { ...load("").project, name: name("Clinic"), source: undefined },
+      calendars: load("").calendars.map((calendar) => ({ ...calendar, name: name("Standard"), source: undefined })),
+      codes: [{ name: name("Phase"), values: [{ value: name("Site"), description: name("Sitework") }] }],
+      wbs: [{ path: [name("A")], name: name("Area") }, { path: [name("A"), name("B")], name: name("Bay") }],
+      activities: [{ kind: "activity", id: "A1", name: name("Pour"), duration: 480, wbs: [name("A"), name("B")], codes: [{ type: name("Phase"), value: name("Site") }] }],
+    });
+    assert.deepEqual(diagnostics, []);
+    assert.ok(schedule);
+    return schedule;
+  };
+
+  const namesIn = (schedule: Schedule) => ({
+    project: schedule.project.name,
+    calendars: schedule.calendars.map((calendar) => calendar.name),
+    codes: schedule.codes.map((code) => [code.name, code.values.map(({ value, description }) => [value, description])]),
+    wbs: schedule.wbs.map((node) => [node.path, node.name]),
+    activities: schedule.activities.map((activity) => [activity.name, activity.wbs, activity.codes]),
+  });
+
+  const codePoint = (character: string) => `U+${character.codePointAt(0)?.toString(16).toUpperCase().padStart(4, "0")}`;
+  const characters = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String.fromCodePoint(from + i));
+  const XML_HOLDS = ["\t", "\n", "\r"];
+  const xmlCannotHold = [...characters(0x00, 0x1f).filter((character) => !XML_HOLDS.includes(character)), "\uD800", "\uDBFF", "\uDC00", "\uDFFF", "\uFFFE", "\uFFFF"];
+  const c1004 = (diagnostics: readonly { code: string }[]) => diagnostics.filter(({ code }) => code === "C1004");
+
+  for (const [what, character] of [...XML_HOLDS, "\r\n", "\r\r", "\n\r", ...characters(0x7f, 0x9f), "\u2028", "\uD7FF", "\uE000", "\uFFFD", "\u{10000}", "\u{10FFFF}"].map(
+    (text) => [[...text].map(codePoint).join(" "), text] as const,
+  )) {
+    test(`${what} comes back from P6 XML as it was, with no warning`, () => {
+      const schedule = everyNameHolding(character);
+      const { xml, diagnostics } = exportP6Xml(schedule);
+      assert.deepEqual(c1004(diagnostics), []);
+      assert.deepEqual(namesIn(readBack(xml)), namesIn(schedule));
+    });
+  }
+
+  for (const character of xmlCannotHold) {
+    test(`${codePoint(character)} is written as \uFFFD, and each name that holds it is reported once`, () => {
+      const { xml, diagnostics } = exportP6Xml(everyNameHolding(character));
+      assert.deepEqual(namesIn(readBack(xml)), namesIn(everyNameHolding("\uFFFD")));
+      const warning = (path: string, what: string, text: string) => ({
+        code: "C1004",
+        severity: "warning",
+        where: { path },
+        message: `The ${what} holds ${codePoint(character)}, which P6 XML can't hold; the export writes "${text}\uFFFD${text}"`,
+      });
+      assert.deepEqual(c1004(diagnostics), [
+        warning("project.name", "project name", "Clinic"),
+        warning("calendars[0].name", "calendar name", "Standard"),
+        warning("codes[0].name", "code name", "Phase"),
+        warning("codes[0].values[0].value", "code value", "Site"),
+        warning("codes[0].values[0].description", "code description", "Sitework"),
+        warning("wbs[0].path[0]", "WBS code", "A"),
+        warning("wbs[0].name", "WBS name", "Area"),
+        warning("wbs[1].path[1]", "WBS code", "B"),
+        warning("wbs[1].name", "WBS name", "Bay"),
+        warning("activities[0].name", "activity name", "Pour"),
+      ]);
+    });
+  }
+
+  test("a project ID and a WBS separator P6 XML can't hold are reported too", () => {
+    const schedule = load("");
+    const { schedule: odd } = readSchedule({ ...schedule, project: { ...schedule.project, id: "T\u00011", wbsSeparator: "\u0002" } });
+    assert.ok(odd);
+    const { xml, diagnostics } = exportP6Xml(odd);
+    const where = { file: "project.cpm", line: 1 };
+    assert.deepEqual(c1004(diagnostics), [
+      { code: "C1004", severity: "warning", where, message: 'The project ID holds U+0001, which P6 XML can\'t hold; the export writes "T\uFFFD1"' },
+      { code: "C1004", severity: "warning", where, message: 'The WBS separator holds U+0002, which P6 XML can\'t hold; the export writes "\uFFFD"' },
+    ]);
+    const { project } = readBack(xml);
+    assert.deepEqual([project.id, project.wbsSeparator], ["T\uFFFD1", "\uFFFD"]);
+  });
+
+  test("a name with several such characters is reported once, naming each character once", () => {
+    const { schedule } = readSchedule({ ...load(""), activities: [{ kind: "milestone", edge: "start", id: "M1", name: "\u0001Start\u0002\u0001" }] });
+    assert.ok(schedule);
+    assert.deepEqual(
+      c1004(exportP6Xml(schedule).diagnostics).map((diagnostic) => ("message" in diagnostic ? diagnostic.message : undefined)),
+      ['The activity name holds U+0001 and U+0002, which P6 XML can\'t hold; the export writes "\uFFFDStart\uFFFD\uFFFD"'],
+    );
+  });
+});

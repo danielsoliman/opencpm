@@ -853,6 +853,49 @@ describe("fields", () => {
   });
 });
 
+describe("a character written as a number code", () => {
+  const nameFrom = (written: string, doctype = "") => {
+    const xml = p6({ inside: activity("A1", { Name: written, WBSObjectId: undefined }) }).replace("<APIBusinessObjects", () => `${doctype}<APIBusinessObjects`);
+    return activityOf(scheduleOf(xml), "A1").name;
+  };
+
+  for (const [written, name] of [
+    ["Caf&#233;", "Café"],
+    ["Caf&#xE9;", "Café"],
+    ["Caf&#xe9;", "Café"],
+    ["&#x1F3D7; Crane", "🏗 Crane"],
+    ["Pour&#xD;Slab", "Pour\rSlab"],
+    ["Pour&#13;&#10;Slab", "Pour\r\nSlab"],
+    ["Pour&#9;Slab", "Pour\tSlab"],
+    ["&#60;Slab&#62; &#38;amp;", "<Slab> &amp;"],
+  ] as const) {
+    test(`${written} comes in as the character`, () => {
+      assert.equal(nameFrom(written), name);
+    });
+  }
+
+  test("a code a name spells out, in an escaped ampersand or a CDATA, stays as written", () => {
+    assert.equal(nameFrom("Caf&amp;#233;"), "Caf&#233;");
+    assert.equal(nameFrom("<![CDATA[Caf&#233;]]>"), "Caf&#233;");
+    assert.equal(nameFrom("&amp;copy;"), "&copy;");
+  });
+
+  test("a name the file's DOCTYPE defines reads as the DOCTYPE says", () => {
+    assert.equal(nameFrom("&copy; Slab", '<!DOCTYPE APIBusinessObjects [<!ENTITY copy "Copy of">]>'), "Copy of Slab");
+  });
+
+  test("a WBS code, a code value and its description read them too", () => {
+    const codes =
+      element("ActivityCodeType", { Name: "Phas&#233;", ObjectId: "71" }) +
+      element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Sit&#233;", Description: "Sit&#xE9;work", ObjectId: "710" });
+    const schedule = scheduleOf(p6({ project: { Name: "Clinic&#xD;" }, calendars: calendar("5", "&#233;"), codes, inside: wbs("100", "S&#233;", "S&#233;") }));
+    assert.equal(schedule.project.name, "Clinic\r");
+    assert.equal(schedule.calendars[0]?.name, "é");
+    assert.deepEqual(schedule.codes.map(({ name, values }) => ({ name, values })), [{ name: "Phasé", values: [{ value: "Sité", description: "Sitéwork" }] }]);
+    assert.deepEqual(schedule.wbs.map(({ path, name }) => [path, name]), [[["Sé"], "Sé"]]);
+  });
+});
+
 describe("spaces at either end", () => {
   test("a name, WBS code, code value or description keeps them, in CDATA too", () => {
     const codes =

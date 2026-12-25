@@ -88,6 +88,7 @@ const parser = new XMLParser({
   removeNSPrefix: true,
   trimValues: false,
   parseTagValue: false,
+  htmlEntities: true,
 });
 
 function toElement(name: string, nodes: OrderedNode[]): XmlElement {

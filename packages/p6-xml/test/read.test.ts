@@ -536,9 +536,13 @@ describe("a file that would lose or misread something is refused, saying what is
   const site = wbs("100", "SITE", "Sitework");
   const one = (fields: Fields) => p6({ inside: `${site}${activity("A1", fields)}` });
   const linked = (predecessor: number, successor: number) => p6({ inside: `${site}${activity("A1", { ObjectId: "501" })}${relationship(predecessor, successor, "Finish to Start")}` });
-  const phase = element("ActivityCodeType", { Name: "Phase", ObjectId: "700", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "700", CodeValue: "N", ObjectId: "701" });
+  const codes =
+    element("ActivityCodeType", { Name: "Phase", ObjectId: "700", Scope: "Global" }) +
+    element("ActivityCodeType", { Name: "Area", ObjectId: "710", Scope: "Global" }) +
+    element("ActivityCode", { CodeTypeObjectId: "700", CodeValue: "N", ObjectId: "701" }) +
+    element("ActivityCode", { CodeTypeObjectId: "710", CodeValue: "N", ObjectId: "711" });
   const coded = (type: string, value: string) =>
-    p6({ codes: phase, inside: `${site}${element("Activity", { ...ACTIVITY_DEFAULTS, Id: "A1", Name: "Pour", ObjectId: "501" }, element("Code", { TypeObjectId: type, ValueObjectId: value }))}` });
+    p6({ codes, inside: `${site}${element("Activity", { ...ACTIVITY_DEFAULTS, Id: "A1", Name: "Pour", ObjectId: "501" }, element("Code", { TypeObjectId: type, ValueObjectId: value }))}` });
   const startingAt = (start: string) => p6({ calendars: calendar("5", "Days", { day: workTime(start, "15:59:00") }) });
 
   const refused: [string, string, string][] = [
@@ -551,6 +555,7 @@ describe("a file that would lose or misread something is refused, saying what is
     ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Project.Activity[0] (A1): unknown calendar ObjectId 55"],
     ["an activity code of a type that isn't in the file", coded("999", "701"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
     ["an activity code with a value that isn't in the file", coded("700", "999"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
+    ["an activity code whose value belongs to another code type", coded("710", "701"), "Project.Activity[0] (A1): activity code pairs TypeObjectId 710 with ValueObjectId 701, a value of code type 700"],
     ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), "WBS ObjectId 100 is its own ancestor"],
     ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Bad P6 date "2027-03-01T00:00:00Z"'],
     ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Bad P6 date "12027-03-01T00:00:00"'],

@@ -2,10 +2,11 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { testEnv } from "./fail-on-skip.mjs";
 
-const env = testEnv(process.env);
+const REPO = join(import.meta.dirname, "..");
+const env = { NODE_COMPILE_CACHE: join(REPO, ".scratch/compile-cache"), ...testEnv(process.env) };
 
 function run(command, ...args) {
-  const { status, error } = spawnSync(command, args, { cwd: join(import.meta.dirname, ".."), env, stdio: "inherit" });
+  const { status, error } = spawnSync(command, args, { cwd: REPO, env, stdio: "inherit" });
   if (error) throw error;
   if (status !== 0) process.exit(status ?? 1);
 }

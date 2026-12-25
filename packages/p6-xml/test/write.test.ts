@@ -719,4 +719,50 @@ describe("characters XML treats in its own way, in a name", () => {
       ['The activity name holds U+0001 and U+0002, which P6 XML can\'t hold; the export writes "\uFFFDStart\uFFFD\uFFFD"'],
     );
   });
+
+  test("an activity on a WBS code holding character 0 stays on it, with a WBS path that spells the same in the schedule", () => {
+    const { schedule } = readSchedule({
+      ...load(""),
+      wbs: [
+        { path: ["A\u0000B"], name: "One" },
+        { path: ["A\u0000B", "C"], name: "Under one" },
+        { path: ["A"], name: "Two" },
+        { path: ["A", "B"], name: "Three" },
+        { path: ["A", "B", "C"], name: "Under three" },
+      ],
+      activities: [["A\u0000B"], ["A\u0000B", "C"], ["A", "B"], ["A", "B", "C"]].map((wbs, i) => ({ kind: "activity", id: `A${i + 1}`, name: "Pour", duration: 480, wbs })),
+    });
+    assert.ok(schedule);
+    const again = readBack(exportP6Xml(schedule).xml);
+    assert.deepEqual(
+      again.activities.map(({ wbs }) => wbs),
+      [["A\uFFFDB"], ["A\uFFFDB", "C"], ["A", "B"], ["A", "B", "C"]],
+    );
+    assert.deepEqual(new Map(again.wbs.map(({ path, name, sortOrder }) => [name, { path, sortOrder }])), new Map([
+      ["One", { path: ["A\uFFFDB"], sortOrder: 20 }],
+      ["Two", { path: ["A"], sortOrder: 10 }],
+      ["Three", { path: ["A", "B"], sortOrder: 10 }],
+      ["Under one", { path: ["A\uFFFDB", "C"], sortOrder: 10 }],
+      ["Under three", { path: ["A", "B", "C"], sortOrder: 10 }],
+    ]));
+  });
+
+  test("an activity keeps its code value when a code or value holding character 0 spells the same as another", () => {
+    const { schedule } = readSchedule({
+      ...load(""),
+      codes: [
+        { name: "A", values: [{ value: "B\u0000C", description: "One" }] },
+        { name: "A\u0000B", values: [{ value: "C", description: "Two" }] },
+      ],
+      activities: [
+        { kind: "activity", id: "A1", name: "Pour", duration: 480, codes: [{ type: "A", value: "B\u0000C" }] },
+        { kind: "activity", id: "A2", name: "Cure", duration: 480, codes: [{ type: "A\u0000B", value: "C" }] },
+      ],
+    });
+    assert.ok(schedule);
+    assert.deepEqual(
+      readBack(exportP6Xml(schedule).xml).activities.map(({ codes }) => codes),
+      [[{ type: "A", value: "B\uFFFDC" }], [{ type: "A\uFFFDB", value: "C" }]],
+    );
+  });
 });

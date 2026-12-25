@@ -226,6 +226,12 @@ describe("units", () => {
     assert.deepEqual(shortenedNames, [{ of: "activity", id: "A1", fullName, keptLength: 119 }]);
   });
 
+  test("a calendar under 1 hour per day stops the load with C0801 at the calendar (CPM-173)", () => {
+    const { read, diagnostics } = importP6Xml(p6({ calendars: calendar("5", "Half Hour", { hoursPerDay: "0.5" }) }));
+    assert.equal(read, undefined);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "calendars[0].hoursPerDay" }]]);
+  });
+
   test("a WBS code or an Activity ID over P6's limit, or a period off the half hour, stops the load with C0801", () => {
     const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     const long = "X".repeat(41);

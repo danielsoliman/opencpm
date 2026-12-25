@@ -11,7 +11,7 @@ import {
   SS_LAG_FROM,
   TOTAL_FLOAT,
 } from "./keywords.ts";
-import { MAX_LENGTH, textUpTo } from "./limits.ts";
+import { hoursPerDaySchema, MAX_LENGTH, textUpTo } from "./limits.ts";
 import { localDateSchema, localDateTimeSchema, periodEndSchema, periodStartSchema } from "./time.ts";
 import { durationMinutesSchema, lagMinutesSchema } from "./workTime.ts";
 
@@ -50,7 +50,7 @@ const calendarSchema = z.strictObject({
   id: calendarIdSchema,
   name: textUpTo(MAX_LENGTH.calendarName),
   scope: z.enum(CALENDAR_SCOPES).default(DEFAULTS.calendarScope),
-  hoursPerDay: z.number().min(0.5).max(24).multipleOf(0.5),
+  hoursPerDay: hoursPerDaySchema,
   week: z.strictObject({
     mon: dayPeriods,
     tue: dayPeriods,

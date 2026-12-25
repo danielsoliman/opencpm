@@ -162,11 +162,8 @@ describe("a schedule written in OpenCPM comes back from P6 XML the same, except 
   });
 });
 
-const hasHalfHourWorkdayCpm173 = (schedule: Schedule) => schedule.calendars.some(({ hoursPerDay }) => hoursPerDay < 1);
-
 test("a random schedule with odd names, WBS and codes comes back from P6 XML the same, except calendar IDs, exception names, EPS codes, missing sort orders and characters XML can't hold", async () => {
-  const schedules = randomNamedSchedule.filter((schedule) => !hasHalfHourWorkdayCpm173(schedule));
-  await checkEvery(schedules, 300, (schedule) => {
+  await checkEvery(randomNamedSchedule, 300, (schedule) => {
     const again = readBack(exported(schedule));
     assert.deepEqual(canonical(again), canonical(asReadBack(schedule, again)), textOf(schedule));
   });

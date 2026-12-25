@@ -120,6 +120,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - A carriage return in a name survives a P6 XML export and import. It used to come back as a line break.
 - The P6 XML import reads a character written as a number code: `Caf&#233;` comes in as `Café`. It used to come in as the code.
 - The P6 XML export keeps an activity on its own WBS node and code value when a WBS code, a code or a value holds the invisible character 0. The export used to take the WBS code `A`, character 0, `B` for the path `A.B`, and could put the activity on the other one.
+- The P6 XML import refuses an activity code whose value belongs to another code type, naming the activity and both ObjectIds. The activity used to come in with the value's name under the wrong code type.
 
 ## 0.4.0
 

@@ -2,6 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule } from "../src/schema/readSchedule.ts";
 import type { ScheduleInput } from "../src/schema/schedule.ts";
+import { parse, withBasics, type Files } from "./helpers/project.ts";
 
 const day = [{ start: "08:00", end: "16:00" }];
 
@@ -285,4 +286,51 @@ test("a duplicate ID names both places", () => {
   assert.equal(diagnostics.length, 1);
   assert.deepEqual(diagnostics[0]?.where, { file: "building.cpm", line: 9 });
   assert.match(diagnostics[0]?.message ?? "", /site\.cpm:4/);
+});
+
+describe("the words for activity codes that clash, in data and in .cpm text", () => {
+  type Clash = { data: NonNullable<ScheduleInput["codes"]>; inData: object; text: Files; inText: object };
+  const clashes: Record<string, Clash> = {
+    "two codes with one name": {
+      data: [{ name: "Area" }, { name: "Area" }],
+      inData: { code: "C0514", where: { path: "codes[1].name" }, message: "Code Area is also defined at codes[0].name" },
+      text: { "codes/a.cpm": "code Area\n", "codes/b.cpm": "code Area\n" },
+      inText: { code: "C0514", where: { file: "codes/b.cpm", line: 1 }, message: "Code Area is also defined at codes/a.cpm:1" },
+    },
+    "two values alike": {
+      data: [{ name: "Area", values: [{ value: "N" }, { value: "N" }] }],
+      inData: { code: "C0515", where: { path: "codes[0].values[1].value" }, message: "Value N of code Area is also defined at codes[0].values[0].value" },
+      text: { "codes/a.cpm": "code Area\n    value N\n    value N\n" },
+      inText: { code: "C0515", where: { file: "codes/a.cpm", line: 3 }, message: "Value N of code Area is also defined at codes/a.cpm:2" },
+    },
+    "a value longer than its code allows": {
+      data: [{ name: "Area", maxLength: 2, values: [{ value: "ABC" }] }],
+      inData: { code: "C0513", where: { path: "codes[0].values[0].value" }, message: "Value ABC is 3 characters long; code Area has max-length 2" },
+      text: { "codes/a.cpm": "code Area\n    max-length 2\n    value ABC\n" },
+      inText: { code: "C0513", where: { file: "codes/a.cpm", line: 3 }, message: "Value ABC is 3 characters long; code Area has max-length 2" },
+    },
+    "values with and without a sort-order": {
+      data: [{ name: "Area", values: [{ value: "N", sortOrder: 10 }, { value: "S" }] }],
+      inData: { code: "C0516", where: { path: "codes[0].values[1]" }, message: "Value S of code Area has no sort-order, but N has one: siblings all have one or none do" },
+      text: { "codes/a.cpm": "code Area\n    value N sort-order 10\n    value S\n" },
+      inText: { code: "C0516", where: { file: "codes/a.cpm", line: 3 }, message: "Value S of code Area has no sort-order, but N has one: siblings all have one or none do" },
+    },
+    "codes with and without a sort-order": {
+      data: [{ name: "Area", sortOrder: 1 }, { name: "Zone" }],
+      inData: { code: "C0516", where: { path: "codes[1]" }, message: "Code Zone has no sort-order, but code Area has one: siblings all have one or none do" },
+      text: { "codes/a.cpm": "code Area\n    sort-order 1\n", "codes/b.cpm": "code Zone\n" },
+      inText: { code: "C0516", where: { file: "codes/b.cpm", line: 1 }, message: "Code Zone has no sort-order, but code Area has one: siblings all have one or none do" },
+    },
+  };
+
+  for (const [what, { data, inData, text, inText }] of Object.entries(clashes)) {
+    test(`${what}, in data`, () => {
+      const diagnostics = checked((s) => {
+        s.codes = data;
+        for (const each of s.activities) each.codes = [];
+      });
+      assert.deepEqual(diagnostics, [inData]);
+    });
+    test(`${what}, in .cpm text`, () => assert.deepEqual(parse(withBasics(text)).diagnostics, [inText]));
+  }
 });

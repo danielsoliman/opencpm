@@ -190,3 +190,9 @@ Not in OpenCPM yet, and an error if written: activity notes, secondary constrain
 - Model long-lead items as chains: submit, review, fabricate and deliver, with the delivery driving the installation. Put the lead time in the fabrication duration, never in a lag.
 - Names are short verb-object phrases in title case ("Erect Structural Steel"). Milestones are named for the event ("Building Dry-In").
 - When editing, change only what was asked. Keep every Activity ID; never renumber or reuse one.
+
+## When you finish writing
+
+Run `opencpm check <folder>` on the project folder (`npx opencpm check <folder>` if the command isn't installed). If it fails, fix the errors it prints and run it again. Don't say you're done until it passes, which means it exits 0; warnings, such as open ends, don't fail it.
+
+If you can't run it, or it fails on something other than the schedule, such as a file it can't read, tell the user the schedule isn't checked and why.

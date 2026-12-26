@@ -39,8 +39,8 @@ export const ACTIVITY_DEFAULTS: Fields = {
 };
 
 export let nextObjectId = 1000;
-export function activity(id: string, fields: Fields = {}) {
-  return element("Activity", { ...ACTIVITY_DEFAULTS, Id: id, Name: `Activity ${id}`, ObjectId: String(nextObjectId++), ...fields });
+export function activity(id: string, fields: Fields = {}, inner = "") {
+  return element("Activity", { ...ACTIVITY_DEFAULTS, Id: id, Name: `Activity ${id}`, ObjectId: String(nextObjectId++), ...fields }, inner);
 }
 
 export const relationship = (predecessorObjectId: number, successorObjectId: number, type: string, lag = "0.0", projects: { predecessor?: string; successor?: string } = {}) =>

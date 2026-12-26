@@ -452,6 +452,12 @@ function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates
   return stored;
 }
 
+function linksTwoProjects(relationship: XmlElement): boolean {
+  const predecessor = objectIdAt(relationship, "PredecessorProjectObjectId");
+  const successor = objectIdAt(relationship, "SuccessorProjectObjectId");
+  return predecessor !== undefined && successor !== undefined && predecessor !== successor;
+}
+
 function importProject(xml: string): ImportResult {
   const original = parseXml(xml);
   const root = keepRead(original);
@@ -547,14 +553,20 @@ function importProject(xml: string): ImportResult {
 
   const activityElements = children(project, "Activity");
   const idByObjectId = new Map(activityElements.map((element, i) => [objectIdOf(element, `Project.Activity[${i}]`), required(element, "Id", `Project.Activity[${i}]`)]));
+  const relationships = children(project, "Relationship");
+  if (relationships.length > 0 && activityElements.length === 0) throw new P6FileError("This P6 XML file has relationships but no activities. Export it from P6 again.");
+  const unfilteredRelationships = children(original, "Project").flatMap((unfiltered) => children(unfiltered, "Relationship"));
   const predecessors = new Map<P6ObjectId, ActivityInput["predecessors"]>();
-  children(project, "Relationship").forEach((relationship, i) => {
+  relationships.forEach((relationship, i) => {
     const where = `Project.Relationship[${i}]`;
     const predecessorObjectId = objectIdAt(relationship, "PredecessorActivityObjectId");
     const successor = objectIdAt(relationship, "SuccessorActivityObjectId");
     const predecessor = predecessorObjectId === undefined ? undefined : idByObjectId.get(predecessorObjectId);
     const successorId = successor === undefined ? undefined : idByObjectId.get(successor);
-    if (predecessor === undefined || successor === undefined || successorId === undefined) throw new P6FileError(`${where} links an activity outside this project`);
+    if (predecessor === undefined || successor === undefined || successorId === undefined) {
+      const unfiltered = unfilteredRelationships[i];
+      throw new P6FileError(unfiltered && linksTwoProjects(unfiltered) ? `${where} links an activity outside this project` : `${where} links an activity that isn't in this P6 XML file. Export it from P6 again.`);
+    }
     const lag = requiredMinutes(relationship, "Lag", { where, whose: `The relationship from ${predecessor} to ${successorId}` }, diagnostics);
     const list = predecessors.get(successor) ?? [];
     list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), "relationship Type"), lag });
@@ -604,7 +616,7 @@ function importProject(xml: string): ImportResult {
   };
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, or an activity code whose value belongs to another code type. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   try {

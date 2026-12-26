@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { COMMANDS, helpText, usageLine } from "../src/commands.ts";
@@ -7,6 +8,7 @@ import { COMMANDS, helpText, usageLine } from "../src/commands.ts";
 const SOURCE = join(import.meta.dirname, "../src/index.ts");
 const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 const A_FILE = join(CLINIC, "project.cpm");
+const LANGUAGE = readFileSync(join(import.meta.dirname, "../../../LANGUAGE.md"), "utf8");
 
 const opencpm = (...args: string[]) => {
   const { status, stdout, stderr } = spawnSync(process.execPath, [SOURCE, ...args], { encoding: "utf8" });
@@ -33,6 +35,14 @@ describe("the help", () => {
     const columns = COMMANDS.map((entry, i) => (lines[i + 1] ?? "").lastIndexOf(entry.summary));
     assert.deepEqual(new Set(columns), new Set([2 + longest + 3]));
   });
+});
+
+test("LANGUAGE.md ends by telling the agent to run check, spelled as the command is", () => {
+  const check = COMMANDS.find((entry) => entry.name === "check");
+  assert.ok(check);
+  const lastSection = LANGUAGE.slice(LANGUAGE.lastIndexOf("\n## "));
+  assert.ok(lastSection.includes(`Run \`${usageLine(check)}\``), lastSection);
+  assert.ok(lastSection.includes("Don't say you're done until it passes"), lastSection);
 });
 
 describe("arguments the command line refuses", () => {

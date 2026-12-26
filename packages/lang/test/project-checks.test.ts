@@ -288,46 +288,52 @@ test("a duplicate ID names both places", () => {
   assert.match(diagnostics[0]?.message ?? "", /site\.cpm:4/);
 });
 
-describe("the words for activity codes that clash, in data and in .cpm text", () => {
-  type Clash = { data: NonNullable<ScheduleInput["codes"]>; inData: object; text: Files; inText: object };
+describe("the words for activity codes and WBS that clash, in data and in .cpm text", () => {
+  type Clash = { data: Partial<ScheduleInput>; inData: object; text: Files; inText: object };
   const clashes: Record<string, Clash> = {
     "two codes with one name": {
-      data: [{ name: "Area" }, { name: "Area" }],
+      data: { codes: [{ name: "Area" }, { name: "Area" }] },
       inData: { code: "C0514", where: { path: "codes[1].name" }, message: "Code Area is also defined at codes[0].name" },
       text: { "codes/a.cpm": "code Area\n", "codes/b.cpm": "code Area\n" },
       inText: { code: "C0514", where: { file: "codes/b.cpm", line: 1 }, message: "Code Area is also defined at codes/a.cpm:1" },
     },
     "two values alike": {
-      data: [{ name: "Area", values: [{ value: "N" }, { value: "N" }] }],
+      data: { codes: [{ name: "Area", values: [{ value: "N" }, { value: "N" }] }] },
       inData: { code: "C0515", where: { path: "codes[0].values[1].value" }, message: "Value N of code Area is also defined at codes[0].values[0].value" },
       text: { "codes/a.cpm": "code Area\n    value N\n    value N\n" },
       inText: { code: "C0515", where: { file: "codes/a.cpm", line: 3 }, message: "Value N of code Area is also defined at codes/a.cpm:2" },
     },
     "a value longer than its code allows": {
-      data: [{ name: "Area", maxLength: 2, values: [{ value: "ABC" }] }],
+      data: { codes: [{ name: "Area", maxLength: 2, values: [{ value: "ABC" }] }] },
       inData: { code: "C0513", where: { path: "codes[0].values[0].value" }, message: "Value ABC is 3 characters long; code Area has max-length 2" },
       text: { "codes/a.cpm": "code Area\n    max-length 2\n    value ABC\n" },
       inText: { code: "C0513", where: { file: "codes/a.cpm", line: 3 }, message: "Value ABC is 3 characters long; code Area has max-length 2" },
     },
     "values with and without a sort-order": {
-      data: [{ name: "Area", values: [{ value: "N", sortOrder: 10 }, { value: "S" }] }],
+      data: { codes: [{ name: "Area", values: [{ value: "N", sortOrder: 10 }, { value: "S" }] }] },
       inData: { code: "C0516", where: { path: "codes[0].values[1]" }, message: "Value S of code Area has no sort-order, but N has one: siblings all have one or none do" },
       text: { "codes/a.cpm": "code Area\n    value N sort-order 10\n    value S\n" },
       inText: { code: "C0516", where: { file: "codes/a.cpm", line: 3 }, message: "Value S of code Area has no sort-order, but N has one: siblings all have one or none do" },
     },
     "codes with and without a sort-order": {
-      data: [{ name: "Area", sortOrder: 1 }, { name: "Zone" }],
+      data: { codes: [{ name: "Area", sortOrder: 1 }, { name: "Zone" }] },
       inData: { code: "C0516", where: { path: "codes[1]" }, message: "Code Zone has no sort-order, but code Area has one: siblings all have one or none do" },
       text: { "codes/a.cpm": "code Area\n    sort-order 1\n", "codes/b.cpm": "code Zone\n" },
       inText: { code: "C0516", where: { file: "codes/b.cpm", line: 1 }, message: "Code Zone has no sort-order, but code Area has one: siblings all have one or none do" },
+    },
+    "WBS with and without a sort-order": {
+      data: { wbs: [{ path: ["SITE"], name: "Sitework", sortOrder: 10 }, { path: ["BLDG"], name: "Building" }] },
+      inData: { code: "C0516", where: { path: "wbs[1]" }, message: "WBS BLDG has no sort-order, but SITE beside it has one: siblings all have one or none do" },
+      text: { "a.cpm": 'wbs SITE "Sitework" sort-order 10\nwbs BLDG "Building"\n' },
+      inText: { code: "C0516", where: { file: "a.cpm", line: 2 }, message: "WBS BLDG has no sort-order, but SITE beside it has one: siblings all have one or none do" },
     },
   };
 
   for (const [what, { data, inData, text, inText }] of Object.entries(clashes)) {
     test(`${what}, in data`, () => {
       const diagnostics = checked((s) => {
-        s.codes = data;
-        for (const each of s.activities) each.codes = [];
+        Object.assign(s, data);
+        for (const each of s.activities) Object.assign(each, { codes: [], wbs: [] });
       });
       assert.deepEqual(diagnostics, [inData]);
     });

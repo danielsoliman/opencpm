@@ -2,8 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
-import { importP6Xml } from "../src/read.ts";
-import { element, p6 } from "./p6File.ts";
+import { element, p6, scheduleOf } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
 const PER_WBS_NODE = 100;
@@ -52,13 +51,6 @@ function assertScales(what: string, small: () => void, big: () => void) {
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 ${what} took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 }
 
-const importedFrom = (xml: string): Schedule => {
-  const { read, diagnostics } = importP6Xml(xml);
-  assert.deepEqual(diagnostics, []);
-  assert.ok(read);
-  return read.schedule;
-};
-
 test(`exporting 20,000 activities takes at most ${MAX_TIME_RATIO} times as long as 2,000, and writes all 20,000`, () => {
   const small = generated(2000);
   const big = generated(20000);
@@ -69,8 +61,8 @@ test(`exporting 20,000 activities takes at most ${MAX_TIME_RATIO} times as long 
 test(`importing 20,000 activities takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
   const small = exportP6Xml(generated(2000)).xml;
   const big = exportP6Xml(generated(20000)).xml;
-  assertScales("activities", () => importedFrom(small), () => importedFrom(big));
-  assert.equal(importedFrom(big).activities.length, 20000);
+  assertScales("activities", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(scheduleOf(big).activities.length, 20000);
 });
 
 const withCodeValues = (count: number) =>
@@ -83,6 +75,6 @@ const withCodeValues = (count: number) =>
 test(`importing 20,000 activity code values takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
   const small = withCodeValues(2000);
   const big = withCodeValues(20000);
-  assertScales("activity code values", () => importedFrom(small), () => importedFrom(big));
-  assert.equal(importedFrom(big).codes[0]?.values.length, 20000);
+  assertScales("activity code values", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(scheduleOf(big).codes[0]?.values.length, 20000);
 });

@@ -52,7 +52,6 @@ const inProgress = (fields: Fields) =>
       SecondaryConstraintDate: "2027-04-05T16:00:00",
       ExpectedFinishDate: "2027-03-05T16:00:00",
       SuspendDate: "2027-02-08T08:00:00",
-      ResumeDate: "2027-02-15T08:00:00",
       ...fields,
     },
     assigned("71", "710") + assigned("82", "820"),
@@ -65,6 +64,7 @@ const completed = activity("A2", {
   CalendarObjectId: "6",
   ActualStartDate: "2027-01-05T08:00:00",
   ActualFinishDate: "2027-01-08T16:00:00",
+  ResumeDate: "2027-01-07T08:00:00",
 });
 
 const OPTIONS_IN_THE_BLOCK = {

@@ -29,7 +29,12 @@ const IN_PROGRESS = { Status: "In Progress", ActualStartDate: STARTED };
 const COMPLETED = { Status: "Completed", ActualStartDate: STARTED, ActualFinishDate: FINISHED };
 
 describe("a value the import doesn't need is ignored, however broken", () => {
-  for (const [what, type] of [["a Start Milestone", START_MILESTONE], ["a Finish Milestone", FINISH_MILESTONE], ["a level of effort", LEVEL_OF_EFFORT]] as const) {
+  for (const [what, type] of [
+    ["a Start Milestone", START_MILESTONE],
+    ["a Finish Milestone", FINISH_MILESTONE],
+    ["a level of effort that's Not Started", LEVEL_OF_EFFORT],
+    ["a level of effort that's In Progress", { ...LEVEL_OF_EFFORT, ...IN_PROGRESS }],
+  ] as const) {
     for (const field of ["PlannedDuration", "RemainingDuration"]) {
       for (const broken of ["five", "-8"]) ignores(`${field} "${broken}" on ${what}`, activityWith(field, type), { broken });
     }
@@ -50,8 +55,10 @@ describe("a value the import doesn't need is ignored, however broken", () => {
     for (const field of unused) ignores(`${field} on February 30, on ${what}`, activityWith(field, fields), { broken: FEBRUARY_30 });
   }
 
-  for (const prefix of ["", "Remaining"]) {
-    for (const date of ["EarlyStartDate", "EarlyFinishDate", "LateStartDate", "LateFinishDate"]) ignores(`${prefix}${date} on February 30`, activityWith(`${prefix}${date}`), { broken: FEBRUARY_30 });
+  const REMAINING_LATE_DATES = { RemainingLateStartDate: STARTED, RemainingLateFinishDate: FINISHED };
+  for (const date of ["EarlyStartDate", "EarlyFinishDate", "LateStartDate", "LateFinishDate"]) {
+    ignores(`${date} on February 30`, activityWith(date), { broken: FEBRUARY_30 });
+    ignores(`Remaining${date} on February 30, when P6 stored no other early or late dates`, activityWith(`Remaining${date}`, REMAINING_LATE_DATES), { broken: FEBRUARY_30 });
   }
 
   ignores("PrimaryConstraintDate with no constraint", activityWith("PrimaryConstraintDate"), { broken: "banana" });
@@ -70,10 +77,11 @@ describe("a value the import doesn't need is ignored, however broken", () => {
 
   ignores(`a color that's only "#"`, (value) => p6({ codes: element("ActivityCodeType", { ObjectId: "71", Name: "Phase" }) + element("ActivityCode", { ObjectId: "710", CodeTypeObjectId: "71", CodeValue: "N", Color: value }) }), { broken: "#" });
 
-  const mondayTwice = (first: string) =>
-    p6({ calendars: calendar("5", "Five day").replace("<StandardWorkWeek>", `<StandardWorkWeek><StandardWorkHours><DayOfWeek>Monday</DayOfWeek>${first}</StandardWorkHours>`) });
-  ignores("a start off the half hour, on a weekday the calendar holds again later", (start = "") => mondayTwice(workTime(start, "11:59:00")), { broken: "06:10:00", good: "06:00:00" });
-  ignores("a finish off the half hour, on a weekday the calendar holds again later", (finish = "") => mondayTwice(workTime("06:00:00", finish)), { broken: "11:50:00", good: "11:59:00" });
+  const withEarlierMonday = (hours: string) =>
+    p6({ calendars: calendar("5", "Five day").replace("<StandardWorkWeek>", `<StandardWorkWeek><StandardWorkHours><DayOfWeek>Monday</DayOfWeek>${hours}</StandardWorkHours>`) });
+  const oneMonday = p6({ calendars: calendar("5", "Five day") });
+  ignores("a start off the half hour, on a weekday the calendar holds again later", (start) => (start === undefined ? oneMonday : withEarlierMonday(workTime(start, "11:59:00"))), { broken: "06:10:00" });
+  ignores("a finish off the half hour, on a weekday the calendar holds again later", (finish) => (finish === undefined ? oneMonday : withEarlierMonday(workTime("06:00:00", finish))), { broken: "11:50:00" });
 });
 
 describe("a Resource calendar nobody uses", () => {
@@ -81,6 +89,7 @@ describe("a Resource calendar nobody uses", () => {
   const crane = (options: Parameters<typeof calendar>[2] = {}, name = "Crane") => calendar("62", name, { ...options, type: "Resource" });
   const exceptionOn = (date: string, periods: string) => `<HolidayOrException><Date>${date}</Date>${periods}</HolidayOrException>`;
 
+  ignores("its ObjectId", (objectId = "") => withCrane(crane().replace("<ObjectId>62<", `<ObjectId>${objectId}<`)), { broken: "banana", good: "62" });
   ignores("its name", (name = "") => withCrane(crane({}, name)), { broken: "x".repeat(300), good: "Crane" });
   ignores("its hours per day", (hoursPerDay = "") => withCrane(crane({ hoursPerDay })), { broken: "banana", good: "8.0" });
   ignores("a day of its week", (day = "") => withCrane(crane().replace("Monday", day)), { broken: "Mon", good: "Monday" });

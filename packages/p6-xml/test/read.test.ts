@@ -582,26 +582,29 @@ describe("recorded per activity", () => {
   });
 
   test("an open activity with no early or late date keeps its remaining ones; one with any of them, a complete one, or one P6 never calculated doesn't", () => {
-    const remaining = {
-      RemainingEarlyStartDate: "2027-03-01T08:00:00",
-      RemainingEarlyFinishDate: "2027-03-01T16:00:00",
-      RemainingLateStartDate: "2027-03-08T08:00:00",
-      RemainingLateFinishDate: "2027-03-08T16:00:00",
-    };
+    const remainingEarly = { RemainingEarlyStartDate: "2027-03-01T08:00:00", RemainingEarlyFinishDate: "2027-03-01T16:00:00" };
+    const remainingLateStart = { RemainingLateStartDate: "2027-03-08T08:00:00" };
+    const remainingLateFinish = { RemainingLateFinishDate: "2027-03-08T16:00:00" };
+    const remaining = { ...remainingEarly, ...remainingLateStart, ...remainingLateFinish };
     const result = read(
       p6({
         inside:
           wbs("100", "SITE", "Sitework") +
           activity("R1", remaining) +
           activity("R2", { ...remaining, Status: "In Progress", ActualStartDate: "2027-02-26T08:00:00", RemainingDuration: "8.0" }) +
+          activity("R3", { ...remainingEarly, ...remainingLateStart }) +
+          activity("R4", { ...remainingEarly, ...remainingLateFinish }) +
           activity("L1", { ...remaining, LateStartDate: "2027-03-09T08:00:00", LateFinishDate: "2027-03-09T16:00:00" }) +
           activity("C1", { ...remaining, Status: "Completed", ActualStartDate: "2027-02-25T08:00:00", ActualFinishDate: "2027-02-25T16:00:00" }) +
-          activity("N1", { RemainingEarlyStartDate: remaining.RemainingEarlyStartDate, RemainingEarlyFinishDate: remaining.RemainingEarlyFinishDate }),
+          activity("N1", remainingEarly),
       }),
     );
-    const fromRemaining = { earlyStart: "2027-03-01T08:00", earlyFinish: "2027-03-01T16:00", lateStart: "2027-03-08T08:00", lateFinish: "2027-03-08T16:00" };
+    const early = { earlyStart: "2027-03-01T08:00", earlyFinish: "2027-03-01T16:00" };
+    const fromRemaining = { ...early, lateStart: "2027-03-08T08:00", lateFinish: "2027-03-08T16:00" };
     assert.deepEqual(result.activities.get("R1")?.stored, fromRemaining);
     assert.deepEqual(result.activities.get("R2")?.stored, fromRemaining);
+    assert.deepEqual(result.activities.get("R3")?.stored, { ...early, lateStart: "2027-03-08T08:00" });
+    assert.deepEqual(result.activities.get("R4")?.stored, { ...early, lateFinish: "2027-03-08T16:00" });
     assert.deepEqual(result.activities.get("L1")?.stored, { lateStart: "2027-03-09T08:00", lateFinish: "2027-03-09T16:00" });
     assert.deepEqual(result.activities.get("C1")?.stored, {});
     assert.deepEqual(result.activities.get("N1")?.stored, {});

@@ -4,6 +4,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+## 0.6.0
+
+No change to the public API.
+
 ### Notes
 
 - `importP6Xml` names the item, the field and the problem in every message, in P6's words.

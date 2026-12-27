@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
+import { element, p6, scheduleOf } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
 const PER_WBS_NODE = 100;
@@ -45,10 +46,35 @@ function generated(count: number): Schedule {
   return schedule;
 }
 
+function assertScales(what: string, small: () => void, big: () => void) {
+  const { smallMs, bigMs, ratio } = timeRatio(small, big, cpuMs);
+  assert.ok(ratio <= MAX_TIME_RATIO, `2,000 ${what} took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+}
+
 test(`exporting 20,000 activities takes at most ${MAX_TIME_RATIO} times as long as 2,000, and writes all 20,000`, () => {
   const small = generated(2000);
   const big = generated(20000);
-  const { smallMs, bigMs, ratio } = timeRatio(() => exportP6Xml(small), () => exportP6Xml(big), cpuMs);
-  assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+  assertScales("activities", () => exportP6Xml(small), () => exportP6Xml(big));
   assert.equal(exportP6Xml(big).xml?.match(/<Activity>/g)?.length, 20000);
+});
+
+test(`importing 20,000 activities takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
+  const small = exportP6Xml(generated(2000)).xml;
+  const big = exportP6Xml(generated(20000)).xml;
+  assertScales("activities", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(scheduleOf(big).activities.length, 20000);
+});
+
+const withCodeValues = (count: number) =>
+  p6({
+    codes:
+      element("ActivityCodeType", { ObjectId: "71", Name: "Phase" }) +
+      Array.from({ length: count }, (_, n) => element("ActivityCode", { ObjectId: `${1000 + n}`, CodeTypeObjectId: "71", CodeValue: `P${n}` })).join(""),
+  });
+
+test(`importing 20,000 activity code values takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
+  const small = withCodeValues(2000);
+  const big = withCodeValues(20000);
+  assertScales("activity code values", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(scheduleOf(big).codes[0]?.values.length, 20000);
 });

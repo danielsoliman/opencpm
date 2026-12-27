@@ -31,7 +31,7 @@ const sourceSchema = z.strictObject({ file: z.string(), line: z.number().int().p
 
 const wbsPathSchema = z.array(wbsCodeSchema);
 
-const sortOrderSchema = z.number().int();
+export const sortOrderSchema = z.number().int();
 
 const periodSchema = z.strictObject({ start: periodStartSchema, end: periodEndSchema });
 const dayPeriods = z.array(periodSchema).default(() => []);
@@ -46,9 +46,11 @@ const exceptionSchema = z.discriminatedUnion("kind", [
   }),
 ]);
 
+export const calendarNameSchema = textUpTo(MAX_LENGTH.calendarName);
+
 const calendarSchema = z.strictObject({
   id: calendarIdSchema,
-  name: textUpTo(MAX_LENGTH.calendarName),
+  name: calendarNameSchema,
   scope: z.enum(CALENDAR_SCOPES).default(DEFAULTS.calendarScope),
   hoursPerDay: hoursPerDaySchema,
   week: z.strictObject({
@@ -78,6 +80,8 @@ const optionsSchema = z.strictObject({
   openEndsCritical: z.boolean().default(DEFAULTS.openEndsCritical),
 });
 
+export const wbsSeparatorSchema = z.string().regex(/^[^A-Za-z0-9\s"]$/);
+
 const projectSchema = z.strictObject({
   name: textUpTo(MAX_LENGTH.projectName),
   id: projectIdSchema,
@@ -86,27 +90,28 @@ const projectSchema = z.strictObject({
   calendar: calendarIdSchema,
   finishBy: localDateTimeSchema.optional(),
   options: optionsSchema,
-  wbsSeparator: z
-    .string()
-    .regex(/^[^A-Za-z0-9\s"]$/)
-    .prefault(DEFAULTS.wbsSeparator),
+  wbsSeparator: wbsSeparatorSchema.prefault(DEFAULTS.wbsSeparator),
   source: sourceSchema.optional(),
 });
 
 export const colorSchema = z.string().regex(/^[0-9A-Fa-f]{6}$/);
 
+export const codeDescriptionSchema = textUpTo(MAX_LENGTH.codeDescription);
+
 const codeValueEntrySchema = z.strictObject({
   value: codeValueSchema,
-  description: textUpTo(MAX_LENGTH.codeDescription).default(""),
+  description: codeDescriptionSchema.default(""),
   sortOrder: sortOrderSchema.optional(),
   color: colorSchema.optional(),
   source: sourceSchema.optional(),
 });
 
+export const codeMaxLengthSchema = z.number().int().min(1).max(MAX_LENGTH.codeValue);
+
 const codeDefinitionSchema = z.strictObject({
   name: codeTypeSchema,
   scope: z.enum(CODE_SCOPES).default(DEFAULTS.codeScope),
-  maxLength: z.number().int().min(1).max(MAX_LENGTH.codeValue).optional(),
+  maxLength: codeMaxLengthSchema.optional(),
   secure: z.boolean().default(false),
   sortOrder: sortOrderSchema.optional(),
   values: z.array(codeValueEntrySchema).default(() => []),

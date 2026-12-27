@@ -1,15 +1,25 @@
 export * from "./schema/keywords.ts";
-export { projectIdSchema } from "./schema/ids.ts";
-export { lengthInP6, MAX_LENGTH } from "./schema/limits.ts";
+export { activityIdSchema, codeTypeSchema, codeValueSchema, projectIdSchema, wbsCodeSchema } from "./schema/ids.ts";
+export { HOURS_PER_DAY, hoursPerDaySchema, lengthInP6, MAX_LENGTH } from "./schema/limits.ts";
 export type { ActivityId, CalendarId, CodeType, CodeValue, ProjectId, WbsCode, WbsPath } from "./schema/ids.ts";
+export { localDateSchema, localDateTimeSchema, periodEndSchema, periodStartSchema } from "./schema/time.ts";
 export type { LocalDate, LocalDateTime } from "./schema/time.ts";
 export type { DurationMinutes, LagMinutes, WorkTimeParts } from "./schema/workTime.ts";
-export { formatWorkTime } from "./schema/workTime.ts";
+export { durationMinutesSchema, formatWorkTime, lagMinutesSchema } from "./schema/workTime.ts";
 export { diagnosticCodes } from "./schema/codes.ts";
 export type { DiagnosticCode, ErrorCode, LimitationCode, WarningCode } from "./schema/codes.ts";
 export { sortDiagnostics, whereOf } from "./schema/diagnostic.ts";
 export type { Diagnostic, Where } from "./schema/diagnostic.ts";
-export { DEFAULTS, scheduleSchema } from "./schema/schedule.ts";
+export {
+  calendarNameSchema,
+  codeDescriptionSchema,
+  codeMaxLengthSchema,
+  colorSchema,
+  DEFAULTS,
+  scheduleSchema,
+  sortOrderSchema,
+  wbsSeparatorSchema,
+} from "./schema/schedule.ts";
 export type {
   Activity,
   Calendar,
@@ -27,7 +37,8 @@ export type {
   WbsNode,
 } from "./schema/schedule.ts";
 export { codeOrder, codesInDisplayOrder, displayOrder, valuesInDisplayOrder, wbsInDisplayOrder } from "./schema/displayOrder.ts";
-export { codeChecks, wbsNameChecks } from "./schema/projectChecks.ts";
+export { codeChecks, codeClashes, wbsNameChecks } from "./schema/projectChecks.ts";
+export type { CodeClash } from "./schema/projectChecks.ts";
 export { readSchedule, readShape, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
 export { calculatedSchema } from "./schema/calculated.ts";

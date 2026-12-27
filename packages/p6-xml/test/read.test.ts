@@ -235,6 +235,12 @@ describe("calendars", () => {
     );
   });
 
+  test("a second work week in one calendar is ignored", () => {
+    const oneWeek = calendar("5", "Standard");
+    const second = `<StandardWorkWeek><StandardWorkHours><DayOfWeek>Monday</DayOfWeek>${workTime("10:00:00", "11:59:00")}</StandardWorkHours></StandardWorkWeek>`;
+    assert.deepEqual(scheduleOf(p6({ calendars: oneWeek.replace("</Calendar>", `${second}</Calendar>`) })).calendars, scheduleOf(p6({ calendars: oneWeek })).calendars);
+  });
+
   test("a calendar with no Type reads as project", () => {
     assert.deepEqual(
       scheduleOf(p6({ calendars: calendar("5", "Untyped", { type: null }) })).calendars.map((c) => c.scope),

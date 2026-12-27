@@ -124,6 +124,7 @@ type CodeValueMessage =
   | "59 a code value's sequence number that isn't a number"
   | "59 a code value's sequence number, under an activity code whose name is only spaces"
   | "60 a bad color"
+  | "60 a color with a # in the middle"
   | "61 a code value longer than its activity code allows"
   | `62 two code values alike${"" | ", with one description" | ", one with no description"}`
   | "63 code values with and without a sequence number";
@@ -191,6 +192,7 @@ type RelationshipMessage =
   | "90 no predecessor or successor"
   | `91 a ${End} that isn't in the file`
   | "91 neither end is in the file"
+  | `91 a ${End} that isn't in the file, on a relationship that names one project`
   | `92 a ${End} in another project`
   | "93 no Relationship Type"
   | "93 an unknown Relationship Type"
@@ -586,6 +588,7 @@ const fromTheCodeValues: Record<CodeValueMessage, Expected> = {
     "C0801",
   ),
   "60 a bad color": onValueN({ Color: "#banana" }, "Color", 'the color "#banana" isn\'t six hex digits, such as #FF0000', "C0801"),
+  "60 a color with a # in the middle": onValueN({ Color: "9999#ff" }, "Color", 'the color "9999#ff" isn\'t six hex digits, such as #FF0000', "C0801"),
   "61 a code value longer than its activity code allows": onCodes(
     codeType({ Length: "3" }) + codeValue({ CodeValue: "NORTH" }),
     "ActivityCode[0].CodeValue",
@@ -774,6 +777,18 @@ const fromTheRelationships: Record<RelationshipMessage, Expected> = {
     { PredecessorActivityObjectId: "998", SuccessorActivityObjectId: "999" },
     "PredecessorActivityObjectId",
     `its predecessor isn't in this file (ObjectId 998). ${AGAIN}`,
+  ),
+  "91 a predecessor that isn't in the file, on a relationship that names one project": onRelationship(
+    "Relationship to A1020",
+    { PredecessorActivityObjectId: "999", SuccessorProjectObjectId: undefined },
+    "PredecessorActivityObjectId",
+    `its predecessor isn't in this file (ObjectId 999). ${AGAIN}`,
+  ),
+  "91 a successor that isn't in the file, on a relationship that names one project": onRelationship(
+    "Relationship from A1010",
+    { SuccessorActivityObjectId: "999", PredecessorProjectObjectId: undefined },
+    "SuccessorActivityObjectId",
+    `its successor isn't in this file (ObjectId 999). ${AGAIN}`,
   ),
   "92 a predecessor in another project": onRelationship(
     "Relationship to A1020",

@@ -67,7 +67,31 @@ type CalendarMessage =
   | "42 a start off the half hour, after an empty work period"
   | `43 a finish ${"off the half hour" | "past the end of the day"}, ${WorkPeriodHolder}`;
 
-export type Message = FileMessage | ProjectMessage | CalendarMessage;
+type WbsMessage =
+  | "23 a WBS with no ObjectId"
+  | "23 a WBS with a code and no name or ObjectId"
+  | "23 a WBS with no code, name or ObjectId"
+  | "24 a WBS under itself"
+  | "24 a WBS with no name, under itself"
+  | "25 a WBS code with a . in it"
+  | "26 a WBS code with the project's separator in it"
+  | "27 a WBS code that's too long"
+  | "27 a WBS code that's too long, on a WBS with no name"
+  | "27 a WBS code that's too long, with two WBS and three activities under it"
+  | "28 a reserved WBS code"
+  | "9 a WBS sequence number that isn't whole"
+  | "29 a WBS sequence number that isn't a number"
+  | "29 a WBS sequence number that's too large"
+  | "29 a bad sequence number under a WBS with no code"
+  | "29 a bad sequence number on a WBS with no code or name"
+  | "29 a bad sequence number, with the project's own separator"
+  | "30 two WBS with one code"
+  | "30 two WBS with one code and one name"
+  | "30 two WBS with one code, one with no name"
+  | "30 two WBS with one code, under one with no code"
+  | "30 two WBS with one code, each with a child of one code";
+
+export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage;
 
 export type Expected = { readonly xml: string; readonly code: ErrorCode; readonly place: string; readonly message: string };
 
@@ -270,4 +294,72 @@ const fromTheCalendars: Record<CalendarMessage, Expected> = {
   "43 a finish past the end of the day, in an exception": badFinish("in an exception", "24:29:00"),
 };
 
-export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars };
+const onWbs = (inside: string, place: string, message: string, code: ErrorCode = "C0802", project: Fields = {}): Expected => ({
+  xml: p6({ project, inside: `${inside}${activity("A1000", { WBSObjectId: "99" })}` }),
+  code,
+  place: `Project.WBS${place}`,
+  message,
+});
+
+const LONG_CODE = "x".repeat(41);
+const TOO_LONG = `a WBS code can have up to 40 characters, and "${LONG_CODE}" has 41`;
+const TWINS = "two WBS side by side have this code";
+
+const fromTheWbs: Record<WbsMessage, Expected> = {
+  "23 a WBS with no ObjectId": onWbs(SITE + withoutField(wbs("101", "UTIL", "Utilities", "100"), "ObjectId"), "[1].ObjectId", `WBS "Utilities": it has no ObjectId. ${AGAIN}`),
+  "23 a WBS with a code and no name or ObjectId": onWbs(withoutField(wbs("100", "SITE", " "), "ObjectId"), "[0].ObjectId", `WBS with code "SITE": it has no ObjectId. ${AGAIN}`),
+  "23 a WBS with no code, name or ObjectId": onWbs(withoutField(wbs("100", undefined, ""), "ObjectId"), "[0].ObjectId", `A WBS with no code, name or ObjectId: it has no ObjectId. ${AGAIN}`),
+  "24 a WBS under itself": onWbs(wbs("100", "A", "One", "200") + wbs("200", "B", "Two", "100"), "[0].ParentObjectId", `WBS "One": it sits under itself. ${AGAIN}`),
+  "24 a WBS with no name, under itself": onWbs(wbs("100", "A", "", "100"), "[0].ParentObjectId", `WBS with code "A": it sits under itself. ${AGAIN}`),
+  "25 a WBS code with a . in it": onWbs(wbs("100", "A.B", "Sitework"), "[0].Code", 'WBS "Sitework": the WBS code "A.B" can\'t have a "." in it', "C0509"),
+  "26 a WBS code with the project's separator in it": onWbs(
+    wbs("100", "A/B", "Sitework"),
+    "[0].Code",
+    'WBS "Sitework": the WBS code "A/B" can\'t have the project\'s WBS code separator "/" in it',
+    "C0509",
+    { WBSCodeSeparator: "/" },
+  ),
+  "27 a WBS code that's too long": onWbs(SITE + wbs("101", LONG_CODE, "Utilities", "100"), "[1].Code", `WBS "Utilities": ${TOO_LONG}`, "C0801"),
+  "27 a WBS code that's too long, on a WBS with no name": onWbs(wbs("100", LONG_CODE, ""), "[0].Code", `WBS with ObjectId 100: ${TOO_LONG}`, "C0801"),
+  "27 a WBS code that's too long, with two WBS and three activities under it": onWbs(
+    wbs("100", LONG_CODE, "Sitework") + wbs("101", "UTIL", "Utilities", "100") + wbs("102", "PAVE", "Paving", "100") + ["A1", "A2", "A3"].map((id) => activity(id, { WBSObjectId: "101" })).join(""),
+    "[0].Code",
+    `WBS "Sitework": ${TOO_LONG}`,
+    "C0801",
+  ),
+  "28 a reserved WBS code": onWbs(wbs("100", "node_modules", "Sitework"), "[0].Code", 'WBS "Sitework": OpenCPM reserves the WBS code "node_modules"', "C0801"),
+  "9 a WBS sequence number that isn't whole": onWbs(SITE + wbs("101", "UTIL", "Utilities", "100", "1.5"), "[1].SequenceNumber", 'WBS SITE.UTIL: sequence number "1.5" isn\'t a whole number', "C0801"),
+  "29 a WBS sequence number that isn't a number": onWbs(wbs("100", "SITE", "Sitework", undefined, "first"), "[0].SequenceNumber", 'WBS SITE: sequence number "first" isn\'t a number', "C0801"),
+  "29 a WBS sequence number that's too large": onWbs(wbs("100", "SITE A", "Sitework", undefined, "1e300"), "[0].SequenceNumber", 'WBS "SITE A": sequence number "1e300" isn\'t a value OpenCPM can hold', "C0801"),
+  "29 a bad sequence number under a WBS with no code": onWbs(
+    wbs("100", undefined, "Sitework") + wbs("101", "UTIL", "Utilities", "100", "first"),
+    "[1].SequenceNumber",
+    'WBS "Utilities": sequence number "first" isn\'t a number',
+    "C0801",
+  ),
+  "29 a bad sequence number on a WBS with no code or name": onWbs(wbs("100", undefined, "", undefined, "first"), "[0].SequenceNumber", 'WBS with ObjectId 100: sequence number "first" isn\'t a number', "C0801"),
+  "29 a bad sequence number, with the project's own separator": onWbs(
+    SITE + wbs("101", "UTIL", "Utilities", "100", "first"),
+    "[1].SequenceNumber",
+    'WBS "SITE/UTIL": sequence number "first" isn\'t a number',
+    "C0801",
+    { WBSCodeSeparator: "/" },
+  ),
+  "30 two WBS with one code": onWbs(SITE + wbs("101", "R", "Area 1", "100") + wbs("102", "R", "Area 2", "100"), "[2].Code", `WBS SITE.R: ${TWINS}, "Area 1" and "Area 2"`, "C0502"),
+  "30 two WBS with one code and one name": onWbs(wbs("101", "R", "Area 1") + wbs("102", "R", "Area 1"), "[1].Code", `WBS R: ${TWINS}, both named "Area 1"`, "C0502"),
+  "30 two WBS with one code, one with no name": onWbs(wbs("101", "R", " ") + wbs("102", "R", "Area 2"), "[1].Code", `WBS R: ${TWINS}`, "C0502"),
+  "30 two WBS with one code, under one with no code": onWbs(
+    wbs("100", undefined, "Sitework") + wbs("101", "R", "Area 1", "100") + wbs("102", "R", "Area 2", "100"),
+    "[2].Code",
+    `WBS with code "R": ${TWINS}, "Area 1" and "Area 2"`,
+    "C0502",
+  ),
+  "30 two WBS with one code, each with a child of one code": onWbs(
+    wbs("101", "R", "Area 1") + wbs("102", "R", "Area 2") + wbs("103", "S", "East", "101") + wbs("104", "S", "West", "102"),
+    "[1].Code",
+    `WBS R: ${TWINS}, "Area 1" and "Area 2"`,
+    "C0502",
+  ),
+};
+
+export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs };

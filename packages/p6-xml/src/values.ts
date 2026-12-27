@@ -10,6 +10,9 @@ import {
   periodEndSchema,
   periodStartSchema,
   projectIdSchema,
+  RESERVED_WBS_CODE,
+  sortOrderSchema,
+  wbsCodeSchema,
   wbsSeparatorSchema,
 } from "@opencpm/lang";
 import { quoted } from "./items.ts";
@@ -27,10 +30,13 @@ const numberProblem = (rule: Rule) => (name: string, text: string, value: number
   if (!Number.isFinite(value)) return notANumber(name, text);
   const given = `${name} ${quoted(text)}`;
   if (value < 0 && !canBeNegative(rule)) return `${given} can't be negative`;
+  if (!Number.isInteger(value)) return `${given} isn't a whole number`;
   return `${given} isn't a value OpenCPM can hold`;
 };
 
 export const durationProblem = numberProblem(durationMinutesSchema);
+
+export const sequenceNumberProblem = numberProblem(sortOrderSchema);
 
 export const notADateInP6 = (name: string, text: string) => `${name} ${quoted(text)} isn't a date as P6 writes it`;
 
@@ -65,3 +71,14 @@ export const projectIdProblem = (id: string): string | undefined => (allows(proj
 
 export const separatorProblem = (name: string, separator: string): string | undefined =>
   allows(wbsSeparatorSchema, separator) ? undefined : `the ${name} ${quoted(separator)} has to be one character, and not a letter, a digit, a space or a double quote`;
+
+export function separatorInWbsCode(code: string, separator: string): string | undefined {
+  if (code.includes(".")) return `the WBS code ${quoted(code)} can't have a "." in it`;
+  return code.includes(separator) ? `the WBS code ${quoted(code)} can't have the project's WBS code separator ${quoted(separator)} in it` : undefined;
+}
+
+export function wbsCodeProblem(code: string): string | undefined {
+  if (allows(wbsCodeSchema, code)) return undefined;
+  if (code === RESERVED_WBS_CODE) return `OpenCPM reserves the WBS code ${quoted(code)}`;
+  return `a WBS code can have up to ${MAX_LENGTH.wbsCode} characters, and ${quoted(code)} has ${lengthInP6(code)}`;
+}

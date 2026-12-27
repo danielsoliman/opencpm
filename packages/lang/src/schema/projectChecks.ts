@@ -118,7 +118,7 @@ export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
   });
 }
 
-export function wbsNameChecks(schedule: Schedule): ErrorDiagnostic[] {
+function wbsNameChecks(schedule: Schedule): ErrorDiagnostic[] {
   const firstNamed = new Map<string, { name: string; where: Where }>();
   return schedule.wbs.flatMap(({ path, name, source }, i): ErrorDiagnostic[] => {
     const where = at(source, `wbs[${i}].path`);

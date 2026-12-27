@@ -142,7 +142,7 @@ describe("units", () => {
   test("a WBS code or an Activity ID over P6's limit, or a period off the half hour, stops the load with C0801", () => {
     const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     const long = "X".repeat(41);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "wbs[0].path[0]" }]]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "Project.WBS[0].Code" }]]);
     assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "activities[0].id" }]]);
     assert.deepEqual(
       where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })),
@@ -288,7 +288,7 @@ describe("WBS", () => {
   test("two siblings with one code stop the import with C0502, naming both (CPM-172)", () => {
     const inside = wbs("100", "X", "Slab") + wbs("101", "X", "Footings") + activity("A1") + activity("A2", { WBSObjectId: "101" });
     assert.deepEqual(importP6Xml(p6({ inside })), {
-      diagnostics: [{ code: "C0502", where: { path: "wbs[1].path" }, message: 'WBS X is named "Footings" here and "Slab" at wbs[0].path' }],
+      diagnostics: [{ code: "C0502", where: { path: "Project.WBS[1].Code" }, message: 'WBS X: two WBS side by side have this code, "Slab" and "Footings"' }],
     });
   });
 
@@ -506,7 +506,7 @@ describe("a file that would lose or misread something is refused, saying what is
     ["an activity code of a type that isn't in the file", coded("999", "701"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
     ["an activity code with a value that isn't in the file", coded("700", "999"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
     ["an activity code whose value belongs to another code type", coded("710", "701"), "Project.Activity[0] (A1): activity code pairs TypeObjectId 710 with ValueObjectId 701, a value of code type 700"],
-    ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), "WBS ObjectId 100 is its own ancestor"],
+    ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), 'WBS "One": it sits under itself. Export the project from P6 again.', "Project.WBS[0].ParentObjectId"],
     ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Project 7001: Data Date "2027-03-01T00:00:00Z" isn\'t a date as P6 writes it', "Project.DataDate"],
     ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Project 7001: Data Date "12027-03-01T00:00:00" isn\'t a date as P6 writes it', "Project.DataDate"],
     ["a time with something before it", startingAt("108:00:00"), `Calendar "Days", Monday: the work period start "108:00:00" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
@@ -527,7 +527,7 @@ describe("a file that would lose or misread something is refused, saying what is
   test("a mandatory constraint, a secondary constraint and a WBS code holding the separator each name the element", () => {
     const inside = `${wbs("100", "SITE.A", "Sitework")}${activity("A1", { PrimaryConstraintType: "Mandatory Start", SecondaryConstraintType: "Finish On" })}`;
     assert.deepEqual(importP6Xml(p6({ inside })).diagnostics, [
-      { code: "C0509", where: { path: "Project.WBS[0].Code" }, message: 'WBS code "SITE.A" contains "." or the WBS separator "."' },
+      { code: "C0509", where: { path: "Project.WBS[0].Code" }, message: 'WBS "Sitework": the WBS code "SITE.A" can\'t have a "." in it' },
       { code: "C0901", where: { path: "Project.Activity[0].SecondaryConstraintType" }, message: 'Secondary constraint "Finish On"' },
       { code: "C0902", where: { path: "Project.Activity[0].PrimaryConstraintType" }, message: 'Mandatory constraint "Mandatory Start"' },
     ]);

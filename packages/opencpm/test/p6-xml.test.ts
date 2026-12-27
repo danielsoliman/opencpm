@@ -128,7 +128,7 @@ describe("opencpm import p6-xml", () => {
     assert.deepEqual(opencpm("import", "p6-xml", file, folder), {
       status: 1,
       stdout: "",
-      stderr: "wbs[0].path[0] C0801 node_modules is reserved and can't be a WBS code\n",
+      stderr: 'Project.WBS[0].Code C0801 WBS "Sitework": OpenCPM reserves the WBS code "node_modules"\n',
     });
     assert.equal(existsSync(folder), false);
   });

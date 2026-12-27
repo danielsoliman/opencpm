@@ -12,11 +12,10 @@ import {
   type Schedule,
   type ScheduleInput,
   type Weekday,
-  wbsNameChecks,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { calendarItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, type Item } from "./items.ts";
+import { calendarItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
 import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
 import { childrenNamed, fieldOf, inside, listed, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
@@ -48,8 +47,9 @@ import {
   periodStartProblem,
   projectIdProblem,
   separatorProblem,
+  sequenceNumberProblem,
 } from "./values.ts";
-import { wbsPaths, type P6Wbs } from "./wbs.ts";
+import { readWbs, type P6Wbs } from "./wbs.ts";
 
 export type XmlElement = { name: string; text: string; children: XmlElement[] };
 
@@ -256,6 +256,14 @@ function periodsOf(workTimes: readonly PlacedWorkTime[], item: Item, outsideTheR
     check(outsideTheRules, item, finish, periodFinishProblem(finish.name, finish.text, period.end));
     return [period];
   });
+}
+
+function sequenceNumberOf(placed: Placed<"Project/WBS">, item: Item, outsideTheRules: OutsideTheRules): number | undefined {
+  const field = fieldOf(placed, "SequenceNumber");
+  if (field.text === undefined) return undefined;
+  const sequenceNumber = Number(field.text);
+  check(outsideTheRules, item, field, sequenceNumberProblem(field.name, field.text, sequenceNumber));
+  return sequenceNumber;
 }
 
 const LONGEST_NAME = { project: MAX_LENGTH.projectName, wbs: MAX_LENGTH.wbsName, activity: MAX_LENGTH.activityName } as const satisfies Record<ShortenedName["of"], number>;
@@ -595,27 +603,23 @@ function importProject(xml: string): ImportResult {
   const separatorField = fieldOf(placedProject, "WBSCodeSeparator");
   const separator = separatorField.text ?? DEFAULTS.wbsSeparator;
   check(outsideTheRules, item, separatorField, separatorProblem(separatorField.name, separator));
-  const wbsNodes: P6Wbs[] = childrenNamed(project, "WBS").map((element, i) => {
-    const where = `Project.WBS[${i}]`;
+  const wbsNodes = listed("Project/WBS", [project], placedProject.place).map((placed): P6Wbs => {
+    const { element } = placed;
     const parent = objectIdAt(element, "ParentObjectId");
     const code = textAsWritten(element, "Code");
-    const sequenceNumber = text(element, "SequenceNumber");
-    return {
-      objectId: objectIdOf(element, where),
-      ...(parent === undefined ? {} : { parent }),
-      ...(code === undefined ? {} : { code }),
-      name: textAsWritten(element, "Name") ?? "",
-      ...(sequenceNumber === undefined ? {} : { sequenceNumber: Number(sequenceNumber) }),
-      where: `${where}.Code`,
-    };
+    const name = textAsWritten(element, "Name") ?? "";
+    const objectId = neededObjectId(wbsItem({ codes: undefined, name, code, objectId: undefined }), fieldOf(placed, "ObjectId"));
+    return { placed, objectId, ...(parent === undefined ? {} : { parent }), ...(code === undefined ? {} : { code }), name };
   });
-  const wbs = wbsPaths(wbsNodes, separator);
-  diagnostics.push(...wbs.diagnostics);
+  const wbs = readWbs(wbsNodes, separator);
+  diagnostics.push(...wbs.separatorsInCodes);
+  outsideTheRules.push(...wbs.outsideTheRules);
   const { nameOf, shortenedNames } = nameReader();
   const projectName = nameOf(textAsWritten(project, "Name") ?? "", "project", id);
   const wbsInput = wbsNodes.map((node) => {
     const path = wbs.paths.get(node.objectId) ?? [];
-    return { path, name: nameOf(node.name, "wbs", path.join(".")), ...(node.sequenceNumber === undefined ? {} : { sortOrder: node.sequenceNumber }) };
+    const sortOrder = sequenceNumberOf(node.placed, wbs.itemOf(node), outsideTheRules);
+    return { path, name: nameOf(node.name, "wbs", path.join(".")), ...(sortOrder === undefined ? {} : { sortOrder }) };
   });
   const projectWbs = objectIdAt(project, "WBSObjectId");
   const wbsOf = (objectId: P6ObjectId | undefined) => {
@@ -703,7 +707,7 @@ function importProject(xml: string): ImportResult {
   if (outsideTheRules.length > 0) return { diagnostics: sortDiagnostics(outsideTheRules) };
   const { schedule, diagnostics: shapeDiagnostics } = readShape(input);
   if (!schedule) return { diagnostics: shapeDiagnostics };
-  const problems = [...codeChecks(schedule), ...wbsNameChecks(schedule)];
+  const problems = [...codeChecks(schedule), ...wbs.clashes];
   if (problems.length > 0) return { diagnostics: sortDiagnostics(problems) };
   return {
     read: {

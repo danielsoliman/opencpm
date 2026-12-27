@@ -1,18 +1,23 @@
 import type { Diagnostic } from "@opencpm/lang";
-import { inTheFile, P6FileError } from "./p6FileError.ts";
+import { isBlank, quoted, wbsItem, type Item } from "./items.ts";
+import { diagnosticOf, P6FileError, problemAt } from "./p6FileError.ts";
+import { fieldOf, type Placed } from "./place.ts";
 import type { P6ObjectId } from "./read.ts";
+import { separatorInWbsCode, wbsCodeProblem } from "./values.ts";
 
-export type P6Wbs = { objectId: P6ObjectId; parent?: P6ObjectId; code?: string; name: string; sequenceNumber?: number; where: string };
+export type P6Wbs = { placed: Placed<"Project/WBS">; objectId: P6ObjectId; parent?: P6ObjectId; code?: string; name: string };
 
-type Coded = P6Wbs & { segment: string };
+type ParentOf = (node: P6Wbs) => P6Wbs | undefined;
 
-function withMadeUpCodes(nodes: readonly P6Wbs[], parentOf: (node: P6Wbs) => P6Wbs | undefined): Coded[] {
+function codesWithMadeUpOnes(nodes: readonly P6Wbs[], parentOf: ParentOf): (node: P6Wbs) => string {
   const siblings = new Map<P6Wbs | undefined, P6Wbs[]>();
   for (const node of nodes) {
     const parent = parentOf(node);
-    siblings.set(parent, [...(siblings.get(parent) ?? []), node]);
+    const group = siblings.get(parent);
+    if (group) group.push(node);
+    else siblings.set(parent, [node]);
   }
-  const segments = new Map<P6Wbs, string>();
+  const madeUp = new Map<P6Wbs, string>();
   for (const group of siblings.values()) {
     const taken = new Set(group.flatMap((node) => (node.code === undefined ? [] : [node.code])));
     let n = 1;
@@ -20,42 +25,88 @@ function withMadeUpCodes(nodes: readonly P6Wbs[], parentOf: (node: P6Wbs) => P6W
       if (node.code !== undefined) continue;
       while (taken.has(`_${n}`)) n++;
       taken.add(`_${n}`);
-      segments.set(node, `_${n}`);
+      madeUp.set(node, `_${n}`);
     }
   }
-  return nodes.map((node) => ({ ...node, segment: node.code ?? segments.get(node) ?? "" }));
+  return (node) => node.code ?? madeUp.get(node) ?? "";
 }
 
-export function wbsPaths(nodes: readonly P6Wbs[], separator: string): { paths: Map<P6ObjectId, string[]>; diagnostics: Diagnostic[] } {
-  const byId = new Map(nodes.map((node) => [node.objectId, node]));
-  const parentOf = (node: P6Wbs) => (node.parent === undefined ? undefined : byId.get(node.parent));
-  const coded = new Map(withMadeUpCodes(nodes, parentOf).map((node) => [node.objectId, node]));
+function codesFromTheTop(node: P6Wbs, parentOf: ParentOf, separator: string): string | undefined {
+  const codes: string[] = [];
+  for (let at: P6Wbs | undefined = node; at; at = parentOf(at)) {
+    if (at.code === undefined) return undefined;
+    codes.push(at.code);
+  }
+  return codes.reverse().join(separator);
+}
 
-  const diagnostics: Diagnostic[] = nodes.flatMap((node) =>
-    node.code !== undefined && (node.code.includes(".") || node.code.includes(separator))
-      ? [
-          {
-            code: "C0509",
-            where: { path: node.where },
-            message: `WBS code "${node.code}" contains "." or the WBS separator "${separator}"`,
-          } satisfies Diagnostic,
-        ]
-      : [],
-  );
+const bothNames = (first: string, later: string) => {
+  if (isBlank(first) || isBlank(later)) return "";
+  return first === later ? `, both named ${quoted(first)}` : `, ${quoted(first)} and ${quoted(later)}`;
+};
+
+export type WbsRead = {
+  paths: ReadonlyMap<P6ObjectId, string[]>;
+  itemOf: (node: P6Wbs) => Item;
+  separatorsInCodes: Diagnostic[];
+  outsideTheRules: Diagnostic[];
+  clashes: Diagnostic[];
+};
+
+export function readWbs(nodes: readonly P6Wbs[], separator: string): WbsRead {
+  const byId = new Map(nodes.map((node) => [node.objectId, node]));
+  const parentOf: ParentOf = (node) => (node.parent === undefined ? undefined : byId.get(node.parent));
+  const codeOf = codesWithMadeUpOnes(nodes, parentOf);
 
   const paths = new Map<P6ObjectId, string[]>();
   const visiting = new Set<P6ObjectId>();
-  const pathOf = (node: Coded): string[] => {
+  const pathOf = (node: P6Wbs): string[] => {
     const known = paths.get(node.objectId);
     if (known) return known;
-    if (visiting.has(node.objectId)) throw new P6FileError(inTheFile(`WBS ObjectId ${node.objectId} is its own ancestor`));
+    if (visiting.has(node.objectId)) {
+      const item = wbsItem({ codes: undefined, name: node.name, code: node.code, objectId: node.objectId });
+      throw new P6FileError(problemAt(item, fieldOf(node.placed, "ParentObjectId"), "it sits under itself. Export the project from P6 again."));
+    }
     visiting.add(node.objectId);
-    const parent = node.parent === undefined ? undefined : coded.get(node.parent);
-    const path = parent ? [...pathOf(parent), node.segment] : [node.segment];
+    const parent = parentOf(node);
+    const path = parent ? [...pathOf(parent), codeOf(node)] : [codeOf(node)];
     paths.set(node.objectId, path);
     return path;
   };
-  coded.forEach(pathOf);
+  byId.forEach(pathOf);
 
-  return { paths, diagnostics };
+  const separatorIn = ({ code }: P6Wbs) => (code === undefined ? undefined : separatorInWbsCode(code, separator));
+  const outside = ({ code }: P6Wbs) => (code === undefined ? undefined : wbsCodeProblem(code));
+  const itemOf = (node: P6Wbs) => {
+    const { name, code, objectId } = node;
+    if (separatorIn(node) !== undefined || outside(node) !== undefined) return wbsItem({ codes: undefined, name, code: undefined, objectId });
+    return wbsItem({ codes: codesFromTheTop(node, parentOf, separator), name, code, objectId });
+  };
+  const atTheCode = (code: "C0502" | "C0509" | "C0801", node: P6Wbs, item: Item, wrong: string) => diagnosticOf(code, problemAt(item, fieldOf(node.placed, "Code"), wrong));
+
+  const separatorsInCodes = nodes.flatMap((node) => {
+    const wrong = separatorIn(node);
+    return wrong === undefined ? [] : [atTheCode("C0509", node, itemOf(node), wrong)];
+  });
+  const outsideTheRules = [...byId.values()].flatMap((node) => {
+    const wrong = outside(node);
+    return wrong === undefined ? [] : [atTheCode("C0801", node, itemOf(node), wrong)];
+  });
+
+  const firstByCode = new Map<P6Wbs | undefined, Map<string, P6Wbs>>();
+  const clashes = nodes.flatMap((node) => {
+    const kept = byId.get(node.objectId) ?? node;
+    const parent = parentOf(kept);
+    const beside = firstByCode.get(parent) ?? new Map<string, P6Wbs>();
+    firstByCode.set(parent, beside);
+    const first = beside.get(codeOf(kept));
+    if (first) {
+      const item = wbsItem({ codes: codesFromTheTop(kept, parentOf, separator), name: undefined, code: kept.code, objectId: kept.objectId });
+      return [atTheCode("C0502", node, item, `two WBS side by side have this code${bothNames(first.name, node.name)}`)];
+    }
+    beside.set(codeOf(kept), node);
+    return [];
+  });
+
+  return { paths, itemOf, separatorsInCodes, outsideTheRules, clashes };
 }

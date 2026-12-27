@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
-import { element, p6, scheduleOf } from "./p6File.ts";
+import { activity, element, p6, scheduleOf, wbs } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
 const PER_WBS_NODE = 100;
@@ -77,4 +77,13 @@ test(`importing 20,000 activity code values takes at most ${MAX_TIME_RATIO} time
   const big = withCodeValues(20000);
   assertScales("activity code values", () => scheduleOf(small), () => scheduleOf(big));
   assert.equal(scheduleOf(big).codes[0]?.values.length, 20000);
+});
+
+const withWbsSideBySide = (count: number) => p6({ inside: Array.from({ length: count }, (_, n) => wbs(`${1000 + n}`, `W${n}`, `Area ${n}`)).join("") + activity("A1000", { WBSObjectId: "1000" }) });
+
+test(`importing 20,000 WBS side by side takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
+  const small = withWbsSideBySide(2000);
+  const big = withWbsSideBySide(20000);
+  assertScales("WBS side by side", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(scheduleOf(big).wbs.length, 20000);
 });

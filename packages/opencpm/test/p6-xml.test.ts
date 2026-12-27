@@ -231,7 +231,7 @@ describe("opencpm import p6-xml", () => {
     const folder = join(scratch, "refused");
     assert.deepEqual(opencpm("import", "p6-xml", missing, folder), { status: 1, stdout: "", stderr: `opencpm: ${missing} can't be imported: there's no such file\n` });
     const noId = scratchFile("no-id.xml", ONE_OF_EACH.replace("<Id>CLINIC</Id>", ""));
-    assert.deepEqual(opencpm("import", "p6-xml", noId, folder), { status: 1, stdout: "", stderr: `opencpm: ${noId} can't be imported: Project: missing <Id>\n` });
+    assert.deepEqual(opencpm("import", "p6-xml", noId, folder), { status: 1, stdout: "", stderr: `opencpm: ${noId} can't be imported: Project "Clinic Addition": it has no Project ID\n` });
     assert.equal(existsSync(folder), false);
   });
 

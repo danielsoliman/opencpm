@@ -5,7 +5,7 @@ const CLINIC = readFileSync(join(import.meta.dirname, "clinic-from-p6.xml"), "ut
 const INSIDE_A_NAME_TAG = CLINIC.indexOf("<Name>", CLINIC.indexOf("<Activity>")) + "<Na".length;
 const INCOMPLETE = "This P6 XML file is incomplete or damaged. Export it from P6 again.";
 
-export type BadFile = { readonly what: string; readonly text: string; readonly message: string };
+export type BadFile = { readonly what: string; readonly text: string; readonly place?: string; readonly message: string };
 
 export const BAD_FILES: readonly BadFile[] = [
   { what: "an unclosed tag", text: "<APIBusinessObjects><Project></APIBusinessObjects>", message: INCOMPLETE },
@@ -18,7 +18,7 @@ export const BAD_FILES: readonly BadFile[] = [
     text: CLINIC.replace("Footings<", "Footings&#1;<"),
     message: "This P6 XML file holds &#1;, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.",
   },
-  { what: "a project with no Id", text: CLINIC.replace("<Id>CLINIC</Id>", ""), message: "Project: missing <Id>" },
+  { what: "a project with no Id", text: CLINIC.replace("<Id>CLINIC</Id>", ""), place: "Project.Id", message: 'Project "Clinic Addition": it has no Project ID' },
   {
     what: "whole XML that the XML parser refuses",
     text: CLINIC.replace("<APIBusinessObjects>", '<!DOCTYPE APIBusinessObjects [<!ENTITY other SYSTEM "other.xml">]>\n<APIBusinessObjects>'),

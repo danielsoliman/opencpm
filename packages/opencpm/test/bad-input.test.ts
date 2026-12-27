@@ -55,7 +55,7 @@ const DIAGNOSED: Record<string, Diagnosed> = {
     code: "C0802",
     inputs: [
       { value: "x", message: /^This P6 XML file is incomplete or damaged\. Export it from P6 again\.$/ },
-      { value: "<A/><B/>", message: /^Expected one root element, found 2$/ },
+      { value: "<A/><B/>", message: /^This isn't a P6 XML file\. Export the project from P6 as XML\.$/ },
     ],
   },
 };

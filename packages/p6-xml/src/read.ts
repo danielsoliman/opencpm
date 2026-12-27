@@ -1,24 +1,23 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import {
   codeChecks,
+  DEFAULTS,
   describeValue,
   lengthInP6,
   MAX_LENGTH,
-  projectIdSchema,
   readShape,
   sortDiagnostics,
   type Diagnostic,
   type LocalDateTime,
-  type ProjectId,
   type Schedule,
   type ScheduleInput,
   wbsNameChecks,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { firstCharacters } from "./items.ts";
-import { diagnosticOf, inTheFile, P6FileError } from "./p6FileError.ts";
-import { childrenNamed, text, textAsWritten } from "./place.ts";
+import { firstCharacters, projectItem, quoted, type Item } from "./items.ts";
+import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
+import { childrenNamed, fieldOf, inside, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
 import {
   ACTIVITY_STATUS,
@@ -36,6 +35,7 @@ import {
   TOTAL_FLOAT,
   WEEKDAY,
 } from "./spellings.ts";
+import { dateTimeProblem, durationProblem, notADateInP6, projectIdProblem, separatorProblem } from "./values.ts";
 import { wbsPaths, type P6Wbs } from "./wbs.ts";
 
 export type XmlElement = { name: string; text: string; children: XmlElement[] };
@@ -155,7 +155,7 @@ export function parseXml(xml: string): XmlElement {
   const badCode = codeNotInXml(root) && codeNotInXml(withoutPlainText(root));
   if (badCode) throw new P6FileError(inTheFile(`This P6 XML file holds ${badCode}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`));
   const top = toElement("", parseNodes((before?.groups?.["doctype"] ?? "") + withoutInstructions(root))).children;
-  if (top.length !== 1 || !top[0]) throw new P6FileError(inTheFile(`Expected one root element, found ${top.length}`));
+  if (top.length !== 1 || !top[0]) throw new P6FileError(inTheFile("This isn't a P6 XML file. Export the project from P6 as XML."));
   return top[0];
 }
 
@@ -167,11 +167,16 @@ function required(element: XmlElement, name: string, where: string, read = text)
   return found;
 }
 
-function projectIdOf(project: XmlElement): ProjectId {
-  const id = required(project, "Id", "Project");
-  const parsed = projectIdSchema.safeParse(id);
-  if (!parsed.success) throw new P6FileError(inTheFile(`the project ID "${id}" isn't 1 to 40 characters on one line`));
-  return parsed.data;
+function stop(item: Item, field: Field, wrong: string): never {
+  throw new P6FileError(problemAt(item, field, wrong));
+}
+
+const needed = (item: Item, field: Field, whenMissing = `it has no ${field.name}`): string => field.text ?? stop(item, field, whenMissing);
+
+type OutsideTheRules = Diagnostic[];
+
+function check(outsideTheRules: OutsideTheRules, item: Item, field: Field, wrong: string | undefined) {
+  if (wrong !== undefined) outsideTheRules.push(diagnosticOf("C0801", problemAt(item, field, wrong)));
 }
 
 const objectIdAt = (element: XmlElement, name: string) => text(element, name) as P6ObjectId | undefined;
@@ -193,6 +198,11 @@ function dateTime(raw: string): LocalDateTime {
 function optionalDateTime(element: XmlElement, name: string): LocalDateTime | undefined {
   const raw = text(element, name);
   return raw === undefined ? undefined : dateTime(raw);
+}
+
+function p6DateTime(item: Item, field: Field, written: string): LocalDateTime {
+  const match = P6_DATE_TIME.exec(written);
+  return (match?.[1] ?? stop(item, field, notADateInP6(field.name, written))) as LocalDateTime;
 }
 
 const minutesFromHours = (raw: string) => Math.round(Number(raw) * 60);
@@ -312,27 +322,59 @@ const MANDATORY_CONSTRAINTS = new Set(["Mandatory Start", "Mandatory Finish"]);
 
 type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/ScheduleOptions/${infer Field}` ? Field : never) : never;
 
-function scheduleOption(project: XmlElement, name: ScheduleOption): string | undefined {
-  const block = childrenNamed(project, "ScheduleOptions")[0];
-  return (block && text(block, name)) ?? text(project, name);
+type ProjectPart = { project: Placed<"Project">; item: Item; outsideTheRules: OutsideTheRules };
+
+function projectDate({ project, item, outsideTheRules }: ProjectPart, name: "PlannedStartDate" | "DataDate" | "MustFinishByDate"): LocalDateTime | undefined {
+  const field = fieldOf(project, name);
+  if (field.text === undefined) return undefined;
+  const at = p6DateTime(item, field, field.text);
+  check(outsideTheRules, item, field, dateTimeProblem(field.name, field.text, at));
+  return at;
 }
 
-function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] {
-  const option = (name: ScheduleOption) => scheduleOption(project, name);
-  const requiredOption = (name: ScheduleOption) => option(name) ?? required(project, name, "Project");
-  const criticalKind = fromP6(CRITICAL, requiredOption("CriticalActivityPathType"), unknown("CriticalActivityPathType", requiredOption("CriticalActivityPathType")));
-  const critical =
-    criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(text(project, "CriticalActivityFloatLimit") ?? CRITICAL_FLOAT_HOURS_WHEN_ABSENT) };
-  const lagCalendar = option("RelationshipLagCalendar");
-  const ssLagFrom = option("StartToStartLagCalculationType");
-  const totalFloat = option("ComputeTotalFloatType");
+function neededProjectDate(part: ProjectPart, name: "PlannedStartDate" | "DataDate"): LocalDateTime {
+  const field = fieldOf(part.project, name);
+  return projectDate(part, name) ?? stop(part.item, field, `it has no ${field.name}`);
+}
+
+function scheduleOption(project: Placed<"Project">, name: ScheduleOption): Field {
+  const [block] = childrenNamed(project.element, "ScheduleOptions");
+  const inTheBlock = block && fieldOf({ kind: "Project", element: block, place: inside(project.place, "ScheduleOptions") }, name);
+  return inTheBlock?.text === undefined ? fieldOf(project, name) : inTheBlock;
+}
+
+function optionsInput({ project, item, outsideTheRules }: ProjectPart): ScheduleInput["project"]["options"] {
+  const settingOf = <Word extends string>(table: Readonly<Record<Word, string>>, field: Field, setting: string) =>
+    fromP6(table, setting, () => problemAt(item, field, `OpenCPM doesn't know the setting ${quoted(setting)} for "${field.name}"`));
+  const neededSetting = <Word extends string>(table: Readonly<Record<Word, string>>, name: ScheduleOption) => {
+    const field = scheduleOption(project, name);
+    return settingOf(table, field, needed(item, field, `it has no setting for "${field.name}"`));
+  };
+  const setting = <Word extends string>(table: Readonly<Record<Word, string>>, name: ScheduleOption) => {
+    const field = scheduleOption(project, name);
+    return field.text === undefined ? undefined : settingOf(table, field, field.text);
+  };
+  const criticalFloat = () => {
+    const field = fieldOf(project, "CriticalActivityFloatLimit");
+    const hours = field.text ?? CRITICAL_FLOAT_HOURS_WHEN_ABSENT;
+    const threshold = minutesFromHours(hours);
+    check(outsideTheRules, item, field, durationProblem(field.name, hours, threshold));
+    return threshold;
+  };
+
+  const criticalKind = neededSetting(CRITICAL, "CriticalActivityPathType");
+  const critical = criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: criticalFloat() };
+  const outOfSequence = neededSetting(OUT_OF_SEQUENCE, "OutOfSequenceScheduleType");
+  const lagCalendar = setting(LAG_CALENDAR, "RelationshipLagCalendar");
+  const ssLagFrom = setting(SS_LAG_FROM, "StartToStartLagCalculationType");
+  const totalFloat = setting(TOTAL_FLOAT, "ComputeTotalFloatType");
   return {
-    outOfSequence: fromP6(OUT_OF_SEQUENCE, requiredOption("OutOfSequenceScheduleType"), unknown("OutOfSequenceScheduleType", requiredOption("OutOfSequenceScheduleType"))),
-    ...(lagCalendar === undefined ? {} : { lagCalendar: fromP6(LAG_CALENDAR, lagCalendar, unknown("RelationshipLagCalendar", lagCalendar)) }),
-    ...(ssLagFrom === undefined ? {} : { ssLagFrom: fromP6(SS_LAG_FROM, ssLagFrom, unknown("StartToStartLagCalculationType", ssLagFrom)) }),
-    ...(totalFloat === undefined ? {} : { totalFloat: fromP6(TOTAL_FLOAT, totalFloat, unknown("ComputeTotalFloatType", totalFloat)) }),
+    outOfSequence,
+    ...(lagCalendar === undefined ? {} : { lagCalendar }),
+    ...(ssLagFrom === undefined ? {} : { ssLagFrom }),
+    ...(totalFloat === undefined ? {} : { totalFloat }),
     critical,
-    openEndsCritical: option("MakeOpenEndedActivitiesCritical") === "1",
+    openEndsCritical: scheduleOption(project, "MakeOpenEndedActivitiesCritical").text === "1",
   };
 }
 
@@ -457,9 +499,17 @@ function importProject(xml: string): ImportResult {
   const root = keepRead(original);
   const projects = childrenNamed(root, "Project");
   const [project] = projects;
-  if (!project || projects.length !== 1) throw new P6FileError(inTheFile(`Expected one <Project>, found ${projects.length}`));
-  const id = projectIdOf(project);
+  if (!project) throw new P6FileError(inTheFile("This file holds no P6 project. Export the project from P6 as XML."));
+  if (projects.length > 1) throw new P6FileError(inTheFile(`This file holds ${projects.length} projects, and OpenCPM imports one at a time. Export one project from P6.`));
+  const placedProject: Placed<"Project"> = { kind: "Project", element: project, place: inside(TOP_OF_THE_FILE, "Project") };
+  const idField = fieldOf(placedProject, "Id");
+  const item = projectItem({ id: idField.text, name: textAsWritten(project, "Name") });
+  const id = needed(item, idField);
+  const badId = projectIdProblem(id);
+  if (badId !== undefined) stop(item, idField, badId);
   const diagnostics: Diagnostic[] = [];
+  const outsideTheRules: OutsideTheRules = [];
+  const projectPart: ProjectPart = { project: placedProject, item, outsideTheRules };
 
   const topThenProject = (name: string) => [
     ...childrenNamed(root, name).map((element, i) => ({ element, where: `${name}[${i}]` })),
@@ -486,7 +536,9 @@ function importProject(xml: string): ImportResult {
     throw new P6FileError(inTheFile(`${where}: unknown calendar ObjectId ${objectId}`));
   };
 
-  const separator = text(project, "WBSCodeSeparator") ?? ".";
+  const separatorField = fieldOf(placedProject, "WBSCodeSeparator");
+  const separator = separatorField.text ?? DEFAULTS.wbsSeparator;
+  check(outsideTheRules, item, separatorField, separatorProblem(separatorField.name, separator));
   const wbsNodes: P6Wbs[] = childrenNamed(project, "WBS").map((element, i) => {
     const where = `Project.WBS[${i}]`;
     const parent = objectIdAt(element, "ParentObjectId");
@@ -575,16 +627,16 @@ function importProject(xml: string): ImportResult {
   if (diagnostics.length > 0) return { diagnostics };
 
   const where = "Project";
-  const finishBy = optionalDateTime(project, "MustFinishByDate");
+  const finishBy = projectDate(projectPart, "MustFinishByDate");
   const input: ScheduleInput = {
     project: {
       name: projectName,
       id,
-      start: dateTime(required(project, "PlannedStartDate", where)),
-      dataDate: dateTime(required(project, "DataDate", where)),
+      start: neededProjectDate(projectPart, "PlannedStartDate"),
+      dataDate: neededProjectDate(projectPart, "DataDate"),
       calendar: calendarIdOf(objectIdAt(project, "ActivityDefaultCalendarObjectId"), where, "Project: its default calendar"),
       ...(finishBy ? { finishBy } : {}),
-      options: optionsInput(project),
+      options: optionsInput(projectPart),
       wbsSeparator: separator,
     },
     calendars: calendars.map((calendar) => calendarInput(calendar.element, calendar.id)),
@@ -593,6 +645,7 @@ function importProject(xml: string): ImportResult {
     activities: read.map((activity) => activity.input),
   };
 
+  if (outsideTheRules.length > 0) return { diagnostics: sortDiagnostics(outsideTheRules) };
   const { schedule, diagnostics: shapeDiagnostics } = readShape(input);
   if (!schedule) return { diagnostics: shapeDiagnostics };
   const problems = [...codeChecks(schedule), ...wbsNameChecks(schedule)];
@@ -603,7 +656,7 @@ function importProject(xml: string): ImportResult {
       shortenedNames,
       resourceCalendars: [...resourceCalendarNames.values()],
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
-      useExpectedFinishDates: scheduleOption(project, "UseExpectedFinishDates") === "1",
+      useExpectedFinishDates: scheduleOption(placedProject, "UseExpectedFinishDates").text === "1",
       notRead: notRead(original),
     },
     diagnostics: [],

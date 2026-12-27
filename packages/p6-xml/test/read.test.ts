@@ -24,7 +24,7 @@ function roundTrips(schedule: Schedule) {
   assert.deepEqual(canonical(again), canonical(schedule));
 }
 
-const refusedWith = (message: string) => ({ diagnostics: [{ code: "C0802", where: { path: "" }, message }] });
+const refusedWith = (message: string, place = "") => ({ diagnostics: [{ code: "C0802", where: { path: place }, message }] });
 
 const codesOf = (xml: string) => importP6Xml(xml).diagnostics.map((d) => d.code);
 
@@ -423,12 +423,12 @@ describe("progress", () => {
 
 describe("the project and its options", () => {
   test("a file without a project ID is refused", () => {
-    assert.deepEqual(importP6Xml(p6({ project: { Id: undefined } })), refusedWith("Project: missing <Id>"));
+    assert.deepEqual(importP6Xml(p6({ project: { Id: undefined } })), refusedWith('Project "Clinic Addition": it has no Project ID', "Project.Id"));
   });
 
   test("a project ID longer than 40 characters or holding a line break is refused", () => {
-    for (const id of ["x".repeat(41), "July\n17"]) {
-      assert.deepEqual(importP6Xml(p6({ project: { Id: id } })), refusedWith(`the project ID "${id}" isn't 1 to 40 characters on one line`), id);
+    for (const [id, shown] of [["x".repeat(41), "x".repeat(41)], ["July\n17", String.raw`"July\n17"`]] as const) {
+      assert.deepEqual(importP6Xml(p6({ project: { Id: id } })), refusedWith(`Project ${shown}: a Project ID has to be 1 to 40 characters on one line`, "Project.Id"), id);
     }
     assert.equal(scheduleOf(p6({ project: { Id: "x".repeat(40) } })).project.id, "x".repeat(40));
   });
@@ -495,10 +495,10 @@ describe("a file that would lose or misread something is refused, saying what is
     p6({ codes, inside: `${site}${element("Activity", { ...ACTIVITY_DEFAULTS, Id: "A1", Name: "Pour", ObjectId: "501" }, element("Code", { TypeObjectId: type, ValueObjectId: value }))}` });
   const startingAt = (start: string) => p6({ calendars: calendar("5", "Days", { day: workTime(start, "15:59:00") }) });
 
-  const refused: [string, string, string][] = [
-    ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "Expected one <Project>, found 2"],
-    ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "Expected one <Project>, found 0"],
-    ["a second root element", `${p6({})}<Extra/>`, "Expected one root element, found 2"],
+  const refused: [string, string, string, string?][] = [
+    ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "This file holds 2 projects, and OpenCPM imports one at a time. Export one project from P6."],
+    ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "This file holds no P6 project. Export the project from P6 as XML."],
+    ["a second root element", `${p6({})}<Extra/>`, "This isn't a P6 XML file. Export the project from P6 as XML."],
     ["a relationship from an activity in another project", linked(999, 501, { predecessor: "777" }), "Project.Relationship[0] links an activity outside this project"],
     ["a relationship to an activity in another project", linked(501, 999, { successor: "777" }), "Project.Relationship[0] links an activity outside this project"],
     ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
@@ -510,16 +510,16 @@ describe("a file that would lose or misread something is refused, saying what is
     ["an activity code with a value that isn't in the file", coded("700", "999"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
     ["an activity code whose value belongs to another code type", coded("710", "701"), "Project.Activity[0] (A1): activity code pairs TypeObjectId 710 with ValueObjectId 701, a value of code type 700"],
     ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), "WBS ObjectId 100 is its own ancestor"],
-    ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Bad P6 date "2027-03-01T00:00:00Z"'],
-    ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Bad P6 date "12027-03-01T00:00:00"'],
+    ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Project 7001: Data Date "2027-03-01T00:00:00Z" isn\'t a date as P6 writes it', "Project.DataDate"],
+    ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Project 7001: Data Date "12027-03-01T00:00:00" isn\'t a date as P6 writes it', "Project.DataDate"],
     ["a time with something before it", startingAt("108:00:00"), 'Bad P6 time "108:00:00"'],
     ["a time that isn't one", startingAt("8am"), 'Bad P6 time "8am"'],
     ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), 'Unknown milestone Status "In Progress"'],
     ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Project.Activity[0] (A1): Completed without <ActualFinishDate>"],
     ["a started activity with no actual start", one({ Status: "In Progress" }), "Project.Activity[0] (A1): In Progress without <ActualStartDate>"],
   ];
-  for (const [what, xml, message] of refused) {
-    test(what, () => assert.deepEqual(importP6Xml(xml), refusedWith(message)));
+  for (const [what, xml, message, place] of refused) {
+    test(what, () => assert.deepEqual(importP6Xml(xml), refusedWith(message, place)));
   }
 
   test("a WBS Summary activity after a mandatory constraint is the only one reported", () => {
@@ -1115,9 +1115,9 @@ test("a P6 file with a logic loop imports, and calculate and the written text re
 });
 
 describe("a file the import refuses", () => {
-  for (const { what, text, message } of BAD_FILES) {
+  for (const { what, text, place, message } of BAD_FILES) {
     test(`${what} returns only C0802, saying why`, () => {
-      assert.deepEqual(importP6Xml(text), refusedWith(message));
+      assert.deepEqual(importP6Xml(text), refusedWith(message, place));
     });
   }
 });

@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
-import { activity, element, p6, scheduleOf, wbs } from "./p6File.ts";
+import { importP6Xml } from "../src/read.ts";
+import { activity, element, p6, relationship, scheduleOf, wbs } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
 const PER_WBS_NODE = 100;
@@ -87,3 +88,27 @@ test(`importing 20,000 WBS side by side takes at most ${MAX_TIME_RATIO} times as
   assertScales("WBS side by side", () => scheduleOf(small), () => scheduleOf(big));
   assert.equal(scheduleOf(big).wbs.length, 20000);
 });
+
+const numbered = (count: number, one: (n: number) => string) => Array.from({ length: count }, (_, n) => one(n)).join("");
+const SITE = wbs("100", "SITE", "Sitework");
+
+const REFUSED: Record<string, (count: number) => string> = {
+  "bad durations": (count) => p6({ inside: SITE + numbered(count, (n) => activity(`A${n}`, { PlannedDuration: "five" })) }),
+  "bad lags": (count) =>
+    p6({ inside: SITE + activity("A0", { ObjectId: "0" }) + numbered(count, (n) => activity(`A${n + 1}`, { ObjectId: `${n + 1}` }) + relationship(n, n + 1, "Finish to Start", "five")) }),
+  "code values that clash": (count) =>
+    p6({
+      codes:
+        element("ActivityCodeType", { ObjectId: "71", Name: "Phase" }) +
+        numbered(count * 2, (n) => element("ActivityCode", { ObjectId: `${1000 + n}`, CodeTypeObjectId: "71", CodeValue: `P${n % count}` })),
+    }),
+};
+
+for (const [what, file] of Object.entries(REFUSED)) {
+  test(`refusing 20,000 ${what} takes at most ${MAX_TIME_RATIO} times as long as 2,000, and lists all 20,000`, () => {
+    const small = file(2000);
+    const big = file(20000);
+    assertScales(what, () => importP6Xml(small), () => importP6Xml(big));
+    assert.equal(importP6Xml(big).diagnostics.length, 20000);
+  });
+}

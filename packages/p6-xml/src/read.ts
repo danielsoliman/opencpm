@@ -613,6 +613,7 @@ function importProject(xml: string): ImportResult {
     if (resource === undefined) return stop(item, field, notInThisFile(`its ${field.name}`, objectId));
     return stop(item, field, `its ${field.name} ${isBlank(resource) ? `(ObjectId ${idText(objectId)})` : quoted(resource)} is a Resource calendar, which isn't in OpenCPM yet (${RESOURCE_CALENDARS_ISSUE})`);
   };
+
   const separatorField = fieldOf(placedProject, "WBSCodeSeparator");
   const separator = separatorField.text ?? DEFAULTS.wbsSeparator;
   check(outsideTheRules, item, separatorField, separatorProblem(separatorField.name, separator));

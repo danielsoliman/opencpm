@@ -227,7 +227,7 @@ describe("calendars", () => {
     const calendars = calendar("5", "Standard") + calendar("62", "Crew 2", { type: "Resource" });
     assert.deepEqual(
       importP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })),
-      refusedWith('Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)'),
+      refusedWith('Activity A1020: its calendar "Crew 2" is a Resource calendar, which isn\'t in OpenCPM yet (CPM-80)', "Project.Activity[0].CalendarObjectId"),
     );
     assert.deepEqual(
       importP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })),
@@ -501,11 +501,11 @@ describe("a file that would lose or misread something is refused, saying what is
     ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
     ["a relationship to an activity of this project that isn't in the file", linked(501, 999), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
     ["relationships and no activities", p6({ inside: `${site}${relationship(501, 502, "Finish to Start")}` }), "This P6 XML file has relationships but no activities. Export it from P6 again."],
-    ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Unknown WBS ObjectId 555"],
-    ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Project.Activity[0] (A1): unknown calendar ObjectId 55"],
-    ["an activity code of a type that isn't in the file", coded("999", "701"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
-    ["an activity code with a value that isn't in the file", coded("700", "999"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
-    ["an activity code whose value belongs to another code type", coded("710", "701"), "Project.Activity[0] (A1): activity code pairs TypeObjectId 710 with ValueObjectId 701, a value of code type 700"],
+    ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Activity A1: its WBS isn't in this file (ObjectId 555). Export the project from P6 again.", "Project.Activity[0].WBSObjectId"],
+    ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Activity A1: its calendar isn't in this file (ObjectId 55). Export the project from P6 again.", "Project.Activity[0].CalendarObjectId"],
+    ["an activity code of a type that isn't in the file", coded("999", "701"), "Activity A1: one of its activity codes isn't in this file (ObjectId 999). Export the project from P6 again.", "Project.Activity[0].Code[0].TypeObjectId"],
+    ["an activity code with a value that isn't in the file", coded("700", "999"), 'Activity A1: its value for activity code "Phase" isn\'t in this file (ObjectId 999). Export the project from P6 again.', "Project.Activity[0].Code[0].ValueObjectId"],
+    ["an activity code whose value belongs to another code type", coded("710", "701"), 'Activity A1: it has value "N" under activity code "Area", but that value belongs to activity code "Phase"', "Project.Activity[0].Code[0].ValueObjectId"],
     ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), 'WBS "One": it sits under itself. Export the project from P6 again.', "Project.WBS[0].ParentObjectId"],
     ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Project 7001: Data Date "2027-03-01T00:00:00Z" isn\'t a date as P6 writes it', "Project.DataDate"],
     ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Project 7001: Data Date "12027-03-01T00:00:00" isn\'t a date as P6 writes it', "Project.DataDate"],
@@ -528,8 +528,8 @@ describe("a file that would lose or misread something is refused, saying what is
     const inside = `${wbs("100", "SITE.A", "Sitework")}${activity("A1", { PrimaryConstraintType: "Mandatory Start", SecondaryConstraintType: "Finish On" })}`;
     assert.deepEqual(importP6Xml(p6({ inside })).diagnostics, [
       { code: "C0509", where: { path: "Project.WBS[0].Code" }, message: 'WBS "Sitework": the WBS code "SITE.A" can\'t have a "." in it' },
-      { code: "C0901", where: { path: "Project.Activity[0].SecondaryConstraintType" }, message: 'Secondary constraint "Finish On"' },
-      { code: "C0902", where: { path: "Project.Activity[0].PrimaryConstraintType" }, message: 'Mandatory constraint "Mandatory Start"' },
+      { code: "C0901", where: { path: "Project.Activity[0].SecondaryConstraintType" }, message: 'Activity A1: it has a Secondary Constraint, "Finish On", which isn\'t in OpenCPM yet (CPM-22)' },
+      { code: "C0902", where: { path: "Project.Activity[0].PrimaryConstraintType" }, message: "Activity A1: Mandatory Start isn't in OpenCPM yet (CPM-22)" },
     ]);
   });
 });

@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { importP6Xml } from "../src/read.ts";
 import { MESSAGES } from "./messages.ts";
-import { activity, element, p6, wbs } from "./p6File.ts";
+import { activity, calendar, element, p6, wbs } from "./p6File.ts";
 
 const placesAndMessages = (xml: string) => importP6Xml(xml).diagnostics.map(({ where, message }) => [where, message]);
 
@@ -32,4 +32,52 @@ describe("several of one problem", () => {
       [{ path: "ActivityCode[2].CodeValue" }, 'Activity code "TRADES", value "N": two values of this activity code are the same, "North" and "Norte"'],
     ]);
   });
+});
+
+const SITE = wbs("100", "SITE", "Sitework");
+const messagesFrom = (xml: string) => importP6Xml(xml).diagnostics.map(({ message }) => message);
+
+const MANDATORY_START = "Activity A1: Mandatory Start isn't in OpenCPM yet (CPM-22)";
+const mandatoryStart = activity("A1", { PrimaryConstraintType: "Mandatory Start" });
+const badDuration = activity("A2", { PlannedDuration: "five" });
+const BAD_DURATION = 'Activity A2: Planned Duration "five" isn\'t a number';
+
+describe("which problems are reported together", () => {
+  test("two activities with bad IDs, each named", () => {
+    assert.deepEqual(messagesFrom(p6({ inside: SITE + activity("A 10") + activity("A 20") })), [`Activity "A 10": an Activity ID can't have a space`, `Activity "A 20": an Activity ID can't have a space`]);
+  });
+
+  test("a mandatory constraint without the bad duration or the missing Data Date beside it", () => {
+    assert.deepEqual(messagesFrom(p6({ inside: SITE + mandatoryStart + badDuration })), [MANDATORY_START]);
+    assert.deepEqual(messagesFrom(p6({ project: { DataDate: undefined }, inside: SITE + mandatoryStart })), [MANDATORY_START]);
+  });
+
+  test("a bad Hours per Day and a bad duration, the calendar first", () => {
+    const calendars = calendar("5", "5-Day Week", { hoursPerDay: "0.5" });
+    assert.deepEqual(messagesFrom(p6({ calendars, inside: SITE + badDuration })), ['Calendar "5-Day Week": Hours per Day "0.5" has to be from 1 to 24, in steps of 0.5', BAD_DURATION]);
+  });
+
+  test("a missing Data Date without the bad duration beside it", () => {
+    assert.deepEqual(messagesFrom(p6({ project: { DataDate: undefined }, inside: SITE + badDuration })), ["Project 7001: it has no Data Date"]);
+  });
+
+  test("a WBS Summary activity without the mandatory constraint before it", () => {
+    assert.deepEqual(messagesFrom(p6({ inside: SITE + mandatoryStart + activity("WS1", { Type: "WBS Summary" }) })), [
+      "Activity WS1: it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself.",
+    ]);
+  });
+
+  test("a bad duration without the two activity codes that share a name", () => {
+    const codes = ["71", "72"].map((objectId) => element("ActivityCodeType", { ObjectId: objectId, Name: "TRADES", Scope: "Global" })).join("");
+    assert.deepEqual(messagesFrom(p6({ codes, inside: SITE + badDuration })), [BAD_DURATION]);
+  });
+});
+
+test("an assigned activity code is checked for its code, then its value, then the code in the file, then the value", () => {
+  const codes = element("ActivityCodeType", { ObjectId: "71", Name: "TRADES", Scope: "Global" });
+  const messageWith = (typeObjectId: string | undefined, valueObjectId: string | undefined) =>
+    messagesFrom(p6({ codes, inside: SITE + activity("A1", {}, element("Code", { TypeObjectId: typeObjectId, ValueObjectId: valueObjectId })) }));
+  assert.deepEqual(messageWith(undefined, undefined), ["Activity A1: one of its activity codes names no activity code"]);
+  assert.deepEqual(messageWith("999", undefined), ["Activity A1: one of its activity codes names no value"]);
+  assert.deepEqual(messageWith("999", "998"), ["Activity A1: one of its activity codes isn't in this file (ObjectId 999). Export the project from P6 again."]);
 });

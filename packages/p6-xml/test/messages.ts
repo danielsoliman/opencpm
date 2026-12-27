@@ -159,6 +159,25 @@ type ActivityMessage =
   | `76 ${"Actual Start" | "Actual Finish"} on February 30`
   | "76 a finished Start Milestone with only an Actual Finish, on February 30"
   | "76 a finished Finish Milestone with only an Actual Start, on February 30"
+  | "77 a WBS that isn't in the file"
+  | "78 no calendar"
+  | "79 a calendar that isn't in the file"
+  | "79 a Resource calendar"
+  | "79 a Resource calendar with no name"
+  | "82 an unknown Primary Constraint"
+  | "83 a constraint with no date"
+  | "84 a constraint date not as P6 writes it"
+  | "84 a constraint date on February 30"
+  | "85 Mandatory Start"
+  | "85 Mandatory Finish"
+  | "86 a Secondary Constraint"
+  | "87 an assigned code that names no activity code"
+  | "87 an assigned code that names no value"
+  | "88 an assigned code that isn't in the file"
+  | "88 an assigned value that isn't in the file"
+  | "88 an assigned value that isn't in the file, under an activity code whose name is only spaces"
+  | "89 an assigned value of another activity code"
+  | "89 an assigned value of another activity code, both with names that are only spaces"
   | `80 no ${Duration}`
   | `81 ${Duration} that isn't a number`
   | `81 ${Duration} that's infinite once it's in minutes`
@@ -591,6 +610,25 @@ const activityDateNotReal = (fields: Fields, field: string, name: string) => onA
 
 const badDuration = (field: "PlannedDuration" | "RemainingDuration", hours: string | undefined, wrong: string) => onA1010({ ...IN_PROGRESS, [field]: hours }, field, wrong, "C0801");
 
+const onItsCalendar = (objectId: string | undefined, wrong: string, others = ""): Expected => ({
+  xml: p6({ calendars: calendar("5", NAME) + others, inside: SITE + activity("A1010", { CalendarObjectId: objectId }) }),
+  code: "C0802",
+  place: "Project.Activity[0].CalendarObjectId",
+  message: `Activity A1010: ${wrong}`,
+});
+
+const onItsCode = (typeObjectId: string | undefined, valueObjectId: string | undefined, field: "TypeObjectId" | "ValueObjectId", wrong: string, [area, phase] = ["AREA", "PHASE"]): Expected => ({
+  xml: p6({
+    codes: codeType({ ObjectId: "71", Name: area }) + codeType({ ObjectId: "72", Name: phase }) + codeValue() + codeValue({ ObjectId: "720", CodeTypeObjectId: "72" }),
+    inside: SITE + activity("A1010", {}, assigned("71", "710") + assigned(typeObjectId, valueObjectId)),
+  }),
+  code: "C0802",
+  place: `Project.Activity[0].Code[1].${field}`,
+  message: `Activity A1010: ${wrong}`,
+});
+
+const START_ON = { PrimaryConstraintType: "Start On" };
+
 const fromTheActivities: Record<ActivityMessage, Expected> = {
   "64 an activity with no ObjectId": onA1010({ ObjectId: undefined }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
   "64 an activity with no Activity ID, name or ObjectId": onActivity("An activity with no Activity ID, name or ObjectId", "", { ObjectId: undefined, Name: "" }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
@@ -644,6 +682,37 @@ const fromTheActivities: Record<ActivityMessage, Expected> = {
   "76 Actual Finish on February 30": activityDateNotReal(COMPLETED, "ActualFinishDate", "Actual Finish"),
   "76 a finished Start Milestone with only an Actual Finish, on February 30": activityDateNotReal({ Type: "Start Milestone", Status: "Completed" }, "ActualFinishDate", "Actual Finish"),
   "76 a finished Finish Milestone with only an Actual Start, on February 30": activityDateNotReal({ Type: "Finish Milestone", Status: "Completed" }, "ActualStartDate", "Actual Start"),
+  "77 a WBS that isn't in the file": onA1010({ WBSObjectId: "555" }, "WBSObjectId", `its WBS isn't in this file (ObjectId 555). ${AGAIN}`),
+  "78 no calendar": onItsCalendar(undefined, "it has no calendar"),
+  "79 a calendar that isn't in the file": onItsCalendar("55", `its calendar isn't in this file (ObjectId 55). ${AGAIN}`),
+  "79 a Resource calendar": onItsCalendar("62", 'its calendar "Crane" is a Resource calendar, which isn\'t in OpenCPM yet (CPM-80)', calendar("62", "Crane", { type: "Resource" })),
+  "79 a Resource calendar with no name": onItsCalendar("62", "its calendar (ObjectId 62) is a Resource calendar, which isn't in OpenCPM yet (CPM-80)", calendar("62", "", { type: "Resource" })),
+  "82 an unknown Primary Constraint": onA1010({ PrimaryConstraintType: "banana" }, "PrimaryConstraintType", 'OpenCPM doesn\'t know the Primary Constraint "banana"'),
+  "83 a constraint with no date": onA1010(START_ON, "PrimaryConstraintDate", "its constraint, Start On, has no date"),
+  "84 a constraint date not as P6 writes it": onA1010({ ...START_ON, PrimaryConstraintDate: ZONED }, "PrimaryConstraintDate", `Primary Constraint Date "${ZONED}" isn't a date as P6 writes it`),
+  "84 a constraint date on February 30": activityDateNotReal(START_ON, "PrimaryConstraintDate", "Primary Constraint Date"),
+  "85 Mandatory Start": onA1010({ PrimaryConstraintType: "Mandatory Start" }, "PrimaryConstraintType", "Mandatory Start isn't in OpenCPM yet (CPM-22)", "C0902"),
+  "85 Mandatory Finish": onA1010({ PrimaryConstraintType: "Mandatory Finish" }, "PrimaryConstraintType", "Mandatory Finish isn't in OpenCPM yet (CPM-22)", "C0902"),
+  "86 a Secondary Constraint": onA1010({ SecondaryConstraintType: "Finish On" }, "SecondaryConstraintType", 'it has a Secondary Constraint, "Finish On", which isn\'t in OpenCPM yet (CPM-22)', "C0901"),
+  "87 an assigned code that names no activity code": onItsCode(undefined, "720", "TypeObjectId", "one of its activity codes names no activity code"),
+  "87 an assigned code that names no value": onItsCode("72", undefined, "ValueObjectId", "one of its activity codes names no value"),
+  "88 an assigned code that isn't in the file": onItsCode("999", "720", "TypeObjectId", `one of its activity codes isn't in this file (ObjectId 999). ${AGAIN}`),
+  "88 an assigned value that isn't in the file": onItsCode("72", "999", "ValueObjectId", `its value for activity code "PHASE" isn't in this file (ObjectId 999). ${AGAIN}`),
+  "88 an assigned value that isn't in the file, under an activity code whose name is only spaces": onItsCode(
+    "72",
+    "999",
+    "ValueObjectId",
+    `its value for activity code with ObjectId 72 isn't in this file (ObjectId 999). ${AGAIN}`,
+    ["AREA", "  "],
+  ),
+  "89 an assigned value of another activity code": onItsCode("71", "720", "ValueObjectId", 'it has value "N" under activity code "AREA", but that value belongs to activity code "PHASE"'),
+  "89 an assigned value of another activity code, both with names that are only spaces": onItsCode(
+    "71",
+    "720",
+    "ValueObjectId",
+    'it has value "N" under activity code with ObjectId 71, but that value belongs to activity code with ObjectId 72',
+    [" ", "  "],
+  ),
   "80 no Planned Duration": badDuration("PlannedDuration", undefined, "it has no Planned Duration"),
   "80 no Remaining Duration": badDuration("RemainingDuration", undefined, "it has no Remaining Duration"),
   "81 Planned Duration that isn't a number": badDuration("PlannedDuration", "five", 'Planned Duration "five" isn\'t a number'),

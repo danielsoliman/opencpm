@@ -15,7 +15,7 @@ import {
 import { calendarIdMaker } from "./calendarIds.ts";
 import { clashingCodes, type P6Code } from "./clashes.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { activityCodeItem, activityItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
+import { activityCodeItem, activityCodeName, activityItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
 import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
 import { childrenNamed, fieldOf, inside, listed, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
@@ -75,6 +75,8 @@ export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
 };
 
 export const RESOURCE_CALENDARS_ISSUE: CpmIssue = "CPM-80";
+
+const CONSTRAINTS_ISSUE: CpmIssue = "CPM-22";
 
 const HIERARCHICAL_CODES_ISSUE: CpmIssue = "CPM-65";
 
@@ -208,15 +210,11 @@ const wordFor = <Word extends string>(table: Readonly<Record<Word, string>>, ite
 const settingFor = <Word extends string>(table: Readonly<Record<Word, string>>, item: Item, field: Field, spelling: string) =>
   fromP6(table, spelling, () => problemAt(item, field, `OpenCPM doesn't know the setting ${quoted(spelling)} for "${field.name}"`));
 
+const notInThisFile = (what: string, objectId: P6ObjectId) => `${what} isn't in this file (ObjectId ${idText(objectId)}). ${EXPORT_AGAIN}`;
+
 const objectIdAt = (element: XmlElement, name: string) => text(element, name) as P6ObjectId | undefined;
 
 const P6_DATE_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?$/;
-
-function dateTime(raw: string): LocalDateTime {
-  const match = P6_DATE_TIME.exec(raw);
-  if (!match?.[1]) throw new P6FileError(inTheFile(`Bad P6 date "${raw}"`));
-  return match[1] as LocalDateTime;
-}
 
 function p6DateTime(item: Item, field: Field, written: string, name = field.name): LocalDateTime {
   const match = P6_DATE_TIME.exec(written);
@@ -457,40 +455,42 @@ type PlacedActivity = Placed<"Project/Activity">;
 
 const itemOfActivity = ({ element }: PlacedActivity) => activityItem({ id: text(element, "Id"), name: textAsWritten(element, "Name"), objectId: objectIdAt(element, "ObjectId") });
 
+type PlacedAssignedCode = Placed<"Project/Activity/Code">;
+
 type ActivityContext = {
   nameOf: NameReader;
-  calendarIdOf: (objectId: P6ObjectId | undefined, where: string, whose: string) => string;
-  wbsOf: (objectId: P6ObjectId | undefined) => string[];
-  codeOf: (code: XmlElement, where: string) => { type: string; value: string };
+  calendarIdOf: (item: Item, field: Field) => string;
+  wbsOf: (item: Item, field: Field) => string[];
+  codeOf: (item: Item, code: PlacedAssignedCode) => { type: string; value: string };
   predecessorsOf: (objectId: P6ObjectId) => ActivityInput["predecessors"];
   diagnostics: Diagnostic[];
   outsideTheRules: OutsideTheRules;
 };
 
-function constraintOf(element: XmlElement, where: string, diagnostics: Diagnostic[]): ActivityInput["constraint"] {
-  const secondary = text(element, "SecondaryConstraintType");
-  if (secondary !== undefined) {
-    diagnostics.push({ code: "C0901", where: { path: `${where}.SecondaryConstraintType` }, message: `Secondary constraint "${secondary}"` });
+function constraintOf(activity: PlacedActivity, item: Item, { diagnostics, outsideTheRules }: ActivityContext): ActivityInput["constraint"] {
+  const secondary = fieldOf(activity, "SecondaryConstraintType");
+  if (secondary.text !== undefined) {
+    diagnostics.push(diagnosticOf("C0901", problemAt(item, secondary, `it has a ${secondary.name}, ${quoted(secondary.text)}, which isn't in OpenCPM yet (${CONSTRAINTS_ISSUE})`)));
   }
-  const primary = text(element, "PrimaryConstraintType");
-  if (primary === undefined) return undefined;
-  if (MANDATORY_CONSTRAINTS.has(primary)) {
-    diagnostics.push({ code: "C0902", where: { path: `${where}.PrimaryConstraintType` }, message: `Mandatory constraint "${primary}"` });
+  const primary = fieldOf(activity, "PrimaryConstraintType");
+  if (primary.text === undefined) return undefined;
+  if (MANDATORY_CONSTRAINTS.has(primary.text)) {
+    diagnostics.push(diagnosticOf("C0902", problemAt(item, primary, `${primary.text} isn't in OpenCPM yet (${CONSTRAINTS_ISSUE})`)));
     return undefined;
   }
-  const kind = fromP6(CONSTRAINT, primary, unknown("PrimaryConstraintType", primary));
+  const kind = wordFor(CONSTRAINT, item, primary, primary.text);
   if (kind === "as-late-as-possible") return { kind };
-  return { kind, at: dateTime(required(element, "PrimaryConstraintDate", where)) };
+  const field = fieldOf(activity, "PrimaryConstraintDate");
+  return { kind, at: realDate(outsideTheRules, item, dateIn(item, field) ?? stop(item, field, `its constraint, ${primary.text}, has no date`)) };
 }
 
 function activityInput(activity: PlacedActivity, context: ActivityContext): ActivityInput {
-  const { element, place: where } = activity;
+  const { element, place } = activity;
   const { diagnostics, outsideTheRules } = context;
   const item = itemOfActivity(activity);
   const idField = fieldOf(activity, "Id");
   const id = needed(item, idField);
   check(outsideTheRules, item, idField, activityIdProblem(idField.name, id));
-  const at = `${where} (${id})`;
   const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => {
     const field = fieldOf(activity, name);
     if (field.text === undefined) {
@@ -510,15 +510,15 @@ function activityInput(activity: PlacedActivity, context: ActivityContext): Acti
   const actualStart = dateIn(item, startField);
   const actualFinish = dateIn(item, finishField);
   const used = (date: WrittenDate | undefined, field: Field) => realDate(outsideTheRules, item, date ?? stop(item, field, `it's ${statusText} and has no ${field.name}`));
-  const constraint = constraintOf(element, where, diagnostics);
+  const constraint = constraintOf(activity, item, context);
   const common = {
     id,
     name: context.nameOf(textAsWritten(element, "Name") ?? "", "activity", id),
-    wbs: context.wbsOf(objectIdAt(element, "WBSObjectId")),
-    calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at, `Activity ${id}: its calendar`),
+    wbs: context.wbsOf(item, fieldOf(activity, "WBSObjectId")),
+    calendar: context.calendarIdOf(item, fieldOf(activity, "CalendarObjectId")),
     ...(constraint ? { constraint } : {}),
     predecessors: context.predecessorsOf(neededObjectId(item, fieldOf(activity, "ObjectId"))),
-    codes: childrenNamed(element, "Code").map((code) => context.codeOf(code, at)),
+    codes: listed("Project/Activity/Code", [element], place).map((code) => context.codeOf(item, code)),
   };
 
   const done = () => ({ status: "complete" as const, actualStart: used(actualStart, startField), actualFinish: used(actualFinish, finishField) });
@@ -622,19 +622,10 @@ function importProject(xml: string): ImportResult {
     const objectId = needed(item, field) as P6ObjectId;
     const id = calendarIdByObjectId.get(objectId);
     if (id !== undefined) return id;
-    const inBrackets = `(ObjectId ${idText(objectId)})`;
     const resource = resourceCalendarNames.get(objectId);
-    if (resource === undefined) return stop(item, field, `its ${field.name} isn't in this file ${inBrackets}. ${EXPORT_AGAIN}`);
-    return stop(item, field, `its ${field.name} ${isBlank(resource) ? inBrackets : quoted(resource)} is a Resource calendar, which isn't in OpenCPM yet (${RESOURCE_CALENDARS_ISSUE})`);
+    if (resource === undefined) return stop(item, field, notInThisFile(`its ${field.name}`, objectId));
+    return stop(item, field, `its ${field.name} ${isBlank(resource) ? `(ObjectId ${idText(objectId)})` : quoted(resource)} is a Resource calendar, which isn't in OpenCPM yet (${RESOURCE_CALENDARS_ISSUE})`);
   };
-  const activityCalendarIdOf = (objectId: P6ObjectId | undefined, where: string, whose: string) => {
-    const id = objectId === undefined ? undefined : calendarIdByObjectId.get(objectId);
-    if (id !== undefined) return id;
-    const resource = objectId === undefined ? undefined : resourceCalendarNames.get(objectId);
-    if (resource !== undefined) throw new P6FileError(inTheFile(`${whose} "${resource}" is a Resource calendar, which OpenCPM doesn't bring in yet (${RESOURCE_CALENDARS_ISSUE})`));
-    throw new P6FileError(inTheFile(`${where}: unknown calendar ObjectId ${objectId}`));
-  };
-
   const separatorField = fieldOf(placedProject, "WBSCodeSeparator");
   const separator = separatorField.text ?? DEFAULTS.wbsSeparator;
   check(outsideTheRules, item, separatorField, separatorProblem(separatorField.name, separator));
@@ -657,11 +648,10 @@ function importProject(xml: string): ImportResult {
     return { path, name: nameOf(node.name, "wbs", path.join(".")), ...(sortOrder === undefined ? {} : { sortOrder }) };
   });
   const projectWbs = objectIdAt(project, "WBSObjectId");
-  const wbsOf = (objectId: P6ObjectId | undefined) => {
+  const wbsOf = (item: Item, field: Field) => {
+    const objectId = field.text as P6ObjectId | undefined;
     if (objectId === undefined || objectId === projectWbs) return [];
-    const path = wbs.paths.get(objectId);
-    if (!path) throw new P6FileError(inTheFile(`Unknown WBS ObjectId ${objectId}`));
-    return path;
+    return wbs.paths.get(objectId) ?? stop(item, field, notInThisFile(`its ${field.name}`, objectId));
   };
 
   const codesByObjectId = new Map(topThenProject("ActivityCodeType").map(readCode).map((code) => [code.objectId, code]));
@@ -675,25 +665,26 @@ function importProject(xml: string): ImportResult {
       const item = codeValueItem(code?.names, { value: textAsWritten(element, "CodeValue"), objectId: objectIdAt(element, "ObjectId") });
       const objectId = neededObjectId(item, fieldOf(placed, "ObjectId"));
       if (typeObjectId === undefined) return stop(item, typeField, `it names no ${typeField.name}. ${EXPORT_AGAIN}`);
-      if (code === undefined) return stop(item, typeField, `its ${typeField.name} isn't in this file (ObjectId ${idText(typeObjectId)}). ${EXPORT_AGAIN}`);
+      if (code === undefined) return stop(item, typeField, notInThisFile(`its ${typeField.name}`, typeObjectId));
       const value = codeValueInput(placed, item, outsideTheRules);
       code.values.push(value);
       code.placedValues.push(placed);
-      return [objectId, { typeObjectId, value: value.value }] as const;
+      return [objectId, { code, value: value.value }] as const;
     }),
   );
   const codesInP6 = [...codesByObjectId.values()];
   const codes: CodeInput[] = codesInP6.map(({ input, values }) => ({ ...input, values }));
-  const codeOf = (code: XmlElement, where: string) => {
-    const typeObjectId = objectIdAt(code, "TypeObjectId");
-    const valueObjectId = objectIdAt(code, "ValueObjectId");
-    const type = typeObjectId === undefined ? undefined : codesByObjectId.get(typeObjectId)?.input.name;
-    const value = valueObjectId === undefined ? undefined : codeValues.get(valueObjectId);
-    if (type === undefined || value === undefined) throw new P6FileError(inTheFile(`${where}: activity code points at an unknown code type or value`));
-    if (value.typeObjectId !== typeObjectId) {
-      throw new P6FileError(inTheFile(`${where}: activity code pairs TypeObjectId ${typeObjectId} with ValueObjectId ${valueObjectId}, a value of code type ${value.typeObjectId}`));
+  const codeOf = (item: Item, assigned: PlacedAssignedCode) => {
+    const typeField = fieldOf(assigned, "TypeObjectId");
+    const valueField = fieldOf(assigned, "ValueObjectId");
+    const typeObjectId = needed(item, typeField, `one of its activity codes names no ${typeField.name}`) as P6ObjectId;
+    const valueObjectId = needed(item, valueField, "one of its activity codes names no value") as P6ObjectId;
+    const code = codesByObjectId.get(typeObjectId) ?? stop(item, typeField, notInThisFile("one of its activity codes", typeObjectId));
+    const value = codeValues.get(valueObjectId) ?? stop(item, valueField, notInThisFile(`its value for ${activityCodeName(code.names)}`, valueObjectId));
+    if (value.code !== code) {
+      stop(item, valueField, `it has value ${quoted(value.value)} under ${activityCodeName(code.names)}, but that value belongs to ${activityCodeName(value.code.names)}`);
     }
-    return { type, value: value.value };
+    return { type: code.input.name, value: value.value };
   };
 
   const placedActivities = listed("Project/Activity", [project], placedProject.place);
@@ -725,7 +716,7 @@ function importProject(xml: string): ImportResult {
   });
   const context: ActivityContext = {
     nameOf,
-    calendarIdOf: activityCalendarIdOf,
+    calendarIdOf,
     wbsOf,
     codeOf,
     predecessorsOf: (objectId) => predecessors.get(objectId) ?? [],

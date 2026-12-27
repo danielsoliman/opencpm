@@ -250,7 +250,7 @@ describe("opencpm import p6-xml", () => {
     assert.deepEqual(opencpm("import", "p6-xml", file, folder), {
       status: 1,
       stdout: "",
-      stderr: 'Project.Activity[0].PrimaryConstraintType C0902 Mandatory constraint "Mandatory Start"\n',
+      stderr: "Project.Activity[0].PrimaryConstraintType C0902 Activity A1: Mandatory Start isn't in OpenCPM yet (CPM-22)\n",
     });
     assert.equal(existsSync(folder), false);
   });

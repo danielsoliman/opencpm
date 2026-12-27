@@ -18,36 +18,39 @@ function placeIn(root: XmlElement, positions: readonly number[]): string {
   return steps.join(".");
 }
 
-const fieldAt = (place: ReadPath) => place.replace("Project/ScheduleOptions/", "Project/").replace(/^Project\/(?=(?:Calendar|ActivityCodeType|ActivityCode)\/)/, "") as P6Field;
+const fieldAt = (place: string) =>
+  place
+    .replaceAll(/\[\d+\]/g, "")
+    .replaceAll(".", "/")
+    .replace("Project/ScheduleOptions/", "Project/")
+    .replace(/^Project\/(?=(?:Calendar|ActivityCodeType|ActivityCode)\/)/, "") as P6Field;
 
-const SWITCHED = (Object.keys(READ_FIELDS) as ReadPath[]).filter(
-  (place) =>
-    (/^Project\/(?:ScheduleOptions\/)?[^/]+$/.test(place) && place !== "Project/WBSObjectId") ||
-    (/^(?:Project\/)?Calendar\//.test(place) && !place.endsWith("Calendar/ObjectId")) ||
-    (place.startsWith("Project/WBS/") && place !== "Project/WBS/ObjectId") ||
-    /^(?:Project\/)?ActivityCodeType\//.test(place) ||
-    (/^(?:Project\/)?ActivityCode\//.test(place) && !place.endsWith("ActivityCode/ObjectId")) ||
-    (/^Project\/Activity\/[^/]+$/.test(place) && !/ObjectId$|Constraint/.test(place)),
-);
+const SWITCHED = (Object.keys(READ_FIELDS) as ReadPath[]).filter((place) => place !== "Project/Activity/ObjectId" && !place.startsWith("Project/Relationship/"));
 
-type ShownAt = { readonly place: string; readonly field: P6Field };
-
-const A_CHANGED_OBJECT_ID_SHOWS_UP_AT: Partial<Record<P6Field, ShownAt>> = {
-  "ActivityCodeType/ObjectId": { place: "ActivityCode[0].CodeTypeObjectId", field: "ActivityCode/CodeTypeObjectId" },
+const A_CHANGED_OBJECT_ID_SHOWS_UP_AT: Partial<Record<ReadPath, string>> = {
+  "Project/WBSObjectId": "Project.Activity[1].WBSObjectId",
+  "Project/WBS/ObjectId": "Project.Activity[0].WBSObjectId",
+  "Calendar/ObjectId": "Project.Activity[0].CalendarObjectId",
+  "Project/Calendar/ObjectId": "Project.Activity[1].CalendarObjectId",
+  "ActivityCodeType/ObjectId": "ActivityCode[0].CodeTypeObjectId",
+  "Project/ActivityCodeType/ObjectId": "Project.ActivityCode[0].CodeTypeObjectId",
+  "ActivityCode/ObjectId": "Project.Activity[0].Code[0].ValueObjectId",
+  "Project/ActivityCode/ObjectId": "Project.Activity[0].Code[1].ValueObjectId",
 };
 
-const SAID_WITHOUT_THE_NAME: Partial<Record<P6Field, string>> = {
-  "Calendar/HolidayOrExceptions/HolidayOrException/Date": "an exception has no date",
-  "ActivityCode/CodeValue": "characters, and this activity code allows 5",
-  "ActivityCode/ParentObjectId": "it sits under another value",
+const SAID_WITHOUT_THE_NAME: Partial<Record<P6Field, readonly string[]>> = {
+  "Calendar/HolidayOrExceptions/HolidayOrException/Date": ["an exception has no date"],
+  "ActivityCode/CodeValue": ["characters, and this activity code allows 5"],
+  "ActivityCode/ParentObjectId": ["it sits under another value"],
+  "Project/Activity/PrimaryConstraintDate": ["its constraint, Start On or After, has no date"],
+  "Project/Activity/Code/ValueObjectId": ["one of its activity codes names no value", "its value for activity code"],
 };
 
-function shownAt(root: XmlElement, at: readonly number[], place: ReadPath, how: string): ShownAt {
-  const field = fieldAt(place);
-  const elsewhere = how === "left out" ? undefined : A_CHANGED_OBJECT_ID_SHOWS_UP_AT[field];
-  if (elsewhere) return { ...elsewhere, place: `${/^Project\/(?!WBS|Activity\/|Relationship)/.test(place) ? "Project." : ""}${elsewhere.place}` };
-  const found = placeIn(root, at);
-  return { place: how === "left out" ? found.replace("ScheduleOptions.", "") : found, field };
+function shownAt(root: XmlElement, at: readonly number[], place: ReadPath, how: string): string {
+  const itself = placeIn(root, at);
+  const elsewhere = A_CHANGED_OBJECT_ID_SHOWS_UP_AT[place];
+  if (how !== "left out") return elsewhere ?? itself;
+  return place === "Project/WBSObjectId" && elsewhere !== undefined ? elsewhere : itself.replace("ScheduleOptions.", "");
 }
 
 const ITEM = /^(?:Project |The project: |Calendar |WBS |Activity )/;
@@ -64,10 +67,11 @@ describe("every break that stops an import gives one message, about the item tha
         const [only] = diagnostics;
         assert.ok(only && diagnostics.length === 1, `${how}: ${diagnostics.length} messages`);
         const shown = shownAt(root, at, place, how);
-        assert.deepEqual(only.where, { path: shown.place }, how);
+        assert.deepEqual(only.where, { path: shown }, how);
         assert.match(only.message, ITEM, how);
         assert.doesNotMatch(only.message, PROGRAMMERS_WORDS, how);
-        assert.ok([P6_NAMES[shown.field], SAID_WITHOUT_THE_NAME[shown.field]].some((words) => words !== undefined && only.message.includes(words)), `${how}: ${only.message}`);
+        const words = [P6_NAMES[fieldAt(shown)], ...(SAID_WITHOUT_THE_NAME[fieldAt(shown)] ?? [])];
+        assert.ok(words.some((word) => only.message.includes(word)), `${how}: ${only.message}`);
       }
     });
   }

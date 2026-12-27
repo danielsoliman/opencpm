@@ -161,13 +161,40 @@ const withoutPlainText = (root: string) => root.replace(MARKUP, (markup) => (/^<
 
 const NUMBER_CODE = /&#(x?)([\da-f]+);/gi;
 const LAST_CODE_POINT = 0x10ffff;
+const codePointOf = (hex: string | undefined, digits: string) => parseInt(digits, hex ? 16 : 10);
 
 function isInXml(codePoint: number): boolean {
   return codePoint <= LAST_CODE_POINT && charactersNotInXml(String.fromCodePoint(codePoint)).length === 0;
 }
 
 function codeNotInXml(text: string): string | undefined {
-  return [...text.matchAll(NUMBER_CODE)].find(([, hex, digits = ""]) => !isInXml(parseInt(digits, hex ? 16 : 10)))?.[0];
+  return [...text.matchAll(NUMBER_CODE)].find(([, hex, digits = ""]) => !isInXml(codePointOf(hex, digits)))?.[0];
+}
+
+const badCodeInTheFile = (code: string) =>
+  inTheFile(`This P6 XML file holds ${code}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`);
+
+const DEFINITION = new RegExp(String.raw`${COMMENT}|(?<start><!ENTITY\s+(?<name>[^\s"'%]+)\s+)(?<value>${QUOTED})`, "gu");
+
+function withCodesRead(value: string): string {
+  const keptAsCode = ["&", "<", "\r", value.charAt(0)];
+  return value.replace(NUMBER_CODE, (code, hex: string, digits: string) => {
+    const character = String.fromCodePoint(codePointOf(hex, digits));
+    return keptAsCode.includes(character) ? code : character;
+  });
+}
+
+function readDoctype(doctype: string): { doctype: string; unreadable: ReadonlySet<string> } {
+  const unreadable = new Set<string>();
+  const read = doctype.replace(DEFINITION, (written, start: string | undefined, name: string, value: string) => {
+    if (start === undefined) return written;
+    const badCode = codeNotInXml(value);
+    if (badCode) throw new P6FileError(badCodeInTheFile(badCode));
+    const text = withCodesRead(value);
+    if (/[&<]/.test(text)) unreadable.add(`&${name};`);
+    return start + text;
+  });
+  return { doctype: read, unreadable };
 }
 
 export function parseXml(xml: string): XmlElement {
@@ -175,8 +202,11 @@ export function parseXml(xml: string): XmlElement {
   const root = xml.slice(before?.[0].length);
   if (XMLValidator.validate(root) !== true || hasStrayMarkup(root)) throw new P6FileError(inTheFile("This P6 XML file is incomplete or damaged. Export it from P6 again."));
   const badCode = codeNotInXml(root) && codeNotInXml(withoutPlainText(root));
-  if (badCode) throw new P6FileError(inTheFile(`This P6 XML file holds ${badCode}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`));
-  const top = toElement("", parseNodes((before?.groups?.["doctype"] ?? "") + withoutInstructions(root))).children;
+  if (badCode) throw new P6FileError(badCodeInTheFile(badCode));
+  const { doctype, unreadable } = readDoctype(before?.groups?.["doctype"] ?? "");
+  const used = unreadable.size > 0 && root.replace(MARKUP, "").match(/&[^&;]+;/g)?.find((name) => unreadable.has(name));
+  if (used) throw new P6FileError(inTheFile(`This P6 XML file uses ${used}, and OpenCPM can't read how the file's DOCTYPE defines it. Replace ${used} in the file with the text it stands for, or export the file from P6 again.`));
+  const top = toElement("", parseNodes(doctype + withoutInstructions(root))).children;
   if (top.length !== 1 || !top[0]) throw new P6FileError(inTheFile("This isn't a P6 XML file. Export the project from P6 as XML."));
   return top[0];
 }
@@ -761,7 +791,7 @@ function importProject(xml: string): ImportResult {
   };
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Each message names the item as P6 does, and `where.path` is its place in the P6 file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, a name such as `&site;` whose definition in the file's DOCTYPE OpenCPM can't read, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Each message names the item as P6 does, and `where.path` is its place in the P6 file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   try {

@@ -15,6 +15,7 @@ type NeededOption = "Define critical activities as" | "When scheduling progresse
 type FileMessage =
   | "1 cut off"
   | "1 a character XML doesn't allow"
+  | "1 a DOCTYPE definition OpenCPM can't read"
   | "1 the XML parser's own error"
   | "1 relationships but no activities"
   | "2 two root elements"
@@ -222,6 +223,10 @@ const fromTheFile: Record<FileMessage, Expected> = {
   "1 a character XML doesn't allow": inFile(
     p6({ project: { Name: "Tower&#1;" } }),
     "This P6 XML file holds &#1;, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.",
+  ),
+  "1 a DOCTYPE definition OpenCPM can't read": inFile(
+    p6({ project: { Name: "Tower &site;" } }).replace("<APIBusinessObjects", '<!DOCTYPE APIBusinessObjects [<!ENTITY site "A&amp;B">]><APIBusinessObjects'),
+    "This P6 XML file uses &site;, and OpenCPM can't read how the file's DOCTYPE defines it. Replace &site; in the file with the text it stands for, or export the file from P6 again.",
   ),
   "1 the XML parser's own error": inFile(
     p6({}).replace("<APIBusinessObjects", '<!DOCTYPE APIBusinessObjects [<!ENTITY other SYSTEM "other.xml">]><APIBusinessObjects'),

@@ -4,6 +4,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Notes
+
+- The P6 XML import reads a number code inside a DOCTYPE definition: with `<!ENTITY c "a&#233;b">` in the file, `Pour&c;Slab` comes in as `PouraébSlab`. The name used to keep `&c;`, or, for a standard name such as `&copy;`, come in as the standard character instead of the file's own text. A file that uses a definition OpenCPM can't read, such as one holding `&amp;` or a tag, is refused, naming the code. So is a file whose DOCTYPE has a number code for a character XML doesn't allow.
+
 ## 0.6.0
 
 No change to the public API.

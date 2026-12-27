@@ -883,6 +883,8 @@ describe("a character written as a number code", () => {
     ['"a&#233;b"', "PouraébSlab"],
     ["'a&#xE9;b'", "PouraébSlab"],
     ['"&#x1F3D7;&#93;&#62;"', "Pour🏗]>Slab"],
+    ['"a&#39;b"', "Poura'bSlab"],
+    ["'a&#34;b'", 'Poura"bSlab'],
     ['"a&#9;b&#10;c"', "Poura\tb\ncSlab"],
   ] as const) {
     test(`a name the file's DOCTYPE defines as ${definition} reads as the character`, () => {
@@ -891,13 +893,13 @@ describe("a character written as a number code", () => {
     });
   }
 
-  for (const definition of ['"A&amp;B"', '"&d;"', '"&#38;"', '"&#60;b"', '"a&#34;b"', '"a&#39;b"', '"a&#13;b"', '"<b>c</b>"']) {
+  for (const definition of ['"A&amp;B"', '"&d;"', '"&#38;"', '"&#60;b"', '"a&#34;b"', "'a&#39;b'", '"a&#13;b"', '"<b>c</b>"']) {
     const doctype = `<!DOCTYPE APIBusinessObjects [<!ENTITY copy ${definition}> <!ENTITY d "e">]>`;
 
     test(`a name that uses a DOCTYPE definition OpenCPM can't read, ${definition}, stops the import`, () => {
-      assert.throws(() => nameFrom("Pour&copy;Slab", doctype), {
-        message: "This P6 XML file uses &copy;, and OpenCPM can't read how the file's DOCTYPE defines it. Replace &copy; in the file with the text it stands for, or export the file from P6 again.",
-      });
+      const message =
+        "This P6 XML file uses &copy;, and OpenCPM can't read how the file's DOCTYPE defines it. Replace &copy; in the file with the text it stands for, or export the file from P6 again.";
+      assert.deepEqual(importP6Xml(named("Pour&copy;Slab", doctype)), refusedWith(message));
     });
 
     test(`a DOCTYPE definition OpenCPM can't read, ${definition}, that no name uses changes nothing`, () => {
@@ -906,8 +908,8 @@ describe("a character written as a number code", () => {
   }
 
   test("a DOCTYPE definition with a code for a character XML doesn't allow stops the import by its code, used or not", () => {
-    const message = "This P6 XML file holds &#1;, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.";
-    for (const written of ["Pour&c;Slab", "Slab"]) assert.throws(() => nameFrom(written, '<!DOCTYPE APIBusinessObjects [<!ENTITY c "a&#1;b">]>'), { message });
+    const refused = refusedWith("This P6 XML file holds &#1;, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.");
+    for (const written of ["Pour&c;Slab", "Slab"]) assert.deepEqual(importP6Xml(named(written, '<!DOCTYPE APIBusinessObjects [<!ENTITY c "a&#1;b">]>')), refused);
     assert.equal(nameFrom("Slab", '<!DOCTYPE APIBusinessObjects [<!-- &#1; --><!ENTITY c "a">]>'), "Slab");
   });
 

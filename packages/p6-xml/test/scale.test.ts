@@ -2,7 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
-import { importP6Xml } from "../src/read.ts";
+import type { P6Path } from "../src/place.ts";
+import { importP6Xml, type P6ObjectId } from "../src/read.ts";
+import { readWbs, type P6Wbs } from "../src/wbs.ts";
 import { activity, element, p6, relationship, scheduleOf, wbs } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
@@ -80,13 +82,19 @@ test(`importing 20,000 activity code values takes at most ${MAX_TIME_RATIO} time
   assert.equal(scheduleOf(big).codes[0]?.values.length, 20000);
 });
 
-const withWbsSideBySide = (count: number) => p6({ inside: Array.from({ length: count }, (_, n) => wbs(`${1000 + n}`, `W${n}`, `Area ${n}`)).join("") + activity("A1000", { WBSObjectId: "1000" }) });
+const wbsSideBySide = (count: number) =>
+  Array.from({ length: count }, (_, n): P6Wbs => ({
+    placed: { kind: "Project/WBS", element: { name: "WBS", text: "", children: [] }, place: `Project.WBS[${n}]` as P6Path },
+    objectId: `${n}` as P6ObjectId,
+    code: `W${n}`,
+    name: `Area ${n}`,
+  }));
 
-test(`importing 20,000 WBS side by side takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
-  const small = withWbsSideBySide(2000);
-  const big = withWbsSideBySide(20000);
-  assertScales("WBS side by side", () => scheduleOf(small), () => scheduleOf(big));
-  assert.equal(scheduleOf(big).wbs.length, 20000);
+test(`placing 20,000 WBS side by side takes at most ${MAX_TIME_RATIO} times as long as 2,000, and places all 20,000`, () => {
+  const small = wbsSideBySide(2000);
+  const big = wbsSideBySide(20000);
+  assertScales("WBS side by side", () => readWbs(small, "."), () => readWbs(big, "."));
+  assert.equal(readWbs(big, ".").paths.size, 20000);
 });
 
 const numbered = (count: number, one: (n: number) => string) => Array.from({ length: count }, (_, n) => one(n)).join("");

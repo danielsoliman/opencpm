@@ -879,6 +879,38 @@ describe("a character written as a number code", () => {
     assert.equal(nameFrom("&copy; Slab", '<!DOCTYPE APIBusinessObjects [<!ENTITY copy "Copy of">]>'), "Copy of Slab");
   });
 
+  for (const [definition, name] of [
+    ['"a&#233;b"', "PouraébSlab"],
+    ["'a&#xE9;b'", "PouraébSlab"],
+    ['"&#x1F3D7;&#93;&#62;"', "Pour🏗]>Slab"],
+    ['"a&#9;b&#10;c"', "Poura\tb\ncSlab"],
+  ] as const) {
+    test(`a name the file's DOCTYPE defines as ${definition} reads as the character`, () => {
+      assert.equal(nameFrom("Pour&c;Slab", `<!DOCTYPE APIBusinessObjects [<!ENTITY c ${definition}>]>`), name);
+      assert.equal(nameFrom("Pour&copy;Slab", `<!DOCTYPE APIBusinessObjects [<!-- <!ENTITY copy "no"> --><!ENTITY copy ${definition}>]>`), name);
+    });
+  }
+
+  for (const definition of ['"A&amp;B"', '"&d;"', '"&#38;"', '"&#60;b"', '"a&#34;b"', '"a&#39;b"', '"a&#13;b"', '"<b>c</b>"']) {
+    const doctype = `<!DOCTYPE APIBusinessObjects [<!ENTITY copy ${definition}> <!ENTITY d "e">]>`;
+
+    test(`a name that uses a DOCTYPE definition OpenCPM can't read, ${definition}, stops the import`, () => {
+      assert.throws(() => nameFrom("Pour&copy;Slab", doctype), {
+        message: "This P6 XML file uses &copy;, and OpenCPM can't read how the file's DOCTYPE defines it. Replace &copy; in the file with the text it stands for, or export the file from P6 again.",
+      });
+    });
+
+    test(`a DOCTYPE definition OpenCPM can't read, ${definition}, that no name uses changes nothing`, () => {
+      assert.equal(nameFrom("Pour&amp;copy;<![CDATA[&copy;]]><!-- &copy; -->Slab &d;", doctype), "Pour&copy;&copy;Slab e");
+    });
+  }
+
+  test("a DOCTYPE definition with a code for a character XML doesn't allow stops the import by its code, used or not", () => {
+    const message = "This P6 XML file holds &#1;, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.";
+    for (const written of ["Pour&c;Slab", "Slab"]) assert.throws(() => nameFrom(written, '<!DOCTYPE APIBusinessObjects [<!ENTITY c "a&#1;b">]>'), { message });
+    assert.equal(nameFrom("Slab", '<!DOCTYPE APIBusinessObjects [<!-- &#1; --><!ENTITY c "a">]>'), "Slab");
+  });
+
   test("a WBS code, a code value and its description read them too", () => {
     const codes =
       element("ActivityCodeType", { Name: "Phas&#233;", ObjectId: "71" }) +

@@ -3,7 +3,6 @@ import {
   calendarNameSchema,
   codeDescriptionSchema,
   codeMaxLengthSchema,
-  codeTypeSchema,
   codeValueSchema,
   colorSchema,
   durationMinutesSchema,
@@ -18,17 +17,17 @@ import {
   periodEndSchema,
   periodStartSchema,
   projectIdSchema,
-  RESERVED_WBS_CODE,
-  RESERVED_WORDS,
   sortOrderSchema,
   wbsCodeSchema,
   wbsSeparatorSchema,
 } from "@opencpm/lang";
 import { quoted } from "./items.ts";
 
-type Rule = { readonly safeParse: (value: unknown) => { readonly success: boolean } };
+type Rule = { readonly safeParse: (value: unknown) => { readonly success: boolean; readonly error?: { readonly issues: readonly { readonly code: string }[] } | undefined } };
 
 const allows = (rule: Rule, value: unknown) => rule.safeParse(value).success;
+
+const allowsOnceShortened = (rule: Rule, text: string) => rule.safeParse(text).error?.issues.every(({ code }) => code === "too_big") ?? true;
 
 const canBeNegative = (rule: Rule) => allows(rule, -1);
 
@@ -77,7 +76,6 @@ const lengthProblem = (rule: Rule, longest: number) => (name: string, text: stri
   allows(rule, text) ? undefined : `${withArticle(name)} can have up to ${longest} characters, and this one has ${lengthInP6(text)}`;
 
 export const calendarNameProblem = lengthProblem(calendarNameSchema, MAX_LENGTH.calendarName);
-export const activityCodeNameProblem = lengthProblem(codeTypeSchema, MAX_LENGTH.codeType);
 export const codeValueProblem = lengthProblem(codeValueSchema, MAX_LENGTH.codeValue);
 export const descriptionProblem = lengthProblem(codeDescriptionSchema, MAX_LENGTH.codeDescription);
 
@@ -87,7 +85,7 @@ export const maximumLengthProblem = (name: string, text: string, value: number):
 export const colorProblem = (name: string, text: string, color: string): string | undefined =>
   allows(colorSchema, color) ? undefined : `the ${name} ${quoted(text)} isn't six hex digits, such as #FF0000`;
 
-export const projectIdProblem = (id: string): string | undefined => (allows(projectIdSchema, id) ? undefined : `a Project ID has to be 1 to ${MAX_LENGTH.identifier} characters on one line`);
+export const projectIdProblem = (id: string): string | undefined => (allowsOnceShortened(projectIdSchema, id) ? undefined : "a Project ID has to be on one line");
 
 export const separatorProblem = (name: string, separator: string): string | undefined =>
   allows(wbsSeparatorSchema, separator) ? undefined : `the ${name} ${quoted(separator)} has to be one character, and not a letter, a digit, a space or a double quote`;
@@ -97,21 +95,14 @@ export function separatorInWbsCode(code: string, separator: string): string | un
   return code.includes(".") ? `the WBS code ${quoted(code)} can't have a "." in it` : `the WBS code ${quoted(code)} can't have the project's WBS code separator ${quoted(separator)} in it`;
 }
 
-export function wbsCodeProblem(code: string): string | undefined {
-  if (allows(wbsCodeSchema, code)) return undefined;
-  if (code === RESERVED_WBS_CODE) return `OpenCPM reserves the WBS code ${quoted(code)}`;
-  return `a WBS code can have up to ${MAX_LENGTH.wbsCode} characters, and ${quoted(code)} has ${lengthInP6(code)}`;
-}
-
-const activityIdLengthProblem = lengthProblem(activityIdSchema, MAX_LENGTH.identifier);
+export const wbsCodeProblem = (code: string): string | undefined => (allowsOnceShortened(wbsCodeSchema, code) ? undefined : `OpenCPM reserves the WBS code ${quoted(code)}`);
 
 export function activityIdProblem(name: string, id: string): string | undefined {
-  if (allows(activityIdSchema, id)) return undefined;
+  if (allowsOnceShortened(activityIdSchema, id)) return undefined;
   const anActivityId = withArticle(name);
   if (id.includes(" ")) return `${anActivityId} can't have a space`;
   const refused = [...id].find((character) => !allows(activityIdSchema, `0${character}`));
   if (refused !== undefined) return `${anActivityId} can't have ${quoted(refused)} in OpenCPM`;
   if (!allows(activityIdSchema, `${id.charAt(0)}0`)) return `${anActivityId} has to start with a letter or a digit`;
-  if (RESERVED_WORDS.some((word) => word === id)) return `OpenCPM reserves the word ${quoted(id)}, so it can't be ${anActivityId}`;
-  return activityIdLengthProblem(name, id);
+  return `OpenCPM reserves the word ${quoted(id)}, so it can't be ${anActivityId}`;
 }

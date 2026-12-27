@@ -684,6 +684,7 @@ export type P6ObjectId = string & {
 // @public
 export type P6Read = {
     schedule: Schedule;
+    shortenedIds: readonly ShortenedId[];
     shortenedNames: readonly ShortenedName[];
     resourceCalendars: readonly string[];
     activities: ReadonlyMap<string, P6Activity>;
@@ -1002,6 +1003,13 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>], "status">>;
     }, z.core.$strict>], "kind">>;
 }, z.core.$strict>;
+
+// @public
+export type ShortenedId = {
+    of: "project" | "wbs" | "code" | "activity";
+    id: string;
+    fullId: string;
+};
 
 // @public
 export type ShortenedName = {

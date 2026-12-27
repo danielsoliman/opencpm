@@ -36,7 +36,6 @@ import {
   WEEKDAY,
 } from "./spellings.ts";
 import {
-  activityCodeNameProblem,
   activityIdProblem,
   calendarNameProblem,
   codeValueProblem,
@@ -56,6 +55,7 @@ import {
   separatorProblem,
   sequenceNumberProblem,
 } from "./values.ts";
+import { shortenedIds } from "./shortenedIds.ts";
 import { readWbs, type P6Wbs } from "./wbs.ts";
 
 export type XmlElement = { name: string; text: string; children: XmlElement[] };
@@ -97,9 +97,13 @@ export type P6Activity = { objectId: P6ObjectId; limitations: RecordedLimitation
 /** A project, WBS or activity name the import cut because it was longer than P6 Professional holds, as Primavera Cloud allows: what it names, by project ID, WBS path or Activity ID, the full name P6 XML held, and how many of its characters the `Schedule` keeps. */
 export type ShortenedName = { of: "project" | "wbs" | "activity"; id: string; fullName: string; keptLength: number };
 
-/** A P6 XML file, imported: the `Schedule`, the names it cut to P6 Professional's limits, the names of the Resource calendars it left out, what it kept about each activity by Activity ID, whether the project uses expected finish dates, and `notRead`, the count of every element it didn't bring in. */
+/** An ID or code the import shortened because it was longer than P6 Professional holds, as Primavera Cloud allows: a project ID, a WBS code, an activity code's name or an Activity ID. `id` is what the `Schedule` holds, for a WBS its path, and `fullId` is what P6 XML held. Two that would be the same once shortened end in a number, such as `-2`. */
+export type ShortenedId = { of: "project" | "wbs" | "code" | "activity"; id: string; fullId: string };
+
+/** A P6 XML file, imported: the `Schedule`, the IDs and codes it shortened and the names it cut to P6 Professional's limits, the names of the Resource calendars it left out, what it kept about each activity by its Activity ID in the `Schedule`, whether the project uses expected finish dates, and `notRead`, the count of every element it didn't bring in. */
 export type P6Read = {
   schedule: Schedule;
+  shortenedIds: readonly ShortenedId[];
   shortenedNames: readonly ShortenedName[];
   resourceCalendars: readonly string[];
   activities: ReadonlyMap<string, P6Activity>;
@@ -355,7 +359,6 @@ function readCode(placed: Placed<"ActivityCodeType">): ReadCode & { objectId: P6
   const objectId = neededObjectId(item, fieldOf(placed, "ObjectId"));
   const outsideTheRules: OutsideTheRules = [];
   const name = needed(item, nameField);
-  check(outsideTheRules, item, nameField, activityCodeNameProblem(nameField.name, name));
   const scope = fieldOf(placed, "Scope");
   const maxLength = optionalNumber(outsideTheRules, item, fieldOf(placed, "Length"), maximumLengthProblem);
   const secure = fieldOf(placed, "IsSecureCode");
@@ -457,6 +460,7 @@ type PlacedAssignedCode = Placed<"Project/Activity/Code">;
 
 type ActivityContext = Found & {
   nameOf: NameReader;
+  activityIdOf: (fullId: string) => string;
   calendarIdOf: (item: Item, field: Field) => string;
   wbsOf: (item: Item, field: Field) => string[];
   codeOf: (item: Item, code: PlacedAssignedCode) => { type: string; value: string };
@@ -485,8 +489,9 @@ function activityInput(activity: PlacedActivity, context: ActivityContext): Acti
   const { outsideTheRules } = context;
   const item = itemOfActivity(activity);
   const idField = fieldOf(activity, "Id");
-  const id = needed(item, idField);
-  check(outsideTheRules, item, idField, activityIdProblem(idField.name, id));
+  const fullId = needed(item, idField);
+  check(outsideTheRules, item, idField, activityIdProblem(idField.name, fullId));
+  const id = context.activityIdOf(fullId);
   const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => neededMinutes(context, item, fieldOf(activity, name), durationProblem);
   const statusField = fieldOf(activity, "Status");
   const statusText = needed(item, statusField);
@@ -583,9 +588,10 @@ function importProject(xml: string): ImportResult {
   const placedProject: Placed<"Project"> = { kind: "Project", element: project, place: inside(TOP_OF_THE_FILE, "Project") };
   const idField = fieldOf(placedProject, "Id");
   const item = projectItem({ id: idField.text, name: textAsWritten(project, "Name") });
-  const id = needed(item, idField);
-  const badId = projectIdProblem(id);
+  const fullId = needed(item, idField);
+  const badId = projectIdProblem(fullId);
   if (badId !== undefined) stop(item, idField, badId);
+  const id = firstCharacters(fullId, MAX_LENGTH.identifier).trimEnd();
   const diagnostics: Diagnostic[] = [];
   const outsideTheRules: OutsideTheRules = [];
   const projectPart: ProjectPart = { project: placedProject, item, outsideTheRules };
@@ -661,7 +667,9 @@ function importProject(xml: string): ImportResult {
     }),
   );
   const codesInP6 = [...codesByObjectId.values()];
-  const codes: CodeInput[] = codesInP6.map(({ input, values }) => ({ ...input, values }));
+  const shortenedCodeNames = shortenedIds(codesInP6.map(({ input }) => input.name), MAX_LENGTH.codeType);
+  const codeNameOf = ({ input }: ReadCode) => shortenedCodeNames.get(input.name) ?? input.name;
+  const codes: CodeInput[] = codesInP6.map((code) => ({ ...code.input, name: codeNameOf(code), values: code.values }));
   const codeOf = (item: Item, assigned: PlacedAssignedCode) => {
     const typeField = fieldOf(assigned, "TypeObjectId");
     const valueField = fieldOf(assigned, "ValueObjectId");
@@ -672,17 +680,18 @@ function importProject(xml: string): ImportResult {
     if (value.code !== code) {
       stop(item, valueField, `it has value ${quoted(value.value)} under ${activityCodeName(code.names)}, but that value belongs to ${activityCodeName(value.code.names)}`);
     }
-    return { type: code.input.name, value: value.value };
+    return { type: codeNameOf(code), value: value.value };
   };
 
   const placedActivities = listed("Project/Activity", [project], placedProject.place);
-  const idByObjectId = new Map(
-    placedActivities.map((activity) => {
-      const item = itemOfActivity(activity);
-      const objectId = neededObjectId(item, fieldOf(activity, "ObjectId"));
-      return [objectId, needed(item, fieldOf(activity, "Id"))];
-    }),
-  );
+  const activityIds = placedActivities.map((activity) => {
+    const item = itemOfActivity(activity);
+    const objectId = neededObjectId(item, fieldOf(activity, "ObjectId"));
+    return [objectId, needed(item, fieldOf(activity, "Id"))] as const;
+  });
+  const idByObjectId = new Map(activityIds);
+  const shortenedActivityIds = shortenedIds(activityIds.map(([, id]) => id), MAX_LENGTH.identifier);
+  const activityIdOf = (fullId: string) => shortenedActivityIds.get(fullId) ?? fullId;
   const relationships = listed("Project/Relationship", [project], placedProject.place);
   if (relationships.length > 0 && placedActivities.length === 0) throw new P6FileError(inTheFile("This P6 XML file has relationships but no activities. Export it from P6 again."));
   const unfilteredRelationships = childrenNamed(original, "Project").flatMap((unfiltered) => childrenNamed(unfiltered, "Relationship"));
@@ -710,12 +719,13 @@ function importProject(xml: string): ImportResult {
     const typeText = needed(item, typeField);
     const type = fromP6(RELATIONSHIP_TYPE, typeText, () => problemAt(item, typeField, `OpenCPM doesn't know the type ${quoted(typeText)}`));
     const list = predecessors.get(to.objectId) ?? [];
-    list.push({ id: from.id, type, lag });
+    list.push({ id: activityIdOf(from.id), type, lag });
     predecessors.set(to.objectId, list);
   });
   const context: ActivityContext = {
     ...found,
     nameOf,
+    activityIdOf,
     calendarIdOf,
     wbsOf,
     codeOf,
@@ -748,9 +758,16 @@ function importProject(xml: string): ImportResult {
   if (!schedule) return { diagnostics: shapeDiagnostics };
   const problems = [...clashingCodes(schedule.codes, codesInP6), ...wbs.clashes];
   if (problems.length > 0) return { diagnostics: sortDiagnostics(problems) };
+  const inFull = (of: "code" | "activity", shortened: ReadonlyMap<string, string>) => [...shortened].map(([fullId, id]): ShortenedId => ({ of, id, fullId }));
   return {
     read: {
       schedule,
+      shortenedIds: [
+        ...(id === fullId ? [] : [{ of: "project" as const, id, fullId }]),
+        ...wbs.shortenedCodes,
+        ...inFull("code", shortenedCodeNames),
+        ...inFull("activity", shortenedActivityIds),
+      ],
       shortenedNames,
       resourceCalendars: [...resourceCalendarNames.values()],
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
@@ -761,7 +778,7 @@ function importProject(xml: string): ImportResult {
   };
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Each message names the item as P6 does, and `where.path` is its place in the P6 file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. A project ID, WBS code, activity code name or Activity ID longer than it holds is shortened, kept unique and listed in full in `shortenedIds`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Each message names the item as P6 does, and `where.path` is its place in the P6 file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   try {

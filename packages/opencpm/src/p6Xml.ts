@@ -1,5 +1,5 @@
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type RecordedLimitation, type ShortenedName } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type RecordedLimitation, type ShortenedId, type ShortenedName } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { print, type Output } from "./print.ts";
@@ -21,6 +21,11 @@ const NAMED = { project: "project", wbs: "WBS", activity: "activity" } as const 
 const shortenedLine = ({ of, id, fullName, keptLength }: ShortenedName) =>
   `  The name of ${NAMED[of]} ${id} cut from ${fullName.length} to ${keptLength} characters, the most P6 Professional holds. In full: ${JSON.stringify(fullName)}`;
 
+const SHORTENED = { project: "ID of project", wbs: "code of WBS", code: "name of activity code", activity: "ID of activity" } as const satisfies Record<ShortenedId["of"], string>;
+
+const shortenedIdLine = ({ of, id, fullId }: ShortenedId) =>
+  `  The ${SHORTENED[of]} ${id} shortened from ${fullId.length} characters, more than P6 Professional holds. In full: ${JSON.stringify(fullId)}`;
+
 function importReport(read: P6Read, files: number, folder: string): string[] {
   const { groups, unnamed } = summarizeNotRead(read.notRead);
   const notBroughtIn = [
@@ -35,6 +40,7 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
       return n === 0 ? [] : [`  ${CHANGES[limitation](n)} (${LIMITATION_ISSUES[limitation]})`];
     }),
     ...(resourceCalendars === 0 ? [] : [`  ${counted(resourceCalendars, "Resource calendar", "Resource calendars")} not brought in (${RESOURCE_CALENDARS_ISSUE})`]),
+    ...read.shortenedIds.map(shortenedIdLine),
     ...read.shortenedNames.map(shortenedLine),
   ];
   return [

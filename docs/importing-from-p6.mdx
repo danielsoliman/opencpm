@@ -25,6 +25,8 @@ This file came in whole. When an export holds data OpenCPM doesn't read, such as
 
 Primavera Cloud allows longer names than P6 Professional. The import cuts a project or WBS name to 100 characters and an activity name to 120, so the schedule fits both, and prints each full name under "Changed on the way in".
 
+The same goes for an Activity ID, a project ID, a WBS code and an activity code's name over 40 characters. Each is shortened to 40, and two that would come out the same end in a number, such as `-2`. Relationships and code assignments follow the new ones. Export the schedule back into the project it came from, and P6 can take an activity with a shortened Activity ID for a new one.
+
 ## 3. Check it
 
 ```bash

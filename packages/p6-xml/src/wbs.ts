@@ -1,15 +1,16 @@
-import type { Diagnostic } from "@opencpm/lang";
+import { MAX_LENGTH, type Diagnostic } from "@opencpm/lang";
 import { isBlank, quoted, wbsItem, type Item } from "./items.ts";
 import { diagnosticOf, P6FileError, problemAt } from "./p6FileError.ts";
 import { fieldOf, type Placed } from "./place.ts";
-import type { P6ObjectId } from "./read.ts";
+import type { P6ObjectId, ShortenedId } from "./read.ts";
+import { shortenedIds } from "./shortenedIds.ts";
 import { separatorInWbsCode, wbsCodeProblem } from "./values.ts";
 
 export type P6Wbs = { placed: Placed<"Project/WBS">; objectId: P6ObjectId; parent?: P6ObjectId; code?: string; name: string };
 
 type ParentOf = (node: P6Wbs) => P6Wbs | undefined;
 
-function codesWithMadeUpOnes(nodes: readonly P6Wbs[], parentOf: ParentOf): (node: P6Wbs) => string {
+function codesInTheSchedule(nodes: readonly P6Wbs[], parentOf: ParentOf, separator: string): (node: P6Wbs) => string {
   const siblings = new Map<P6Wbs | undefined, P6Wbs[]>();
   for (const node of nodes) {
     const parent = parentOf(node);
@@ -17,18 +18,23 @@ function codesWithMadeUpOnes(nodes: readonly P6Wbs[], parentOf: ParentOf): (node
     if (group) group.push(node);
     else siblings.set(parent, [node]);
   }
-  const madeUp = new Map<P6Wbs, string>();
+  const inSchedule = new Map<P6Wbs, string>();
   for (const group of siblings.values()) {
-    const taken = new Set(group.flatMap((node) => (node.code === undefined ? [] : [node.code])));
+    const inP6 = group.flatMap((node) => (node.code === undefined ? [] : [node.code]));
+    const shortened = shortenedIds(inP6, MAX_LENGTH.wbsCode, separator === "-" ? "_" : "-");
+    const taken = new Set(inP6);
     let n = 1;
     for (const node of group) {
-      if (node.code !== undefined) continue;
+      if (node.code !== undefined) {
+        inSchedule.set(node, shortened.get(node.code) ?? node.code);
+        continue;
+      }
       while (taken.has(`_${n}`)) n++;
       taken.add(`_${n}`);
-      madeUp.set(node, `_${n}`);
+      inSchedule.set(node, `_${n}`);
     }
   }
-  return (node) => node.code ?? madeUp.get(node) ?? "";
+  return (node) => inSchedule.get(node) ?? "";
 }
 
 function codesFromTheTop(node: P6Wbs, parentOf: ParentOf, separator: string): string | undefined {
@@ -48,6 +54,7 @@ const bothNames = (first: string, later: string) => {
 export type WbsRead = {
   paths: ReadonlyMap<P6ObjectId, string[]>;
   itemOf: (node: P6Wbs) => Item;
+  shortenedCodes: ShortenedId[];
   separatorsInCodes: Diagnostic[];
   outsideTheRules: Diagnostic[];
   clashes: Diagnostic[];
@@ -56,7 +63,7 @@ export type WbsRead = {
 export function readWbs(nodes: readonly P6Wbs[], separator: string): WbsRead {
   const byId = new Map(nodes.map((node) => [node.objectId, node]));
   const parentOf: ParentOf = (node) => (node.parent === undefined ? undefined : byId.get(node.parent));
-  const codeOf = codesWithMadeUpOnes(nodes, parentOf);
+  const codeOf = codesInTheSchedule(nodes, parentOf, separator);
 
   const paths = new Map<P6ObjectId, string[]>();
   const visiting = new Set<P6ObjectId>();
@@ -74,6 +81,11 @@ export function readWbs(nodes: readonly P6Wbs[], separator: string): WbsRead {
     return path;
   };
   byId.forEach(pathOf);
+
+  const shortenedCodes = nodes.flatMap(({ objectId, code }): ShortenedId[] => {
+    const path = paths.get(objectId) ?? [];
+    return code === undefined || code === path.at(-1) ? [] : [{ of: "wbs", id: path.join("."), fullId: code }];
+  });
 
   const separatorIn = ({ code }: P6Wbs) => (code === undefined ? undefined : separatorInWbsCode(code, separator));
   const outside = ({ code }: P6Wbs) => (code === undefined ? undefined : wbsCodeProblem(code));
@@ -108,5 +120,5 @@ export function readWbs(nodes: readonly P6Wbs[], separator: string): WbsRead {
     return [];
   });
 
-  return { paths, itemOf, separatorsInCodes, outsideTheRules, clashes };
+  return { paths, itemOf, shortenedCodes, separatorsInCodes, outsideTheRules, clashes };
 }

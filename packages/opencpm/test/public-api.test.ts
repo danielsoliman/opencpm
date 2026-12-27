@@ -33,8 +33,8 @@ test("the entry exports exactly the 9 public functions and 2 public values", () 
   assert.deepEqual(sorted(namesOf(false)), sorted([...FUNCTIONS, ...VALUES]));
 });
 
-test("the entry exports exactly the 34 public types", () => {
-  assert.equal(TYPES.length, 34);
+test("the entry exports exactly the 35 public types", () => {
+  assert.equal(TYPES.length, 35);
   assert.deepEqual(sorted(namesOf(true)), sorted(TYPES));
 });
 

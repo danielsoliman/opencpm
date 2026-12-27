@@ -36,6 +36,7 @@ export type {
   P6ObjectId,
   P6Read,
   RecordedLimitation,
+  ShortenedId,
   ShortenedName,
   StoredDates,
   WarningDiagnostic,

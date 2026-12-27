@@ -426,11 +426,8 @@ describe("the project and its options", () => {
     assert.deepEqual(importP6Xml(p6({ project: { Id: undefined } })), refusedWith('Project "Clinic Addition": it has no Project ID', "Project.Id"));
   });
 
-  test("a project ID longer than 40 characters or holding a line break is refused", () => {
-    for (const [id, shown] of [["x".repeat(41), "x".repeat(41)], ["July\n17", String.raw`"July\n17"`]] as const) {
-      assert.deepEqual(importP6Xml(p6({ project: { Id: id } })), refusedWith(`Project ${shown}: a Project ID has to be 1 to 40 characters on one line`, "Project.Id"), id);
-    }
-    assert.equal(scheduleOf(p6({ project: { Id: "x".repeat(40) } })).project.id, "x".repeat(40));
+  test("a project ID holding a line break is refused", () => {
+    assert.deepEqual(importP6Xml(p6({ project: { Id: "July\n17" } })), refusedWith(String.raw`Project "July\n17": a Project ID has to be on one line`, "Project.Id"));
   });
 
   test("name, start, data date, project calendar and options", () => {

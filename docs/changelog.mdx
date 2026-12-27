@@ -7,6 +7,15 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Added
+
+- `ShortenedId`
+- `P6Read.shortenedIds`
+
+### Notes
+
+- The P6 XML import shortens an Activity ID, project ID, WBS code or activity code name over 40 characters, the most P6 Professional holds, and lists the full one in `shortenedIds` and in what `opencpm import p6-xml` prints. Two that would come out the same end in a number, such as `-2`. Primavera Cloud allows 60, and one long one used to stop the whole import with C0801 or C0802. The rest of what `importP6Xml` returns, such as `activities`, uses the shortened Activity ID.
+
 ## 0.6.0
 
 No change to the public API.

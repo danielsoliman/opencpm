@@ -38,7 +38,7 @@ describe("CPM-191: an ID or code longer than P6 Professional holds is shortened 
         p6({
           project: { Id: long("P") },
           codes: codeType("71", long("C")) + codeValue("710", "71", "N"),
-          inside: SITE + wbs("101", long("W"), "Utilities", "100") + activity(long("A"), { WBSObjectId: "101" }, assigned("71", "710")),
+          inside: SITE + wbs("101", long("W"), "Utilities", "100") + activity(long("A"), { Name: "Pour slab", WBSObjectId: "101" }, assigned("71", "710")),
         }),
       );
       assert.equal(schedule.project.id, short("P"));

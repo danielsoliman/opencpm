@@ -11,13 +11,14 @@ import {
   type LocalDateTime,
   type Schedule,
   type ScheduleInput,
+  type Weekday,
   wbsNameChecks,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { firstCharacters, projectItem, quoted, type Item } from "./items.ts";
+import { calendarItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, type Item } from "./items.ts";
 import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
-import { childrenNamed, fieldOf, inside, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
+import { childrenNamed, fieldOf, inside, listed, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
 import {
   ACTIVITY_STATUS,
@@ -35,7 +36,19 @@ import {
   TOTAL_FLOAT,
   WEEKDAY,
 } from "./spellings.ts";
-import { dateTimeProblem, durationProblem, notADateInP6, projectIdProblem, separatorProblem } from "./values.ts";
+import {
+  calendarNameProblem,
+  dateTimeProblem,
+  dayProblem,
+  durationProblem,
+  hoursPerDayProblem,
+  notADateInP6,
+  notATimeInP6,
+  periodFinishProblem,
+  periodStartProblem,
+  projectIdProblem,
+  separatorProblem,
+} from "./values.ts";
 import { wbsPaths, type P6Wbs } from "./wbs.ts";
 
 export type XmlElement = { name: string; text: string; children: XmlElement[] };
@@ -179,6 +192,10 @@ function check(outsideTheRules: OutsideTheRules, item: Item, field: Field, wrong
   if (wrong !== undefined) outsideTheRules.push(diagnosticOf("C0801", problemAt(item, field, wrong)));
 }
 
+const EXPORT_AGAIN = "Export the project from P6 again.";
+
+const neededObjectId = (item: Item, field: Field) => needed(item, field, `it has no ${field.name}. ${EXPORT_AGAIN}`) as P6ObjectId;
+
 const objectIdAt = (element: XmlElement, name: string) => text(element, name) as P6ObjectId | undefined;
 
 function objectIdOf(element: XmlElement, where: string): P6ObjectId {
@@ -200,9 +217,9 @@ function optionalDateTime(element: XmlElement, name: string): LocalDateTime | un
   return raw === undefined ? undefined : dateTime(raw);
 }
 
-function p6DateTime(item: Item, field: Field, written: string): LocalDateTime {
+function p6DateTime(item: Item, field: Field, written: string, name = field.name): LocalDateTime {
   const match = P6_DATE_TIME.exec(written);
-  return (match?.[1] ?? stop(item, field, notADateInP6(field.name, written))) as LocalDateTime;
+  return (match?.[1] ?? stop(item, field, notADateInP6(name, written))) as LocalDateTime;
 }
 
 const minutesFromHours = (raw: string) => Math.round(Number(raw) * 60);
@@ -214,24 +231,30 @@ function requiredMinutes(element: XmlElement, name: string, { where, whose }: { 
   return Number.NaN;
 }
 
-function clock(raw: string): string {
-  const match = /^(\d{2}):(\d{2})/.exec(raw);
-  if (!match?.[1] || !match[2]) throw new P6FileError(inTheFile(`Bad P6 time "${raw}"`));
+function clock(item: Item, field: Field, written: string): string {
+  const match = /^(\d{2}):(\d{2})/.exec(written);
+  if (!match?.[1] || !match[2]) stop(item, field, notATimeInP6(field.name, written));
   return `${match[1]}:${match[2]}`;
 }
 
-function inclusiveFinish(raw: string): string {
-  const [hours = 0, minutes = 0] = clock(raw).split(":").map(Number);
+function minuteAfter(time: string): string {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
   const end = hours * 60 + minutes + 1;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(end / 60))}:${pad(end % 60)}`;
 }
 
-function periods(holder: XmlElement) {
-  return childrenNamed(holder, "WorkTime").flatMap((workTime) => {
-    const start = text(workTime, "Start");
-    const finish = text(workTime, "Finish");
-    return start === undefined || finish === undefined ? [] : [{ start: clock(start), end: inclusiveFinish(finish) }];
+type PlacedWorkTime = Placed<"Calendar/StandardWorkWeek/StandardWorkHours/WorkTime"> | Placed<"Calendar/HolidayOrExceptions/HolidayOrException/WorkTime">;
+
+function periodsOf(workTimes: readonly PlacedWorkTime[], item: Item, outsideTheRules: OutsideTheRules) {
+  return workTimes.flatMap((workTime) => {
+    const start = fieldOf(workTime, "Start");
+    const finish = fieldOf(workTime, "Finish");
+    if (start.text === undefined || finish.text === undefined) return [];
+    const period = { start: clock(item, start, start.text), end: minuteAfter(clock(item, finish, finish.text)) };
+    check(outsideTheRules, item, start, periodStartProblem(start.name, start.text, period.start));
+    check(outsideTheRules, item, finish, periodFinishProblem(finish.name, finish.text, period.end));
+    return [period];
   });
 }
 
@@ -252,32 +275,58 @@ function nameReader(): { nameOf: NameReader; shortenedNames: ShortenedName[] } {
 
 type CalendarInput = ScheduleInput["calendars"][number];
 
-function calendarInput(element: XmlElement, id: string): CalendarInput {
-  const where = `Calendar ${id}`;
-  const week: CalendarInput["week"] = {};
-  for (const day of childrenNamed(childrenNamed(element, "StandardWorkWeek")[0] ?? element, "StandardWorkHours")) {
-    week[fromP6(WEEKDAY, required(day, "DayOfWeek", where), unknown("DayOfWeek", required(day, "DayOfWeek", where)))] = periods(day);
+type PlacedCalendar = Placed<"Calendar">;
+
+const itemOfCalendar = ({ element }: PlacedCalendar) => calendarItem({ name: textAsWritten(element, "Name"), objectId: objectIdAt(element, "ObjectId") });
+
+type WorkDay = { periods: ReturnType<typeof periodsOf>; outsideTheRules: OutsideTheRules };
+
+function workWeek(calendar: PlacedCalendar, item: Item, outsideTheRules: OutsideTheRules): CalendarInput["week"] {
+  const days = new Map<Weekday, WorkDay>();
+  const firstWeek = childrenNamed(calendar.element, "StandardWorkWeek").slice(0, 1);
+  for (const hours of listed("Calendar/StandardWorkWeek/StandardWorkHours", firstWeek, inside(calendar.place, "StandardWorkWeek"))) {
+    const field = fieldOf(hours, "DayOfWeek");
+    const name = needed(item, field, "a day in its work week has no name");
+    const day = fromP6(WEEKDAY, name, () => problemAt(item, field, `OpenCPM doesn't know the ${field.name} ${quoted(name)}`));
+    const workTimes = listed("Calendar/StandardWorkWeek/StandardWorkHours/WorkTime", [hours.element], hours.place);
+    const ofThisDay: OutsideTheRules = [];
+    days.set(day, { periods: periodsOf(workTimes, partOf(item, name), ofThisDay), outsideTheRules: ofThisDay });
   }
-  const exceptions = childrenNamed(element, "HolidayOrExceptions").flatMap((holder) =>
-    childrenNamed(holder, "HolidayOrException").map((exception) => {
-      const date = dateTime(required(exception, "Date", where)).slice(0, 10);
-      const [first, ...rest] = periods(exception);
-      return first ? { date, kind: "work" as const, periods: [first, ...rest] } : { date, kind: "holiday" as const };
-    }),
+  for (const day of days.values()) outsideTheRules.push(...day.outsideTheRules);
+  return Object.fromEntries([...days].map(([day, { periods }]) => [day, periods]));
+}
+
+function calendarException(exception: Placed<"Calendar/HolidayOrExceptions/HolidayOrException">, item: Item, outsideTheRules: OutsideTheRules): NonNullable<CalendarInput["exceptions"]>[number] {
+  const field = fieldOf(exception, "Date");
+  const written = needed(item, field, "an exception has no date");
+  const name = `the ${field.name}`;
+  const date = p6DateTime(item, field, written, name).slice(0, 10);
+  check(outsideTheRules, item, field, dayProblem(name, written, date));
+  const workTimes = listed("Calendar/HolidayOrExceptions/HolidayOrException/WorkTime", [exception.element], exception.place);
+  const [first, ...rest] = periodsOf(workTimes, partOf(item, `exception ${date}`), outsideTheRules);
+  return first ? { date, kind: "work", periods: [first, ...rest] } : { date, kind: "holiday" };
+}
+
+function calendarInput(calendar: PlacedCalendar, id: string, outsideTheRules: OutsideTheRules): CalendarInput {
+  const { element, place } = calendar;
+  const item = itemOfCalendar(calendar);
+  const name = fieldOf(calendar, "Name", textAsWritten);
+  if (name.text !== undefined) check(outsideTheRules, item, name, calendarNameProblem(name.name, name.text));
+  const week = workWeek(calendar, item, outsideTheRules);
+  const exceptions = listed("Calendar/HolidayOrExceptions/HolidayOrException", childrenNamed(element, "HolidayOrExceptions"), inside(place, "HolidayOrExceptions")).map((exception) =>
+    calendarException(exception, item, outsideTheRules),
   );
-  const type = text(element, "Type");
-  return {
-    id,
-    name: textAsWritten(element, "Name") ?? "",
-    ...(type === undefined ? {} : { scope: fromP6(CALENDAR_SCOPE, type, unknown("calendar Type", type)) }),
-    hoursPerDay: Number(required(element, "HoursPerDay", where)),
-    week,
-    exceptions,
-  };
+  const { text: type, ...typeField } = fieldOf(calendar, "Type");
+  const scope = type === undefined ? undefined : fromP6(CALENDAR_SCOPE, type, () => problemAt(item, typeField, `OpenCPM doesn't know the ${typeField.name} ${quoted(type)}`));
+  const hoursField = fieldOf(calendar, "HoursPerDay");
+  const hours = needed(item, hoursField);
+  const hoursPerDay = Number(hours);
+  check(outsideTheRules, item, hoursField, hoursPerDayProblem(hoursField.name, hours, hoursPerDay));
+  return { id, name: name.text ?? "", ...(scope === undefined ? {} : { scope }), hoursPerDay, week, exceptions };
 }
 
 type CodeInput = NonNullable<ScheduleInput["codes"]>[number];
-type Located = { element: XmlElement; where: string };
+type Located = { element: XmlElement; place: string };
 
 const optionalNumber = (element: XmlElement, name: string) => {
   const raw = text(element, name);
@@ -286,7 +335,7 @@ const optionalNumber = (element: XmlElement, name: string) => {
 
 type CodeValueInput = NonNullable<CodeInput["values"]>[number];
 
-function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
+function codeTypeInput({ element, place: where }: Located): Omit<CodeInput, "values"> {
   const scope = text(element, "Scope");
   const maxLength = optionalNumber(element, "Length");
   const secure = text(element, "IsSecureCode");
@@ -300,7 +349,7 @@ function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
   };
 }
 
-function codeValueInput({ element, where }: Located): CodeValueInput {
+function codeValueInput({ element, place: where }: Located): CodeValueInput {
   const value = required(element, "CodeValue", where, textAsWritten);
   if (text(element, "ParentObjectId") !== undefined) {
     throw new P6FileError(inTheFile(`${where}: the code value ${value} sits under another value, which OpenCPM doesn't bring in yet (${HIERARCHICAL_CODES_ISSUE})`));
@@ -511,24 +560,31 @@ function importProject(xml: string): ImportResult {
   const outsideTheRules: OutsideTheRules = [];
   const projectPart: ProjectPart = { project: placedProject, item, outsideTheRules };
 
-  const topThenProject = (name: string) => [
-    ...childrenNamed(root, name).map((element, i) => ({ element, where: `${name}[${i}]` })),
-    ...childrenNamed(project, name).map((element, i) => ({ element, where: `Project.${name}[${i}]` })),
-  ];
+  const topThenProject = <Kind extends "Calendar" | "ActivityCodeType" | "ActivityCode">(kind: Kind) => [...listed(kind, [root], TOP_OF_THE_FILE), ...listed(kind, [project], placedProject.place)];
 
   const allCalendars = topThenProject("Calendar");
-  const isResource = ({ element }: { element: XmlElement }) => text(element, "Type") === RESOURCE_CALENDAR_TYPE;
-  const resourceCalendarNames = new Map(allCalendars.filter(isResource).map(({ element, where }) => [objectIdOf(element, where), textAsWritten(element, "Name") ?? ""]));
+  const isResource = ({ element }: PlacedCalendar) => text(element, "Type") === RESOURCE_CALENDAR_TYPE;
+  const objectIdOfCalendar = (calendar: PlacedCalendar) => neededObjectId(itemOfCalendar(calendar), fieldOf(calendar, "ObjectId"));
+  const resourceCalendarNames = new Map(allCalendars.filter(isResource).map((calendar) => [objectIdOfCalendar(calendar), textAsWritten(calendar.element, "Name") ?? ""]));
   const nextCalendarId = calendarIdMaker();
   const calendars = allCalendars
     .filter((calendar) => !isResource(calendar))
-    .map(({ element, where }) => ({
-      element,
-      objectId: objectIdOf(element, where),
-      id: nextCalendarId(textAsWritten(element, "Name") ?? ""),
+    .map((calendar) => ({
+      calendar,
+      objectId: objectIdOfCalendar(calendar),
+      id: nextCalendarId(textAsWritten(calendar.element, "Name") ?? ""),
     }));
   const calendarIdByObjectId = new Map(calendars.map((calendar) => [calendar.objectId, calendar.id]));
-  const calendarIdOf = (objectId: P6ObjectId | undefined, where: string, whose: string) => {
+  const calendarIdOf = (item: Item, field: Field): string => {
+    const objectId = needed(item, field) as P6ObjectId;
+    const id = calendarIdByObjectId.get(objectId);
+    if (id !== undefined) return id;
+    const inBrackets = `(ObjectId ${idText(objectId)})`;
+    const resource = resourceCalendarNames.get(objectId);
+    if (resource === undefined) return stop(item, field, `its ${field.name} isn't in this file ${inBrackets}. ${EXPORT_AGAIN}`);
+    return stop(item, field, `its ${field.name} ${isBlank(resource) ? inBrackets : quoted(resource)} is a Resource calendar, which isn't in OpenCPM yet (${RESOURCE_CALENDARS_ISSUE})`);
+  };
+  const activityCalendarIdOf = (objectId: P6ObjectId | undefined, where: string, whose: string) => {
     const id = objectId === undefined ? undefined : calendarIdByObjectId.get(objectId);
     if (id !== undefined) return id;
     const resource = objectId === undefined ? undefined : resourceCalendarNames.get(objectId);
@@ -569,11 +625,11 @@ function importProject(xml: string): ImportResult {
     return path;
   };
 
-  const codeTypes = new Map(topThenProject("ActivityCodeType").map((located) => [objectIdOf(located.element, located.where), codeTypeInput(located)]));
+  const codeTypes = new Map(topThenProject("ActivityCodeType").map((located) => [objectIdOf(located.element, located.place), codeTypeInput(located)]));
   const valuesByType = new Map<P6ObjectId, CodeValueInput[]>();
   const codeValues = new Map(
     topThenProject("ActivityCode").map((located) => {
-      const { element, where } = located;
+      const { element, place: where } = located;
       const objectId = objectIdOf(element, where);
       const typeObjectId = objectIdAt(element, "CodeTypeObjectId");
       if (typeObjectId === undefined || !codeTypes.has(typeObjectId)) throw new P6FileError(inTheFile(`${where}: its CodeTypeObjectId ${typeObjectId ?? "(missing)"} matches no activity code type`));
@@ -618,7 +674,7 @@ function importProject(xml: string): ImportResult {
     list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), unknown("relationship Type", required(relationship, "Type", where))), lag });
     predecessors.set(successor, list);
   });
-  const context: ActivityContext = { nameOf, calendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
+  const context: ActivityContext = { nameOf, calendarIdOf: activityCalendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
 
   const read = activityElements.map((element, i) => {
     const where = `Project.Activity[${i}]`;
@@ -626,7 +682,6 @@ function importProject(xml: string): ImportResult {
   });
   if (diagnostics.length > 0) return { diagnostics };
 
-  const where = "Project";
   const finishBy = projectDate(projectPart, "MustFinishByDate");
   const input: ScheduleInput = {
     project: {
@@ -634,12 +689,12 @@ function importProject(xml: string): ImportResult {
       id,
       start: neededProjectDate(projectPart, "PlannedStartDate"),
       dataDate: neededProjectDate(projectPart, "DataDate"),
-      calendar: calendarIdOf(objectIdAt(project, "ActivityDefaultCalendarObjectId"), where, "Project: its default calendar"),
+      calendar: calendarIdOf(item, fieldOf(placedProject, "ActivityDefaultCalendarObjectId")),
       ...(finishBy ? { finishBy } : {}),
       options: optionsInput(projectPart),
       wbsSeparator: separator,
     },
-    calendars: calendars.map((calendar) => calendarInput(calendar.element, calendar.id)),
+    calendars: calendars.map(({ calendar, id }) => calendarInput(calendar, id, outsideTheRules)),
     codes,
     wbs: wbsInput,
     activities: read.map((activity) => activity.input),

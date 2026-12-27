@@ -99,7 +99,7 @@ describe("units", () => {
     const { diagnostics } = importP6Xml(p6({ calendars: calendar("5", "Late", { day: workTime("18:00:00", "22:30:00") }) }));
     assert.deepEqual(
       diagnostics.map((d) => [d.code, d.where]),
-      ["fri", "mon", "thu", "tue", "wed"].map((day) => ["C0801", { path: `calendars[0].week.${day}[0].end` }]),
+      [0, 1, 2, 3, 4].map((day) => ["C0801", { path: `Calendar[0].StandardWorkWeek.StandardWorkHours[${day}].WorkTime[0].Finish` }]),
     );
   });
 
@@ -136,7 +136,7 @@ describe("units", () => {
   test("a calendar under 1 hour per day stops the load with C0801 at the calendar (CPM-173)", () => {
     const { read, diagnostics } = importP6Xml(p6({ calendars: calendar("5", "Half Hour", { hoursPerDay: "0.5" }) }));
     assert.equal(read, undefined);
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "calendars[0].hoursPerDay" }]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "Calendar[0].HoursPerDay" }]]);
   });
 
   test("a WBS code or an Activity ID over P6's limit, or a period off the half hour, stops the load with C0801", () => {
@@ -144,13 +144,10 @@ describe("units", () => {
     const long = "X".repeat(41);
     assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "wbs[0].path[0]" }]]);
     assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "activities[0].id" }]]);
-    assert.deepEqual(where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })), [
-      ["C0801", { path: "calendars[0].week.fri[0].start" }],
-      ["C0801", { path: "calendars[0].week.mon[0].start" }],
-      ["C0801", { path: "calendars[0].week.thu[0].start" }],
-      ["C0801", { path: "calendars[0].week.tue[0].start" }],
-      ["C0801", { path: "calendars[0].week.wed[0].start" }],
-    ]);
+    assert.deepEqual(
+      where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })),
+      [0, 1, 2, 3, 4].map((day) => ["C0801", { path: `Calendar[0].StandardWorkWeek.StandardWorkHours[${day}].WorkTime[0].Start` }]),
+    );
   });
 
   test("seconds on a P6 date are dropped", () => {
@@ -234,7 +231,7 @@ describe("calendars", () => {
     );
     assert.deepEqual(
       importP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })),
-      refusedWith('Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)'),
+      refusedWith('Project 7001: its default calendar "Crew 2" is a Resource calendar, which isn\'t in OpenCPM yet (CPM-80)', "Project.ActivityDefaultCalendarObjectId"),
     );
   });
 
@@ -512,8 +509,8 @@ describe("a file that would lose or misread something is refused, saying what is
     ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), "WBS ObjectId 100 is its own ancestor"],
     ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Project 7001: Data Date "2027-03-01T00:00:00Z" isn\'t a date as P6 writes it', "Project.DataDate"],
     ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Project 7001: Data Date "12027-03-01T00:00:00" isn\'t a date as P6 writes it', "Project.DataDate"],
-    ["a time with something before it", startingAt("108:00:00"), 'Bad P6 time "108:00:00"'],
-    ["a time that isn't one", startingAt("8am"), 'Bad P6 time "8am"'],
+    ["a time with something before it", startingAt("108:00:00"), `Calendar "Days", Monday: the work period start "108:00:00" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
+    ["a time that isn't one", startingAt("8am"), `Calendar "Days", Monday: the work period start "8am" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
     ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), 'Unknown milestone Status "In Progress"'],
     ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Project.Activity[0] (A1): Completed without <ActualFinishDate>"],
     ["a started activity with no actual start", one({ Status: "In Progress" }), "Project.Activity[0] (A1): In Progress without <ActualStartDate>"],

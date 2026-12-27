@@ -1,5 +1,5 @@
 import type { ErrorCode } from "@opencpm/lang";
-import { activity, element, p6, PROJECT_DEFAULTS, relationship, wbs, type Fields } from "./p6File.ts";
+import { activity, calendar, element, p6, PROJECT_DEFAULTS, relationship, wbs, workTime, type Fields } from "./p6File.ts";
 
 type ProjectDate = "Planned Start" | "Data Date" | "Must Finish By";
 
@@ -39,10 +39,39 @@ type ProjectMessage =
   | "22 a float limit below zero"
   | "22 a float limit that's too large";
 
-export type Message = FileMessage | ProjectMessage;
+type WorkPeriodHolder = "in the work week" | "in an exception";
+
+type CalendarMessage =
+  | "16 no default calendar"
+  | "17 a default calendar that isn't in the file"
+  | "18 a default calendar that's a Resource calendar"
+  | "18 a default calendar that's a Resource calendar with no name"
+  | "31 a calendar with no ObjectId"
+  | "31 a Resource calendar with no ObjectId"
+  | "31 a calendar with no name or ObjectId"
+  | "32 a calendar name that's too long"
+  | "33 an unknown calendar type"
+  | "34 no Hours per Day"
+  | "34 no Hours per Day, on a calendar inside the project with no name"
+  | "35 Hours per Day that isn't a number"
+  | `36 Hours per Day ${"under 1" | "over 24" | "off the half hour"}`
+  | "36 Hours per Day out of range, after a Resource calendar"
+  | "37 a work week day with no name"
+  | "38 an unknown day"
+  | "39 an exception with no date"
+  | "39 an exception with no date, in a second list of exceptions"
+  | "40 an exception date not as P6 writes it"
+  | "40 an exception date on February 30"
+  | `41 a ${"start" | "finish"} not as P6 writes it, ${WorkPeriodHolder}`
+  | `42 a start ${"off the half hour" | "past the end of the day"}, ${WorkPeriodHolder}`
+  | "42 a start off the half hour, after an empty work period"
+  | `43 a finish ${"off the half hour" | "past the end of the day"}, ${WorkPeriodHolder}`;
+
+export type Message = FileMessage | ProjectMessage | CalendarMessage;
 
 export type Expected = { readonly xml: string; readonly code: ErrorCode; readonly place: string; readonly message: string };
 
+const AGAIN = "Export the project from P6 again.";
 const SITE = wbs("100", "SITE", "Sitework");
 
 const inFile = (xml: string, message: string): Expected => ({ xml, code: "C0802", place: "", message });
@@ -125,4 +154,120 @@ const fromTheProject: Record<ProjectMessage, Expected> = {
   "22 a float limit that's too large": floatLimit("1e300", "isn't a value OpenCPM can hold"),
 };
 
-export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject };
+const NAME = "5-Day Week";
+const THIS_CALENDAR = `Calendar "${NAME}"`;
+
+const onCalendar = (calendars: string, place: string, message: string, code: ErrorCode = "C0802"): Expected => ({ xml: p6({ calendars }), code, place, message });
+
+const hoursPerDay = (hours: string, wrong: string) => onCalendar(calendar("5", NAME, { hoursPerDay: hours }), "Calendar[0].HoursPerDay", `${THIS_CALENDAR}: Hours per Day "${hours}" ${wrong}`, "C0801");
+const OUT_OF_RANGE = "has to be from 1 to 24, in steps of 0.5";
+
+const exceptionOn = (date: string | undefined, periods = "") => element("HolidayOrException", { Date: date }, periods);
+const withException = (exceptions: string) => calendar("5", NAME, { exceptions });
+
+const badPeriod: Record<WorkPeriodHolder, (step: "Start" | "Finish", value: string, wrong: string, code: ErrorCode) => Expected> = {
+  "in the work week": (step, value, wrong, code) =>
+    onCalendar(
+      calendar("5", NAME).replace(workTime("08:00:00", "15:59:00"), step === "Start" ? workTime(value, "15:59:00") : workTime("08:00:00", value)),
+      `Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].${step}`,
+      `${THIS_CALENDAR}, Monday: the work period ${step.toLowerCase()} "${value}" ${wrong}`,
+      code,
+    ),
+  "in an exception": (step, value, wrong, code) =>
+    onCalendar(
+      withException(exceptionOn("2026-12-24T00:00:00") + exceptionOn("2026-12-25T00:00:00", step === "Start" ? workTime(value, "15:59:00") : workTime("08:00:00", value))),
+      `Calendar[0].HolidayOrExceptions.HolidayOrException[1].WorkTime[0].${step}`,
+      `${THIS_CALENDAR}, exception 2026-12-25: the work period ${step.toLowerCase()} "${value}" ${wrong}`,
+      code,
+    ),
+};
+
+const NOT_A_TIME = "isn't a time as P6 writes it";
+const badTime = (holder: WorkPeriodHolder, step: "Start" | "Finish") => badPeriod[holder](step, "8am", NOT_A_TIME, "C0802");
+const badStart = (holder: WorkPeriodHolder, start: string) => badPeriod[holder]("Start", start, "has to be on the hour or half hour, such as 08:00:00 or 08:30:00", "C0801");
+const badFinish = (holder: WorkPeriodHolder, finish: string) => badPeriod[holder]("Finish", finish, "has to be one minute before the hour or half hour, such as 15:59:00 or 16:29:00", "C0801");
+
+const defaultCalendar = (objectId: string | undefined, wrong: string, others = "") => ({
+  xml: p6({ project: { ActivityDefaultCalendarObjectId: objectId }, calendars: calendar("5", NAME) + others }),
+  code: "C0802" as const,
+  place: "Project.ActivityDefaultCalendarObjectId",
+  message: `Project 7001: ${wrong}`,
+});
+
+const withoutField = (xml: string, name: string) => xml.replace(new RegExp(`<${name}>[^<]*</${name}>`), "");
+
+const fromTheCalendars: Record<CalendarMessage, Expected> = {
+  "16 no default calendar": defaultCalendar(undefined, "it has no default calendar"),
+  "17 a default calendar that isn't in the file": defaultCalendar("55", `its default calendar isn't in this file (ObjectId 55). ${AGAIN}`),
+  "18 a default calendar that's a Resource calendar": defaultCalendar("62", 'its default calendar "Crane" is a Resource calendar, which isn\'t in OpenCPM yet (CPM-80)', calendar("62", "Crane", { type: "Resource" })),
+  "18 a default calendar that's a Resource calendar with no name": defaultCalendar("62", "its default calendar (ObjectId 62) is a Resource calendar, which isn't in OpenCPM yet (CPM-80)", calendar("62", " ", { type: "Resource" })),
+  "31 a calendar with no ObjectId": onCalendar(withoutField(calendar("5", NAME), "ObjectId"), "Calendar[0].ObjectId", `${THIS_CALENDAR}: it has no ObjectId. ${AGAIN}`),
+  "31 a Resource calendar with no ObjectId": onCalendar(
+    calendar("5", NAME) + withoutField(calendar("62", "Crane", { type: "Resource" }), "ObjectId"),
+    "Calendar[1].ObjectId",
+    `Calendar "Crane": it has no ObjectId. ${AGAIN}`,
+  ),
+  "31 a calendar with no name or ObjectId": onCalendar(withoutField(calendar("5", ""), "ObjectId"), "Calendar[0].ObjectId", `A calendar with no name or ObjectId: it has no ObjectId. ${AGAIN}`),
+  "32 a calendar name that's too long": onCalendar(calendar("5", "x".repeat(300)), "Calendar[0].Name", `Calendar "${"x".repeat(60)}…": a calendar name can have up to 255 characters, and this one has 300`, "C0801"),
+  "33 an unknown calendar type": onCalendar(calendar("5", NAME, { type: "banana" }), "Calendar[0].Type", `${THIS_CALENDAR}: OpenCPM doesn't know the calendar type "banana"`),
+  "34 no Hours per Day": onCalendar(withoutField(calendar("5", NAME), "HoursPerDay"), "Calendar[0].HoursPerDay", `${THIS_CALENDAR}: it has no Hours per Day`),
+  "34 no Hours per Day, on a calendar inside the project with no name": {
+    xml: p6({ inside: withoutField(calendar("6", ""), "HoursPerDay") + SITE + activity("A1000") }),
+    code: "C0802",
+    place: "Project.Calendar[0].HoursPerDay",
+    message: "Calendar with ObjectId 6: it has no Hours per Day",
+  },
+  "35 Hours per Day that isn't a number": hoursPerDay("eight", "isn't a number"),
+  "36 Hours per Day under 1": hoursPerDay("0.5", OUT_OF_RANGE),
+  "36 Hours per Day over 24": hoursPerDay("24.5", OUT_OF_RANGE),
+  "36 Hours per Day off the half hour": hoursPerDay("8.25", OUT_OF_RANGE),
+  "36 Hours per Day out of range, after a Resource calendar": onCalendar(
+    calendar("62", "Crane", { type: "Resource" }) + calendar("5", NAME, { hoursPerDay: "0.5" }),
+    "Calendar[1].HoursPerDay",
+    `${THIS_CALENDAR}: Hours per Day "0.5" ${OUT_OF_RANGE}`,
+    "C0801",
+  ),
+  "37 a work week day with no name": onCalendar(
+    calendar("5", NAME).replace("<DayOfWeek>Tuesday</DayOfWeek>", ""),
+    "Calendar[0].StandardWorkWeek.StandardWorkHours[1].DayOfWeek",
+    `${THIS_CALENDAR}: a day in its work week has no name`,
+  ),
+  "38 an unknown day": onCalendar(calendar("5", NAME).replace("Monday", "Mon"), "Calendar[0].StandardWorkWeek.StandardWorkHours[0].DayOfWeek", `${THIS_CALENDAR}: OpenCPM doesn't know the day "Mon"`),
+  "39 an exception with no date": onCalendar(withException(exceptionOn(undefined)), "Calendar[0].HolidayOrExceptions.HolidayOrException[0].Date", `${THIS_CALENDAR}: an exception has no date`),
+  "39 an exception with no date, in a second list of exceptions": onCalendar(
+    withException(exceptionOn("2026-12-25T00:00:00")).replace("</Calendar>", `<HolidayOrExceptions>${exceptionOn(undefined)}</HolidayOrExceptions></Calendar>`),
+    "Calendar[0].HolidayOrExceptions.HolidayOrException[1].Date",
+    `${THIS_CALENDAR}: an exception has no date`,
+  ),
+  "40 an exception date not as P6 writes it": onCalendar(
+    withException(exceptionOn("12/25/2026")),
+    "Calendar[0].HolidayOrExceptions.HolidayOrException[0].Date",
+    `${THIS_CALENDAR}: the exception date "12/25/2026" isn't a date as P6 writes it`,
+  ),
+  "40 an exception date on February 30": onCalendar(
+    withException(exceptionOn("2027-02-30T00:00:00")),
+    "Calendar[0].HolidayOrExceptions.HolidayOrException[0].Date",
+    `${THIS_CALENDAR}: the exception date "2027-02-30T00:00:00" isn't a real date`,
+    "C0801",
+  ),
+  "41 a start not as P6 writes it, in the work week": badTime("in the work week", "Start"),
+  "41 a start not as P6 writes it, in an exception": badTime("in an exception", "Start"),
+  "41 a finish not as P6 writes it, in the work week": badTime("in the work week", "Finish"),
+  "41 a finish not as P6 writes it, in an exception": badTime("in an exception", "Finish"),
+  "42 a start off the half hour, in the work week": badStart("in the work week", "08:15:00"),
+  "42 a start off the half hour, in an exception": badStart("in an exception", "08:15:00"),
+  "42 a start past the end of the day, in the work week": badStart("in the work week", "24:00:00"),
+  "42 a start past the end of the day, in an exception": badStart("in an exception", "24:00:00"),
+  "42 a start off the half hour, after an empty work period": onCalendar(
+    withException(exceptionOn("2026-12-25T00:00:00", `<WorkTime/>${workTime("08:15:00", "15:59:00")}`)),
+    "Calendar[0].HolidayOrExceptions.HolidayOrException[0].WorkTime[1].Start",
+    `${THIS_CALENDAR}, exception 2026-12-25: the work period start "08:15:00" has to be on the hour or half hour, such as 08:00:00 or 08:30:00`,
+    "C0801",
+  ),
+  "43 a finish off the half hour, in the work week": badFinish("in the work week", "16:30:00"),
+  "43 a finish off the half hour, in an exception": badFinish("in an exception", "16:30:00"),
+  "43 a finish past the end of the day, in the work week": badFinish("in the work week", "24:29:00"),
+  "43 a finish past the end of the day, in an exception": badFinish("in an exception", "24:29:00"),
+};
+
+export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars };

@@ -20,15 +20,17 @@ function placeIn(root: XmlElement, positions: readonly number[]): string {
 const nameOf = (place: ReadPath) => P6_NAMES[place.replace("Project/ScheduleOptions/", "Project/").replace(/^Project\/(?=(?:Calendar|ActivityCodeType|ActivityCode)\/)/, "") as P6Field];
 
 const SWITCHED = (Object.keys(READ_FIELDS) as ReadPath[]).filter(
-  (place) => /^Project\/(?:ScheduleOptions\/)?[^/]+$/.test(place) && !["Project/ActivityDefaultCalendarObjectId", "Project/WBSObjectId"].includes(place),
+  (place) => (/^Project\/(?:ScheduleOptions\/)?[^/]+$/.test(place) && place !== "Project/WBSObjectId") || (/^(?:Project\/)?Calendar\//.test(place) && !place.endsWith("Calendar/ObjectId")),
 );
+
+const wordFor = (place: ReadPath, how: string) => (place.endsWith("HolidayOrException/Date") && how === "left out" ? "an exception has no date" : nameOf(place));
 
 const placeOf = (root: XmlElement, at: readonly number[], how: string) => {
   const place = placeIn(root, at);
   return how === "left out" ? place.replace("ScheduleOptions.", "") : place;
 };
 
-const ITEM = /^(?:Project |The project: )/;
+const ITEM = /^(?:Project |The project: |Calendar )/;
 const PROGRAMMERS_WORDS = /\[\d+\]|[<>]|expected|Invalid|must match|undefined|NaN/;
 
 describe("every break that stops an import gives one message, about the item that holds it, at its place in the file", () => {
@@ -44,7 +46,7 @@ describe("every break that stops an import gives one message, about the item tha
         assert.deepEqual(only.where, { path: placeOf(root, at, how) }, how);
         assert.match(only.message, ITEM, how);
         assert.doesNotMatch(only.message, PROGRAMMERS_WORDS, how);
-        assert.ok(only.message.includes(nameOf(place)), `${how}: ${only.message}`);
+        assert.ok(only.message.includes(wordFor(place, how)), `${how}: ${only.message}`);
       }
     });
   }

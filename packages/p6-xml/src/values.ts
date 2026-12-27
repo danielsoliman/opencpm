@@ -1,4 +1,17 @@
-import { durationMinutesSchema, localDateTimeSchema, MAX_LENGTH, projectIdSchema, wbsSeparatorSchema } from "@opencpm/lang";
+import {
+  calendarNameSchema,
+  durationMinutesSchema,
+  HOURS_PER_DAY,
+  hoursPerDaySchema,
+  lengthInP6,
+  localDateSchema,
+  localDateTimeSchema,
+  MAX_LENGTH,
+  periodEndSchema,
+  periodStartSchema,
+  projectIdSchema,
+  wbsSeparatorSchema,
+} from "@opencpm/lang";
 import { quoted } from "./items.ts";
 
 type Rule = { readonly safeParse: (value: unknown) => { readonly success: boolean } };
@@ -7,10 +20,12 @@ const allows = (rule: Rule, value: unknown) => rule.safeParse(value).success;
 
 const canBeNegative = (rule: Rule) => allows(rule, -1);
 
+const notANumber = (name: string, text: string) => `${name} ${quoted(text)} isn't a number`;
+
 const numberProblem = (rule: Rule) => (name: string, text: string, value: number): string | undefined => {
   if (allows(rule, value)) return undefined;
+  if (!Number.isFinite(value)) return notANumber(name, text);
   const given = `${name} ${quoted(text)}`;
-  if (!Number.isFinite(value)) return `${given} isn't a number`;
   if (value < 0 && !canBeNegative(rule)) return `${given} can't be negative`;
   return `${given} isn't a value OpenCPM can hold`;
 };
@@ -22,6 +37,29 @@ export const notADateInP6 = (name: string, text: string) => `${name} ${quoted(te
 const dateProblem = (rule: Rule) => (name: string, text: string, value: string): string | undefined => (allows(rule, value) ? undefined : `${name} ${quoted(text)} isn't a real date`);
 
 export const dateTimeProblem = dateProblem(localDateTimeSchema);
+
+export const dayProblem = dateProblem(localDateSchema);
+
+export const notATimeInP6 = (name: string, text: string) => `the ${name} ${quoted(text)} isn't a time as P6 writes it`;
+
+export const periodStartProblem = (name: string, text: string, value: string): string | undefined =>
+  allows(periodStartSchema, value) ? undefined : `the ${name} ${quoted(text)} has to be on the hour or half hour, such as 08:00:00 or 08:30:00`;
+
+export const periodFinishProblem = (name: string, text: string, end: string): string | undefined =>
+  allows(periodEndSchema, end) ? undefined : `the ${name} ${quoted(text)} has to be one minute before the hour or half hour, such as 15:59:00 or 16:29:00`;
+
+export function hoursPerDayProblem(name: string, text: string, value: number): string | undefined {
+  if (allows(hoursPerDaySchema, value)) return undefined;
+  if (!Number.isFinite(value)) return notANumber(name, text);
+  return `${name} ${quoted(text)} has to be from ${HOURS_PER_DAY.min} to ${HOURS_PER_DAY.max}, in steps of ${HOURS_PER_DAY.step}`;
+}
+
+const withArticle = (name: string) => `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name}`;
+
+const lengthProblem = (rule: Rule, longest: number) => (name: string, text: string): string | undefined =>
+  allows(rule, text) ? undefined : `${withArticle(name)} can have up to ${longest} characters, and this one has ${lengthInP6(text)}`;
+
+export const calendarNameProblem = lengthProblem(calendarNameSchema, MAX_LENGTH.calendarName);
 
 export const projectIdProblem = (id: string): string | undefined => (allows(projectIdSchema, id) ? undefined : `a Project ID has to be 1 to ${MAX_LENGTH.identifier} characters on one line`);
 

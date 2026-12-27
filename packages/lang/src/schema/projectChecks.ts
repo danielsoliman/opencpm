@@ -53,49 +53,74 @@ function unnumberedBesideNumbered(sortOrders: readonly (number | undefined)[]): 
 
 const MIXED = "siblings all have one or none do";
 
-export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
-  const problems: ErrorDiagnostic[] = [];
-  const report = (code: ErrorDiagnostic["code"], where: Where, message: string) => problems.push({ code, where, message });
+export type CodeClash =
+  | { kind: "codes with one name"; first: number; code: number }
+  | { kind: "values alike"; code: number; first: number; value: number }
+  | { kind: "value too long"; code: number; value: number }
+  | { kind: "values with and without a sort order"; code: number; numbered: number; unnumbered: number }
+  | { kind: "codes with and without a sort order"; numbered: number; unnumbered: number };
 
-  const codeAt = new Map<string, Where>();
-  schedule.codes.forEach((code, i) => {
-    const path = `codes[${i}]`;
-    const where = at(code.source, `${path}.name`);
-    const first = codeAt.get(code.name);
-    if (first) report("C0514", where, `Code ${code.name} is also defined at ${describeWhere(first)}`);
-    else codeAt.set(code.name, where);
+export function codeClashes(codes: Schedule["codes"]): CodeClash[] {
+  const clashes: CodeClash[] = [];
+  const codeNamed = new Map<string, number>();
+  codes.forEach((definition, code) => {
+    const first = codeNamed.get(definition.name);
+    if (first === undefined) codeNamed.set(definition.name, code);
+    else clashes.push({ kind: "codes with one name", first, code });
 
-    const valueAt = new Map<string, Where>();
-    code.values.forEach((value, k) => {
-      const valueWhere = at(value.source, `${path}.values[${k}].value`);
-      const firstValue = valueAt.get(value.value);
-      if (firstValue) report("C0515", valueWhere, `Value ${value.value} of code ${code.name} is also defined at ${describeWhere(firstValue)}`);
-      else valueAt.set(value.value, valueWhere);
-      if (code.maxLength !== undefined && lengthInP6(value.value) > code.maxLength) {
-        report("C0513", valueWhere, `Value ${value.value} is ${lengthInP6(value.value)} characters long; code ${code.name} has max-length ${code.maxLength}`);
-      }
+    const valueNamed = new Map<string, number>();
+    definition.values.forEach((entry, value) => {
+      const firstValue = valueNamed.get(entry.value);
+      if (firstValue === undefined) valueNamed.set(entry.value, value);
+      else clashes.push({ kind: "values alike", code, first: firstValue, value });
+      if (definition.maxLength !== undefined && lengthInP6(entry.value) > definition.maxLength) clashes.push({ kind: "value too long", code, value });
     });
 
-    const mixedValues = unnumberedBesideNumbered(code.values.map((value) => value.sortOrder));
-    if (mixedValues) {
-      const value = code.values[mixedValues.unnumbered]!;
-      report(
-        "C0516",
-        at(value.source, `${path}.values[${mixedValues.unnumbered}]`),
-        `Value ${value.value} of code ${code.name} has no ${SORT_ORDER}, but ${code.values[mixedValues.numbered]!.value} has one: ${MIXED}`,
-      );
-    }
+    const mixedValues = unnumberedBesideNumbered(definition.values.map((value) => value.sortOrder));
+    if (mixedValues) clashes.push({ kind: "values with and without a sort order", code, ...mixedValues });
   });
 
-  const mixedCodes = unnumberedBesideNumbered(schedule.codes.map((code) => code.sortOrder));
-  if (mixedCodes) {
-    const code = schedule.codes[mixedCodes.unnumbered]!;
-    report("C0516", at(code.source, `codes[${mixedCodes.unnumbered}]`), `Code ${code.name} has no ${SORT_ORDER}, but code ${schedule.codes[mixedCodes.numbered]!.name} has one: ${MIXED}`);
-  }
-  return problems;
+  const mixedCodes = unnumberedBesideNumbered(codes.map((code) => code.sortOrder));
+  if (mixedCodes) clashes.push({ kind: "codes with and without a sort order", ...mixedCodes });
+  return clashes;
 }
 
-export function wbsNameChecks(schedule: Schedule): ErrorDiagnostic[] {
+function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
+  const codeAt = (code: number) => schedule.codes[code]!;
+  const valueAt = (code: number, value: number) => codeAt(code).values[value]!;
+  const codeWhere = (code: number, field = "") => at(codeAt(code).source, `codes[${code}]${field}`);
+  const valueWhere = (code: number, value: number, field = "") => at(valueAt(code, value).source, `codes[${code}].values[${value}]${field}`);
+
+  return codeClashes(schedule.codes).map((clash): ErrorDiagnostic => {
+    switch (clash.kind) {
+      case "codes with one name":
+        return { code: "C0514", where: codeWhere(clash.code, ".name"), message: `Code ${codeAt(clash.code).name} is also defined at ${describeWhere(codeWhere(clash.first, ".name"))}` };
+      case "values alike":
+        return {
+          code: "C0515",
+          where: valueWhere(clash.code, clash.value, ".value"),
+          message: `Value ${valueAt(clash.code, clash.value).value} of code ${codeAt(clash.code).name} is also defined at ${describeWhere(valueWhere(clash.code, clash.first, ".value"))}`,
+        };
+      case "value too long": {
+        const { name, maxLength } = codeAt(clash.code);
+        const { value } = valueAt(clash.code, clash.value);
+        return { code: "C0513", where: valueWhere(clash.code, clash.value, ".value"), message: `Value ${value} is ${lengthInP6(value)} characters long; code ${name} has max-length ${maxLength}` };
+      }
+      case "values with and without a sort order":
+        return {
+          code: "C0516",
+          where: valueWhere(clash.code, clash.unnumbered),
+          message: `Value ${valueAt(clash.code, clash.unnumbered).value} of code ${codeAt(clash.code).name} has no ${SORT_ORDER}, but ${valueAt(clash.code, clash.numbered).value} has one: ${MIXED}`,
+        };
+      case "codes with and without a sort order":
+        return { code: "C0516", where: codeWhere(clash.unnumbered), message: `Code ${codeAt(clash.unnumbered).name} has no ${SORT_ORDER}, but code ${codeAt(clash.numbered).name} has one: ${MIXED}` };
+    }
+  });
+}
+
+export const holdsSeparator = (wbsCode: string, separator: string) => wbsCode.includes(".") || wbsCode.includes(separator);
+
+function wbsNameChecks(schedule: Schedule): ErrorDiagnostic[] {
   const firstNamed = new Map<string, { name: string; where: Where }>();
   return schedule.wbs.flatMap(({ path, name, source }, i): ErrorDiagnostic[] => {
     const where = at(source, `wbs[${i}].path`);
@@ -243,7 +268,7 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   const wbsPaths = new Set(schedule.wbs.map((node) => pathKey(node.path)));
   schedule.wbs.forEach((node, i) => {
     node.path.forEach((code, j) => {
-      if (code.includes(".") || code.includes(schedule.project.wbsSeparator)) {
+      if (holdsSeparator(code, schedule.project.wbsSeparator)) {
         report("C0509", at(node.source, `wbs[${i}].path[${j}]`), `WBS code "${code}" contains "." or the WBS separator "${schedule.project.wbsSeparator}"`);
       }
     });

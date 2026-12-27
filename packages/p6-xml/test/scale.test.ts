@@ -2,7 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
-import { element, p6, scheduleOf } from "./p6File.ts";
+import type { P6Path } from "../src/place.ts";
+import { importP6Xml, type P6ObjectId } from "../src/read.ts";
+import { readWbs, type P6Wbs } from "../src/wbs.ts";
+import { activity, element, p6, relationship, scheduleOf, wbs } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
 const PER_WBS_NODE = 100;
@@ -78,3 +81,42 @@ test(`importing 20,000 activity code values takes at most ${MAX_TIME_RATIO} time
   assertScales("activity code values", () => scheduleOf(small), () => scheduleOf(big));
   assert.equal(scheduleOf(big).codes[0]?.values.length, 20000);
 });
+
+const wbsSideBySide = (count: number) =>
+  Array.from({ length: count }, (_, n): P6Wbs => ({
+    placed: { kind: "Project/WBS", element: { name: "WBS", text: "", children: [] }, place: `Project.WBS[${n}]` as P6Path },
+    objectId: `${n}` as P6ObjectId,
+    code: `W${n}`,
+    name: `Area ${n}`,
+  }));
+
+test(`placing 20,000 WBS side by side takes at most ${MAX_TIME_RATIO} times as long as 2,000, and places all 20,000`, () => {
+  const small = wbsSideBySide(2000);
+  const big = wbsSideBySide(20000);
+  assertScales("WBS side by side", () => readWbs(small, "."), () => readWbs(big, "."));
+  assert.equal(readWbs(big, ".").paths.size, 20000);
+});
+
+const numbered = (count: number, one: (n: number) => string) => Array.from({ length: count }, (_, n) => one(n)).join("");
+const SITE = wbs("100", "SITE", "Sitework");
+
+const REFUSED: Record<string, (count: number) => string> = {
+  "bad durations": (count) => p6({ inside: SITE + numbered(count, (n) => activity(`A${n}`, { PlannedDuration: "five" })) }),
+  "bad lags": (count) =>
+    p6({ inside: SITE + activity("A0", { ObjectId: "0" }) + numbered(count, (n) => activity(`A${n + 1}`, { ObjectId: `${n + 1}` }) + relationship(n, n + 1, "Finish to Start", "five")) }),
+  "code values that clash": (count) =>
+    p6({
+      codes:
+        element("ActivityCodeType", { ObjectId: "71", Name: "Phase" }) +
+        numbered(count * 2, (n) => element("ActivityCode", { ObjectId: `${1000 + n}`, CodeTypeObjectId: "71", CodeValue: `P${n % count}` })),
+    }),
+};
+
+for (const [what, file] of Object.entries(REFUSED)) {
+  test(`refusing 20,000 ${what} takes at most ${MAX_TIME_RATIO} times as long as 2,000, and lists all 20,000`, () => {
+    const small = file(2000);
+    const big = file(20000);
+    assertScales(what, () => importP6Xml(small), () => importP6Xml(big));
+    assert.equal(importP6Xml(big).diagnostics.length, 20000);
+  });
+}

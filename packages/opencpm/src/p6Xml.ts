@@ -57,25 +57,26 @@ function readFile(file: string): string | Refused {
 
 const report = (lines: readonly string[], output: Output) => print(output, lines.map((line) => `${line}\n`).join(""));
 
+function refusalLines(file: string, [first, ...others]: readonly string[]): string[] {
+  const refused = `opencpm: ${file} can't be imported`;
+  if (others.length === 0) return [`${refused}: ${first}`];
+  return [`${refused} (${others.length + 1} problems):`, ...[first, ...others].map((problem) => `  ${problem}`)];
+}
+
 export function runImportP6Xml({ file, folder }: { readonly file: string; readonly folder: string }): number {
   const { fs, path } = nodeModules("opencpm");
-  const fail = (line: string) => {
-    report([line], process.stderr);
+  const fail = (lines: readonly string[]) => {
+    report(lines, process.stderr);
     return 1;
   };
   const existing = usingFiles(folder, "read", () => fs.statSync(folder, { throwIfNoEntry: false }));
-  if (existing && !existing.isDirectory()) return fail(`opencpm: ${folder} is not a folder`);
-  if (existing && usingFiles(folder, "read", () => fs.readdirSync(folder)).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
+  if (existing && !existing.isDirectory()) return fail([`opencpm: ${folder} is not a folder`]);
+  if (existing && usingFiles(folder, "read", () => fs.readdirSync(folder)).length > 0) return fail([`opencpm: ${folder} isn't empty. Pick a new or empty folder.`]);
 
   const xml = readFile(file);
   const result = typeof xml === "string" ? importP6Xml(xml) : xml;
-  if ("refused" in result) return fail(`opencpm: ${file} can't be imported: ${result.refused}`);
-  if (!result.read) {
-    const refusal = result.diagnostics.find(({ code }) => code === "C0802");
-    if (refusal) return fail(`opencpm: ${file} can't be imported: ${refusal.message}`);
-    report(result.diagnostics.map(diagnosticLine), process.stderr);
-    return 1;
-  }
+  if ("refused" in result) return fail(refusalLines(file, [result.refused]));
+  if (!result.read) return fail(refusalLines(file, result.diagnostics.map(({ message }) => message)));
 
   const files = writeProject(result.read.schedule);
   for (const written of files) {

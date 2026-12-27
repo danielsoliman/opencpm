@@ -148,7 +148,7 @@ for (const { group, fields } of groups) console.log(`Not brought in: ${group.wha
 for (const { path, fields } of unnamed) console.log(`Not brought in: ${path}, ${fields} fields`);
 ```
 
-When `importP6Xml` can't import a file, it returns no `read`, and the diagnostics say why. A problem with its own code gets that code, such as C0902 for a mandatory constraint. Anything else is C0802: a file that's cut off, or one that holds something OpenCPM can't bring in yet, such as a WBS Summary activity. Show the user the message. An error thrown on a file's text is a bug in OpenCPM. Passing something that isn't text throws too. Turn the imported schedule into text with `writeProject`.
+When `importP6Xml` can't import a file, it returns no `read`, and the diagnostics say why. A problem with its own code gets that code, such as C0902 for a mandatory constraint. Anything else is C0802: a file that's cut off, or one that holds something OpenCPM can't bring in yet, such as a WBS Summary activity. Show the user the message: it names the activity, calendar or code as P6 does, and what's wrong with it. `where.path` is the place in the P6 file, such as `Project.Activity[3].PlannedDuration`, or empty when the problem is the whole file. An error thrown on a file's text is a bug in OpenCPM. Passing something that isn't text throws too. Turn the imported schedule into text with `writeProject`.
 
 ## 7. Use it in a browser
 

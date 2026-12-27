@@ -24,7 +24,7 @@ function roundTrips(schedule: Schedule) {
   assert.deepEqual(canonical(again), canonical(schedule));
 }
 
-const refusedWith = (message: string) => ({ diagnostics: [{ code: "C0802", where: { path: "" }, message }] });
+const refusedWith = (message: string, place = "") => ({ diagnostics: [{ code: "C0802", where: { path: place }, message }] });
 
 const codesOf = (xml: string) => importP6Xml(xml).diagnostics.map((d) => d.code);
 
@@ -66,9 +66,9 @@ describe("units", () => {
       const result = importP6Xml(p6({ inside }));
       assert.equal(result.read, undefined);
       assert.deepEqual(result.diagnostics, [
-        { code: "C0801", where: { path: "Project.Relationship[0].Lag" }, message: "The relationship from A1 to A2 has no <Lag>" },
-        { code: "C0801", where: { path: "Project.Activity[0].PlannedDuration" }, message: "Activity A1 has no <PlannedDuration>" },
-        { code: "C0801", where: { path: "Project.Activity[1].RemainingDuration" }, message: "Activity A2 has no <RemainingDuration>" },
+        { code: "C0801", where: { path: "Project.Activity[0].PlannedDuration" }, message: "Activity A1: it has no Planned Duration" },
+        { code: "C0801", where: { path: "Project.Activity[1].RemainingDuration" }, message: "Activity A2: it has no Remaining Duration" },
+        { code: "C0801", where: { path: "Project.Relationship[0].Lag" }, message: "Relationship A1 to A2: it has no Lag" },
       ]);
     });
   }
@@ -99,7 +99,7 @@ describe("units", () => {
     const { diagnostics } = importP6Xml(p6({ calendars: calendar("5", "Late", { day: workTime("18:00:00", "22:30:00") }) }));
     assert.deepEqual(
       diagnostics.map((d) => [d.code, d.where]),
-      ["fri", "mon", "thu", "tue", "wed"].map((day) => ["C0801", { path: `calendars[0].week.${day}[0].end` }]),
+      [0, 1, 2, 3, 4].map((day) => ["C0801", { path: `Calendar[0].StandardWorkWeek.StandardWorkHours[${day}].WorkTime[0].Finish` }]),
     );
   });
 
@@ -136,21 +136,18 @@ describe("units", () => {
   test("a calendar under 1 hour per day stops the load with C0801 at the calendar (CPM-173)", () => {
     const { read, diagnostics } = importP6Xml(p6({ calendars: calendar("5", "Half Hour", { hoursPerDay: "0.5" }) }));
     assert.equal(read, undefined);
-    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "calendars[0].hoursPerDay" }]]);
+    assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "Calendar[0].HoursPerDay" }]]);
   });
 
   test("a WBS code or an Activity ID over P6's limit, or a period off the half hour, stops the load with C0801", () => {
     const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     const long = "X".repeat(41);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "wbs[0].path[0]" }]]);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "activities[0].id" }]]);
-    assert.deepEqual(where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })), [
-      ["C0801", { path: "calendars[0].week.fri[0].start" }],
-      ["C0801", { path: "calendars[0].week.mon[0].start" }],
-      ["C0801", { path: "calendars[0].week.thu[0].start" }],
-      ["C0801", { path: "calendars[0].week.tue[0].start" }],
-      ["C0801", { path: "calendars[0].week.wed[0].start" }],
-    ]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "Project.WBS[0].Code" }]]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "Project.Activity[0].Id" }]]);
+    assert.deepEqual(
+      where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })),
+      [0, 1, 2, 3, 4].map((day) => ["C0801", { path: `Calendar[0].StandardWorkWeek.StandardWorkHours[${day}].WorkTime[0].Start` }]),
+    );
   });
 
   test("seconds on a P6 date are dropped", () => {
@@ -230,12 +227,18 @@ describe("calendars", () => {
     const calendars = calendar("5", "Standard") + calendar("62", "Crew 2", { type: "Resource" });
     assert.deepEqual(
       importP6Xml(p6({ calendars, inside: `${wbs("100", "SITE", "Sitework")}${activity("A1020", { CalendarObjectId: "62" })}` })),
-      refusedWith('Activity A1020: its calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)'),
+      refusedWith('Activity A1020: its calendar "Crew 2" is a Resource calendar, which isn\'t in OpenCPM yet (CPM-80)', "Project.Activity[0].CalendarObjectId"),
     );
     assert.deepEqual(
       importP6Xml(p6({ calendars, project: { ActivityDefaultCalendarObjectId: "62" } })),
-      refusedWith('Project: its default calendar "Crew 2" is a Resource calendar, which OpenCPM doesn\'t bring in yet (CPM-80)'),
+      refusedWith('Project 7001: its default calendar "Crew 2" is a Resource calendar, which isn\'t in OpenCPM yet (CPM-80)', "Project.ActivityDefaultCalendarObjectId"),
     );
+  });
+
+  test("a second work week in one calendar is ignored", () => {
+    const oneWeek = calendar("5", "Standard");
+    const second = `<StandardWorkWeek><StandardWorkHours><DayOfWeek>Monday</DayOfWeek>${workTime("10:00:00", "11:59:00")}</StandardWorkHours></StandardWorkWeek>`;
+    assert.deepEqual(scheduleOf(p6({ calendars: oneWeek.replace("</Calendar>", `${second}</Calendar>`) })).calendars, scheduleOf(p6({ calendars: oneWeek })).calendars);
   });
 
   test("a calendar with no Type reads as project", () => {
@@ -291,7 +294,7 @@ describe("WBS", () => {
   test("two siblings with one code stop the import with C0502, naming both (CPM-172)", () => {
     const inside = wbs("100", "X", "Slab") + wbs("101", "X", "Footings") + activity("A1") + activity("A2", { WBSObjectId: "101" });
     assert.deepEqual(importP6Xml(p6({ inside })), {
-      diagnostics: [{ code: "C0502", where: { path: "wbs[1].path" }, message: 'WBS X is named "Footings" here and "Slab" at wbs[0].path' }],
+      diagnostics: [{ code: "C0502", where: { path: "Project.WBS[1].Code" }, message: 'WBS X: two WBS side by side have this code, "Slab" and "Footings"' }],
     });
   });
 
@@ -360,7 +363,7 @@ describe("activity types and constraints", () => {
   test("a WBS Summary activity stops the load, naming it", () => {
     assert.deepEqual(
       importP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })),
-      refusedWith("Project.Activity[0] (WS1) is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type."),
+      refusedWith("Activity WS1: it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself.", "Project.Activity[0].Type"),
     );
   });
 
@@ -423,12 +426,12 @@ describe("progress", () => {
 
 describe("the project and its options", () => {
   test("a file without a project ID is refused", () => {
-    assert.deepEqual(importP6Xml(p6({ project: { Id: undefined } })), refusedWith("Project: missing <Id>"));
+    assert.deepEqual(importP6Xml(p6({ project: { Id: undefined } })), refusedWith('Project "Clinic Addition": it has no Project ID', "Project.Id"));
   });
 
   test("a project ID longer than 40 characters or holding a line break is refused", () => {
-    for (const id of ["x".repeat(41), "July\n17"]) {
-      assert.deepEqual(importP6Xml(p6({ project: { Id: id } })), refusedWith(`the project ID "${id}" isn't 1 to 40 characters on one line`), id);
+    for (const [id, shown] of [["x".repeat(41), "x".repeat(41)], ["July\n17", String.raw`"July\n17"`]] as const) {
+      assert.deepEqual(importP6Xml(p6({ project: { Id: id } })), refusedWith(`Project ${shown}: a Project ID has to be 1 to 40 characters on one line`, "Project.Id"), id);
     }
     assert.equal(scheduleOf(p6({ project: { Id: "x".repeat(40) } })).project.id, "x".repeat(40));
   });
@@ -495,44 +498,44 @@ describe("a file that would lose or misread something is refused, saying what is
     p6({ codes, inside: `${site}${element("Activity", { ...ACTIVITY_DEFAULTS, Id: "A1", Name: "Pour", ObjectId: "501" }, element("Code", { TypeObjectId: type, ValueObjectId: value }))}` });
   const startingAt = (start: string) => p6({ calendars: calendar("5", "Days", { day: workTime(start, "15:59:00") }) });
 
-  const refused: [string, string, string][] = [
-    ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "Expected one <Project>, found 2"],
-    ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "Expected one <Project>, found 0"],
-    ["a second root element", `${p6({})}<Extra/>`, "Expected one root element, found 2"],
-    ["a relationship from an activity in another project", linked(999, 501, { predecessor: "777" }), "Project.Relationship[0] links an activity outside this project"],
-    ["a relationship to an activity in another project", linked(501, 999, { successor: "777" }), "Project.Relationship[0] links an activity outside this project"],
-    ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
-    ["a relationship to an activity of this project that isn't in the file", linked(501, 999), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
+  const refused: [string, string, string, string?][] = [
+    ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "This file holds 2 projects, and OpenCPM imports one at a time. Export one project from P6."],
+    ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "This file holds no P6 project. Export the project from P6 as XML."],
+    ["a second root element", `${p6({})}<Extra/>`, "This isn't a P6 XML file. Export the project from P6 as XML."],
+    ["a relationship from an activity in another project", linked(999, 501, { predecessor: "777" }), "Relationship to A1: its predecessor is in another project", "Project.Relationship[0].PredecessorActivityObjectId"],
+    ["a relationship to an activity in another project", linked(501, 999, { successor: "777" }), "Relationship from A1: its successor is in another project", "Project.Relationship[0].SuccessorActivityObjectId"],
+    ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Relationship to A1: its predecessor isn't in this file (ObjectId 999). Export the project from P6 again.", "Project.Relationship[0].PredecessorActivityObjectId"],
+    ["a relationship to an activity of this project that isn't in the file", linked(501, 999), "Relationship from A1: its successor isn't in this file (ObjectId 999). Export the project from P6 again.", "Project.Relationship[0].SuccessorActivityObjectId"],
     ["relationships and no activities", p6({ inside: `${site}${relationship(501, 502, "Finish to Start")}` }), "This P6 XML file has relationships but no activities. Export it from P6 again."],
-    ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Unknown WBS ObjectId 555"],
-    ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Project.Activity[0] (A1): unknown calendar ObjectId 55"],
-    ["an activity code of a type that isn't in the file", coded("999", "701"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
-    ["an activity code with a value that isn't in the file", coded("700", "999"), "Project.Activity[0] (A1): activity code points at an unknown code type or value"],
-    ["an activity code whose value belongs to another code type", coded("710", "701"), "Project.Activity[0] (A1): activity code pairs TypeObjectId 710 with ValueObjectId 701, a value of code type 700"],
-    ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), "WBS ObjectId 100 is its own ancestor"],
-    ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Bad P6 date "2027-03-01T00:00:00Z"'],
-    ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Bad P6 date "12027-03-01T00:00:00"'],
-    ["a time with something before it", startingAt("108:00:00"), 'Bad P6 time "108:00:00"'],
-    ["a time that isn't one", startingAt("8am"), 'Bad P6 time "8am"'],
-    ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), 'Unknown milestone Status "In Progress"'],
-    ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Project.Activity[0] (A1): Completed without <ActualFinishDate>"],
-    ["a started activity with no actual start", one({ Status: "In Progress" }), "Project.Activity[0] (A1): In Progress without <ActualStartDate>"],
+    ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Activity A1: its WBS isn't in this file (ObjectId 555). Export the project from P6 again.", "Project.Activity[0].WBSObjectId"],
+    ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Activity A1: its calendar isn't in this file (ObjectId 55). Export the project from P6 again.", "Project.Activity[0].CalendarObjectId"],
+    ["an activity code of a type that isn't in the file", coded("999", "701"), "Activity A1: one of its activity codes isn't in this file (ObjectId 999). Export the project from P6 again.", "Project.Activity[0].Code[0].TypeObjectId"],
+    ["an activity code with a value that isn't in the file", coded("700", "999"), 'Activity A1: its value for activity code "Phase" isn\'t in this file (ObjectId 999). Export the project from P6 again.', "Project.Activity[0].Code[0].ValueObjectId"],
+    ["an activity code whose value belongs to another code type", coded("710", "701"), 'Activity A1: it has value "N" under activity code "Area", but that value belongs to activity code "Phase"', "Project.Activity[0].Code[0].ValueObjectId"],
+    ["a WBS node under itself", p6({ inside: `${wbs("100", "A", "One", "200")}${wbs("200", "B", "Two", "100")}` }), 'WBS "One": it sits under itself. Export the project from P6 again.', "Project.WBS[0].ParentObjectId"],
+    ["a date with a time zone", p6({ project: { DataDate: "2027-03-01T00:00:00Z" } }), 'Project 7001: Data Date "2027-03-01T00:00:00Z" isn\'t a date as P6 writes it', "Project.DataDate"],
+    ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Project 7001: Data Date "12027-03-01T00:00:00" isn\'t a date as P6 writes it', "Project.DataDate"],
+    ["a time with something before it", startingAt("108:00:00"), `Calendar "Days", Monday: the work period start "108:00:00" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
+    ["a time that isn't one", startingAt("8am"), `Calendar "Days", Monday: the work period start "8am" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
+    ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), "Activity A1: a milestone can't be In Progress", "Project.Activity[0].Status"],
+    ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Activity A1: it's Completed and has no Actual Finish", "Project.Activity[0].ActualFinishDate"],
+    ["a started activity with no actual start", one({ Status: "In Progress" }), "Activity A1: it's In Progress and has no Actual Start", "Project.Activity[0].ActualStartDate"],
   ];
-  for (const [what, xml, message] of refused) {
-    test(what, () => assert.deepEqual(importP6Xml(xml), refusedWith(message)));
+  for (const [what, xml, message, place] of refused) {
+    test(what, () => assert.deepEqual(importP6Xml(xml), refusedWith(message, place)));
   }
 
   test("a WBS Summary activity after a mandatory constraint is the only one reported", () => {
     const inside = `${site}${activity("A1", { PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" })}${activity("WS1", { Type: "WBS Summary" })}`;
-    assert.deepEqual(importP6Xml(p6({ inside })), refusedWith("Project.Activity[1] (WS1) is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type."));
+    assert.deepEqual(importP6Xml(p6({ inside })), refusedWith("Activity WS1: it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself.", "Project.Activity[1].Type"));
   });
 
   test("a mandatory constraint, a secondary constraint and a WBS code holding the separator each name the element", () => {
     const inside = `${wbs("100", "SITE.A", "Sitework")}${activity("A1", { PrimaryConstraintType: "Mandatory Start", SecondaryConstraintType: "Finish On" })}`;
     assert.deepEqual(importP6Xml(p6({ inside })).diagnostics, [
-      { code: "C0509", where: { path: "Project.WBS[0].Code" }, message: 'WBS code "SITE.A" contains "." or the WBS separator "."' },
-      { code: "C0901", where: { path: "Project.Activity[0].SecondaryConstraintType" }, message: 'Secondary constraint "Finish On"' },
-      { code: "C0902", where: { path: "Project.Activity[0].PrimaryConstraintType" }, message: 'Mandatory constraint "Mandatory Start"' },
+      { code: "C0509", where: { path: "Project.WBS[0].Code" }, message: 'WBS "Sitework": the WBS code "SITE.A" can\'t have a "." in it' },
+      { code: "C0901", where: { path: "Project.Activity[0].SecondaryConstraintType" }, message: 'Activity A1: it has a Secondary Constraint, "Finish On", which isn\'t in OpenCPM yet (CPM-22)' },
+      { code: "C0902", where: { path: "Project.Activity[0].PrimaryConstraintType" }, message: "Activity A1: Mandatory Start isn't in OpenCPM yet (CPM-22)" },
     ]);
   });
 });
@@ -677,7 +680,7 @@ describe("calendars and codes inside the project", () => {
   test("two code types with the same name give C0514, also when their scopes differ", () => {
     const global = element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" });
     const inside = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
-    assert.deepEqual(importP6Xml(p6({ codes: global, inside })).diagnostics.map((d) => [d.code, d.where]), [["C0514", { path: "codes[1].name" }]]);
+    assert.deepEqual(importP6Xml(p6({ codes: global, inside })).diagnostics.map((d) => [d.code, d.where]), [["C0514", { path: "Project.ActivityCodeType[0].Name" }]]);
     assert.deepEqual(codesOf(p6({ codes: global + global.replace("71", "72") })), ["C0514"]);
   });
 
@@ -715,17 +718,19 @@ describe("codes", () => {
       {
         codes: element("ActivityCodeType", { Name: "Phase", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" }),
         code: "<Code><ValueObjectId>710</ValueObjectId></Code>",
-        message: "ActivityCodeType[0]: missing <ObjectId>",
+        place: "ActivityCodeType[0].ObjectId",
+        message: 'Activity code "Phase": it has no ObjectId. Export the project from P6 again.',
       },
       {
         codes: element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site" }),
         code: "<Code><TypeObjectId>71</TypeObjectId></Code>",
-        message: "ActivityCode[0]: missing <ObjectId>",
+        place: "ActivityCode[0].ObjectId",
+        message: 'Activity code "Phase", value "Site": it has no ObjectId. Export the project from P6 again.',
       },
     ];
-    for (const { codes, code, message } of cases) {
+    for (const { codes, code, place, message } of cases) {
       const inside = `${wbs("100", "SITE", "Sitework")}${activity("A1").replace("</Activity>", `${code}</Activity>`)}`;
-      assert.deepEqual(importP6Xml(p6({ codes, inside })), refusedWith(message));
+      assert.deepEqual(importP6Xml(p6({ codes, inside })), refusedWith(message, place));
     }
   });
 });
@@ -781,20 +786,20 @@ describe("criterion 15: the code dictionary", () => {
   test("a value under another value stops the load, naming CPM-65", () => {
     assert.deepEqual(
       importP6Xml(p6({ codes: codeType({}) + codeValue({ ParentObjectId: "700" }) })),
-      refusedWith("ActivityCode[0]: the code value N sits under another value, which OpenCPM doesn't bring in yet (CPM-65)"),
+      refusedWith('Activity code "Area", value "N": it sits under another value, which isn\'t in OpenCPM yet (CPM-65)', "ActivityCode[0].ParentObjectId"),
     );
   });
 
   test("a value whose code type isn't in the file stops the load", () => {
     assert.deepEqual(
       importP6Xml(p6({ codes: codeType({}) + codeValue({ CodeTypeObjectId: "99" }) })),
-      refusedWith("ActivityCode[0]: its CodeTypeObjectId 99 matches no activity code type"),
+      refusedWith('Activity code value "N": its activity code isn\'t in this file (ObjectId 99). Export the project from P6 again.', "ActivityCode[0].CodeTypeObjectId"),
     );
   });
 
   test("a scope or secure flag P6 doesn't write is refused by name", () => {
-    assert.deepEqual(importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), refusedWith('Unknown code type Scope "Company"'));
-    assert.deepEqual(importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), refusedWith('Unknown IsSecureCode "2"'));
+    assert.deepEqual(importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), refusedWith('Activity code "Area": OpenCPM doesn\'t know the scope "Company"', "ActivityCodeType[0].Scope"));
+    assert.deepEqual(importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), refusedWith('Activity code "Area": OpenCPM doesn\'t know the setting "2" for "Secure Code"', "ActivityCodeType[0].IsSecureCode"));
   });
 
   test("none of the dictionary's fields is left in the not-read report", () => {
@@ -1115,9 +1120,9 @@ test("a P6 file with a logic loop imports, and calculate and the written text re
 });
 
 describe("a file the import refuses", () => {
-  for (const { what, text, message } of BAD_FILES) {
+  for (const { what, text, place, message } of BAD_FILES) {
     test(`${what} returns only C0802, saying why`, () => {
-      assert.deepEqual(importP6Xml(text), refusedWith(message));
+      assert.deepEqual(importP6Xml(text), refusedWith(message, place));
     });
   }
 });

@@ -48,6 +48,10 @@ if (!imported.read) process.exit(1);
     assert.ok(!GUIDE.includes("It throws when the file isn't a P6 project it can read."));
   });
 
+  test("says what an import's message names, and what its place in the P6 file looks like", () => {
+    assert.ok(GUIDE.includes("Show the user the message: it names the activity, calendar or code as P6 does, and what's wrong with it. `where.path` is the place in the P6 file, such as `Project.Activity[3].PlannedDuration`, or empty when the problem is the whole file."));
+  });
+
   test("every ts block type-checks against the staged opencpm.d.ts", () => {
     assert.ok(tsBlocks.length > 0);
     const { status, stdout, stderr } = typeCheck(folder);

@@ -6,6 +6,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ### Notes
 
+- `importP6Xml` names the item, the field and the problem in every message, in P6's words.
+- `where.path` from `importP6Xml` is now always a place in the P6 file, such as `Project.Activity[7].PlannedDuration`. It used to be a place in the schedule (`activities[7].duration`) for some problems, and empty for C0802. An app that reads it has to change.
+- One mistake in a P6 file is reported once.
+- `opencpm import p6-xml` prints refusals without codes or list positions.
 - The P6 XML import says when a file has relationships but no activities, or a relationship to an activity that isn't in the file, and to export it from P6 again. Both used to be reported as a link to an activity outside the project, which is now said only when the relationship names two projects.
 
 ## 0.5.0

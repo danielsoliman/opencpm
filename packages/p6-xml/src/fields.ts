@@ -128,6 +128,107 @@ export const READ_FIELDS = {
 
 export type ReadPath = keyof typeof READ_FIELDS;
 
+type HeldByTheFileOrTheProject = "Calendar" | "ActivityCodeType" | "ActivityCode";
+
+type WhereverItsHeld<Path extends ReadPath> = Path extends `Project/ScheduleOptions/${infer Option}`
+  ? `Project/${Option}`
+  : Path extends `Project/${infer Field extends `${HeldByTheFileOrTheProject}/${string}`}`
+    ? Field
+    : Path;
+
+export type P6Field = WhereverItsHeld<ReadPath>;
+
+type HolderOf<Path extends string> = Path extends `${infer First}/${infer Rest}` ? (Rest extends `${string}/${string}` ? `${First}/${HolderOf<Rest>}` : First) : never;
+
+export type P6Element = HolderOf<P6Field>;
+
+export type FieldIn<Element extends P6Element> = P6Field extends infer Field ? (Field extends `${Element}/${infer Name}` ? (Name extends `${string}/${string}` ? never : Name) : never) : never;
+
+export const P6_NAMES: Readonly<Record<P6Field, string>> = {
+  "Project/Id": "Project ID",
+  "Project/Name": "Project Name",
+  "Project/PlannedStartDate": "Planned Start",
+  "Project/DataDate": "Data Date",
+  "Project/MustFinishByDate": "Must Finish By",
+  "Project/ActivityDefaultCalendarObjectId": "default calendar",
+  "Project/WBSObjectId": "WBS",
+  "Project/WBSCodeSeparator": "WBS code separator",
+  "Project/OutOfSequenceScheduleType": "When scheduling progressed activities use",
+  "Project/RelationshipLagCalendar": "Calendar for scheduling Relationship Lag",
+  "Project/StartToStartLagCalculationType": "Calculate Start-to-Start lag from",
+  "Project/ComputeTotalFloatType": "Compute Total Float As",
+  "Project/CriticalActivityPathType": "Define critical activities as",
+  "Project/CriticalActivityFloatLimit": "Total float less than or equal to",
+  "Project/MakeOpenEndedActivitiesCritical": "Make open-ended activities critical",
+  "Project/UseExpectedFinishDates": "Use expected finish dates",
+
+  "Project/WBS/ObjectId": "ObjectId",
+  "Project/WBS/ParentObjectId": "parent WBS",
+  "Project/WBS/Code": "WBS code",
+  "Project/WBS/Name": "WBS name",
+  "Project/WBS/SequenceNumber": "sequence number",
+
+  "Project/Activity/ObjectId": "ObjectId",
+  "Project/Activity/Id": "Activity ID",
+  "Project/Activity/Name": "Activity Name",
+  "Project/Activity/Type": "Activity Type",
+  "Project/Activity/Status": "Activity Status",
+  "Project/Activity/WBSObjectId": "WBS",
+  "Project/Activity/CalendarObjectId": "calendar",
+  "Project/Activity/PlannedDuration": "Planned Duration",
+  "Project/Activity/RemainingDuration": "Remaining Duration",
+  "Project/Activity/ActualStartDate": "Actual Start",
+  "Project/Activity/ActualFinishDate": "Actual Finish",
+  "Project/Activity/EarlyStartDate": "Early Start",
+  "Project/Activity/EarlyFinishDate": "Early Finish",
+  "Project/Activity/LateStartDate": "Late Start",
+  "Project/Activity/LateFinishDate": "Late Finish",
+  "Project/Activity/RemainingEarlyStartDate": "Remaining Early Start",
+  "Project/Activity/RemainingEarlyFinishDate": "Remaining Early Finish",
+  "Project/Activity/RemainingLateStartDate": "Remaining Late Start",
+  "Project/Activity/RemainingLateFinishDate": "Remaining Late Finish",
+  "Project/Activity/PrimaryConstraintType": "Primary Constraint",
+  "Project/Activity/PrimaryConstraintDate": "Primary Constraint Date",
+  "Project/Activity/SecondaryConstraintType": "Secondary Constraint",
+  "Project/Activity/SecondaryConstraintDate": "Secondary Constraint Date",
+  "Project/Activity/ExpectedFinishDate": "Expected Finish",
+  "Project/Activity/SuspendDate": "Suspend Date",
+  "Project/Activity/ResumeDate": "Resume Date",
+  "Project/Activity/Code/TypeObjectId": "activity code",
+  "Project/Activity/Code/ValueObjectId": "activity code value",
+
+  "Project/Relationship/PredecessorActivityObjectId": "predecessor",
+  "Project/Relationship/SuccessorActivityObjectId": "successor",
+  "Project/Relationship/Type": "Relationship Type",
+  "Project/Relationship/Lag": "Lag",
+
+  "Calendar/ObjectId": "ObjectId",
+  "Calendar/Name": "calendar name",
+  "Calendar/HoursPerDay": "Hours per Day",
+  "Calendar/Type": "calendar type",
+  "Calendar/StandardWorkWeek/StandardWorkHours/DayOfWeek": "day",
+  "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Start": "work period start",
+  "Calendar/StandardWorkWeek/StandardWorkHours/WorkTime/Finish": "work period finish",
+  "Calendar/HolidayOrExceptions/HolidayOrException/Date": "exception date",
+  "Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Start": "work period start",
+  "Calendar/HolidayOrExceptions/HolidayOrException/WorkTime/Finish": "work period finish",
+
+  "ActivityCodeType/ObjectId": "ObjectId",
+  "ActivityCodeType/Name": "activity code name",
+  "ActivityCodeType/Scope": "scope",
+  "ActivityCodeType/Length": "maximum length",
+  "ActivityCodeType/IsSecureCode": "Secure Code",
+  "ActivityCodeType/SequenceNumber": "sequence number",
+
+  "ActivityCode/ObjectId": "ObjectId",
+  "ActivityCode/CodeTypeObjectId": "activity code",
+  "ActivityCode/CodeValue": "code value",
+  "ActivityCode/Description": "description",
+  "ActivityCode/SequenceNumber": "sequence number",
+  "ActivityCode/Color": "color",
+  "ActivityCode/ParentObjectId": "parent value",
+};
+
 const keptPaths: ReadonlySet<string> = new Set(
   Object.keys(READ_FIELDS).flatMap((path) => {
     const parts = path.split("/");

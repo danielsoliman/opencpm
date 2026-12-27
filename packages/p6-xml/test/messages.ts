@@ -184,7 +184,22 @@ type ActivityMessage =
   | `81 ${Duration} below zero`
   | `81 ${Duration} that's too large`;
 
-export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage | CodeMessage | CodeValueMessage | ActivityMessage;
+type End = "predecessor" | "successor";
+
+type RelationshipMessage =
+  | `90 no ${End}`
+  | "90 no predecessor or successor"
+  | `91 a ${End} that isn't in the file`
+  | "91 neither end is in the file"
+  | `92 a ${End} in another project`
+  | "93 no Relationship Type"
+  | "93 an unknown Relationship Type"
+  | "94 no Lag"
+  | "95 a Lag that isn't a number"
+  | "95 a Lag that's infinite once it's in minutes"
+  | "95 a Lag that's too large";
+
+export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage | CodeMessage | CodeValueMessage | ActivityMessage | RelationshipMessage;
 
 export type Expected = { readonly xml: string; readonly code: ErrorCode; readonly place: string; readonly message: string };
 
@@ -725,4 +740,59 @@ const fromTheActivities: Record<ActivityMessage, Expected> = {
   "81 Remaining Duration that's too large": badDuration("RemainingDuration", "1e300", 'Remaining Duration "1e300" isn\'t a value OpenCPM can hold'),
 };
 
-export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs, ...fromTheCodes, ...fromTheCodeValues, ...fromTheActivities };
+const onRelationship = (item: string, fields: Fields, field: string, wrong: string, code: ErrorCode = "C0802"): Expected => ({
+  xml: p6({
+    inside:
+      SITE +
+      activity("A1010", { ObjectId: "1" }) +
+      activity("A1020", { ObjectId: "2" }) +
+      relationship(1, 2, "Start to Start") +
+      element("Relationship", {
+        PredecessorActivityObjectId: "1",
+        PredecessorProjectObjectId: "888",
+        SuccessorActivityObjectId: "2",
+        SuccessorProjectObjectId: "888",
+        Type: "Finish to Start",
+        Lag: "0",
+        ...fields,
+      }),
+  }),
+  code,
+  place: `Project.Relationship[1].${field}`,
+  message: `${item}: ${wrong}`,
+});
+const onA1010ToA1020 = (fields: Fields, field: string, wrong: string, code?: ErrorCode) => onRelationship("Relationship A1010 to A1020", fields, field, wrong, code);
+
+const fromTheRelationships: Record<RelationshipMessage, Expected> = {
+  "90 no predecessor": onRelationship("Relationship to A1020", { PredecessorActivityObjectId: undefined }, "PredecessorActivityObjectId", "it has no predecessor"),
+  "90 no successor": onRelationship("Relationship from A1010", { SuccessorActivityObjectId: undefined }, "SuccessorActivityObjectId", "it has no successor"),
+  "90 no predecessor or successor": onRelationship("A relationship", { PredecessorActivityObjectId: undefined, SuccessorActivityObjectId: undefined }, "PredecessorActivityObjectId", "it has no predecessor"),
+  "91 a predecessor that isn't in the file": onRelationship("Relationship to A1020", { PredecessorActivityObjectId: "999" }, "PredecessorActivityObjectId", `its predecessor isn't in this file (ObjectId 999). ${AGAIN}`),
+  "91 a successor that isn't in the file": onRelationship("Relationship from A1010", { SuccessorActivityObjectId: "999" }, "SuccessorActivityObjectId", `its successor isn't in this file (ObjectId 999). ${AGAIN}`),
+  "91 neither end is in the file": onRelationship(
+    "A relationship",
+    { PredecessorActivityObjectId: "998", SuccessorActivityObjectId: "999" },
+    "PredecessorActivityObjectId",
+    `its predecessor isn't in this file (ObjectId 998). ${AGAIN}`,
+  ),
+  "92 a predecessor in another project": onRelationship(
+    "Relationship to A1020",
+    { PredecessorActivityObjectId: "999", PredecessorProjectObjectId: "777" },
+    "PredecessorActivityObjectId",
+    "its predecessor is in another project",
+  ),
+  "92 a successor in another project": onRelationship(
+    "Relationship from A1010",
+    { SuccessorActivityObjectId: "999", SuccessorProjectObjectId: "777" },
+    "SuccessorActivityObjectId",
+    "its successor is in another project",
+  ),
+  "93 no Relationship Type": onA1010ToA1020({ Type: undefined }, "Type", "it has no Relationship Type"),
+  "93 an unknown Relationship Type": onA1010ToA1020({ Type: "Finish-Start" }, "Type", 'OpenCPM doesn\'t know the type "Finish-Start"'),
+  "94 no Lag": onA1010ToA1020({ Lag: undefined }, "Lag", "it has no Lag", "C0801"),
+  "95 a Lag that isn't a number": onA1010ToA1020({ Lag: "five" }, "Lag", 'Lag "five" isn\'t a number', "C0801"),
+  "95 a Lag that's infinite once it's in minutes": onA1010ToA1020({ Lag: "-1e308" }, "Lag", 'Lag "-1e308" isn\'t a number', "C0801"),
+  "95 a Lag that's too large": onA1010ToA1020({ Lag: "-1e300" }, "Lag", 'Lag "-1e300" isn\'t a value OpenCPM can hold', "C0801"),
+};
+
+export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs, ...fromTheCodes, ...fromTheCodeValues, ...fromTheActivities, ...fromTheRelationships };

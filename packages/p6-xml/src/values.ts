@@ -9,6 +9,7 @@ import {
   durationMinutesSchema,
   HOURS_PER_DAY,
   hoursPerDaySchema,
+  lagMinutesSchema,
   lengthInP6,
   localDateSchema,
   localDateTimeSchema,
@@ -42,6 +43,8 @@ const numberProblem = (rule: Rule) => (name: string, text: string, value: number
 };
 
 export const durationProblem = numberProblem(durationMinutesSchema);
+
+export const lagProblem = numberProblem(lagMinutesSchema);
 
 export const sequenceNumberProblem = numberProblem(sortOrderSchema);
 

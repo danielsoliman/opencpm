@@ -15,7 +15,7 @@ import {
 import { calendarIdMaker } from "./calendarIds.ts";
 import { clashingCodes, type P6Code } from "./clashes.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { activityCodeItem, activityCodeName, activityItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
+import { activityCodeItem, activityCodeName, activityItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, relationshipItem, wbsItem, type Item } from "./items.ts";
 import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
 import { childrenNamed, fieldOf, inside, listed, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
@@ -46,6 +46,7 @@ import {
   descriptionProblem,
   durationProblem,
   hoursPerDayProblem,
+  lagProblem,
   maximumLengthProblem,
   notADateInP6,
   notATimeInP6,
@@ -180,14 +181,6 @@ export function parseXml(xml: string): XmlElement {
   return top[0];
 }
 
-const unknown = (what: string, spelling: string) => () => inTheFile(`Unknown ${what} "${spelling}"`);
-
-function required(element: XmlElement, name: string, where: string, read = text): string {
-  const found = read(element, name);
-  if (found === undefined) throw new P6FileError(inTheFile(`${where}: missing <${name}>`));
-  return found;
-}
-
 function stop(item: Item, field: Field, wrong: string): never {
   throw new P6FileError(problemAt(item, field, wrong));
 }
@@ -232,11 +225,18 @@ function realDate(outsideTheRules: OutsideTheRules, item: Item, { field, written
 
 const minutesFromHours = (raw: string) => Math.round(Number(raw) * 60);
 
-function requiredMinutes(element: XmlElement, name: string, { where, whose }: { where: string; whose: string }, diagnostics: Diagnostic[]): number {
-  const raw = text(element, name);
-  if (raw !== undefined) return minutesFromHours(raw);
-  diagnostics.push({ code: "C0801", where: { path: `${where}.${name}` }, message: `${whose} has no <${name}>` });
-  return Number.NaN;
+type NumberProblem = (name: string, text: string, value: number) => string | undefined;
+
+type Found = { diagnostics: Diagnostic[]; outsideTheRules: OutsideTheRules };
+
+function neededMinutes({ diagnostics, outsideTheRules }: Found, item: Item, field: Field, problem: NumberProblem): number {
+  if (field.text === undefined) {
+    diagnostics.push(diagnosticOf("C0801", problemAt(item, field, `it has no ${field.name}`)));
+    return Number.NaN;
+  }
+  const minutes = minutesFromHours(field.text);
+  check(outsideTheRules, item, field, problem(field.name, field.text, minutes));
+  return minutes;
 }
 
 function clock(item: Item, field: Field, written: string): string {
@@ -265,8 +265,6 @@ function periodsOf(workTimes: readonly PlacedWorkTime[], item: Item, outsideTheR
     return [period];
   });
 }
-
-type NumberProblem = (name: string, text: string, value: number) => string | undefined;
 
 function optionalNumber(outsideTheRules: OutsideTheRules, item: Item, field: Field, problem: NumberProblem): number | undefined {
   if (field.text === undefined) return undefined;
@@ -457,14 +455,12 @@ const itemOfActivity = ({ element }: PlacedActivity) => activityItem({ id: text(
 
 type PlacedAssignedCode = Placed<"Project/Activity/Code">;
 
-type ActivityContext = {
+type ActivityContext = Found & {
   nameOf: NameReader;
   calendarIdOf: (item: Item, field: Field) => string;
   wbsOf: (item: Item, field: Field) => string[];
   codeOf: (item: Item, code: PlacedAssignedCode) => { type: string; value: string };
   predecessorsOf: (objectId: P6ObjectId) => ActivityInput["predecessors"];
-  diagnostics: Diagnostic[];
-  outsideTheRules: OutsideTheRules;
 };
 
 function constraintOf(activity: PlacedActivity, item: Item, { diagnostics, outsideTheRules }: ActivityContext): ActivityInput["constraint"] {
@@ -486,21 +482,12 @@ function constraintOf(activity: PlacedActivity, item: Item, { diagnostics, outsi
 
 function activityInput(activity: PlacedActivity, context: ActivityContext): ActivityInput {
   const { element, place } = activity;
-  const { diagnostics, outsideTheRules } = context;
+  const { outsideTheRules } = context;
   const item = itemOfActivity(activity);
   const idField = fieldOf(activity, "Id");
   const id = needed(item, idField);
   check(outsideTheRules, item, idField, activityIdProblem(idField.name, id));
-  const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => {
-    const field = fieldOf(activity, name);
-    if (field.text === undefined) {
-      diagnostics.push(diagnosticOf("C0801", problemAt(item, field, `it has no ${field.name}`)));
-      return Number.NaN;
-    }
-    const minutes = minutesFromHours(field.text);
-    check(outsideTheRules, item, field, durationProblem(field.name, field.text, minutes));
-    return minutes;
-  };
+  const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => neededMinutes(context, item, fieldOf(activity, name), durationProblem);
   const statusField = fieldOf(activity, "Status");
   const statusText = needed(item, statusField);
   const typeField = fieldOf(activity, "Type");
@@ -695,33 +682,43 @@ function importProject(xml: string): ImportResult {
       return [objectId, needed(item, fieldOf(activity, "Id"))];
     }),
   );
-  const relationships = childrenNamed(project, "Relationship");
+  const relationships = listed("Project/Relationship", [project], placedProject.place);
   if (relationships.length > 0 && placedActivities.length === 0) throw new P6FileError(inTheFile("This P6 XML file has relationships but no activities. Export it from P6 again."));
   const unfilteredRelationships = childrenNamed(original, "Project").flatMap((unfiltered) => childrenNamed(unfiltered, "Relationship"));
+  const found: Found = { diagnostics, outsideTheRules };
   const predecessors = new Map<P6ObjectId, ActivityInput["predecessors"]>();
   relationships.forEach((relationship, i) => {
-    const where = `Project.Relationship[${i}]`;
-    const predecessorObjectId = objectIdAt(relationship, "PredecessorActivityObjectId");
-    const successor = objectIdAt(relationship, "SuccessorActivityObjectId");
-    const predecessor = predecessorObjectId === undefined ? undefined : idByObjectId.get(predecessorObjectId);
-    const successorId = successor === undefined ? undefined : idByObjectId.get(successor);
-    if (predecessor === undefined || successor === undefined || successorId === undefined) {
+    const endOf = (name: "PredecessorActivityObjectId" | "SuccessorActivityObjectId") => {
+      const field = fieldOf(relationship, name);
+      const objectId = field.text as P6ObjectId | undefined;
+      return { field, objectId, id: objectId === undefined ? undefined : idByObjectId.get(objectId) };
+    };
+    const predecessor = endOf("PredecessorActivityObjectId");
+    const successor = endOf("SuccessorActivityObjectId");
+    const item = relationshipItem({ predecessor: predecessor.id, successor: successor.id });
+    const activityAt = ({ field, objectId, id }: ReturnType<typeof endOf>) => {
+      if (objectId === undefined) return stop(item, field, `it has no ${field.name}`);
+      if (id !== undefined) return { objectId, id };
       const unfiltered = unfilteredRelationships[i];
-      throw new P6FileError(inTheFile(unfiltered && linksTwoProjects(unfiltered) ? `${where} links an activity outside this project` : `${where} links an activity that isn't in this P6 XML file. Export it from P6 again.`));
-    }
-    const lag = requiredMinutes(relationship, "Lag", { where, whose: `The relationship from ${predecessor} to ${successorId}` }, diagnostics);
-    const list = predecessors.get(successor) ?? [];
-    list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), unknown("relationship Type", required(relationship, "Type", where))), lag });
-    predecessors.set(successor, list);
+      return stop(item, field, unfiltered && linksTwoProjects(unfiltered) ? `its ${field.name} is in another project` : notInThisFile(`its ${field.name}`, objectId));
+    };
+    const from = activityAt(predecessor);
+    const to = activityAt(successor);
+    const lag = neededMinutes(found, item, fieldOf(relationship, "Lag"), lagProblem);
+    const typeField = fieldOf(relationship, "Type");
+    const typeText = needed(item, typeField);
+    const type = fromP6(RELATIONSHIP_TYPE, typeText, () => problemAt(item, typeField, `OpenCPM doesn't know the type ${quoted(typeText)}`));
+    const list = predecessors.get(to.objectId) ?? [];
+    list.push({ id: from.id, type, lag });
+    predecessors.set(to.objectId, list);
   });
   const context: ActivityContext = {
+    ...found,
     nameOf,
     calendarIdOf,
     wbsOf,
     codeOf,
     predecessorsOf: (objectId) => predecessors.get(objectId) ?? [],
-    diagnostics,
-    outsideTheRules,
   };
 
   const read = placedActivities.map((activity) => ({ input: activityInput(activity, context), record: recordOf(activity) }));

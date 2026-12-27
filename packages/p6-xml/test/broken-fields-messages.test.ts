@@ -25,11 +25,10 @@ const fieldAt = (place: string) =>
     .replace("Project/ScheduleOptions/", "Project/")
     .replace(/^Project\/(?=(?:Calendar|ActivityCodeType|ActivityCode)\/)/, "") as P6Field;
 
-const SWITCHED = (Object.keys(READ_FIELDS) as ReadPath[]).filter((place) => place !== "Project/Activity/ObjectId" && !place.startsWith("Project/Relationship/"));
-
 const A_CHANGED_OBJECT_ID_SHOWS_UP_AT: Partial<Record<ReadPath, string>> = {
   "Project/WBSObjectId": "Project.Activity[1].WBSObjectId",
   "Project/WBS/ObjectId": "Project.Activity[0].WBSObjectId",
+  "Project/Activity/ObjectId": "Project.Relationship[0].PredecessorActivityObjectId",
   "Calendar/ObjectId": "Project.Activity[0].CalendarObjectId",
   "Project/Calendar/ObjectId": "Project.Activity[1].CalendarObjectId",
   "ActivityCodeType/ObjectId": "ActivityCode[0].CodeTypeObjectId",
@@ -43,6 +42,7 @@ const SAID_WITHOUT_THE_NAME: Partial<Record<P6Field, readonly string[]>> = {
   "ActivityCode/CodeValue": ["characters, and this activity code allows 5"],
   "ActivityCode/ParentObjectId": ["it sits under another value"],
   "Project/Activity/PrimaryConstraintDate": ["its constraint, Start On or After, has no date"],
+  "Project/Relationship/Type": ["OpenCPM doesn't know the type"],
   "Project/Activity/Code/ValueObjectId": ["one of its activity codes names no value", "its value for activity code"],
 };
 
@@ -53,11 +53,11 @@ function shownAt(root: XmlElement, at: readonly number[], place: ReadPath, how: 
   return place === "Project/WBSObjectId" && elsewhere !== undefined ? elsewhere : itself.replace("ScheduleOptions.", "");
 }
 
-const ITEM = /^(?:Project |The project: |Calendar |WBS |Activity )/;
+const ITEM = /^(?:Project |The project: |Calendar |WBS |Activity |Relationship )/;
 const PROGRAMMERS_WORDS = /\[\d+\]|[<>]|expected|Invalid|must match|undefined|NaN/;
 
 describe("every break that stops an import gives one message, about the item that holds it, at its place in the file", () => {
-  for (const place of SWITCHED) {
+  for (const place of Object.keys(READ_FIELDS) as ReadPath[]) {
     const refused = BREAKS.filter((_, i) => OUTCOMES[place][i] !== "loads");
     if (refused.length === 0) continue;
     test(place, () => {

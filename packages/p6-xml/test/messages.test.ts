@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { importP6Xml } from "../src/read.ts";
 import { MESSAGES } from "./messages.ts";
-import { activity, calendar, element, p6, wbs } from "./p6File.ts";
+import { activity, calendar, element, p6, wbs, type Fields } from "./p6File.ts";
 
 const placesAndMessages = (xml: string) => importP6Xml(xml).diagnostics.map(({ where, message }) => [where, message]);
 
@@ -80,4 +80,18 @@ test("an assigned activity code is checked for its code, then its value, then th
   assert.deepEqual(messageWith(undefined, undefined), ["Activity A1: one of its activity codes names no activity code"]);
   assert.deepEqual(messageWith("999", undefined), ["Activity A1: one of its activity codes names no value"]);
   assert.deepEqual(messageWith("999", "998"), ["Activity A1: one of its activity codes isn't in this file (ObjectId 999). Export the project from P6 again."]);
+});
+
+test("a relationship between two projects says so for the end that isn't in the file, unless that end names no activity", () => {
+  const messageWith = (ends: Fields) =>
+    messagesFrom(
+      p6({
+        inside:
+          SITE +
+          activity("A1", { ObjectId: "1" }) +
+          element("Relationship", { PredecessorActivityObjectId: "1", PredecessorProjectObjectId: "888", SuccessorProjectObjectId: "777", Type: "Finish to Start", Lag: "0", ...ends }),
+      }),
+    );
+  assert.deepEqual(messageWith({}), ["Relationship from A1: it has no successor"]);
+  assert.deepEqual(messageWith({ PredecessorActivityObjectId: "999" }), ["A relationship: its predecessor is in another project"]);
 });

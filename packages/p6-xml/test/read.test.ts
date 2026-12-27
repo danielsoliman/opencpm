@@ -68,7 +68,7 @@ describe("units", () => {
       assert.deepEqual(result.diagnostics, [
         { code: "C0801", where: { path: "Project.Activity[0].PlannedDuration" }, message: "Activity A1: it has no Planned Duration" },
         { code: "C0801", where: { path: "Project.Activity[1].RemainingDuration" }, message: "Activity A2: it has no Remaining Duration" },
-        { code: "C0801", where: { path: "Project.Relationship[0].Lag" }, message: "The relationship from A1 to A2 has no <Lag>" },
+        { code: "C0801", where: { path: "Project.Relationship[0].Lag" }, message: "Relationship A1 to A2: it has no Lag" },
       ]);
     });
   }
@@ -496,10 +496,10 @@ describe("a file that would lose or misread something is refused, saying what is
     ["a second project", p6({}).replace("</APIBusinessObjects>", `${element("Project", { ...PROJECT_DEFAULTS, Id: "7002" })}</APIBusinessObjects>`), "This file holds 2 projects, and OpenCPM imports one at a time. Export one project from P6."],
     ["no project", "<APIBusinessObjects><Currency/></APIBusinessObjects>", "This file holds no P6 project. Export the project from P6 as XML."],
     ["a second root element", `${p6({})}<Extra/>`, "This isn't a P6 XML file. Export the project from P6 as XML."],
-    ["a relationship from an activity in another project", linked(999, 501, { predecessor: "777" }), "Project.Relationship[0] links an activity outside this project"],
-    ["a relationship to an activity in another project", linked(501, 999, { successor: "777" }), "Project.Relationship[0] links an activity outside this project"],
-    ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
-    ["a relationship to an activity of this project that isn't in the file", linked(501, 999), "Project.Relationship[0] links an activity that isn't in this P6 XML file. Export it from P6 again."],
+    ["a relationship from an activity in another project", linked(999, 501, { predecessor: "777" }), "Relationship to A1: its predecessor is in another project", "Project.Relationship[0].PredecessorActivityObjectId"],
+    ["a relationship to an activity in another project", linked(501, 999, { successor: "777" }), "Relationship from A1: its successor is in another project", "Project.Relationship[0].SuccessorActivityObjectId"],
+    ["a relationship from an activity of this project that isn't in the file", linked(999, 501), "Relationship to A1: its predecessor isn't in this file (ObjectId 999). Export the project from P6 again.", "Project.Relationship[0].PredecessorActivityObjectId"],
+    ["a relationship to an activity of this project that isn't in the file", linked(501, 999), "Relationship from A1: its successor isn't in this file (ObjectId 999). Export the project from P6 again.", "Project.Relationship[0].SuccessorActivityObjectId"],
     ["relationships and no activities", p6({ inside: `${site}${relationship(501, 502, "Finish to Start")}` }), "This P6 XML file has relationships but no activities. Export it from P6 again."],
     ["an activity on a WBS node that isn't in the file", one({ WBSObjectId: "555" }), "Activity A1: its WBS isn't in this file (ObjectId 555). Export the project from P6 again.", "Project.Activity[0].WBSObjectId"],
     ["an activity on a calendar that isn't in the file", one({ CalendarObjectId: "55" }), "Activity A1: its calendar isn't in this file (ObjectId 55). Export the project from P6 again.", "Project.Activity[0].CalendarObjectId"],

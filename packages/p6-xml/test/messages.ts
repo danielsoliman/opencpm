@@ -91,7 +91,44 @@ type WbsMessage =
   | "30 two WBS with one code, under one with no code"
   | "30 two WBS with one code, each with a child of one code";
 
-export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage;
+type CodeMessage =
+  | "44 an activity code with no ObjectId"
+  | "44 an activity code with no name or ObjectId"
+  | "45 an activity code with no name"
+  | "46 an activity code name that's too long"
+  | "46 an activity code name that's too long, used by three activities"
+  | "47 an unknown scope"
+  | "47 an unknown scope, on a code whose name is only spaces"
+  | `48 a maximum length that's ${"0" | "over 60" | "not whole" | "not a number"}`
+  | "49 an unknown Secure Code"
+  | `50 an activity code's sequence number that ${"isn't a number" | "isn't whole" | "is too large"}`
+  | "51 two activity codes with one name, one Global and one Project"
+  | "51 two activity codes with one name, the project's own first in the file"
+  | "51 two activity codes with one name, one Global and one with no scope"
+  | "51 two activity codes with one name and one scope"
+  | "52 activity codes with and without a sequence number"
+  | "52 activity codes with and without a sequence number, the numbered one with a name that's only spaces";
+
+type CodeValueMessage =
+  | "53 a code value with no ObjectId"
+  | "53 a code value with no code value or ObjectId"
+  | "54 a code value that names no activity code"
+  | "54 a code value whose activity code isn't in the file"
+  | "54 a code value with no code value, whose activity code isn't in the file"
+  | "54 a code value with nothing"
+  | "55 a code value with no code value"
+  | "56 a code value under another value"
+  | "57 a code value that's too long"
+  | "57 a code value that's too long, used by three activities"
+  | "58 a description that's too long"
+  | "59 a code value's sequence number that isn't a number"
+  | "59 a code value's sequence number, under an activity code whose name is only spaces"
+  | "60 a bad color"
+  | "61 a code value longer than its activity code allows"
+  | `62 two code values alike${"" | ", with one description" | ", one with no description"}`
+  | "63 code values with and without a sequence number";
+
+export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage | CodeMessage | CodeValueMessage;
 
 export type Expected = { readonly xml: string; readonly code: ErrorCode; readonly place: string; readonly message: string };
 
@@ -362,4 +399,137 @@ const fromTheWbs: Record<WbsMessage, Expected> = {
   ),
 };
 
-export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs };
+const codeType = (fields: Fields = {}) => element("ActivityCodeType", { ObjectId: "71", Name: "TRADES", Scope: "Global", ...fields });
+const codeValue = (fields: Fields = {}) => element("ActivityCode", { ObjectId: "710", CodeTypeObjectId: "71", CodeValue: "N", ...fields });
+const assigned = (typeObjectId: string | undefined, valueObjectId: string | undefined) => element("Code", { TypeObjectId: typeObjectId, ValueObjectId: valueObjectId });
+
+const onCodes = (codes: string, place: string, message: string, code: ErrorCode = "C0802"): Expected => ({ xml: p6({ codes }), code, place, message });
+const onTrades = (fields: Fields, field: string, wrong: string, code: ErrorCode = "C0802") => onCodes(codeType(fields), `ActivityCodeType[0].${field}`, `Activity code "TRADES": ${wrong}`, code);
+const onValueN = (fields: Fields, field: string, wrong: string, code: ErrorCode = "C0802") => onCodes(codeType() + codeValue(fields), `ActivityCode[0].${field}`, `Activity code "TRADES", value "N": ${wrong}`, code);
+
+const usedByThree = (codes: string, place: string, message: string): Expected => ({
+  xml: p6({ codes, inside: SITE + ["A1", "A2", "A3"].map((id) => activity(id, {}, assigned("71", "710"))).join("") }),
+  code: "C0801",
+  place,
+  message,
+});
+
+const LONG_NAME = "x".repeat(41);
+const LONG_VALUE = "x".repeat(61);
+const NOT_FROM_1_TO_60 = "has to be a whole number from 1 to 60";
+const ALL_CODES_OR_NONE = "Either all activity codes have one or none do.";
+
+const badMaximumLength = (length: string) => onTrades({ Length: length }, "Length", `the maximum length "${length}" ${NOT_FROM_1_TO_60}`, "C0801");
+const badCodeSequence = (sequence: string, wrong: string) => onTrades({ SequenceNumber: sequence }, "SequenceNumber", `sequence number "${sequence}" ${wrong}`, "C0801");
+const twoWithOneName = (first: Fields, later: Fields, wrong: string) => onCodes(codeType(first) + codeType({ ObjectId: "72", ...later }), "ActivityCodeType[1].Name", `Activity code "TRADES": ${wrong}`, "C0514");
+
+const fromTheCodes: Record<CodeMessage, Expected> = {
+  "44 an activity code with no ObjectId": onTrades({ ObjectId: undefined }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
+  "44 an activity code with no name or ObjectId": onCodes(codeType({ ObjectId: undefined, Name: undefined }), "ActivityCodeType[0].ObjectId", `An activity code with no name or ObjectId: it has no ObjectId. ${AGAIN}`),
+  "45 an activity code with no name": onCodes(codeType({ Name: undefined }), "ActivityCodeType[0].Name", "Activity code with ObjectId 71: it has no activity code name"),
+  "46 an activity code name that's too long": onCodes(codeType({ Name: LONG_NAME }), "ActivityCodeType[0].Name", `Activity code "${LONG_NAME}": an activity code name can have up to 40 characters, and this one has 41`, "C0801"),
+  "46 an activity code name that's too long, used by three activities": usedByThree(
+    codeType({ Name: LONG_NAME }) + codeValue(),
+    "ActivityCodeType[0].Name",
+    `Activity code "${LONG_NAME}": an activity code name can have up to 40 characters, and this one has 41`,
+  ),
+  "47 an unknown scope": onTrades({ Scope: "banana" }, "Scope", 'OpenCPM doesn\'t know the scope "banana"'),
+  "47 an unknown scope, on a code whose name is only spaces": onCodes(codeType({ Name: "  ", Scope: "banana" }), "ActivityCodeType[0].Scope", 'Activity code with ObjectId 71: OpenCPM doesn\'t know the scope "banana"'),
+  "48 a maximum length that's 0": badMaximumLength("0"),
+  "48 a maximum length that's over 60": badMaximumLength("61"),
+  "48 a maximum length that's not whole": badMaximumLength("2.5"),
+  "48 a maximum length that's not a number": badMaximumLength("five"),
+  "49 an unknown Secure Code": onTrades({ IsSecureCode: "banana" }, "IsSecureCode", 'OpenCPM doesn\'t know the setting "banana" for "Secure Code"'),
+  "50 an activity code's sequence number that isn't a number": badCodeSequence("first", "isn't a number"),
+  "50 an activity code's sequence number that isn't whole": badCodeSequence("1.5", "isn't a whole number"),
+  "50 an activity code's sequence number that is too large": badCodeSequence("1e300", "isn't a value OpenCPM can hold"),
+  "51 two activity codes with one name, one Global and one Project": twoWithOneName({}, { Scope: "Project" }, "two activity codes have this name, one Global and one Project"),
+  "51 two activity codes with one name, the project's own first in the file": {
+    xml: p6({ inside: codeType({ ObjectId: "72", Scope: "Project" }) + SITE + activity("A1000") }).replace("</APIBusinessObjects>", `${codeType({ Scope: "EPS" })}</APIBusinessObjects>`),
+    code: "C0514",
+    place: "Project.ActivityCodeType[0].Name",
+    message: 'Activity code "TRADES": two activity codes have this name, one EPS and one Project',
+  },
+  "51 two activity codes with one name, one Global and one with no scope": twoWithOneName({}, { Scope: undefined }, "two activity codes have this name, one Global and one Project"),
+  "51 two activity codes with one name and one scope": twoWithOneName({}, {}, "two Global activity codes have this name"),
+  "52 activity codes with and without a sequence number": onCodes(
+    codeType() + codeType({ ObjectId: "72", Name: "AREA", SequenceNumber: "1" }),
+    "ActivityCodeType[0].SequenceNumber",
+    `Activity code "TRADES": it has no sequence number, but activity code "AREA" has one. ${ALL_CODES_OR_NONE}`,
+    "C0516",
+  ),
+  "52 activity codes with and without a sequence number, the numbered one with a name that's only spaces": onCodes(
+    codeType() + codeType({ ObjectId: "72", Name: "  ", SequenceNumber: "1" }),
+    "ActivityCodeType[0].SequenceNumber",
+    `Activity code "TRADES": it has no sequence number, but activity code with ObjectId 72 has one. ${ALL_CODES_OR_NONE}`,
+    "C0516",
+  ),
+};
+
+const twoAlike = (first: string | undefined, later: string | undefined, descriptions: string) =>
+  onCodes(
+    codeType() + codeValue({ Description: first }) + codeValue({ ObjectId: "711", Description: later }),
+    "ActivityCode[1].CodeValue",
+    `Activity code "TRADES", value "N": two values of this activity code are the same${descriptions}`,
+    "C0515",
+  );
+
+const fromTheCodeValues: Record<CodeValueMessage, Expected> = {
+  "53 a code value with no ObjectId": onValueN({ ObjectId: undefined }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
+  "53 a code value with no code value or ObjectId": onCodes(
+    codeType() + codeValue({ ObjectId: undefined, CodeValue: undefined }),
+    "ActivityCode[0].ObjectId",
+    `Activity code "TRADES", a value with no code value or ObjectId: it has no ObjectId. ${AGAIN}`,
+  ),
+  "54 a code value that names no activity code": onCodes(codeType() + codeValue({ CodeTypeObjectId: undefined }), "ActivityCode[0].CodeTypeObjectId", `Activity code value "N": it names no activity code. ${AGAIN}`),
+  "54 a code value whose activity code isn't in the file": onCodes(
+    codeType() + codeValue({ CodeTypeObjectId: "55" }),
+    "ActivityCode[0].CodeTypeObjectId",
+    `Activity code value "N": its activity code isn't in this file (ObjectId 55). ${AGAIN}`,
+  ),
+  "54 a code value with no code value, whose activity code isn't in the file": onCodes(
+    codeType() + codeValue({ CodeTypeObjectId: "55", CodeValue: undefined }),
+    "ActivityCode[0].CodeTypeObjectId",
+    `Activity code value with ObjectId 710: its activity code isn't in this file (ObjectId 55). ${AGAIN}`,
+  ),
+  "54 a code value with nothing": onCodes(codeType() + element("ActivityCode", { Description: "North" }), "ActivityCode[0].ObjectId", `An activity code value with no code value or ObjectId: it has no ObjectId. ${AGAIN}`),
+  "55 a code value with no code value": onCodes(codeType() + codeValue({ CodeValue: undefined }), "ActivityCode[0].CodeValue", 'Activity code "TRADES", value with ObjectId 710: it has no code value'),
+  "56 a code value under another value": onValueN({ ParentObjectId: "700" }, "ParentObjectId", "it sits under another value, which isn't in OpenCPM yet (CPM-65)"),
+  "57 a code value that's too long": onCodes(
+    codeType() + codeValue({ CodeValue: LONG_VALUE }),
+    "ActivityCode[0].CodeValue",
+    `Activity code "TRADES", value "${"x".repeat(60)}…": a code value can have up to 60 characters, and this one has 61`,
+    "C0801",
+  ),
+  "57 a code value that's too long, used by three activities": usedByThree(
+    codeType() + codeValue({ CodeValue: LONG_VALUE }),
+    "ActivityCode[0].CodeValue",
+    `Activity code "TRADES", value "${"x".repeat(60)}…": a code value can have up to 60 characters, and this one has 61`,
+  ),
+  "58 a description that's too long": onValueN({ Description: "x".repeat(130) }, "Description", "a description can have up to 120 characters, and this one has 130", "C0801"),
+  "59 a code value's sequence number that isn't a number": onValueN({ SequenceNumber: "first" }, "SequenceNumber", 'sequence number "first" isn\'t a number', "C0801"),
+  "59 a code value's sequence number, under an activity code whose name is only spaces": onCodes(
+    codeType({ Name: "  " }) + codeValue({ SequenceNumber: "1.5" }),
+    "ActivityCode[0].SequenceNumber",
+    'Activity code with ObjectId 71, value "N": sequence number "1.5" isn\'t a whole number',
+    "C0801",
+  ),
+  "60 a bad color": onValueN({ Color: "#banana" }, "Color", 'the color "#banana" isn\'t six hex digits, such as #FF0000', "C0801"),
+  "61 a code value longer than its activity code allows": onCodes(
+    codeType({ Length: "3" }) + codeValue({ CodeValue: "NORTH" }),
+    "ActivityCode[0].CodeValue",
+    'Activity code "TRADES", value "NORTH": it has 5 characters, and this activity code allows 3',
+    "C0513",
+  ),
+  "62 two code values alike": twoAlike("North", "Nord", ', "North" and "Nord"'),
+  "62 two code values alike, with one description": twoAlike("North", "North", ""),
+  "62 two code values alike, one with no description": twoAlike("North", undefined, ""),
+  "63 code values with and without a sequence number": onCodes(
+    codeType() + codeValue() + codeValue({ ObjectId: "711", CodeValue: "S", SequenceNumber: "1" }),
+    "ActivityCode[0].SequenceNumber",
+    'Activity code "TRADES", value "N": it has no sequence number, but value "S" has one. Either all values of an activity code have one or none do.',
+    "C0516",
+  ),
+};
+
+export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs, ...fromTheCodes, ...fromTheCodeValues };

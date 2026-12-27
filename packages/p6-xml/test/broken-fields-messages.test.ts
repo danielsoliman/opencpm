@@ -18,22 +18,38 @@ function placeIn(root: XmlElement, positions: readonly number[]): string {
   return steps.join(".");
 }
 
-const nameOf = (place: ReadPath) => P6_NAMES[place.replace("Project/ScheduleOptions/", "Project/").replace(/^Project\/(?=(?:Calendar|ActivityCodeType|ActivityCode)\/)/, "") as P6Field];
+const fieldAt = (place: ReadPath) => place.replace("Project/ScheduleOptions/", "Project/").replace(/^Project\/(?=(?:Calendar|ActivityCodeType|ActivityCode)\/)/, "") as P6Field;
 
 const SWITCHED = (Object.keys(READ_FIELDS) as ReadPath[]).filter(
-  (place) => (/^Project\/(?:ScheduleOptions\/)?[^/]+$/.test(place) && place !== "Project/WBSObjectId") ||
+  (place) =>
+    (/^Project\/(?:ScheduleOptions\/)?[^/]+$/.test(place) && place !== "Project/WBSObjectId") ||
     (/^(?:Project\/)?Calendar\//.test(place) && !place.endsWith("Calendar/ObjectId")) ||
-    (place.startsWith("Project/WBS/") && place !== "Project/WBS/ObjectId"),
+    (place.startsWith("Project/WBS/") && place !== "Project/WBS/ObjectId") ||
+    /^(?:Project\/)?ActivityCodeType\//.test(place) ||
+    (/^(?:Project\/)?ActivityCode\//.test(place) && !place.endsWith("ActivityCode/ObjectId")),
 );
 
-const wordFor = (place: ReadPath, how: string) => (place.endsWith("HolidayOrException/Date") && how === "left out" ? "an exception has no date" : nameOf(place));
+type ShownAt = { readonly place: string; readonly field: P6Field };
 
-const placeOf = (root: XmlElement, at: readonly number[], how: string) => {
-  const place = placeIn(root, at);
-  return how === "left out" ? place.replace("ScheduleOptions.", "") : place;
+const A_CHANGED_OBJECT_ID_SHOWS_UP_AT: Partial<Record<P6Field, ShownAt>> = {
+  "ActivityCodeType/ObjectId": { place: "ActivityCode[0].CodeTypeObjectId", field: "ActivityCode/CodeTypeObjectId" },
 };
 
-const ITEM = /^(?:Project |The project: |Calendar |WBS )/;
+const SAID_WITHOUT_THE_NAME: Partial<Record<P6Field, string>> = {
+  "Calendar/HolidayOrExceptions/HolidayOrException/Date": "an exception has no date",
+  "ActivityCode/CodeValue": "characters, and this activity code allows 5",
+  "ActivityCode/ParentObjectId": "it sits under another value",
+};
+
+function shownAt(root: XmlElement, at: readonly number[], place: ReadPath, how: string): ShownAt {
+  const field = fieldAt(place);
+  const elsewhere = how === "left out" ? undefined : A_CHANGED_OBJECT_ID_SHOWS_UP_AT[field];
+  if (elsewhere) return { ...elsewhere, place: `${/^Project\/(?!WBS|Activity\/|Relationship)/.test(place) ? "Project." : ""}${elsewhere.place}` };
+  const found = placeIn(root, at);
+  return { place: how === "left out" ? found.replace("ScheduleOptions.", "") : found, field };
+}
+
+const ITEM = /^(?:Project |The project: |Calendar |WBS |Activity code )/;
 const PROGRAMMERS_WORDS = /\[\d+\]|[<>]|expected|Invalid|must match|undefined|NaN/;
 
 describe("every break that stops an import gives one message, about the item that holds it, at its place in the file", () => {
@@ -46,10 +62,11 @@ describe("every break that stops an import gives one message, about the item tha
         const { diagnostics } = importP6Xml(printed(withValueAt(root, at, value)));
         const [only] = diagnostics;
         assert.ok(only && diagnostics.length === 1, `${how}: ${diagnostics.length} messages`);
-        assert.deepEqual(only.where, { path: placeOf(root, at, how) }, how);
+        const shown = shownAt(root, at, place, how);
+        assert.deepEqual(only.where, { path: shown.place }, how);
         assert.match(only.message, ITEM, how);
         assert.doesNotMatch(only.message, PROGRAMMERS_WORDS, how);
-        assert.ok(only.message.includes(wordFor(place, how)), `${how}: ${only.message}`);
+        assert.ok([P6_NAMES[shown.field], SAID_WITHOUT_THE_NAME[shown.field]].some((words) => words !== undefined && only.message.includes(words)), `${how}: ${only.message}`);
       }
     });
   }

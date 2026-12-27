@@ -1,6 +1,5 @@
 import { XMLParser, XMLValidator } from "fast-xml-parser";
 import {
-  codeChecks,
   DEFAULTS,
   describeValue,
   lengthInP6,
@@ -14,8 +13,9 @@ import {
   type Weekday,
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
+import { clashingCodes, type P6Code } from "./clashes.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { calendarItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
+import { activityCodeItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
 import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
 import { childrenNamed, fieldOf, inside, listed, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
@@ -36,11 +36,16 @@ import {
   WEEKDAY,
 } from "./spellings.ts";
 import {
+  activityCodeNameProblem,
   calendarNameProblem,
+  codeValueProblem,
+  colorProblem,
   dateTimeProblem,
   dayProblem,
+  descriptionProblem,
   durationProblem,
   hoursPerDayProblem,
+  maximumLengthProblem,
   notADateInP6,
   notATimeInP6,
   periodFinishProblem,
@@ -196,6 +201,12 @@ const EXPORT_AGAIN = "Export the project from P6 again.";
 
 const neededObjectId = (item: Item, field: Field) => needed(item, field, `it has no ${field.name}. ${EXPORT_AGAIN}`) as P6ObjectId;
 
+const wordFor = <Word extends string>(table: Readonly<Record<Word, string>>, item: Item, field: Field, spelling: string) =>
+  fromP6(table, spelling, () => problemAt(item, field, `OpenCPM doesn't know the ${field.name} ${quoted(spelling)}`));
+
+const settingFor = <Word extends string>(table: Readonly<Record<Word, string>>, item: Item, field: Field, spelling: string) =>
+  fromP6(table, spelling, () => problemAt(item, field, `OpenCPM doesn't know the setting ${quoted(spelling)} for "${field.name}"`));
+
 const objectIdAt = (element: XmlElement, name: string) => text(element, name) as P6ObjectId | undefined;
 
 function objectIdOf(element: XmlElement, where: string): P6ObjectId {
@@ -258,13 +269,17 @@ function periodsOf(workTimes: readonly PlacedWorkTime[], item: Item, outsideTheR
   });
 }
 
-function sequenceNumberOf(placed: Placed<"Project/WBS">, item: Item, outsideTheRules: OutsideTheRules): number | undefined {
-  const field = fieldOf(placed, "SequenceNumber");
+type NumberProblem = (name: string, text: string, value: number) => string | undefined;
+
+function optionalNumber(outsideTheRules: OutsideTheRules, item: Item, field: Field, problem: NumberProblem): number | undefined {
   if (field.text === undefined) return undefined;
-  const sequenceNumber = Number(field.text);
-  check(outsideTheRules, item, field, sequenceNumberProblem(field.name, field.text, sequenceNumber));
-  return sequenceNumber;
+  const value = Number(field.text);
+  check(outsideTheRules, item, field, problem(field.name, field.text, value));
+  return value;
 }
+
+const sequenceNumberOf = (placed: Placed<"Project/WBS"> | Placed<"ActivityCodeType"> | Placed<"ActivityCode">, item: Item, outsideTheRules: OutsideTheRules) =>
+  optionalNumber(outsideTheRules, item, fieldOf(placed, "SequenceNumber"), sequenceNumberProblem);
 
 const LONGEST_NAME = { project: MAX_LENGTH.projectName, wbs: MAX_LENGTH.wbsName, activity: MAX_LENGTH.activityName } as const satisfies Record<ShortenedName["of"], number>;
 
@@ -295,7 +310,7 @@ function workWeek(calendar: PlacedCalendar, item: Item, outsideTheRules: Outside
   for (const hours of listed("Calendar/StandardWorkWeek/StandardWorkHours", firstWeek, inside(calendar.place, "StandardWorkWeek"))) {
     const field = fieldOf(hours, "DayOfWeek");
     const name = needed(item, field, "a day in its work week has no name");
-    const day = fromP6(WEEKDAY, name, () => problemAt(item, field, `OpenCPM doesn't know the ${field.name} ${quoted(name)}`));
+    const day = wordFor(WEEKDAY, item, field, name);
     const workTimes = listed("Calendar/StandardWorkWeek/StandardWorkHours/WorkTime", [hours.element], hours.place);
     const ofThisDay: OutsideTheRules = [];
     days.set(day, { periods: periodsOf(workTimes, partOf(item, name), ofThisDay), outsideTheRules: ofThisDay });
@@ -324,8 +339,8 @@ function calendarInput(calendar: PlacedCalendar, id: string, outsideTheRules: Ou
   const exceptions = listed("Calendar/HolidayOrExceptions/HolidayOrException", childrenNamed(element, "HolidayOrExceptions"), inside(place, "HolidayOrExceptions")).map((exception) =>
     calendarException(exception, item, outsideTheRules),
   );
-  const { text: type, ...typeField } = fieldOf(calendar, "Type");
-  const scope = type === undefined ? undefined : fromP6(CALENDAR_SCOPE, type, () => problemAt(item, typeField, `OpenCPM doesn't know the ${typeField.name} ${quoted(type)}`));
+  const type = fieldOf(calendar, "Type");
+  const scope = type.text === undefined ? undefined : wordFor(CALENDAR_SCOPE, item, type, type.text);
   const hoursField = fieldOf(calendar, "HoursPerDay");
   const hours = needed(item, hoursField);
   const hoursPerDay = Number(hours);
@@ -334,42 +349,49 @@ function calendarInput(calendar: PlacedCalendar, id: string, outsideTheRules: Ou
 }
 
 type CodeInput = NonNullable<ScheduleInput["codes"]>[number];
-type Located = { element: XmlElement; place: string };
-
-const optionalNumber = (element: XmlElement, name: string) => {
-  const raw = text(element, name);
-  return raw === undefined ? undefined : Number(raw);
-};
-
 type CodeValueInput = NonNullable<CodeInput["values"]>[number];
 
-function codeTypeInput({ element, place: where }: Located): Omit<CodeInput, "values"> {
-  const scope = text(element, "Scope");
-  const maxLength = optionalNumber(element, "Length");
-  const secure = text(element, "IsSecureCode");
-  const sortOrder = optionalNumber(element, "SequenceNumber");
-  return {
-    name: required(element, "Name", where, textAsWritten),
-    ...(scope === undefined ? {} : { scope: fromP6(CODE_SCOPE, scope, unknown("code type Scope", scope)) }),
+type ReadCode = P6Code & { input: Omit<CodeInput, "values">; values: CodeValueInput[]; outsideTheRules: OutsideTheRules };
+
+function readCode(placed: Placed<"ActivityCodeType">): ReadCode & { objectId: P6ObjectId } {
+  const nameField = fieldOf(placed, "Name", textAsWritten);
+  const names = { name: nameField.text, objectId: objectIdAt(placed.element, "ObjectId") };
+  const item = activityCodeItem(names);
+  const objectId = neededObjectId(item, fieldOf(placed, "ObjectId"));
+  const outsideTheRules: OutsideTheRules = [];
+  const name = needed(item, nameField);
+  check(outsideTheRules, item, nameField, activityCodeNameProblem(nameField.name, name));
+  const scope = fieldOf(placed, "Scope");
+  const maxLength = optionalNumber(outsideTheRules, item, fieldOf(placed, "Length"), maximumLengthProblem);
+  const secure = fieldOf(placed, "IsSecureCode");
+  const sortOrder = sequenceNumberOf(placed, item, outsideTheRules);
+  const input = {
+    name,
+    ...(scope.text === undefined ? {} : { scope: wordFor(CODE_SCOPE, item, scope, scope.text) }),
     ...(maxLength === undefined ? {} : { maxLength }),
-    ...(secure === undefined ? {} : { secure: fromP6(SECURE, secure, unknown("IsSecureCode", secure)) === "yes" }),
+    ...(secure.text === undefined ? {} : { secure: settingFor(SECURE, item, secure, secure.text) === "yes" }),
     ...(sortOrder === undefined ? {} : { sortOrder }),
   };
+  return { objectId, placed, names, input, values: [], placedValues: [], outsideTheRules };
 }
 
-function codeValueInput({ element, place: where }: Located): CodeValueInput {
-  const value = required(element, "CodeValue", where, textAsWritten);
-  if (text(element, "ParentObjectId") !== undefined) {
-    throw new P6FileError(inTheFile(`${where}: the code value ${value} sits under another value, which OpenCPM doesn't bring in yet (${HIERARCHICAL_CODES_ISSUE})`));
-  }
-  const description = textAsWritten(element, "Description");
-  const sortOrder = optionalNumber(element, "SequenceNumber");
-  const color = text(element, "Color")?.replace(/^#/, "");
+function codeValueInput(placed: Placed<"ActivityCode">, item: Item, outsideTheRules: OutsideTheRules): CodeValueInput {
+  const valueField = fieldOf(placed, "CodeValue", textAsWritten);
+  const value = needed(item, valueField);
+  const parent = fieldOf(placed, "ParentObjectId");
+  if (parent.text !== undefined) stop(item, parent, `it sits under another value, which isn't in OpenCPM yet (${HIERARCHICAL_CODES_ISSUE})`);
+  check(outsideTheRules, item, valueField, codeValueProblem(valueField.name, value));
+  const description = fieldOf(placed, "Description", textAsWritten);
+  if (description.text !== undefined) check(outsideTheRules, item, description, descriptionProblem(description.name, description.text));
+  const sortOrder = sequenceNumberOf(placed, item, outsideTheRules);
+  const colorField = fieldOf(placed, "Color");
+  const color = colorField.text?.replace(/^#/, "");
+  if (colorField.text !== undefined && color) check(outsideTheRules, item, colorField, colorProblem(colorField.name, colorField.text, color));
   return {
     value,
-    ...(description === undefined ? {} : { description }),
+    ...(description.text === undefined ? {} : { description: description.text }),
     ...(sortOrder === undefined ? {} : { sortOrder }),
-    ...(color === undefined || color === "" ? {} : { color }),
+    ...(color ? { color } : {}),
   };
 }
 
@@ -401,15 +423,13 @@ function scheduleOption(project: Placed<"Project">, name: ScheduleOption): Field
 }
 
 function optionsInput({ project, item, outsideTheRules }: ProjectPart): ScheduleInput["project"]["options"] {
-  const settingOf = <Word extends string>(table: Readonly<Record<Word, string>>, field: Field, setting: string) =>
-    fromP6(table, setting, () => problemAt(item, field, `OpenCPM doesn't know the setting ${quoted(setting)} for "${field.name}"`));
   const neededSetting = <Word extends string>(table: Readonly<Record<Word, string>>, name: ScheduleOption) => {
     const field = scheduleOption(project, name);
-    return settingOf(table, field, needed(item, field, `it has no setting for "${field.name}"`));
+    return settingFor(table, item, field, needed(item, field, `it has no setting for "${field.name}"`));
   };
   const setting = <Word extends string>(table: Readonly<Record<Word, string>>, name: ScheduleOption) => {
     const field = scheduleOption(project, name);
-    return field.text === undefined ? undefined : settingOf(table, field, field.text);
+    return field.text === undefined ? undefined : settingFor(table, item, field, field.text);
   };
   const criticalFloat = () => {
     const field = fieldOf(project, "CriticalActivityFloatLimit");
@@ -629,26 +649,30 @@ function importProject(xml: string): ImportResult {
     return path;
   };
 
-  const codeTypes = new Map(topThenProject("ActivityCodeType").map((located) => [objectIdOf(located.element, located.place), codeTypeInput(located)]));
-  const valuesByType = new Map<P6ObjectId, CodeValueInput[]>();
+  const codesByObjectId = new Map(topThenProject("ActivityCodeType").map(readCode).map((code) => [code.objectId, code]));
+  for (const code of codesByObjectId.values()) outsideTheRules.push(...code.outsideTheRules);
   const codeValues = new Map(
-    topThenProject("ActivityCode").map((located) => {
-      const { element, place: where } = located;
-      const objectId = objectIdOf(element, where);
+    topThenProject("ActivityCode").map((placed) => {
+      const { element } = placed;
+      const typeField = fieldOf(placed, "CodeTypeObjectId");
       const typeObjectId = objectIdAt(element, "CodeTypeObjectId");
-      if (typeObjectId === undefined || !codeTypes.has(typeObjectId)) throw new P6FileError(inTheFile(`${where}: its CodeTypeObjectId ${typeObjectId ?? "(missing)"} matches no activity code type`));
-      const value = codeValueInput(located);
-      const values = valuesByType.get(typeObjectId);
-      if (values) values.push(value);
-      else valuesByType.set(typeObjectId, [value]);
-      return [objectId, { typeObjectId, value: value.value }];
+      const code = typeObjectId === undefined ? undefined : codesByObjectId.get(typeObjectId);
+      const item = codeValueItem(code?.names, { value: textAsWritten(element, "CodeValue"), objectId: objectIdAt(element, "ObjectId") });
+      const objectId = neededObjectId(item, fieldOf(placed, "ObjectId"));
+      if (typeObjectId === undefined) return stop(item, typeField, `it names no ${typeField.name}. ${EXPORT_AGAIN}`);
+      if (code === undefined) return stop(item, typeField, `its ${typeField.name} isn't in this file (ObjectId ${idText(typeObjectId)}). ${EXPORT_AGAIN}`);
+      const value = codeValueInput(placed, item, outsideTheRules);
+      code.values.push(value);
+      code.placedValues.push(placed);
+      return [objectId, { typeObjectId, value: value.value }] as const;
     }),
   );
-  const codes: CodeInput[] = [...codeTypes].map(([objectId, type]) => ({ ...type, values: valuesByType.get(objectId) ?? [] }));
+  const codesInP6 = [...codesByObjectId.values()];
+  const codes: CodeInput[] = codesInP6.map(({ input, values }) => ({ ...input, values }));
   const codeOf = (code: XmlElement, where: string) => {
     const typeObjectId = objectIdAt(code, "TypeObjectId");
     const valueObjectId = objectIdAt(code, "ValueObjectId");
-    const type = typeObjectId === undefined ? undefined : codeTypes.get(typeObjectId)?.name;
+    const type = typeObjectId === undefined ? undefined : codesByObjectId.get(typeObjectId)?.input.name;
     const value = valueObjectId === undefined ? undefined : codeValues.get(valueObjectId);
     if (type === undefined || value === undefined) throw new P6FileError(inTheFile(`${where}: activity code points at an unknown code type or value`));
     if (value.typeObjectId !== typeObjectId) {
@@ -707,7 +731,7 @@ function importProject(xml: string): ImportResult {
   if (outsideTheRules.length > 0) return { diagnostics: sortDiagnostics(outsideTheRules) };
   const { schedule, diagnostics: shapeDiagnostics } = readShape(input);
   if (!schedule) return { diagnostics: shapeDiagnostics };
-  const problems = [...codeChecks(schedule), ...wbs.clashes];
+  const problems = [...clashingCodes(schedule.codes, codesInP6), ...wbs.clashes];
   if (problems.length > 0) return { diagnostics: sortDiagnostics(problems) };
   return {
     read: {

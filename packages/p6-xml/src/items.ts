@@ -40,7 +40,7 @@ export type WbsNames = { codes: string | undefined; name: string | undefined; co
 export const wbsItem = ({ codes, name, code, objectId }: WbsNames) =>
   named("WBS", (codes === undefined ? undefined : idText(codes)) ?? quotedName(name) ?? (code === undefined ? undefined : `with code ${quoted(code)}`) ?? withObjectId(objectId), "a WBS with no code, name or ObjectId");
 
-type CodeNames = { name: string | undefined; objectId: P6ObjectId | undefined };
+export type CodeNames = { name: string | undefined; objectId: P6ObjectId | undefined };
 
 export const activityCodeName = ({ name, objectId }: CodeNames) => {
   const known = quotedName(name) ?? withObjectId(objectId);

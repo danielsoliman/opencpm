@@ -674,7 +674,7 @@ describe("calendars and codes inside the project", () => {
   test("two code types with the same name give C0514, also when their scopes differ", () => {
     const global = element("ActivityCodeType", { Name: "TRADES", ObjectId: "71", Scope: "Global" });
     const inside = `${element("ActivityCodeType", { Name: "TRADES", ObjectId: "81", ProjectObjectId: "888", Scope: "Project" })}${wbs("100", "SITE", "Sitework")}${activity("A1")}`;
-    assert.deepEqual(importP6Xml(p6({ codes: global, inside })).diagnostics.map((d) => [d.code, d.where]), [["C0514", { path: "codes[1].name" }]]);
+    assert.deepEqual(importP6Xml(p6({ codes: global, inside })).diagnostics.map((d) => [d.code, d.where]), [["C0514", { path: "Project.ActivityCodeType[0].Name" }]]);
     assert.deepEqual(codesOf(p6({ codes: global + global.replace("71", "72") })), ["C0514"]);
   });
 
@@ -712,17 +712,19 @@ describe("codes", () => {
       {
         codes: element("ActivityCodeType", { Name: "Phase", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site", ObjectId: "710" }),
         code: "<Code><ValueObjectId>710</ValueObjectId></Code>",
-        message: "ActivityCodeType[0]: missing <ObjectId>",
+        place: "ActivityCodeType[0].ObjectId",
+        message: 'Activity code "Phase": it has no ObjectId. Export the project from P6 again.',
       },
       {
         codes: element("ActivityCodeType", { Name: "Phase", ObjectId: "71", Scope: "Global" }) + element("ActivityCode", { CodeTypeObjectId: "71", CodeValue: "Site" }),
         code: "<Code><TypeObjectId>71</TypeObjectId></Code>",
-        message: "ActivityCode[0]: missing <ObjectId>",
+        place: "ActivityCode[0].ObjectId",
+        message: 'Activity code "Phase", value "Site": it has no ObjectId. Export the project from P6 again.',
       },
     ];
-    for (const { codes, code, message } of cases) {
+    for (const { codes, code, place, message } of cases) {
       const inside = `${wbs("100", "SITE", "Sitework")}${activity("A1").replace("</Activity>", `${code}</Activity>`)}`;
-      assert.deepEqual(importP6Xml(p6({ codes, inside })), refusedWith(message));
+      assert.deepEqual(importP6Xml(p6({ codes, inside })), refusedWith(message, place));
     }
   });
 });
@@ -778,20 +780,20 @@ describe("criterion 15: the code dictionary", () => {
   test("a value under another value stops the load, naming CPM-65", () => {
     assert.deepEqual(
       importP6Xml(p6({ codes: codeType({}) + codeValue({ ParentObjectId: "700" }) })),
-      refusedWith("ActivityCode[0]: the code value N sits under another value, which OpenCPM doesn't bring in yet (CPM-65)"),
+      refusedWith('Activity code "Area", value "N": it sits under another value, which isn\'t in OpenCPM yet (CPM-65)', "ActivityCode[0].ParentObjectId"),
     );
   });
 
   test("a value whose code type isn't in the file stops the load", () => {
     assert.deepEqual(
       importP6Xml(p6({ codes: codeType({}) + codeValue({ CodeTypeObjectId: "99" }) })),
-      refusedWith("ActivityCode[0]: its CodeTypeObjectId 99 matches no activity code type"),
+      refusedWith('Activity code value "N": its activity code isn\'t in this file (ObjectId 99). Export the project from P6 again.', "ActivityCode[0].CodeTypeObjectId"),
     );
   });
 
   test("a scope or secure flag P6 doesn't write is refused by name", () => {
-    assert.deepEqual(importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), refusedWith('Unknown code type Scope "Company"'));
-    assert.deepEqual(importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), refusedWith('Unknown IsSecureCode "2"'));
+    assert.deepEqual(importP6Xml(p6({ codes: codeType({ Scope: "Company" }) })), refusedWith('Activity code "Area": OpenCPM doesn\'t know the scope "Company"', "ActivityCodeType[0].Scope"));
+    assert.deepEqual(importP6Xml(p6({ codes: codeType({ IsSecureCode: "2" }) })), refusedWith('Activity code "Area": OpenCPM doesn\'t know the setting "2" for "Secure Code"', "ActivityCodeType[0].IsSecureCode"));
   });
 
   test("none of the dictionary's fields is left in the not-read report", () => {

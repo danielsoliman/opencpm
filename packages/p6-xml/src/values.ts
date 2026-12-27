@@ -1,5 +1,10 @@
 import {
   calendarNameSchema,
+  codeDescriptionSchema,
+  codeMaxLengthSchema,
+  codeTypeSchema,
+  codeValueSchema,
+  colorSchema,
   durationMinutesSchema,
   HOURS_PER_DAY,
   hoursPerDaySchema,
@@ -66,6 +71,15 @@ const lengthProblem = (rule: Rule, longest: number) => (name: string, text: stri
   allows(rule, text) ? undefined : `${withArticle(name)} can have up to ${longest} characters, and this one has ${lengthInP6(text)}`;
 
 export const calendarNameProblem = lengthProblem(calendarNameSchema, MAX_LENGTH.calendarName);
+export const activityCodeNameProblem = lengthProblem(codeTypeSchema, MAX_LENGTH.codeType);
+export const codeValueProblem = lengthProblem(codeValueSchema, MAX_LENGTH.codeValue);
+export const descriptionProblem = lengthProblem(codeDescriptionSchema, MAX_LENGTH.codeDescription);
+
+export const maximumLengthProblem = (name: string, text: string, value: number): string | undefined =>
+  allows(codeMaxLengthSchema, value) ? undefined : `the ${name} ${quoted(text)} has to be a whole number from 1 to ${MAX_LENGTH.codeValue}`;
+
+export const colorProblem = (name: string, text: string, color: string): string | undefined =>
+  allows(colorSchema, color) ? undefined : `the ${name} ${quoted(text)} isn't six hex digits, such as #FF0000`;
 
 export const projectIdProblem = (id: string): string | undefined => (allows(projectIdSchema, id) ? undefined : `a Project ID has to be 1 to ${MAX_LENGTH.identifier} characters on one line`);
 

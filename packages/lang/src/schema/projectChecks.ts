@@ -85,7 +85,7 @@ export function codeClashes(codes: Schedule["codes"]): CodeClash[] {
   return clashes;
 }
 
-export function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
+function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
   const codeAt = (code: number) => schedule.codes[code]!;
   const valueAt = (code: number, value: number) => codeAt(code).values[value]!;
   const codeWhere = (code: number, field = "") => at(codeAt(code).source, `codes[${code}]${field}`);

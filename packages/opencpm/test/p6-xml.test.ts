@@ -128,7 +128,7 @@ describe("opencpm import p6-xml", () => {
     assert.deepEqual(opencpm("import", "p6-xml", file, folder), {
       status: 1,
       stdout: "",
-      stderr: 'Project.WBS[0].Code C0801 WBS "Sitework": OpenCPM reserves the WBS code "node_modules"\n',
+      stderr: `opencpm: ${file} can't be imported: WBS "Sitework": OpenCPM reserves the WBS code "node_modules"\n`,
     });
     assert.equal(existsSync(folder), false);
   });
@@ -244,13 +244,40 @@ describe("opencpm import p6-xml", () => {
     });
   }
 
-  test("a mandatory constraint is reported in check's format, and nothing is written", () => {
-    const folder = join(scratch, "mandatory");
-    const file = scratchFile("mandatory.xml", p6({ activities: activity(1, { PrimaryConstraintDate: "2027-03-02T08:00:00", PrimaryConstraintType: "Mandatory Start" }) }));
+  const relationship = (type: string) => el("Relationship", fields({ Lag: "0.0", PredecessorActivityObjectId: "11020", SuccessorActivityObjectId: "11039", Type: type }));
+  const badDate = el("HolidayOrExceptions", el("HolidayOrException", el("Date", "12/25/2026")));
+
+  const DEMOS: Record<string, string> = {
+    'Activity A10039: Actual Start "2027-03-01T00:00:00Z" isn\'t a date as P6 writes it': p6({ activities: activity(10039, { Status: "In Progress", ActualStartDate: "2027-03-01T00:00:00Z" }) }),
+    'Activity A10039: Planned Duration "five" isn\'t a number': p6({ activities: activity(10039, { PlannedDuration: "five" }) }),
+    'Activity "A 10": an Activity ID can\'t have a space': p6({ activities: activity(10039, { Id: "A 10" }) }),
+    "Activity A10039: Mandatory Start isn't in OpenCPM yet (CPM-22)": p6({ activities: activity(10039, { PrimaryConstraintDate: "2027-03-02T08:00:00", PrimaryConstraintType: "Mandatory Start" }) }),
+    'Relationship A10020 to A10039: OpenCPM doesn\'t know the type "Finish-Start"': p6({ activities: activity(10020) + activity(10039) + relationship("Finish-Start") }),
+    'Calendar "5-Day Week": the exception date "12/25/2026" isn\'t a date as P6 writes it': p6({ calendar: badDate, activities: activity(10039) }).replace("<Name>Standard</Name>", "<Name>5-Day Week</Name>"),
+  };
+
+  for (const [i, [message, text]] of Object.entries(DEMOS).entries()) {
+    test(`one line says what stopped the import: ${message}`, () => {
+      const file = scratchFile(`demo-${i}.xml`, text);
+      const folder = join(scratch, `demo-${i}`);
+      assert.deepEqual(opencpm("import", "p6-xml", file, folder), { status: 1, stdout: "", stderr: `opencpm: ${file} can't be imported: ${message}\n` });
+      assert.equal(existsSync(folder), false);
+    });
+  }
+
+  test("three problems are counted and listed, one to a line, and nothing is written", () => {
+    const folder = join(scratch, "three");
+    const file = scratchFile("three.xml", p6({ activities: activity(10020, { PlannedDuration: "five" }) + activity(10030, { PlannedDuration: "-8" }) + activity(10039, { Id: "A 10" }) }));
     assert.deepEqual(opencpm("import", "p6-xml", file, folder), {
       status: 1,
       stdout: "",
-      stderr: "Project.Activity[0].PrimaryConstraintType C0902 Activity A1: Mandatory Start isn't in OpenCPM yet (CPM-22)\n",
+      stderr: [
+        `opencpm: ${file} can't be imported (3 problems):`,
+        '  Activity A10020: Planned Duration "five" isn\'t a number',
+        '  Activity A10030: Planned Duration "-8" can\'t be negative',
+        `  Activity "A 10": an Activity ID can't have a space`,
+        "",
+      ].join("\n"),
     });
     assert.equal(existsSync(folder), false);
   });

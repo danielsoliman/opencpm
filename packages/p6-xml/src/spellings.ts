@@ -1,5 +1,5 @@
 import type { ActivityType, Calendar, CodeDefinition, ConstraintKind, Options, PROGRESS_STATUSES, RelationshipType, Weekday, YES_NO } from "@opencpm/lang";
-import { P6FileError } from "./p6FileError.ts";
+import { P6FileError, type Problem } from "./p6FileError.ts";
 
 type Spellings<Word extends string> = Readonly<Record<Word, string>>;
 
@@ -72,7 +72,7 @@ export const ACTIVITY_STATUS: Spellings<(typeof PROGRESS_STATUSES)[number]> = {
   complete: "Completed",
 };
 
-export function fromP6<const Word extends string>(table: Spellings<Word>, spelling: string, what: string): Word {
+export function fromP6<const Word extends string>(table: Spellings<Word>, spelling: string, problem: () => Problem): Word {
   for (const word in table) if (table[word] === spelling) return word;
-  throw new P6FileError(`Unknown ${what} "${spelling}"`);
+  throw new P6FileError(problem());
 }

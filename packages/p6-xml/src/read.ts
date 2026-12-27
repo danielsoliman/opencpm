@@ -16,7 +16,9 @@ import {
 } from "@opencpm/lang";
 import { calendarIdMaker } from "./calendarIds.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { P6FileError } from "./p6FileError.ts";
+import { firstCharacters } from "./items.ts";
+import { diagnosticOf, inTheFile, P6FileError } from "./p6FileError.ts";
+import { childrenNamed, text, textAsWritten } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
 import {
   ACTIVITY_STATUS,
@@ -114,7 +116,7 @@ function parseNodes(xml: string): OrderedNode[] {
   try {
     return parser.parse(xml) as OrderedNode[];
   } catch (error) {
-    throw new P6FileError(error instanceof Error ? error.message : String(error));
+    throw new P6FileError(inTheFile(error instanceof Error ? error.message : String(error)));
   }
 }
 
@@ -149,32 +151,26 @@ function codeNotInXml(text: string): string | undefined {
 export function parseXml(xml: string): XmlElement {
   const before = BEFORE_ROOT.exec(xml);
   const root = xml.slice(before?.[0].length);
-  if (XMLValidator.validate(root) !== true || hasStrayMarkup(root)) throw new P6FileError("This P6 XML file is incomplete or damaged. Export it from P6 again.");
+  if (XMLValidator.validate(root) !== true || hasStrayMarkup(root)) throw new P6FileError(inTheFile("This P6 XML file is incomplete or damaged. Export it from P6 again."));
   const badCode = codeNotInXml(root) && codeNotInXml(withoutPlainText(root));
-  if (badCode) throw new P6FileError(`This P6 XML file holds ${badCode}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`);
+  if (badCode) throw new P6FileError(inTheFile(`This P6 XML file holds ${badCode}, a number code for a character XML doesn't allow. Remove it from the file, or export the file from P6 again.`));
   const top = toElement("", parseNodes((before?.groups?.["doctype"] ?? "") + withoutInstructions(root))).children;
-  if (top.length !== 1 || !top[0]) throw new P6FileError(`Expected one root element, found ${top.length}`);
+  if (top.length !== 1 || !top[0]) throw new P6FileError(inTheFile(`Expected one root element, found ${top.length}`));
   return top[0];
 }
 
-const children = (element: XmlElement, name: string) => element.children.filter((child) => child.name === name);
-
-const nonEmpty = (value: string | undefined) => (value === "" ? undefined : value);
-
-const textAsWritten = (element: XmlElement, name: string) => nonEmpty(element.children.find((child) => child.name === name)?.text);
-
-const text = (element: XmlElement, name: string) => nonEmpty(textAsWritten(element, name)?.trim());
+const unknown = (what: string, spelling: string) => () => inTheFile(`Unknown ${what} "${spelling}"`);
 
 function required(element: XmlElement, name: string, where: string, read = text): string {
   const found = read(element, name);
-  if (found === undefined) throw new P6FileError(`${where}: missing <${name}>`);
+  if (found === undefined) throw new P6FileError(inTheFile(`${where}: missing <${name}>`));
   return found;
 }
 
 function projectIdOf(project: XmlElement): ProjectId {
   const id = required(project, "Id", "Project");
   const parsed = projectIdSchema.safeParse(id);
-  if (!parsed.success) throw new P6FileError(`the project ID "${id}" isn't 1 to 40 characters on one line`);
+  if (!parsed.success) throw new P6FileError(inTheFile(`the project ID "${id}" isn't 1 to 40 characters on one line`));
   return parsed.data;
 }
 
@@ -182,7 +178,7 @@ const objectIdAt = (element: XmlElement, name: string) => text(element, name) as
 
 function objectIdOf(element: XmlElement, where: string): P6ObjectId {
   const id = objectIdAt(element, "ObjectId");
-  if (id === undefined) throw new P6FileError(`${where}: missing <ObjectId>`);
+  if (id === undefined) throw new P6FileError(inTheFile(`${where}: missing <ObjectId>`));
   return id;
 }
 
@@ -190,7 +186,7 @@ const P6_DATE_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?$/;
 
 function dateTime(raw: string): LocalDateTime {
   const match = P6_DATE_TIME.exec(raw);
-  if (!match?.[1]) throw new P6FileError(`Bad P6 date "${raw}"`);
+  if (!match?.[1]) throw new P6FileError(inTheFile(`Bad P6 date "${raw}"`));
   return match[1] as LocalDateTime;
 }
 
@@ -210,7 +206,7 @@ function requiredMinutes(element: XmlElement, name: string, { where, whose }: { 
 
 function clock(raw: string): string {
   const match = /^(\d{2}):(\d{2})/.exec(raw);
-  if (!match?.[1] || !match[2]) throw new P6FileError(`Bad P6 time "${raw}"`);
+  if (!match?.[1] || !match[2]) throw new P6FileError(inTheFile(`Bad P6 time "${raw}"`));
   return `${match[1]}:${match[2]}`;
 }
 
@@ -222,7 +218,7 @@ function inclusiveFinish(raw: string): string {
 }
 
 function periods(holder: XmlElement) {
-  return children(holder, "WorkTime").flatMap((workTime) => {
+  return childrenNamed(holder, "WorkTime").flatMap((workTime) => {
     const start = text(workTime, "Start");
     const finish = text(workTime, "Finish");
     return start === undefined || finish === undefined ? [] : [{ start: clock(start), end: inclusiveFinish(finish) }];
@@ -231,15 +227,13 @@ function periods(holder: XmlElement) {
 
 const LONGEST_NAME = { project: MAX_LENGTH.projectName, wbs: MAX_LENGTH.wbsName, activity: MAX_LENGTH.activityName } as const satisfies Record<ShortenedName["of"], number>;
 
-const HALF_AN_EMOJI_AT_END = /[\uD800-\uDBFF]$/;
-
 type NameReader = (fullName: string, of: ShortenedName["of"], id: string) => string;
 
 function nameReader(): { nameOf: NameReader; shortenedNames: ShortenedName[] } {
   const shortenedNames: ShortenedName[] = [];
   const nameOf: NameReader = (fullName, of, id) => {
     if (lengthInP6(fullName) <= LONGEST_NAME[of]) return fullName;
-    const kept = fullName.slice(0, LONGEST_NAME[of]).replace(HALF_AN_EMOJI_AT_END, "");
+    const kept = firstCharacters(fullName, LONGEST_NAME[of]);
     shortenedNames.push({ of, id, fullName, keptLength: lengthInP6(kept) });
     return kept;
   };
@@ -251,11 +245,11 @@ type CalendarInput = ScheduleInput["calendars"][number];
 function calendarInput(element: XmlElement, id: string): CalendarInput {
   const where = `Calendar ${id}`;
   const week: CalendarInput["week"] = {};
-  for (const day of children(children(element, "StandardWorkWeek")[0] ?? element, "StandardWorkHours")) {
-    week[fromP6(WEEKDAY, required(day, "DayOfWeek", where), "DayOfWeek")] = periods(day);
+  for (const day of childrenNamed(childrenNamed(element, "StandardWorkWeek")[0] ?? element, "StandardWorkHours")) {
+    week[fromP6(WEEKDAY, required(day, "DayOfWeek", where), unknown("DayOfWeek", required(day, "DayOfWeek", where)))] = periods(day);
   }
-  const exceptions = children(element, "HolidayOrExceptions").flatMap((holder) =>
-    children(holder, "HolidayOrException").map((exception) => {
+  const exceptions = childrenNamed(element, "HolidayOrExceptions").flatMap((holder) =>
+    childrenNamed(holder, "HolidayOrException").map((exception) => {
       const date = dateTime(required(exception, "Date", where)).slice(0, 10);
       const [first, ...rest] = periods(exception);
       return first ? { date, kind: "work" as const, periods: [first, ...rest] } : { date, kind: "holiday" as const };
@@ -265,7 +259,7 @@ function calendarInput(element: XmlElement, id: string): CalendarInput {
   return {
     id,
     name: textAsWritten(element, "Name") ?? "",
-    ...(type === undefined ? {} : { scope: fromP6(CALENDAR_SCOPE, type, "calendar Type") }),
+    ...(type === undefined ? {} : { scope: fromP6(CALENDAR_SCOPE, type, unknown("calendar Type", type)) }),
     hoursPerDay: Number(required(element, "HoursPerDay", where)),
     week,
     exceptions,
@@ -289,9 +283,9 @@ function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
   const sortOrder = optionalNumber(element, "SequenceNumber");
   return {
     name: required(element, "Name", where, textAsWritten),
-    ...(scope === undefined ? {} : { scope: fromP6(CODE_SCOPE, scope, "code type Scope") }),
+    ...(scope === undefined ? {} : { scope: fromP6(CODE_SCOPE, scope, unknown("code type Scope", scope)) }),
     ...(maxLength === undefined ? {} : { maxLength }),
-    ...(secure === undefined ? {} : { secure: fromP6(SECURE, secure, "IsSecureCode") === "yes" }),
+    ...(secure === undefined ? {} : { secure: fromP6(SECURE, secure, unknown("IsSecureCode", secure)) === "yes" }),
     ...(sortOrder === undefined ? {} : { sortOrder }),
   };
 }
@@ -299,7 +293,7 @@ function codeTypeInput({ element, where }: Located): Omit<CodeInput, "values"> {
 function codeValueInput({ element, where }: Located): CodeValueInput {
   const value = required(element, "CodeValue", where, textAsWritten);
   if (text(element, "ParentObjectId") !== undefined) {
-    throw new P6FileError(`${where}: the code value ${value} sits under another value, which OpenCPM doesn't bring in yet (${HIERARCHICAL_CODES_ISSUE})`);
+    throw new P6FileError(inTheFile(`${where}: the code value ${value} sits under another value, which OpenCPM doesn't bring in yet (${HIERARCHICAL_CODES_ISSUE})`));
   }
   const description = textAsWritten(element, "Description");
   const sortOrder = optionalNumber(element, "SequenceNumber");
@@ -319,24 +313,24 @@ const MANDATORY_CONSTRAINTS = new Set(["Mandatory Start", "Mandatory Finish"]);
 type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/ScheduleOptions/${infer Field}` ? Field : never) : never;
 
 function scheduleOption(project: XmlElement, name: ScheduleOption): string | undefined {
-  const block = children(project, "ScheduleOptions")[0];
+  const block = childrenNamed(project, "ScheduleOptions")[0];
   return (block && text(block, name)) ?? text(project, name);
 }
 
 function optionsInput(project: XmlElement): ScheduleInput["project"]["options"] {
   const option = (name: ScheduleOption) => scheduleOption(project, name);
   const requiredOption = (name: ScheduleOption) => option(name) ?? required(project, name, "Project");
-  const criticalKind = fromP6(CRITICAL, requiredOption("CriticalActivityPathType"), "CriticalActivityPathType");
+  const criticalKind = fromP6(CRITICAL, requiredOption("CriticalActivityPathType"), unknown("CriticalActivityPathType", requiredOption("CriticalActivityPathType")));
   const critical =
     criticalKind === "longest-path" ? { kind: criticalKind } : { kind: criticalKind, threshold: minutesFromHours(text(project, "CriticalActivityFloatLimit") ?? CRITICAL_FLOAT_HOURS_WHEN_ABSENT) };
   const lagCalendar = option("RelationshipLagCalendar");
   const ssLagFrom = option("StartToStartLagCalculationType");
   const totalFloat = option("ComputeTotalFloatType");
   return {
-    outOfSequence: fromP6(OUT_OF_SEQUENCE, requiredOption("OutOfSequenceScheduleType"), "OutOfSequenceScheduleType"),
-    ...(lagCalendar === undefined ? {} : { lagCalendar: fromP6(LAG_CALENDAR, lagCalendar, "RelationshipLagCalendar") }),
-    ...(ssLagFrom === undefined ? {} : { ssLagFrom: fromP6(SS_LAG_FROM, ssLagFrom, "StartToStartLagCalculationType") }),
-    ...(totalFloat === undefined ? {} : { totalFloat: fromP6(TOTAL_FLOAT, totalFloat, "ComputeTotalFloatType") }),
+    outOfSequence: fromP6(OUT_OF_SEQUENCE, requiredOption("OutOfSequenceScheduleType"), unknown("OutOfSequenceScheduleType", requiredOption("OutOfSequenceScheduleType"))),
+    ...(lagCalendar === undefined ? {} : { lagCalendar: fromP6(LAG_CALENDAR, lagCalendar, unknown("RelationshipLagCalendar", lagCalendar)) }),
+    ...(ssLagFrom === undefined ? {} : { ssLagFrom: fromP6(SS_LAG_FROM, ssLagFrom, unknown("StartToStartLagCalculationType", ssLagFrom)) }),
+    ...(totalFloat === undefined ? {} : { totalFloat: fromP6(TOTAL_FLOAT, totalFloat, unknown("ComputeTotalFloatType", totalFloat)) }),
     critical,
     openEndsCritical: option("MakeOpenEndedActivitiesCritical") === "1",
   };
@@ -363,7 +357,7 @@ function constraintOf(element: XmlElement, where: string, diagnostics: Diagnosti
     diagnostics.push({ code: "C0902", where: { path: `${where}.PrimaryConstraintType` }, message: `Mandatory constraint "${primary}"` });
     return undefined;
   }
-  const kind = fromP6(CONSTRAINT, primary, "PrimaryConstraintType");
+  const kind = fromP6(CONSTRAINT, primary, unknown("PrimaryConstraintType", primary));
   if (kind === "as-late-as-possible") return { kind };
   return { kind, at: dateTime(required(element, "PrimaryConstraintDate", where)) };
 }
@@ -377,7 +371,7 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
   const actualStart = optionalDateTime(element, "ActualStartDate");
   const actualFinish = optionalDateTime(element, "ActualFinishDate");
   const need = (value: LocalDateTime | undefined, name: string) => {
-    if (value === undefined) throw new P6FileError(`${at}: ${statusText} without <${name}>`);
+    if (value === undefined) throw new P6FileError(inTheFile(`${at}: ${statusText} without <${name}>`));
     return value;
   };
   const constraint = constraintOf(element, where, diagnostics);
@@ -388,14 +382,14 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
     calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at, `Activity ${id}: its calendar`),
     ...(constraint ? { constraint } : {}),
     predecessors: context.predecessorsOf(objectIdOf(element, at)),
-    codes: children(element, "Code").map((code) => context.codeOf(code, at)),
+    codes: childrenNamed(element, "Code").map((code) => context.codeOf(code, at)),
   };
 
   const done = () => ({ status: "complete" as const, actualStart: need(actualStart, "ActualStartDate"), actualFinish: need(actualFinish, "ActualFinishDate") });
 
-  if (typeText === "WBS Summary") throw new P6FileError(`${at} is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type.`);
-  const type = typeText === "Resource Dependent" ? "activity" : fromP6(ACTIVITY_TYPE, typeText, "activity Type");
-  const status = fromP6(ACTIVITY_STATUS, statusText, "Status");
+  if (typeText === "WBS Summary") throw new P6FileError(inTheFile(`${at} is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type.`));
+  const type = typeText === "Resource Dependent" ? "activity" : fromP6(ACTIVITY_TYPE, typeText, unknown("activity Type", typeText));
+  const status = fromP6(ACTIVITY_STATUS, statusText, unknown("Status", statusText));
 
   switch (type) {
     case "activity": {
@@ -412,7 +406,7 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
     case "milestone finish": {
       const edge = type === "milestone start" ? "start" : "finish";
       const actual = edge === "start" ? (actualStart ?? actualFinish) : (actualFinish ?? actualStart);
-      if (status === "in-progress") throw new P6FileError(`Unknown milestone Status "${statusText}"`);
+      if (status === "in-progress") throw new P6FileError(inTheFile(`Unknown milestone Status "${statusText}"`));
       const progress = status === "not-started" ? { status } : { status, at: need(actual, edge === "start" ? "ActualStartDate" : "ActualFinishDate") };
       return { ...common, kind: "milestone", edge, progress };
     }
@@ -461,15 +455,15 @@ function linksTwoProjects(relationship: XmlElement): boolean {
 function importProject(xml: string): ImportResult {
   const original = parseXml(xml);
   const root = keepRead(original);
-  const projects = children(root, "Project");
+  const projects = childrenNamed(root, "Project");
   const [project] = projects;
-  if (!project || projects.length !== 1) throw new P6FileError(`Expected one <Project>, found ${projects.length}`);
+  if (!project || projects.length !== 1) throw new P6FileError(inTheFile(`Expected one <Project>, found ${projects.length}`));
   const id = projectIdOf(project);
   const diagnostics: Diagnostic[] = [];
 
   const topThenProject = (name: string) => [
-    ...children(root, name).map((element, i) => ({ element, where: `${name}[${i}]` })),
-    ...children(project, name).map((element, i) => ({ element, where: `Project.${name}[${i}]` })),
+    ...childrenNamed(root, name).map((element, i) => ({ element, where: `${name}[${i}]` })),
+    ...childrenNamed(project, name).map((element, i) => ({ element, where: `Project.${name}[${i}]` })),
   ];
 
   const allCalendars = topThenProject("Calendar");
@@ -488,12 +482,12 @@ function importProject(xml: string): ImportResult {
     const id = objectId === undefined ? undefined : calendarIdByObjectId.get(objectId);
     if (id !== undefined) return id;
     const resource = objectId === undefined ? undefined : resourceCalendarNames.get(objectId);
-    if (resource !== undefined) throw new P6FileError(`${whose} "${resource}" is a Resource calendar, which OpenCPM doesn't bring in yet (${RESOURCE_CALENDARS_ISSUE})`);
-    throw new P6FileError(`${where}: unknown calendar ObjectId ${objectId}`);
+    if (resource !== undefined) throw new P6FileError(inTheFile(`${whose} "${resource}" is a Resource calendar, which OpenCPM doesn't bring in yet (${RESOURCE_CALENDARS_ISSUE})`));
+    throw new P6FileError(inTheFile(`${where}: unknown calendar ObjectId ${objectId}`));
   };
 
   const separator = text(project, "WBSCodeSeparator") ?? ".";
-  const wbsNodes: P6Wbs[] = children(project, "WBS").map((element, i) => {
+  const wbsNodes: P6Wbs[] = childrenNamed(project, "WBS").map((element, i) => {
     const where = `Project.WBS[${i}]`;
     const parent = objectIdAt(element, "ParentObjectId");
     const code = textAsWritten(element, "Code");
@@ -519,7 +513,7 @@ function importProject(xml: string): ImportResult {
   const wbsOf = (objectId: P6ObjectId | undefined) => {
     if (objectId === undefined || objectId === projectWbs) return [];
     const path = wbs.paths.get(objectId);
-    if (!path) throw new P6FileError(`Unknown WBS ObjectId ${objectId}`);
+    if (!path) throw new P6FileError(inTheFile(`Unknown WBS ObjectId ${objectId}`));
     return path;
   };
 
@@ -530,7 +524,7 @@ function importProject(xml: string): ImportResult {
       const { element, where } = located;
       const objectId = objectIdOf(element, where);
       const typeObjectId = objectIdAt(element, "CodeTypeObjectId");
-      if (typeObjectId === undefined || !codeTypes.has(typeObjectId)) throw new P6FileError(`${where}: its CodeTypeObjectId ${typeObjectId ?? "(missing)"} matches no activity code type`);
+      if (typeObjectId === undefined || !codeTypes.has(typeObjectId)) throw new P6FileError(inTheFile(`${where}: its CodeTypeObjectId ${typeObjectId ?? "(missing)"} matches no activity code type`));
       const value = codeValueInput(located);
       const values = valuesByType.get(typeObjectId);
       if (values) values.push(value);
@@ -544,18 +538,18 @@ function importProject(xml: string): ImportResult {
     const valueObjectId = objectIdAt(code, "ValueObjectId");
     const type = typeObjectId === undefined ? undefined : codeTypes.get(typeObjectId)?.name;
     const value = valueObjectId === undefined ? undefined : codeValues.get(valueObjectId);
-    if (type === undefined || value === undefined) throw new P6FileError(`${where}: activity code points at an unknown code type or value`);
+    if (type === undefined || value === undefined) throw new P6FileError(inTheFile(`${where}: activity code points at an unknown code type or value`));
     if (value.typeObjectId !== typeObjectId) {
-      throw new P6FileError(`${where}: activity code pairs TypeObjectId ${typeObjectId} with ValueObjectId ${valueObjectId}, a value of code type ${value.typeObjectId}`);
+      throw new P6FileError(inTheFile(`${where}: activity code pairs TypeObjectId ${typeObjectId} with ValueObjectId ${valueObjectId}, a value of code type ${value.typeObjectId}`));
     }
     return { type, value: value.value };
   };
 
-  const activityElements = children(project, "Activity");
+  const activityElements = childrenNamed(project, "Activity");
   const idByObjectId = new Map(activityElements.map((element, i) => [objectIdOf(element, `Project.Activity[${i}]`), required(element, "Id", `Project.Activity[${i}]`)]));
-  const relationships = children(project, "Relationship");
-  if (relationships.length > 0 && activityElements.length === 0) throw new P6FileError("This P6 XML file has relationships but no activities. Export it from P6 again.");
-  const unfilteredRelationships = children(original, "Project").flatMap((unfiltered) => children(unfiltered, "Relationship"));
+  const relationships = childrenNamed(project, "Relationship");
+  if (relationships.length > 0 && activityElements.length === 0) throw new P6FileError(inTheFile("This P6 XML file has relationships but no activities. Export it from P6 again."));
+  const unfilteredRelationships = childrenNamed(original, "Project").flatMap((unfiltered) => childrenNamed(unfiltered, "Relationship"));
   const predecessors = new Map<P6ObjectId, ActivityInput["predecessors"]>();
   relationships.forEach((relationship, i) => {
     const where = `Project.Relationship[${i}]`;
@@ -565,11 +559,11 @@ function importProject(xml: string): ImportResult {
     const successorId = successor === undefined ? undefined : idByObjectId.get(successor);
     if (predecessor === undefined || successor === undefined || successorId === undefined) {
       const unfiltered = unfilteredRelationships[i];
-      throw new P6FileError(unfiltered && linksTwoProjects(unfiltered) ? `${where} links an activity outside this project` : `${where} links an activity that isn't in this P6 XML file. Export it from P6 again.`);
+      throw new P6FileError(inTheFile(unfiltered && linksTwoProjects(unfiltered) ? `${where} links an activity outside this project` : `${where} links an activity that isn't in this P6 XML file. Export it from P6 again.`));
     }
     const lag = requiredMinutes(relationship, "Lag", { where, whose: `The relationship from ${predecessor} to ${successorId}` }, diagnostics);
     const list = predecessors.get(successor) ?? [];
-    list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), "relationship Type"), lag });
+    list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), unknown("relationship Type", required(relationship, "Type", where))), lag });
     predecessors.set(successor, list);
   });
   const context: ActivityContext = { nameOf, calendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
@@ -623,6 +617,6 @@ export function importP6Xml(xml: string): ImportResult {
     return importProject(xml);
   } catch (error) {
     if (!(error instanceof P6FileError)) throw error;
-    return { diagnostics: [{ code: "C0802", where: { path: "" }, message: error.message }] };
+    return { diagnostics: [diagnosticOf("C0802", error.problem)] };
   }
 }

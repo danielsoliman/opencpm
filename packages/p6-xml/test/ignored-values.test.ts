@@ -147,7 +147,7 @@ describe("two items with one ObjectId", () => {
     assert.deepEqual(codesOf(p6({ inside: wbs("100", "A", "One", undefined, "banana") + wbs("100", "B", "Two") + SLAB })), ["C0801"]);
   });
 
-  for (const [field, broken] of [["Length", "0"], ["SequenceNumber", "banana"], ["Name", "x".repeat(41)]] as const) {
+  for (const [field, broken] of [["Length", "0"], ["SequenceNumber", "banana"]] as const) {
     test(`a bad ${field} on the first of two activity codes is ignored, because the second replaces it`, () => {
       assert.deepEqual(scheduleOf(p6({ codes: phase({ [field]: broken }) + phase({ Name: "Area" }) })).codes.map((code) => code.name), ["Area"]);
     });

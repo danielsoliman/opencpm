@@ -214,6 +214,29 @@ describe("opencpm import p6-xml", () => {
     assert.equal(opencpm("check", folder).status, 0);
   });
 
+  test("CPM-191: an ID or code longer than P6 Professional holds is shortened, and the report gives it in full", () => {
+    const long = (first: string) => first.padEnd(52, "x");
+    const short = (first: string) => first.padEnd(40, "x");
+    const folder = join(scratch, "long-ids");
+    const xml = p6({ top: el("ActivityCodeType", fields({ ObjectId: "71", Name: long("C"), Scope: "Global" })), activities: activity(1, { Id: long("A") }) })
+      .replace("<Code>SITE</Code>", el("Code", long("W")))
+      .replace("<Id>CLINIC</Id>", el("Id", long("P")));
+    assert.deepEqual(opencpm("import", "p6-xml", scratchFile("long-ids.xml", xml), folder), {
+      status: 0,
+      stdout: [
+        `Wrote 4 .cpm files to ${folder}`,
+        "Changed on the way in:",
+        `  The ID of project ${short("P")} shortened from 52 characters, more than P6 Professional holds. In full: "${long("P")}"`,
+        `  The code of WBS ${short("W")} shortened from 52 characters, more than P6 Professional holds. In full: "${long("W")}"`,
+        `  The name of activity code ${short("C")} shortened from 52 characters, more than P6 Professional holds. In full: "${long("C")}"`,
+        `  The ID of activity ${short("A")} shortened from 52 characters, more than P6 Professional holds. In full: "${long("A")}"`,
+        "",
+      ].join("\n"),
+      stderr: "",
+    });
+    assert.equal(opencpm("check", folder).status, 0);
+  });
+
   test("a folder that isn't empty is left as it was", () => {
     const folder = join(scratch, "full");
     mkdirSync(folder);

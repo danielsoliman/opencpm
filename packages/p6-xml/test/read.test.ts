@@ -139,11 +139,8 @@ describe("units", () => {
     assert.deepEqual(diagnostics.map((d) => [d.code, d.where]), [["C0801", { path: "Calendar[0].HoursPerDay" }]]);
   });
 
-  test("a WBS code or an Activity ID over P6's limit, or a period off the half hour, stops the load with C0801", () => {
+  test("a period off the half hour stops the load with C0801", () => {
     const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
-    const long = "X".repeat(41);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "Project.WBS[0].Code" }]]);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "Project.Activity[0].Id" }]]);
     assert.deepEqual(
       where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })),
       [0, 1, 2, 3, 4].map((day) => ["C0801", { path: `Calendar[0].StandardWorkWeek.StandardWorkHours[${day}].WorkTime[0].Start` }]),

@@ -100,6 +100,15 @@ test(`placing 20,000 WBS side by side takes at most ${MAX_TIME_RATIO} times as l
 const numbered = (count: number, one: (n: number) => string) => Array.from({ length: count }, (_, n) => one(n)).join("");
 const SITE = wbs("100", "SITE", "Sitework");
 
+const alikeForFortyCharacters = (count: number) => p6({ inside: SITE + numbered(count, (n) => activity(`${"A".repeat(40)}${n}`)) });
+
+test(`shortening 20,000 Activity IDs that differ only after character 40 takes at most ${MAX_TIME_RATIO} times as long as 2,000, and keeps all 20,000 unique`, () => {
+  const small = alikeForFortyCharacters(2000);
+  const big = alikeForFortyCharacters(20000);
+  assertScales("Activity IDs shortened", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(new Set(scheduleOf(big).activities.map(({ id }) => id)).size, 20000);
+});
+
 const REFUSED: Record<string, (count: number) => string> = {
   "bad durations": (count) => p6({ inside: SITE + numbered(count, (n) => activity(`A${n}`, { PlannedDuration: "five" })) }),
   "bad lags": (count) =>

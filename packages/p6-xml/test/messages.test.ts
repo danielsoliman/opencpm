@@ -44,8 +44,8 @@ test("140,000 WBS with a . in the code are all listed", () => {
   assert.equal(importP6Xml(p6({ inside })).diagnostics.length, 140_000);
 });
 
-test("140,000 WBS whose code is too long are all listed", () => {
-  const inside = Array.from({ length: 140_000 }, (_, i) => wbs(String(100 + i), String(i).padStart(41, "0"), "Area")).join("");
+test("140,000 WBS with a reserved code are all listed", () => {
+  const inside = Array.from({ length: 140_000 }, (_, i) => wbs(String(100 + i), "node_modules", "Area")).join("");
   assert.equal(importP6Xml(p6({ inside })).diagnostics.length, 140_000);
 });
 

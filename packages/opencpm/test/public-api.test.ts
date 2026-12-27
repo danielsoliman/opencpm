@@ -11,7 +11,7 @@ const TYPES = [
   ...["Calculated", "ActivityResult", "Driver", "WbsRollup"],
   "Diagnostic",
   ...["ActivityId", "WbsCode", "CalendarId", "LocalDate", "LocalDateTime", "DurationMinutes", "LagMinutes"],
-  ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "P6ObjectId", "RecordedLimitation", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
+  ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "P6ObjectId", "RecordedLimitation", "ShortenedId", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
 ];
 
 const entry = readFileSync(join(import.meta.dirname, "../src/index.ts"), "utf8");

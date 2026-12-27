@@ -24,7 +24,6 @@ type FileMessage =
 type ProjectMessage =
   | "12 no Project ID"
   | "12 no Project ID or name"
-  | "13 a Project ID that's too long"
   | "13 a Project ID on two lines"
   | `14 no ${"Planned Start" | "Data Date"}`
   | `15 ${ProjectDate} not as P6 writes it`
@@ -75,9 +74,6 @@ type WbsMessage =
   | "24 a WBS with no name, under itself"
   | "25 a WBS code with a . in it"
   | "26 a WBS code with the project's separator in it"
-  | "27 a WBS code that's too long"
-  | "27 a WBS code that's too long, on a WBS with no name"
-  | "27 a WBS code that's too long, with two WBS and three activities under it"
   | "28 a reserved WBS code"
   | "9 a WBS sequence number that isn't whole"
   | "29 a WBS sequence number that isn't a number"
@@ -95,8 +91,6 @@ type CodeMessage =
   | "44 an activity code with no ObjectId"
   | "44 an activity code with no name or ObjectId"
   | "45 an activity code with no name"
-  | "46 an activity code name that's too long"
-  | "46 an activity code name that's too long, used by three activities"
   | "47 an unknown scope"
   | "47 an unknown scope, on a code whose name is only spaces"
   | `48 a maximum length that's ${"0" | "over 60" | "not whole" | "not a number"}`
@@ -144,8 +138,6 @@ type ActivityMessage =
   | "67 an Activity ID with a tab"
   | `68 an Activity ID that starts with ${"." | "_" | "-"}`
   | "69 an Activity ID OpenCPM reserves"
-  | "70 an Activity ID that's too long"
-  | "70 an Activity ID that's too long, with three successors"
   | `71 no Activity ${"Type" | "Status"}`
   | `72 an unknown Activity ${"Type" | "Status"}`
   | "73 a WBS Summary activity"
@@ -247,13 +239,10 @@ const floatLimit = (limit: string, wrong: string) => project({ CriticalActivityF
 
 const withOptionsBlock = (project: Fields, block: Fields) => p6({ project, inside: element("ScheduleOptions", block) + SITE + activity("A1000") });
 
-const LONG_ID = "x".repeat(41);
-
 const fromTheProject: Record<ProjectMessage, Expected> = {
   "12 no Project ID": { xml: p6({ project: { Id: undefined } }), code: "C0802", place: "Project.Id", message: 'Project "Clinic Addition": it has no Project ID' },
   "12 no Project ID or name": { xml: p6({ project: { Id: undefined, Name: undefined } }), code: "C0802", place: "Project.Id", message: "The project: it has no Project ID" },
-  "13 a Project ID that's too long": { xml: p6({ project: { Id: LONG_ID } }), code: "C0802", place: "Project.Id", message: `Project ${LONG_ID}: a Project ID has to be 1 to 40 characters on one line` },
-  "13 a Project ID on two lines": { xml: p6({ project: { Id: "July\n17" } }), code: "C0802", place: "Project.Id", message: String.raw`Project "July\n17": a Project ID has to be 1 to 40 characters on one line` },
+  "13 a Project ID on two lines": { xml: p6({ project: { Id: "July\n17" } }), code: "C0802", place: "Project.Id", message: String.raw`Project "July\n17": a Project ID has to be on one line` },
   "14 no Planned Start": project({ PlannedStartDate: undefined }, "PlannedStartDate", "it has no Planned Start"),
   "14 no Data Date": project({ DataDate: undefined }, "DataDate", "it has no Data Date"),
   "15 Planned Start not as P6 writes it": notAsWritten("PlannedStartDate", "Planned Start"),
@@ -411,8 +400,6 @@ const onWbs = (inside: string, place: string, message: string, code: ErrorCode =
   message,
 });
 
-const LONG_CODE = "x".repeat(41);
-const TOO_LONG = `a WBS code can have up to 40 characters, and "${LONG_CODE}" has 41`;
 const TWINS = "two WBS side by side have this code";
 
 const fromTheWbs: Record<WbsMessage, Expected> = {
@@ -428,14 +415,6 @@ const fromTheWbs: Record<WbsMessage, Expected> = {
     'WBS "Sitework": the WBS code "A/B" can\'t have the project\'s WBS code separator "/" in it',
     "C0509",
     { WBSCodeSeparator: "/" },
-  ),
-  "27 a WBS code that's too long": onWbs(SITE + wbs("101", LONG_CODE, "Utilities", "100"), "[1].Code", `WBS "Utilities": ${TOO_LONG}`, "C0801"),
-  "27 a WBS code that's too long, on a WBS with no name": onWbs(wbs("100", LONG_CODE, ""), "[0].Code", `WBS with ObjectId 100: ${TOO_LONG}`, "C0801"),
-  "27 a WBS code that's too long, with two WBS and three activities under it": onWbs(
-    wbs("100", LONG_CODE, "Sitework") + wbs("101", "UTIL", "Utilities", "100") + wbs("102", "PAVE", "Paving", "100") + ["A1", "A2", "A3"].map((id) => activity(id, { WBSObjectId: "101" })).join(""),
-    "[0].Code",
-    `WBS "Sitework": ${TOO_LONG}`,
-    "C0801",
   ),
   "28 a reserved WBS code": onWbs(wbs("100", "node_modules", "Sitework"), "[0].Code", 'WBS "Sitework": OpenCPM reserves the WBS code "node_modules"', "C0801"),
   "9 a WBS sequence number that isn't whole": onWbs(SITE + wbs("101", "UTIL", "Utilities", "100", "1.5"), "[1].SequenceNumber", 'WBS SITE.UTIL: sequence number "1.5" isn\'t a whole number', "C0801"),
@@ -487,7 +466,6 @@ const usedByThree = (codes: string, place: string, message: string): Expected =>
   message,
 });
 
-const LONG_NAME = "x".repeat(41);
 const LONG_VALUE = "x".repeat(61);
 const NOT_FROM_1_TO_60 = "has to be a whole number from 1 to 60";
 const ALL_CODES_OR_NONE = "Either all activity codes have one or none do.";
@@ -500,12 +478,6 @@ const fromTheCodes: Record<CodeMessage, Expected> = {
   "44 an activity code with no ObjectId": onTrades({ ObjectId: undefined }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
   "44 an activity code with no name or ObjectId": onCodes(codeType({ ObjectId: undefined, Name: undefined }), "ActivityCodeType[0].ObjectId", `An activity code with no name or ObjectId: it has no ObjectId. ${AGAIN}`),
   "45 an activity code with no name": onCodes(codeType({ Name: undefined }), "ActivityCodeType[0].Name", "Activity code with ObjectId 71: it has no activity code name"),
-  "46 an activity code name that's too long": onCodes(codeType({ Name: LONG_NAME }), "ActivityCodeType[0].Name", `Activity code "${LONG_NAME}": an activity code name can have up to 40 characters, and this one has 41`, "C0801"),
-  "46 an activity code name that's too long, used by three activities": usedByThree(
-    codeType({ Name: LONG_NAME }) + codeValue(),
-    "ActivityCodeType[0].Name",
-    `Activity code "${LONG_NAME}": an activity code name can have up to 40 characters, and this one has 41`,
-  ),
   "47 an unknown scope": onTrades({ Scope: "banana" }, "Scope", 'OpenCPM doesn\'t know the scope "banana"'),
   "47 an unknown scope, on a code whose name is only spaces": onCodes(codeType({ Name: "  ", Scope: "banana" }), "ActivityCodeType[0].Scope", 'Activity code with ObjectId 71: OpenCPM doesn\'t know the scope "banana"'),
   "48 a maximum length that's 0": badMaximumLength("0"),
@@ -621,7 +593,6 @@ const onA1010 = (fields: Fields, field: string, wrong: string, code?: ErrorCode)
 const badId = (id: string, shown: string, wrong: string) => onActivity(`Activity ${shown}`, id, {}, "Id", wrong, "C0801");
 const A_SPACE = "an Activity ID can't have a space";
 const BAD_START = "an Activity ID has to start with a letter or a digit";
-const ID_TOO_LONG = "an Activity ID can have up to 40 characters, and this one has 41";
 
 const activityDateNotAsWritten = (field: string, name: string) => onA1010({ [field]: ZONED }, field, `${name} "${ZONED}" isn't a date as P6 writes it`);
 const activityDateNotReal = (fields: Fields, field: string, name: string) => onA1010({ ...fields, [field]: FEBRUARY_30 }, field, `${name} "${FEBRUARY_30}" isn't a real date`, "C0801");
@@ -661,19 +632,6 @@ const fromTheActivities: Record<ActivityMessage, Expected> = {
   "68 an Activity ID that starts with _": badId("_A10", "_A10", BAD_START),
   "68 an Activity ID that starts with -": badId("-A10", "-A10", BAD_START),
   "69 an Activity ID OpenCPM reserves": badId("code", "code", 'OpenCPM reserves the word "code", so it can\'t be an Activity ID'),
-  "70 an Activity ID that's too long": badId("x".repeat(41), "x".repeat(41), ID_TOO_LONG),
-  "70 an Activity ID that's too long, with three successors": {
-    xml: p6({
-      inside:
-        SITE +
-        activity("x".repeat(41), { ObjectId: "1" }) +
-        ["2", "3", "4"].map((objectId) => activity(`A${objectId}`, { ObjectId: objectId })).join("") +
-        [2, 3, 4].map((successor) => relationship(1, successor, "Finish to Start")).join(""),
-    }),
-    code: "C0801",
-    place: "Project.Activity[0].Id",
-    message: `Activity ${"x".repeat(41)}: ${ID_TOO_LONG}`,
-  },
   "71 no Activity Type": onA1010({ Type: undefined }, "Type", "it has no Activity Type"),
   "71 no Activity Status": onA1010({ Status: undefined }, "Status", "it has no Activity Status"),
   "72 an unknown Activity Type": onA1010({ Type: "banana" }, "Type", 'OpenCPM doesn\'t know the Activity Type "banana"'),

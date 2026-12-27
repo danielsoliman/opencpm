@@ -26,7 +26,8 @@ const SWITCHED = (Object.keys(READ_FIELDS) as ReadPath[]).filter(
     (/^(?:Project\/)?Calendar\//.test(place) && !place.endsWith("Calendar/ObjectId")) ||
     (place.startsWith("Project/WBS/") && place !== "Project/WBS/ObjectId") ||
     /^(?:Project\/)?ActivityCodeType\//.test(place) ||
-    (/^(?:Project\/)?ActivityCode\//.test(place) && !place.endsWith("ActivityCode/ObjectId")),
+    (/^(?:Project\/)?ActivityCode\//.test(place) && !place.endsWith("ActivityCode/ObjectId")) ||
+    (/^Project\/Activity\/[^/]+$/.test(place) && !/ObjectId$|Constraint/.test(place)),
 );
 
 type ShownAt = { readonly place: string; readonly field: P6Field };
@@ -49,7 +50,7 @@ function shownAt(root: XmlElement, at: readonly number[], place: ReadPath, how: 
   return { place: how === "left out" ? found.replace("ScheduleOptions.", "") : found, field };
 }
 
-const ITEM = /^(?:Project |The project: |Calendar |WBS |Activity code )/;
+const ITEM = /^(?:Project |The project: |Calendar |WBS |Activity )/;
 const PROGRAMMERS_WORDS = /\[\d+\]|[<>]|expected|Invalid|must match|undefined|NaN/;
 
 describe("every break that stops an import gives one message, about the item that holds it, at its place in the file", () => {

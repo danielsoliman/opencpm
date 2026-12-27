@@ -1,4 +1,5 @@
 import {
+  activityIdSchema,
   calendarNameSchema,
   codeDescriptionSchema,
   codeMaxLengthSchema,
@@ -16,6 +17,7 @@ import {
   periodStartSchema,
   projectIdSchema,
   RESERVED_WBS_CODE,
+  RESERVED_WORDS,
   sortOrderSchema,
   wbsCodeSchema,
   wbsSeparatorSchema,
@@ -95,4 +97,17 @@ export function wbsCodeProblem(code: string): string | undefined {
   if (allows(wbsCodeSchema, code)) return undefined;
   if (code === RESERVED_WBS_CODE) return `OpenCPM reserves the WBS code ${quoted(code)}`;
   return `a WBS code can have up to ${MAX_LENGTH.wbsCode} characters, and ${quoted(code)} has ${lengthInP6(code)}`;
+}
+
+const activityIdLengthProblem = lengthProblem(activityIdSchema, MAX_LENGTH.identifier);
+
+export function activityIdProblem(name: string, id: string): string | undefined {
+  if (allows(activityIdSchema, id)) return undefined;
+  const anActivityId = withArticle(name);
+  if (id.includes(" ")) return `${anActivityId} can't have a space`;
+  const refused = [...id].find((character) => !allows(activityIdSchema, `0${character}`));
+  if (refused !== undefined) return `${anActivityId} can't have ${quoted(refused)} in OpenCPM`;
+  if (!allows(activityIdSchema, `${id.charAt(0)}0`)) return `${anActivityId} has to start with a letter or a digit`;
+  if (RESERVED_WORDS.some((word) => word === id)) return `OpenCPM reserves the word ${quoted(id)}, so it can't be ${anActivityId}`;
+  return activityIdLengthProblem(name, id);
 }

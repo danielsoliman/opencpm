@@ -128,7 +128,44 @@ type CodeValueMessage =
   | `62 two code values alike${"" | ", with one description" | ", one with no description"}`
   | "63 code values with and without a sequence number";
 
-export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage | CodeMessage | CodeValueMessage;
+type StoredDate = "Early Start" | "Early Finish" | "Late Start" | "Late Finish" | "Remaining Early Start" | "Remaining Early Finish" | "Remaining Late Start" | "Remaining Late Finish";
+type Duration = "Planned Duration" | "Remaining Duration";
+
+type ActivityMessage =
+  | "64 an activity with no ObjectId"
+  | "64 an activity with no Activity ID, name or ObjectId"
+  | "65 an activity with no Activity ID"
+  | "65 an activity with no Activity ID or name"
+  | "66 an Activity ID with a space"
+  | "66 an Activity ID with a space that's also too long"
+  | "67 an Activity ID with a character OpenCPM doesn't take"
+  | "67 an Activity ID with an emoji"
+  | "67 an Activity ID with a tab"
+  | `68 an Activity ID that starts with ${"." | "_" | "-"}`
+  | "69 an Activity ID OpenCPM reserves"
+  | "70 an Activity ID that's too long"
+  | "70 an Activity ID that's too long, with three successors"
+  | `71 no Activity ${"Type" | "Status"}`
+  | `72 an unknown Activity ${"Type" | "Status"}`
+  | "73 a WBS Summary activity"
+  | "74 a milestone in progress"
+  | "75 Completed with no Actual Finish"
+  | "75 Completed with no Actual Start"
+  | "75 In Progress with no Actual Start"
+  | "75 a level of effort in progress with no Actual Start"
+  | "75 a Start Milestone, Completed with no dates"
+  | "75 a Finish Milestone, Completed with no dates"
+  | `76 ${"Actual Start" | "Actual Finish" | StoredDate} not as P6 writes it`
+  | `76 ${"Actual Start" | "Actual Finish"} on February 30`
+  | "76 a finished Start Milestone with only an Actual Finish, on February 30"
+  | "76 a finished Finish Milestone with only an Actual Start, on February 30"
+  | `80 no ${Duration}`
+  | `81 ${Duration} that isn't a number`
+  | `81 ${Duration} that's infinite once it's in minutes`
+  | `81 ${Duration} below zero`
+  | `81 ${Duration} that's too large`;
+
+export type Message = FileMessage | ProjectMessage | CalendarMessage | WbsMessage | CodeMessage | CodeValueMessage | ActivityMessage;
 
 export type Expected = { readonly xml: string; readonly code: ErrorCode; readonly place: string; readonly message: string };
 
@@ -532,4 +569,91 @@ const fromTheCodeValues: Record<CodeValueMessage, Expected> = {
   ),
 };
 
-export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs, ...fromTheCodes, ...fromTheCodeValues };
+const ACTUALS = { ActualStartDate: "2027-02-01T08:00:00", ActualFinishDate: "2027-02-05T16:00:00" };
+const IN_PROGRESS = { Status: "In Progress", ActualStartDate: ACTUALS.ActualStartDate };
+const COMPLETED = { Status: "Completed", ...ACTUALS };
+
+const onActivity = (item: string, id: string, fields: Fields, field: string, wrong: string, code: ErrorCode = "C0802"): Expected => ({
+  xml: p6({ inside: SITE + activity("A1000") + activity(id, fields) }),
+  code,
+  place: `Project.Activity[1].${field}`,
+  message: `${item}: ${wrong}`,
+});
+const onA1010 = (fields: Fields, field: string, wrong: string, code?: ErrorCode) => onActivity("Activity A1010", "A1010", fields, field, wrong, code);
+
+const badId = (id: string, shown: string, wrong: string) => onActivity(`Activity ${shown}`, id, {}, "Id", wrong, "C0801");
+const A_SPACE = "an Activity ID can't have a space";
+const BAD_START = "an Activity ID has to start with a letter or a digit";
+const ID_TOO_LONG = "an Activity ID can have up to 40 characters, and this one has 41";
+
+const activityDateNotAsWritten = (field: string, name: string) => onA1010({ [field]: ZONED }, field, `${name} "${ZONED}" isn't a date as P6 writes it`);
+const activityDateNotReal = (fields: Fields, field: string, name: string) => onA1010({ ...fields, [field]: FEBRUARY_30 }, field, `${name} "${FEBRUARY_30}" isn't a real date`, "C0801");
+
+const badDuration = (field: "PlannedDuration" | "RemainingDuration", hours: string | undefined, wrong: string) => onA1010({ ...IN_PROGRESS, [field]: hours }, field, wrong, "C0801");
+
+const fromTheActivities: Record<ActivityMessage, Expected> = {
+  "64 an activity with no ObjectId": onA1010({ ObjectId: undefined }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
+  "64 an activity with no Activity ID, name or ObjectId": onActivity("An activity with no Activity ID, name or ObjectId", "", { ObjectId: undefined, Name: "" }, "ObjectId", `it has no ObjectId. ${AGAIN}`),
+  "65 an activity with no Activity ID": onActivity('Activity "Pour slab"', "", { Name: "Pour slab" }, "Id", "it has no Activity ID"),
+  "65 an activity with no Activity ID or name": onActivity("Activity with ObjectId 12", "", { Name: " ", ObjectId: "12" }, "Id", "it has no Activity ID"),
+  "66 an Activity ID with a space": badId("A 10", '"A 10"', A_SPACE),
+  "66 an Activity ID with a space that's also too long": badId(`A ${"x".repeat(40)}`, `"A ${"x".repeat(40)}"`, A_SPACE),
+  "67 an Activity ID with a character OpenCPM doesn't take": badId("A#10/2", '"A#10/2"', 'an Activity ID can\'t have "#" in OpenCPM'),
+  "67 an Activity ID with an emoji": badId("A🏗10", '"A🏗10"', 'an Activity ID can\'t have "🏗" in OpenCPM'),
+  "67 an Activity ID with a tab": badId("A\t10", String.raw`"A\t10"`, String.raw`an Activity ID can't have "\t" in OpenCPM`),
+  "68 an Activity ID that starts with .": badId(".A10", ".A10", BAD_START),
+  "68 an Activity ID that starts with _": badId("_A10", "_A10", BAD_START),
+  "68 an Activity ID that starts with -": badId("-A10", "-A10", BAD_START),
+  "69 an Activity ID OpenCPM reserves": badId("code", "code", 'OpenCPM reserves the word "code", so it can\'t be an Activity ID'),
+  "70 an Activity ID that's too long": badId("x".repeat(41), "x".repeat(41), ID_TOO_LONG),
+  "70 an Activity ID that's too long, with three successors": {
+    xml: p6({
+      inside:
+        SITE +
+        activity("x".repeat(41), { ObjectId: "1" }) +
+        ["2", "3", "4"].map((objectId) => activity(`A${objectId}`, { ObjectId: objectId })).join("") +
+        [2, 3, 4].map((successor) => relationship(1, successor, "Finish to Start")).join(""),
+    }),
+    code: "C0801",
+    place: "Project.Activity[0].Id",
+    message: `Activity ${"x".repeat(41)}: ${ID_TOO_LONG}`,
+  },
+  "71 no Activity Type": onA1010({ Type: undefined }, "Type", "it has no Activity Type"),
+  "71 no Activity Status": onA1010({ Status: undefined }, "Status", "it has no Activity Status"),
+  "72 an unknown Activity Type": onA1010({ Type: "banana" }, "Type", 'OpenCPM doesn\'t know the Activity Type "banana"'),
+  "72 an unknown Activity Status": onA1010({ Status: "banana" }, "Status", 'OpenCPM doesn\'t know the Activity Status "banana"'),
+  "73 a WBS Summary activity": onA1010({ Type: "WBS Summary" }, "Type", "it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself."),
+  "74 a milestone in progress": onA1010({ ...IN_PROGRESS, Type: "Start Milestone" }, "Status", "a milestone can't be In Progress"),
+  "75 Completed with no Actual Finish": onA1010({ ...COMPLETED, ActualFinishDate: undefined }, "ActualFinishDate", "it's Completed and has no Actual Finish"),
+  "75 Completed with no Actual Start": onA1010({ ...COMPLETED, ActualStartDate: undefined }, "ActualStartDate", "it's Completed and has no Actual Start"),
+  "75 In Progress with no Actual Start": onA1010({ Status: "In Progress" }, "ActualStartDate", "it's In Progress and has no Actual Start"),
+  "75 a level of effort in progress with no Actual Start": onA1010({ Type: "Level of Effort", Status: "In Progress" }, "ActualStartDate", "it's In Progress and has no Actual Start"),
+  "75 a Start Milestone, Completed with no dates": onA1010({ Type: "Start Milestone", Status: "Completed" }, "ActualStartDate", "it's Completed and has no Actual Start"),
+  "75 a Finish Milestone, Completed with no dates": onA1010({ Type: "Finish Milestone", Status: "Completed" }, "ActualFinishDate", "it's Completed and has no Actual Finish"),
+  "76 Actual Start not as P6 writes it": activityDateNotAsWritten("ActualStartDate", "Actual Start"),
+  "76 Actual Finish not as P6 writes it": activityDateNotAsWritten("ActualFinishDate", "Actual Finish"),
+  "76 Early Start not as P6 writes it": activityDateNotAsWritten("EarlyStartDate", "Early Start"),
+  "76 Early Finish not as P6 writes it": activityDateNotAsWritten("EarlyFinishDate", "Early Finish"),
+  "76 Late Start not as P6 writes it": activityDateNotAsWritten("LateStartDate", "Late Start"),
+  "76 Late Finish not as P6 writes it": activityDateNotAsWritten("LateFinishDate", "Late Finish"),
+  "76 Remaining Early Start not as P6 writes it": activityDateNotAsWritten("RemainingEarlyStartDate", "Remaining Early Start"),
+  "76 Remaining Early Finish not as P6 writes it": activityDateNotAsWritten("RemainingEarlyFinishDate", "Remaining Early Finish"),
+  "76 Remaining Late Start not as P6 writes it": activityDateNotAsWritten("RemainingLateStartDate", "Remaining Late Start"),
+  "76 Remaining Late Finish not as P6 writes it": activityDateNotAsWritten("RemainingLateFinishDate", "Remaining Late Finish"),
+  "76 Actual Start on February 30": activityDateNotReal(COMPLETED, "ActualStartDate", "Actual Start"),
+  "76 Actual Finish on February 30": activityDateNotReal(COMPLETED, "ActualFinishDate", "Actual Finish"),
+  "76 a finished Start Milestone with only an Actual Finish, on February 30": activityDateNotReal({ Type: "Start Milestone", Status: "Completed" }, "ActualFinishDate", "Actual Finish"),
+  "76 a finished Finish Milestone with only an Actual Start, on February 30": activityDateNotReal({ Type: "Finish Milestone", Status: "Completed" }, "ActualStartDate", "Actual Start"),
+  "80 no Planned Duration": badDuration("PlannedDuration", undefined, "it has no Planned Duration"),
+  "80 no Remaining Duration": badDuration("RemainingDuration", undefined, "it has no Remaining Duration"),
+  "81 Planned Duration that isn't a number": badDuration("PlannedDuration", "five", 'Planned Duration "five" isn\'t a number'),
+  "81 Planned Duration that's infinite once it's in minutes": badDuration("PlannedDuration", "1e308", 'Planned Duration "1e308" isn\'t a number'),
+  "81 Planned Duration below zero": badDuration("PlannedDuration", "-8", 'Planned Duration "-8" can\'t be negative'),
+  "81 Planned Duration that's too large": badDuration("PlannedDuration", "1e300", 'Planned Duration "1e300" isn\'t a value OpenCPM can hold'),
+  "81 Remaining Duration that isn't a number": badDuration("RemainingDuration", "five", 'Remaining Duration "five" isn\'t a number'),
+  "81 Remaining Duration that's infinite once it's in minutes": badDuration("RemainingDuration", "1e308", 'Remaining Duration "1e308" isn\'t a number'),
+  "81 Remaining Duration below zero": badDuration("RemainingDuration", "-8", 'Remaining Duration "-8" can\'t be negative'),
+  "81 Remaining Duration that's too large": badDuration("RemainingDuration", "1e300", 'Remaining Duration "1e300" isn\'t a value OpenCPM can hold'),
+};
+
+export const MESSAGES: Readonly<Record<Message, Expected>> = { ...fromTheFile, ...fromTheProject, ...fromTheCalendars, ...fromTheWbs, ...fromTheCodes, ...fromTheCodeValues, ...fromTheActivities };

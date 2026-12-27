@@ -66,9 +66,9 @@ describe("units", () => {
       const result = importP6Xml(p6({ inside }));
       assert.equal(result.read, undefined);
       assert.deepEqual(result.diagnostics, [
+        { code: "C0801", where: { path: "Project.Activity[0].PlannedDuration" }, message: "Activity A1: it has no Planned Duration" },
+        { code: "C0801", where: { path: "Project.Activity[1].RemainingDuration" }, message: "Activity A2: it has no Remaining Duration" },
         { code: "C0801", where: { path: "Project.Relationship[0].Lag" }, message: "The relationship from A1 to A2 has no <Lag>" },
-        { code: "C0801", where: { path: "Project.Activity[0].PlannedDuration" }, message: "Activity A1 has no <PlannedDuration>" },
-        { code: "C0801", where: { path: "Project.Activity[1].RemainingDuration" }, message: "Activity A2 has no <RemainingDuration>" },
       ]);
     });
   }
@@ -143,7 +143,7 @@ describe("units", () => {
     const where = (xml: string) => importP6Xml(xml).diagnostics.map((d) => [d.code, d.where]);
     const long = "X".repeat(41);
     assert.deepEqual(where(p6({ inside: `${wbs("100", long, "Sitework")}${activity("A1", { WBSObjectId: "99" })}` })), [["C0801", { path: "Project.WBS[0].Code" }]]);
-    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "activities[0].id" }]]);
+    assert.deepEqual(where(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity(long)}` })), [["C0801", { path: "Project.Activity[0].Id" }]]);
     assert.deepEqual(
       where(p6({ calendars: calendar("5", "Quarter past", { day: workTime("07:15:00", "15:59:00") }) })),
       [0, 1, 2, 3, 4].map((day) => ["C0801", { path: `Calendar[0].StandardWorkWeek.StandardWorkHours[${day}].WorkTime[0].Start` }]),
@@ -357,7 +357,7 @@ describe("activity types and constraints", () => {
   test("a WBS Summary activity stops the load, naming it", () => {
     assert.deepEqual(
       importP6Xml(p6({ inside: `${wbs("100", "SITE", "Sitework")}${activity("WS1", { Type: "WBS Summary" })}` })),
-      refusedWith("Project.Activity[0] (WS1) is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type."),
+      refusedWith("Activity WS1: it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself.", "Project.Activity[0].Type"),
     );
   });
 
@@ -511,9 +511,9 @@ describe("a file that would lose or misread something is refused, saying what is
     ["a date with something before it", p6({ project: { DataDate: "12027-03-01T00:00:00" } }), 'Project 7001: Data Date "12027-03-01T00:00:00" isn\'t a date as P6 writes it', "Project.DataDate"],
     ["a time with something before it", startingAt("108:00:00"), `Calendar "Days", Monday: the work period start "108:00:00" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
     ["a time that isn't one", startingAt("8am"), `Calendar "Days", Monday: the work period start "8am" isn't a time as P6 writes it`, "Calendar[0].StandardWorkWeek.StandardWorkHours[0].WorkTime[0].Start"],
-    ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), 'Unknown milestone Status "In Progress"'],
-    ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Project.Activity[0] (A1): Completed without <ActualFinishDate>"],
-    ["a started activity with no actual start", one({ Status: "In Progress" }), "Project.Activity[0] (A1): In Progress without <ActualStartDate>"],
+    ["a milestone in progress", one({ Type: "Start Milestone", Status: "In Progress", ActualStartDate: "2027-02-01T08:00:00" }), "Activity A1: a milestone can't be In Progress", "Project.Activity[0].Status"],
+    ["a complete activity with no actual finish", one({ Status: "Completed", ActualStartDate: "2027-02-01T08:00:00" }), "Activity A1: it's Completed and has no Actual Finish", "Project.Activity[0].ActualFinishDate"],
+    ["a started activity with no actual start", one({ Status: "In Progress" }), "Activity A1: it's In Progress and has no Actual Start", "Project.Activity[0].ActualStartDate"],
   ];
   for (const [what, xml, message, place] of refused) {
     test(what, () => assert.deepEqual(importP6Xml(xml), refusedWith(message, place)));
@@ -521,7 +521,7 @@ describe("a file that would lose or misread something is refused, saying what is
 
   test("a WBS Summary activity after a mandatory constraint is the only one reported", () => {
     const inside = `${site}${activity("A1", { PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" })}${activity("WS1", { Type: "WBS Summary" })}`;
-    assert.deepEqual(importP6Xml(p6({ inside })), refusedWith("Project.Activity[1] (WS1) is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type."));
+    assert.deepEqual(importP6Xml(p6({ inside })), refusedWith("Activity WS1: it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself.", "Project.Activity[1].Type"));
   });
 
   test("a mandatory constraint, a secondary constraint and a WBS code holding the separator each name the element", () => {

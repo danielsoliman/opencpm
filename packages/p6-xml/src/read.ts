@@ -15,7 +15,7 @@ import {
 import { calendarIdMaker } from "./calendarIds.ts";
 import { clashingCodes, type P6Code } from "./clashes.ts";
 import { keepRead, notRead, type NotRead, type ReadPath } from "./fields.ts";
-import { activityCodeItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
+import { activityCodeItem, activityItem, calendarItem, codeValueItem, firstCharacters, idText, isBlank, partOf, projectItem, quoted, wbsItem, type Item } from "./items.ts";
 import { diagnosticOf, inTheFile, P6FileError, problemAt } from "./p6FileError.ts";
 import { childrenNamed, fieldOf, inside, listed, text, textAsWritten, TOP_OF_THE_FILE, type Field, type Placed } from "./place.ts";
 import { charactersNotInXml } from "./print.ts";
@@ -37,6 +37,7 @@ import {
 } from "./spellings.ts";
 import {
   activityCodeNameProblem,
+  activityIdProblem,
   calendarNameProblem,
   codeValueProblem,
   colorProblem,
@@ -209,12 +210,6 @@ const settingFor = <Word extends string>(table: Readonly<Record<Word, string>>, 
 
 const objectIdAt = (element: XmlElement, name: string) => text(element, name) as P6ObjectId | undefined;
 
-function objectIdOf(element: XmlElement, where: string): P6ObjectId {
-  const id = objectIdAt(element, "ObjectId");
-  if (id === undefined) throw new P6FileError(inTheFile(`${where}: missing <ObjectId>`));
-  return id;
-}
-
 const P6_DATE_TIME = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?$/;
 
 function dateTime(raw: string): LocalDateTime {
@@ -223,14 +218,18 @@ function dateTime(raw: string): LocalDateTime {
   return match[1] as LocalDateTime;
 }
 
-function optionalDateTime(element: XmlElement, name: string): LocalDateTime | undefined {
-  const raw = text(element, name);
-  return raw === undefined ? undefined : dateTime(raw);
-}
-
 function p6DateTime(item: Item, field: Field, written: string, name = field.name): LocalDateTime {
   const match = P6_DATE_TIME.exec(written);
   return (match?.[1] ?? stop(item, field, notADateInP6(name, written))) as LocalDateTime;
+}
+
+type WrittenDate = { field: Field; written: string; at: LocalDateTime };
+
+const dateIn = (item: Item, field: Field): WrittenDate | undefined => (field.text === undefined ? undefined : { field, written: field.text, at: p6DateTime(item, field, field.text) });
+
+function realDate(outsideTheRules: OutsideTheRules, item: Item, { field, written, at }: WrittenDate): LocalDateTime {
+  check(outsideTheRules, item, field, dateTimeProblem(field.name, written, at));
+  return at;
 }
 
 const minutesFromHours = (raw: string) => Math.round(Number(raw) * 60);
@@ -404,11 +403,8 @@ type ScheduleOption = ReadPath extends infer Path ? (Path extends `Project/Sched
 type ProjectPart = { project: Placed<"Project">; item: Item; outsideTheRules: OutsideTheRules };
 
 function projectDate({ project, item, outsideTheRules }: ProjectPart, name: "PlannedStartDate" | "DataDate" | "MustFinishByDate"): LocalDateTime | undefined {
-  const field = fieldOf(project, name);
-  if (field.text === undefined) return undefined;
-  const at = p6DateTime(item, field, field.text);
-  check(outsideTheRules, item, field, dateTimeProblem(field.name, field.text, at));
-  return at;
+  const date = dateIn(item, fieldOf(project, name));
+  return date && realDate(outsideTheRules, item, date);
 }
 
 function neededProjectDate(part: ProjectPart, name: "PlannedStartDate" | "DataDate"): LocalDateTime {
@@ -457,12 +453,18 @@ function optionsInput({ project, item, outsideTheRules }: ProjectPart): Schedule
 
 type ActivityInput = ScheduleInput["activities"][number];
 
+type PlacedActivity = Placed<"Project/Activity">;
+
+const itemOfActivity = ({ element }: PlacedActivity) => activityItem({ id: text(element, "Id"), name: textAsWritten(element, "Name"), objectId: objectIdAt(element, "ObjectId") });
+
 type ActivityContext = {
   nameOf: NameReader;
   calendarIdOf: (objectId: P6ObjectId | undefined, where: string, whose: string) => string;
   wbsOf: (objectId: P6ObjectId | undefined) => string[];
   codeOf: (code: XmlElement, where: string) => { type: string; value: string };
   predecessorsOf: (objectId: P6ObjectId) => ActivityInput["predecessors"];
+  diagnostics: Diagnostic[];
+  outsideTheRules: OutsideTheRules;
 };
 
 function constraintOf(element: XmlElement, where: string, diagnostics: Diagnostic[]): ActivityInput["constraint"] {
@@ -481,18 +483,33 @@ function constraintOf(element: XmlElement, where: string, diagnostics: Diagnosti
   return { kind, at: dateTime(required(element, "PrimaryConstraintDate", where)) };
 }
 
-function activityInput(element: XmlElement, where: string, context: ActivityContext, diagnostics: Diagnostic[]): ActivityInput {
-  const id = required(element, "Id", where);
+function activityInput(activity: PlacedActivity, context: ActivityContext): ActivityInput {
+  const { element, place: where } = activity;
+  const { diagnostics, outsideTheRules } = context;
+  const item = itemOfActivity(activity);
+  const idField = fieldOf(activity, "Id");
+  const id = needed(item, idField);
+  check(outsideTheRules, item, idField, activityIdProblem(idField.name, id));
   const at = `${where} (${id})`;
-  const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => requiredMinutes(element, name, { where, whose: `Activity ${id}` }, diagnostics);
-  const statusText = required(element, "Status", at);
-  const typeText = required(element, "Type", at);
-  const actualStart = optionalDateTime(element, "ActualStartDate");
-  const actualFinish = optionalDateTime(element, "ActualFinishDate");
-  const need = (value: LocalDateTime | undefined, name: string) => {
-    if (value === undefined) throw new P6FileError(inTheFile(`${at}: ${statusText} without <${name}>`));
-    return value;
+  const minutesOf = (name: "PlannedDuration" | "RemainingDuration") => {
+    const field = fieldOf(activity, name);
+    if (field.text === undefined) {
+      diagnostics.push(diagnosticOf("C0801", problemAt(item, field, `it has no ${field.name}`)));
+      return Number.NaN;
+    }
+    const minutes = minutesFromHours(field.text);
+    check(outsideTheRules, item, field, durationProblem(field.name, field.text, minutes));
+    return minutes;
   };
+  const statusField = fieldOf(activity, "Status");
+  const statusText = needed(item, statusField);
+  const typeField = fieldOf(activity, "Type");
+  const typeText = needed(item, typeField);
+  const startField = fieldOf(activity, "ActualStartDate");
+  const finishField = fieldOf(activity, "ActualFinishDate");
+  const actualStart = dateIn(item, startField);
+  const actualFinish = dateIn(item, finishField);
+  const used = (date: WrittenDate | undefined, field: Field) => realDate(outsideTheRules, item, date ?? stop(item, field, `it's ${statusText} and has no ${field.name}`));
   const constraint = constraintOf(element, where, diagnostics);
   const common = {
     id,
@@ -500,53 +517,51 @@ function activityInput(element: XmlElement, where: string, context: ActivityCont
     wbs: context.wbsOf(objectIdAt(element, "WBSObjectId")),
     calendar: context.calendarIdOf(objectIdAt(element, "CalendarObjectId"), at, `Activity ${id}: its calendar`),
     ...(constraint ? { constraint } : {}),
-    predecessors: context.predecessorsOf(objectIdOf(element, at)),
+    predecessors: context.predecessorsOf(neededObjectId(item, fieldOf(activity, "ObjectId"))),
     codes: childrenNamed(element, "Code").map((code) => context.codeOf(code, at)),
   };
 
-  const done = () => ({ status: "complete" as const, actualStart: need(actualStart, "ActualStartDate"), actualFinish: need(actualFinish, "ActualFinishDate") });
+  const done = () => ({ status: "complete" as const, actualStart: used(actualStart, startField), actualFinish: used(actualFinish, finishField) });
 
-  if (typeText === "WBS Summary") throw new P6FileError(inTheFile(`${at} is a WBS Summary activity. OpenCPM rolls up every WBS node and has no such type.`));
-  const type = typeText === "Resource Dependent" ? "activity" : fromP6(ACTIVITY_TYPE, typeText, unknown("activity Type", typeText));
-  const status = fromP6(ACTIVITY_STATUS, statusText, unknown("Status", statusText));
+  if (typeText === "WBS Summary") stop(item, typeField, "it's a WBS Summary activity, which OpenCPM doesn't have. OpenCPM rolls up every WBS by itself.");
+  const type = typeText === "Resource Dependent" ? "activity" : wordFor(ACTIVITY_TYPE, item, typeField, typeText);
+  const status = wordFor(ACTIVITY_STATUS, item, statusField, statusText);
 
   switch (type) {
     case "activity": {
       const duration = minutesOf("PlannedDuration");
       const progress =
-        status === "not-started"
-          ? { status }
-          : status === "in-progress"
-            ? { status, actualStart: need(actualStart, "ActualStartDate"), remaining: minutesOf("RemainingDuration") }
-            : done();
+        status === "not-started" ? { status } : status === "in-progress" ? { status, actualStart: used(actualStart, startField), remaining: minutesOf("RemainingDuration") } : done();
       return { ...common, kind: "activity", duration, progress };
     }
     case "milestone start":
     case "milestone finish": {
+      if (status === "in-progress") stop(item, statusField, `a milestone can't be ${statusText}`);
       const edge = type === "milestone start" ? "start" : "finish";
-      const actual = edge === "start" ? (actualStart ?? actualFinish) : (actualFinish ?? actualStart);
-      if (status === "in-progress") throw new P6FileError(inTheFile(`Unknown milestone Status "${statusText}"`));
-      const progress = status === "not-started" ? { status } : { status, at: need(actual, edge === "start" ? "ActualStartDate" : "ActualFinishDate") };
+      const actual = () => (edge === "start" ? used(actualStart ?? actualFinish, startField) : used(actualFinish ?? actualStart, finishField));
+      const progress = status === "not-started" ? { status } : { status, at: actual() };
       return { ...common, kind: "milestone", edge, progress };
     }
     case "level-of-effort": {
-      const progress = status === "not-started" ? { status } : status === "in-progress" ? { status, actualStart: need(actualStart, "ActualStartDate") } : done();
+      const progress = status === "not-started" ? { status } : status === "in-progress" ? { status, actualStart: used(actualStart, startField) } : done();
       return { ...common, kind: "level-of-effort", progress };
     }
   }
 }
 
-function recordOf(element: XmlElement, where: string): P6Activity {
+function recordOf(activity: PlacedActivity): P6Activity {
+  const { element } = activity;
+  const item = itemOfActivity(activity);
   const limitations: RecordedLimitation[] = [];
   if (text(element, "Type") === "Resource Dependent") limitations.push("resource-dependent");
   if (text(element, "ExpectedFinishDate") !== undefined) limitations.push("expected-finish");
   if (text(element, "SuspendDate") !== undefined || text(element, "ResumeDate") !== undefined) limitations.push("suspend-resume");
-  const current = storedDates(element, "");
-  const remaining = storedDates(element, "Remaining");
+  const current = storedDates(activity, item, "");
+  const remaining = storedDates(activity, item, "Remaining");
   const open = text(element, "Status") !== ACTIVITY_STATUS.complete;
   const calculatedByP6 = remaining.lateStart !== undefined || remaining.lateFinish !== undefined;
   const stored = open && calculatedByP6 && Object.keys(current).length === 0 ? remaining : current;
-  return { objectId: objectIdOf(element, where), limitations, stored };
+  return { objectId: neededObjectId(item, fieldOf(activity, "ObjectId")), limitations, stored };
 }
 
 const STORED_DATE_ELEMENTS = [
@@ -556,11 +571,11 @@ const STORED_DATE_ELEMENTS = [
   ["lateFinish", "LateFinishDate"],
 ] as const satisfies readonly (readonly [keyof StoredDates, string])[];
 
-function storedDates(element: XmlElement, prefix: "" | "Remaining"): StoredDates {
+function storedDates(activity: PlacedActivity, item: Item, prefix: "" | "Remaining"): StoredDates {
   const stored: StoredDates = {};
   for (const [key, name] of STORED_DATE_ELEMENTS) {
-    const value = optionalDateTime(element, `${prefix}${name}`);
-    if (value !== undefined) stored[key] = value;
+    const date = dateIn(item, fieldOf(activity, `${prefix}${name}`));
+    if (date) stored[key] = date.at;
   }
   return stored;
 }
@@ -681,10 +696,16 @@ function importProject(xml: string): ImportResult {
     return { type, value: value.value };
   };
 
-  const activityElements = childrenNamed(project, "Activity");
-  const idByObjectId = new Map(activityElements.map((element, i) => [objectIdOf(element, `Project.Activity[${i}]`), required(element, "Id", `Project.Activity[${i}]`)]));
+  const placedActivities = listed("Project/Activity", [project], placedProject.place);
+  const idByObjectId = new Map(
+    placedActivities.map((activity) => {
+      const item = itemOfActivity(activity);
+      const objectId = neededObjectId(item, fieldOf(activity, "ObjectId"));
+      return [objectId, needed(item, fieldOf(activity, "Id"))];
+    }),
+  );
   const relationships = childrenNamed(project, "Relationship");
-  if (relationships.length > 0 && activityElements.length === 0) throw new P6FileError(inTheFile("This P6 XML file has relationships but no activities. Export it from P6 again."));
+  if (relationships.length > 0 && placedActivities.length === 0) throw new P6FileError(inTheFile("This P6 XML file has relationships but no activities. Export it from P6 again."));
   const unfilteredRelationships = childrenNamed(original, "Project").flatMap((unfiltered) => childrenNamed(unfiltered, "Relationship"));
   const predecessors = new Map<P6ObjectId, ActivityInput["predecessors"]>();
   relationships.forEach((relationship, i) => {
@@ -702,13 +723,18 @@ function importProject(xml: string): ImportResult {
     list.push({ id: predecessor, type: fromP6(RELATIONSHIP_TYPE, required(relationship, "Type", where), unknown("relationship Type", required(relationship, "Type", where))), lag });
     predecessors.set(successor, list);
   });
-  const context: ActivityContext = { nameOf, calendarIdOf: activityCalendarIdOf, wbsOf, codeOf, predecessorsOf: (objectId) => predecessors.get(objectId) ?? [] };
+  const context: ActivityContext = {
+    nameOf,
+    calendarIdOf: activityCalendarIdOf,
+    wbsOf,
+    codeOf,
+    predecessorsOf: (objectId) => predecessors.get(objectId) ?? [],
+    diagnostics,
+    outsideTheRules,
+  };
 
-  const read = activityElements.map((element, i) => {
-    const where = `Project.Activity[${i}]`;
-    return { input: activityInput(element, where, context, diagnostics), record: recordOf(element, where) };
-  });
-  if (diagnostics.length > 0) return { diagnostics };
+  const read = placedActivities.map((activity) => ({ input: activityInput(activity, context), record: recordOf(activity) }));
+  if (diagnostics.length > 0) return { diagnostics: sortDiagnostics(diagnostics) };
 
   const finishBy = projectDate(projectPart, "MustFinishByDate");
   const input: ScheduleInput = {

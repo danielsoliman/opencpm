@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { importP6Xml } from "../src/read.ts";
 import { MESSAGES } from "./messages.ts";
-import { activity, calendar, element, p6, wbs, type Fields } from "./p6File.ts";
+import { activity, calendar, element, p6, wbs, workTime, type Fields } from "./p6File.ts";
 
 const placesAndMessages = (xml: string) => importP6Xml(xml).diagnostics.map(({ where, message }) => [where, message]);
 
@@ -32,6 +32,21 @@ describe("several of one problem", () => {
       [{ path: "ActivityCode[2].CodeValue" }, 'Activity code "TRADES", value "N": two values of this activity code are the same, "North" and "Norte"'],
     ]);
   });
+});
+
+test("a missing Hours per Day is still the one problem reported after 140,000 bad work period times", () => {
+  const calendars = calendar("5", "5-Day Week", { day: workTime("08:15:00", "16:30:00").repeat(70_000) }).replace("<HoursPerDay>8.0</HoursPerDay>", "");
+  assert.deepEqual(placesAndMessages(p6({ calendars })), [[{ path: "Calendar[0].HoursPerDay" }, 'Calendar "5-Day Week": it has no Hours per Day']]);
+});
+
+test("140,000 WBS with a . in the code are all listed", () => {
+  const inside = Array.from({ length: 140_000 }, (_, i) => wbs(String(100 + i), `A.${i}`, "Area")).join("");
+  assert.equal(importP6Xml(p6({ inside })).diagnostics.length, 140_000);
+});
+
+test("140,000 WBS whose code is too long are all listed", () => {
+  const inside = Array.from({ length: 140_000 }, (_, i) => wbs(String(100 + i), String(i).padStart(41, "0"), "Area")).join("");
+  assert.equal(importP6Xml(p6({ inside })).diagnostics.length, 140_000);
 });
 
 const SITE = wbs("100", "SITE", "Sitework");

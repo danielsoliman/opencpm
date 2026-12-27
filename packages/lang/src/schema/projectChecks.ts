@@ -118,6 +118,8 @@ function codeChecks(schedule: Schedule): ErrorDiagnostic[] {
   });
 }
 
+export const holdsSeparator = (wbsCode: string, separator: string) => wbsCode.includes(".") || wbsCode.includes(separator);
+
 function wbsNameChecks(schedule: Schedule): ErrorDiagnostic[] {
   const firstNamed = new Map<string, { name: string; where: Where }>();
   return schedule.wbs.flatMap(({ path, name, source }, i): ErrorDiagnostic[] => {
@@ -266,7 +268,7 @@ export function projectChecks(schedule: Schedule): Diagnostic[] {
   const wbsPaths = new Set(schedule.wbs.map((node) => pathKey(node.path)));
   schedule.wbs.forEach((node, i) => {
     node.path.forEach((code, j) => {
-      if (code.includes(".") || code.includes(schedule.project.wbsSeparator)) {
+      if (holdsSeparator(code, schedule.project.wbsSeparator)) {
         report("C0509", at(node.source, `wbs[${i}].path[${j}]`), `WBS code "${code}" contains "." or the WBS separator "${schedule.project.wbsSeparator}"`);
       }
     });

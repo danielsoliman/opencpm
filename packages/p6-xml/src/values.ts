@@ -7,6 +7,7 @@ import {
   codeValueSchema,
   colorSchema,
   durationMinutesSchema,
+  holdsSeparator,
   HOURS_PER_DAY,
   hoursPerDaySchema,
   lagMinutesSchema,
@@ -92,8 +93,8 @@ export const separatorProblem = (name: string, separator: string): string | unde
   allows(wbsSeparatorSchema, separator) ? undefined : `the ${name} ${quoted(separator)} has to be one character, and not a letter, a digit, a space or a double quote`;
 
 export function separatorInWbsCode(code: string, separator: string): string | undefined {
-  if (code.includes(".")) return `the WBS code ${quoted(code)} can't have a "." in it`;
-  return code.includes(separator) ? `the WBS code ${quoted(code)} can't have the project's WBS code separator ${quoted(separator)} in it` : undefined;
+  if (!holdsSeparator(code, separator)) return undefined;
+  return code.includes(".") ? `the WBS code ${quoted(code)} can't have a "." in it` : `the WBS code ${quoted(code)} can't have the project's WBS code separator ${quoted(separator)} in it`;
 }
 
 export function wbsCodeProblem(code: string): string | undefined {

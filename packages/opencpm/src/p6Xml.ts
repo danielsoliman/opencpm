@@ -65,18 +65,18 @@ function refusalLines(file: string, [first, ...others]: readonly string[]): stri
 
 export function runImportP6Xml({ file, folder }: { readonly file: string; readonly folder: string }): number {
   const { fs, path } = nodeModules("opencpm");
-  const fail = (...lines: string[]) => {
+  const fail = (lines: readonly string[]) => {
     report(lines, process.stderr);
     return 1;
   };
   const existing = usingFiles(folder, "read", () => fs.statSync(folder, { throwIfNoEntry: false }));
-  if (existing && !existing.isDirectory()) return fail(`opencpm: ${folder} is not a folder`);
-  if (existing && usingFiles(folder, "read", () => fs.readdirSync(folder)).length > 0) return fail(`opencpm: ${folder} isn't empty. Pick a new or empty folder.`);
+  if (existing && !existing.isDirectory()) return fail([`opencpm: ${folder} is not a folder`]);
+  if (existing && usingFiles(folder, "read", () => fs.readdirSync(folder)).length > 0) return fail([`opencpm: ${folder} isn't empty. Pick a new or empty folder.`]);
 
   const xml = readFile(file);
   const result = typeof xml === "string" ? importP6Xml(xml) : xml;
-  if ("refused" in result) return fail(...refusalLines(file, [result.refused]));
-  if (!result.read) return fail(...refusalLines(file, result.diagnostics.map(({ message }) => message)));
+  if ("refused" in result) return fail(refusalLines(file, [result.refused]));
+  if (!result.read) return fail(refusalLines(file, result.diagnostics.map(({ message }) => message)));
 
   const files = writeProject(result.read.schedule);
   for (const written of files) {

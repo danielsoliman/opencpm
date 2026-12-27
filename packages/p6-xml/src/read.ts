@@ -310,7 +310,7 @@ function workWeek(calendar: PlacedCalendar, item: Item, outsideTheRules: Outside
     const ofThisDay: OutsideTheRules = [];
     days.set(day, { periods: periodsOf(workTimes, partOf(item, name), ofThisDay), outsideTheRules: ofThisDay });
   }
-  for (const day of days.values()) outsideTheRules.push(...day.outsideTheRules);
+  for (const day of days.values()) for (const problem of day.outsideTheRules) outsideTheRules.push(problem);
   return Object.fromEntries([...days].map(([day, { periods }]) => [day, periods]));
 }
 
@@ -626,8 +626,8 @@ function importProject(xml: string): ImportResult {
     return { placed, objectId, ...(parent === undefined ? {} : { parent }), ...(code === undefined ? {} : { code }), name };
   });
   const wbs = readWbs(wbsNodes, separator);
-  diagnostics.push(...wbs.separatorsInCodes);
-  outsideTheRules.push(...wbs.outsideTheRules);
+  for (const problem of wbs.separatorsInCodes) diagnostics.push(problem);
+  for (const problem of wbs.outsideTheRules) outsideTheRules.push(problem);
   const { nameOf, shortenedNames } = nameReader();
   const projectName = nameOf(textAsWritten(project, "Name") ?? "", "project", id);
   const wbsInput = wbsNodes.map((node) => {

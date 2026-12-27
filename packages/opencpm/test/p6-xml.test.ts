@@ -12,7 +12,7 @@ const P05 = join(import.meta.dirname, "../../p6-xml/fixtures/p05.xml.gz");
 const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 
 const opencpm = (...args: string[]) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [MAIN, ...args], { encoding: "utf8" });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [MAIN, ...args], { encoding: "utf8", maxBuffer: Infinity });
   return { status, stdout, stderr };
 };
 
@@ -279,6 +279,17 @@ describe("opencpm import p6-xml", () => {
         "",
       ].join("\n"),
     });
+    assert.equal(existsSync(folder), false);
+  });
+
+  test("140,000 problems are all listed", () => {
+    const folder = join(scratch, "many");
+    const workTimes = el("WorkTime", el("Start", "08:15:00") + el("Finish", "16:30:00")).repeat(70_000);
+    const exception = el("HolidayOrExceptions", el("HolidayOrException", el("Date", "2027-03-06T00:00:00") + workTimes));
+    const file = scratchFile("many.xml", p6({ calendar: exception, activities: activity(10039) }));
+    const { status, stderr } = opencpm("import", "p6-xml", file, folder);
+    const [first, ...problems] = stderr.trimEnd().split("\n");
+    assert.deepEqual([status, first, problems.length], [1, `opencpm: ${file} can't be imported (140000 problems):`, 140_000]);
     assert.equal(existsSync(folder), false);
   });
 

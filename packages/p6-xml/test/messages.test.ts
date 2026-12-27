@@ -35,7 +35,7 @@ describe("several of one problem", () => {
 });
 
 test("a missing Hours per Day is still the one problem reported after 140,000 bad work period times", () => {
-  const calendars = calendar("5", "5-Day Week", { day: workTime("08:15:00", "16:30:00").repeat(70_000) }).replace("<HoursPerDay>8.0</HoursPerDay>", "");
+  const calendars = calendar("5", "5-Day Week").replace(workTime("08:00:00", "15:59:00"), workTime("08:15:00", "16:30:00").repeat(70_000)).replace("<HoursPerDay>8.0</HoursPerDay>", "");
   assert.deepEqual(placesAndMessages(p6({ calendars })), [[{ path: "Calendar[0].HoursPerDay" }, 'Calendar "5-Day Week": it has no Hours per Day']]);
 });
 

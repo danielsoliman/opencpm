@@ -44,6 +44,7 @@ export type WarningDiagnostic = Extract<Diagnostic, { severity: "warning" }>;
 export type ExportResult = { xml: string; diagnostics: WarningDiagnostic[] };
 
 const NAMESPACE = "http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects";
+const XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance";
 const PROJECT_OBJECT_ID = "1";
 
 type FieldValue = string | readonly PrintedElement[] | undefined;
@@ -77,6 +78,10 @@ const clockOf = (minutes: number) => `${pad(Math.floor(minutes / 60))}:${pad(min
 
 const workTime = (period: Period) => record("workTime", { Start: `${period.start}:00`, Finish: clockOf(minutesOf(period.end) - 1) });
 
+const NO_WORK_TIME = record("workTime", {}, { "xsi:nil": "true" });
+
+const workTimesOf = (periods: readonly Period[]) => (periods.length === 0 ? [NO_WORK_TIME] : periods.map(workTime));
+
 function exceptionRecord(exception: CalendarException): PrintedElement {
   const workTimes = exception.kind === "holiday" ? [record("workTime", {})] : exception.periods.map(workTime);
   return record("holidayOrException", { Date: `${exception.date}T00:00:00`, WorkTime: workTimes });
@@ -94,7 +99,7 @@ function calendarRecord(calendar: Calendar, objectId: string): PrintedElement {
     Type: CALENDAR_SCOPE[calendar.scope],
     StandardWorkWeek: [
       record("standardWorkWeek", {
-        StandardWorkHours: WEEKDAYS.map((day) => record("standardWorkHours", { DayOfWeek: WEEKDAY[day], WorkTime: calendar.week[day].map(workTime) })),
+        StandardWorkHours: WEEKDAYS.map((day) => record("standardWorkHours", { DayOfWeek: WEEKDAY[day], WorkTime: workTimesOf(calendar.week[day]) })),
       }),
     ],
     HolidayOrExceptions: exceptions.length === 0 ? undefined : [record("holidayOrExceptions", { HolidayOrException: exceptions.map(exceptionRecord) })],
@@ -368,7 +373,7 @@ function exportChecked(schedule: Schedule): ExportResult {
   const root: PrintedElement = {
     name: "APIBusinessObjects",
     text: "",
-    attributes: { xmlns: NAMESPACE },
+    attributes: { xmlns: NAMESPACE, "xmlns:xsi": XSI_NAMESPACE },
     children: [projectList, ...calendarRecords("global"), ...codeTypeRecords(true), ...codeValueRecords(true), projectRecord],
   };
   return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes), ...writtenWithoutSomeCharacters(schedule)] };

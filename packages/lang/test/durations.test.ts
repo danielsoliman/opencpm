@@ -47,6 +47,10 @@ describe("criterion 15: durations", () => {
     });
   });
 
+  test("percent complete rounds halfway up: 78.875 is 78.88", () => {
+    assert.equal(durationsOf(`A "Pour" 5d\n    progress started 2027-03-08 remaining 1d27m\n`)?.durationPercentComplete, 78.88);
+  });
+
   test("percent complete is 0 when more remains than was planned", () => {
     assert.equal(durationsOf(`A "Pour" 5d\n    progress started 2027-03-08 remaining 8d\n`)?.durationPercentComplete, 0);
   });

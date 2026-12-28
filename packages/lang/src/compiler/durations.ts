@@ -6,7 +6,7 @@ type WorkMinutes = { planned: number; remaining: number; actual: number; percent
 
 function percentComplete(planned: number, remaining: number): number {
   if (planned === 0) return remaining === 0 ? 100 : 0;
-  return Math.max(0, Math.round(((planned - remaining) / planned) * 10_000) / 100);
+  return Math.max(0, Math.round(((planned - remaining) * 10_000) / planned) / 100);
 }
 
 function workMinutes({ duration: planned, progress }: Extract<Activity, { kind: "activity" }>, calendar: WorkCalendar, dataDate: Moment): WorkMinutes {

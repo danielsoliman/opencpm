@@ -4,6 +4,18 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Added
+
+- `P6Conflict`
+- `P6Comparison`
+- `P6Difference`
+- `compareWithP6`
+- `NotComparedReason`
+
+### Notes
+
+- `compareWithP6` compares OpenCPM's early and late dates with the ones stored in a P6 XML file, and gives each activity one result. Section 6 of the guide says what each result means, and which edits made without F9 don't show up as `stale`.
+
 ## 0.6.0
 
 No change to the public API.

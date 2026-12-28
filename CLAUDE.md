@@ -33,7 +33,7 @@ Anything that must be remembered becomes a test. A rule here names the test that
 | `@opencpm/lang` | `schema/` (what may exist), `parser/` (reading text), `writer/` (writing text), `compiler/` (CPM). No UI and no file-format code. |
 | `opencpm` | The one package on npm: the public API (`src/index.ts`) and the command, `opencpm check`, `opencpm schedule` (OpenCPM's F9), `opencpm import p6-xml`, `opencpm export p6-xml` and `opencpm --version`. Bundles `@opencpm/lang` and `@opencpm/p6-xml` |
 | `@opencpm/xer` | XER import and export (planned, CPM-7) |
-| `@opencpm/p6-xml` | P6 XML import and export |
+| `@opencpm/p6-xml` | P6 XML import and export, and `compareWithP6`, which compares OpenCPM's dates with the ones stored in the file |
 | `@opencpm/msp-xml` | MS Project XML import and export (planned, CPM-161) |
 
 Format packages depend on `@opencpm/lang`, never the other way. Import and export of one format live in one package because they share the format's field definitions. → `packages/lang/test/runs-anywhere.test.ts`

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import * as opencpm from "../src/index.ts";
 
-const FUNCTIONS = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "exportP6Xml", "summarizeNotRead", "formatWorkTime"];
+const FUNCTIONS = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "compareWithP6", "exportP6Xml", "summarizeNotRead", "formatWorkTime"];
 const VALUES = ["diagnosticCodes", "VERSION"];
 const TYPES = [
   ...["SourceFile", "Schedule", "ScheduleInput", "Project", "Activity", "Predecessor", "Constraint", "Calendar", "WbsNode"],
@@ -12,6 +12,7 @@ const TYPES = [
   "Diagnostic",
   ...["ActivityId", "WbsCode", "CalendarId", "LocalDate", "LocalDateTime", "DurationMinutes", "LagMinutes"],
   ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "P6ObjectId", "RecordedLimitation", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
+  ...["P6Comparison", "P6Conflict", "P6Difference", "NotComparedReason"],
 ];
 
 const entry = readFileSync(join(import.meta.dirname, "../src/index.ts"), "utf8");
@@ -29,16 +30,16 @@ test("the entry names every export: no export *, and no export outside an export
   assert.equal([...entry.matchAll(/\bexport\b/g)].length, statements.length);
 });
 
-test("the entry exports exactly the 9 public functions and 2 public values", () => {
+test("the entry exports exactly the 10 public functions and 2 public values", () => {
   assert.deepEqual(sorted(namesOf(false)), sorted([...FUNCTIONS, ...VALUES]));
 });
 
-test("the entry exports exactly the 34 public types", () => {
-  assert.equal(TYPES.length, 34);
+test("the entry exports exactly the 38 public types", () => {
+  assert.equal(TYPES.length, 38);
   assert.deepEqual(sorted(namesOf(true)), sorted(TYPES));
 });
 
-test("importing the entry gives exactly the 11 runtime names", () => {
+test("importing the entry gives exactly the 12 runtime names", () => {
   assert.deepEqual(sorted(Object.keys(opencpm)), sorted([...FUNCTIONS, ...VALUES]));
   const functions = Object.entries(opencpm).filter(([, value]) => typeof value === "function");
   assert.deepEqual(sorted(functions.map(([name]) => name)), sorted(FUNCTIONS));

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import * as opencpm from "../src/index.ts";
@@ -11,6 +12,11 @@ assert.ok(clinic);
 const withoutDuration = structuredClone(clinic);
 const firstActivity = withoutDuration.activities.findIndex((activity) => activity.kind === "activity");
 Reflect.deleteProperty(withoutDuration.activities[firstActivity]!, "duration");
+
+const { read: p6Read } = opencpm.importP6Xml(readFileSync(join(import.meta.dirname, "../../p6-xml/test/clinic-from-p6.xml"), "utf8"));
+assert.ok(p6Read);
+const { schedule: p6Schedule, activities: p6Activities } = p6Read;
+const withA1010 = (entry: unknown) => ({ schedule: p6Schedule, activities: new Map<string, unknown>([...p6Activities, ["A1010", entry]]) });
 
 const NOT_VALUES = [undefined, NaN, {}, "x"];
 
@@ -38,6 +44,18 @@ const THROWS: Record<string, Bad[]> = {
   calculate: notASchedule("calculate"),
   writeProject: notASchedule("writeProject"),
   exportP6Xml: notASchedule("exportP6Xml"),
+  compareWithP6: [
+    ...[undefined, NaN, "x"].map((value) => ({ args: [value], message: /^compareWithP6 needs the read importP6Xml returns: it got (undefined|NaN|"x")$/ })),
+    { args: [{}], message: /^compareWithP6 needs a Schedule: / },
+    { args: [{ schedule: withoutDuration, activities: p6Activities }], message: new RegExp(`^compareWithP6 needs a Schedule: activities\\[${firstActivity}\\]\\.duration: `) },
+    { args: [{ schedule: p6Schedule, activities: {} }], message: /: activities is an object, not a Map$/ },
+    { args: [{ schedule: p6Schedule, activities: new Map() }], message: /: activities has no entry for A1010$/ },
+    { args: [withA1010({ stored: {} })], message: /: A1010 has no list of limitations$/ },
+    { args: [withA1010({ limitations: [] })], message: /: A1010 has no stored dates; / },
+    { args: [withA1010({ limitations: ["leveled"], stored: {} })], message: /: A1010 has the limitation "leveled", which OpenCPM doesn't know$/ },
+    { args: [withA1010({ limitations: [], stored: { start: "2027-01-04T07:00" } })], message: /: A1010 stores start, which isn't an early or late date$/ },
+    { args: [withA1010({ limitations: [], stored: { earlyStart: "2027-01-04" } })], message: /: A1010's earlyStart is "2027-01-04", not a date and time / },
+  ],
   parseProject: [
     ...NOT_VALUES.map((value) => ({ args: [value], message: /^parseProject needs a list of \{ path, source \} files: / })),
     { args: [[{ path: "a.cpm" }]], message: /^parseProject needs a list of \{ path, source \} files: \[0\]\.source: / },
@@ -61,7 +79,8 @@ const DIAGNOSED: Record<string, Diagnosed> = {
 };
 
 const functions = new Map(Object.entries(opencpm).flatMap(([name, value]) => (typeof value === "function" ? [[name, value as (...args: unknown[]) => unknown] as const] : [])));
-const shown = (args: unknown[]) => args.map((arg) => (typeof arg === "number" ? String(arg) : arg === undefined ? "undefined" : arg === withoutDuration ? "<schedule without a duration>" : arg instanceof Map ? "<a Map>" : JSON.stringify(arg))).join(", ");
+const holdsActivities = (arg: unknown) => typeof arg === "object" && arg !== null && "activities" in arg;
+const shown = (args: unknown[]) => args.map((arg) => (typeof arg === "number" ? String(arg) : arg === undefined ? "undefined" : arg === withoutDuration ? "<schedule without a duration>" : arg instanceof Map ? "<a Map>" : holdsActivities(arg) ? "<a P6 read with one thing wrong>" : JSON.stringify(arg))).join(", ");
 const sorted = (names: Iterable<string>) => [...names].sort();
 
 test("every public function has bad inputs listed here", () => {

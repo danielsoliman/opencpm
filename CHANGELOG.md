@@ -10,6 +10,14 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `Durations`
 - `StoredDurations`
 - `P6Activity.durations`
+- `P6Difference.duration`
+- `compareWithP6(0:read).activities<1>.durations`
+
+### Changed
+
+- `P6Difference.p6`: `string` → `number | string`
+- `P6Difference.date`: `string literal` → `string literal | undefined`
+- `P6Difference.opencpm`: `string` → `number | string`
 
 ### Notes
 

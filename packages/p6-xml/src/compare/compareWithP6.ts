@@ -1,5 +1,5 @@
 import { calculateWith, describeValue, localDateTimeSchema, requireSchedule, type ActivityId, type LocalDateTime, type Schedule } from "@opencpm/lang";
-import type { RecordedLimitation, StoredDates } from "../read.ts";
+import type { RecordedLimitation, StoredDates, StoredDurations } from "../read.ts";
 import { undoConflicts, type P6Conflict } from "./conflicts.ts";
 import { DATES, searchDifferences, type P6Difference } from "./differences.ts";
 import { isRecordedLimitation, stopCode, treatmentOf, type NotComparedReason, type P6Record, type Treatment } from "./treatment.ts";
@@ -8,7 +8,7 @@ export type { P6Conflict } from "./conflicts.ts";
 export type { P6Difference } from "./differences.ts";
 export type { NotComparedReason } from "./treatment.ts";
 
-/** One activity's result from `compareWithP6`, by `result`. `matches`: every date P6 stored is OpenCPM's, to the minute. `stale`: P6's dates aren't possible with what the file says now, and `conflicts` says what doesn't fit; most likely someone changed the file and didn't press F9. `not-compared`: `reason` says why. `unexplained`: the dates differ, nothing explains it, and the difference starts here; `throwsOff` names the activities it may have thrown off. `thrown-off`: the dates differ, and an unexplained activity ahead of it in the logic, or behind it for late dates, may be why. */
+/** One activity's result from `compareWithP6`, by `result`. `matches`: every date P6 stored is OpenCPM's, to the minute, and so are its Remaining and At Completion durations. `stale`: P6's dates aren't possible with what the file says now, and `conflicts` says what doesn't fit; most likely someone changed the file and didn't press F9. `not-compared`: `reason` says why. `unexplained`: a date or a duration differs, nothing explains it, and the difference starts here; `throwsOff` names the activities it may have thrown off, none when only a duration differs. `thrown-off`: the dates differ, and an unexplained activity ahead of it in the logic, or behind it for late dates, may be why. */
 export type P6Comparison =
   | { id: ActivityId; result: "matches" }
   | { id: ActivityId; result: "stale"; conflicts: P6Conflict[] }
@@ -25,15 +25,28 @@ function refuse(wrong: string): never {
 const isObject = (value: unknown): value is Record<string, unknown> => Object.prototype.toString.call(value) === "[object Object]";
 const isMap = (value: unknown): value is ReadonlyMap<unknown, unknown> => Object.prototype.toString.call(value) === "[object Map]";
 const isStoredDate = (name: string): name is keyof StoredDates => [...DATES.early, ...DATES.late].some((date) => date === name);
+const isStoredDuration = (name: string): name is keyof StoredDurations => name === "remaining" || name === "atCompletion";
 
 function requireDate(id: ActivityId, name: string, value: unknown): LocalDateTime {
   const { data } = localDateTimeSchema.safeParse(value);
   return data ?? refuse(`${id}'s ${name} is ${describeValue(value)}, not a date and time such as "2027-03-01T08:00"`);
 }
 
+function requireDurations(id: ActivityId, durations: unknown): StoredDurations {
+  if (!isObject(durations)) refuse(`${id}'s durations are ${describeValue(durations)}, not an object`);
+  const kept: StoredDurations = {};
+  for (const [name, minutes] of Object.entries(durations)) {
+    if (!isStoredDuration(name)) refuse(`${id}'s durations hold ${name}, which isn't remaining or atCompletion`);
+    if (minutes === undefined) continue;
+    if (typeof minutes !== "number" || !Number.isFinite(minutes) || minutes < 0) refuse(`${id}'s ${name} is ${describeValue(minutes)}, not a number of work minutes`);
+    kept[name] = minutes;
+  }
+  return kept;
+}
+
 function requireRecord(id: ActivityId, record: unknown): P6Record {
   if (!isObject(record)) refuse(record === undefined ? `activities has no entry for ${id}` : `the entry for ${id} is ${describeValue(record)}`);
-  const { limitations, stored } = record;
+  const { limitations, stored, durations = {} } = record;
   if (!Array.isArray(limitations)) refuse(`${id} has no list of limitations`);
   if (!isObject(stored)) refuse(`${id} has no stored dates; an activity P6 has no dates for needs an empty object`);
   const known = limitations.map((limitation: unknown): RecordedLimitation =>
@@ -44,7 +57,7 @@ function requireRecord(id: ActivityId, record: unknown): P6Record {
     if (!isStoredDate(name)) refuse(`${id} stores ${name}, which isn't an early or late date`);
     if (value !== undefined) dates[name] = requireDate(id, name, value);
   }
-  return { limitations: known, stored: dates };
+  return { limitations: known, stored: dates, durations: requireDurations(id, durations) };
 }
 
 function requireRead(read: unknown): { schedule: Schedule; records: ReadonlyMap<ActivityId, P6Record> } {
@@ -59,10 +72,10 @@ const byId = (a: P6Comparison, b: P6Comparison) => (a.id < b.id ? -1 : 1);
 
 const notCompared = (id: ActivityId, reason: NotComparedReason): P6Comparison => ({ id, result: "not-compared", reason });
 
-/** Calculates the schedule a P6 XML file holds and compares its early and late dates with the ones P6 stored at its last F9: one result per activity, sorted by Activity ID. Takes the `read` that `importP6Xml` returns, or any object with a `schedule` and, for each activity by ID, its `limitations` and its `stored` dates. Changes nothing it's given. Throws only when given something else, naming the activity and the problem. */
+/** Calculates the schedule a P6 XML file holds and compares its early and late dates, and its Remaining and At Completion durations, with the ones P6 stored at its last F9: one result per activity, sorted by Activity ID. At Completion also matches when it's the work time from start to finish, which is what P6 Professional stores. Takes the `read` that `importP6Xml` returns, or any object with a `schedule` and, for each activity by ID, its `limitations`, its `stored` dates and, to have them compared, its `durations`. Changes nothing it's given. Throws only when given something else, naming the activity and the problem. */
 export function compareWithP6(read: {
   schedule: Schedule;
-  activities: ReadonlyMap<string, { limitations: readonly RecordedLimitation[]; stored: StoredDates }>;
+  activities: ReadonlyMap<string, { limitations: readonly RecordedLimitation[]; stored: StoredDates; durations?: StoredDurations }>;
 }): P6Comparison[] {
   const { schedule, records } = requireRead(read);
   const treatments = new Map(schedule.activities.map((activity) => [activity.id, treatmentOf(activity, records.get(activity.id)!)]));
@@ -84,8 +97,11 @@ export function compareWithP6(read: {
   const { schedule: asP6HadIt, held, conflicts } = undoConflicts(calculable, treatments);
   const compared = new Map(
     [...treatments].flatMap(([id, treatment]) =>
-      treatment.kind === "compared" && !conflicts.has(id) ? [[id, { dates: treatment.dates, stored: records.get(id)!.stored }] as const] : [],
-    ),
+      {
+      if (treatment.kind !== "compared" || conflicts.has(id)) return [];
+      const { stored, durations } = records.get(id)!;
+      return [[id, { dates: treatment.dates, stored, durations }] as const];
+    }),
   );
   const searched = searchDifferences(asP6HadIt, held, compared);
 

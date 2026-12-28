@@ -130,14 +130,14 @@ test("the results come back sorted by Activity ID", () => {
   }
 });
 
-test("criterion 12: an import's read and a plain object holding the same schedule, limitations and dates give the same result, and anything else on it is ignored", () => {
+test("criterion 12: an import's read and a plain object holding the same schedule, limitations, dates and durations give the same result, and anything else on it is ignored", () => {
   const read = readFixture("p11");
   const plain = {
     schedule: read.schedule,
-    activities: new Map([...read.activities].map(([id, { limitations, stored }]) => [id, { limitations, stored }])),
+    activities: new Map([...read.activities].map(([id, { limitations, stored, durations }]) => [id, { limitations, stored, durations }])),
     more: "ignored",
   };
-  plain.activities.set("NOT-IN-THE-SCHEDULE", { limitations: [], stored: {} });
+  plain.activities.set("NOT-IN-THE-SCHEDULE", { limitations: [], stored: {}, durations: {} });
   assert.deepEqual(compareWithP6(plain), compareWithP6(read));
 });
 
@@ -166,6 +166,12 @@ test("criterion 13: anything but a read is refused, naming the activity and the 
     ["a stored field that isn't a date", withEntry({ limitations: [], stored: { ...stored, totalFloat: 0 } }), /B stores totalFloat, which isn't an early or late date$/],
     ["a stored date with seconds", withEntry({ limitations: [], stored: { ...stored, earlyStart: "2027-01-12T08:00:00" } }), /B's earlyStart is "2027-01-12T08:00:00", not a date and time such as/],
     ["a stored date that's null", withEntry({ limitations: [], stored: { ...stored, lateFinish: null } }), /B's lateFinish is null/],
+    ["durations that aren't an object", withEntry({ limitations: [], stored, durations: [480] }), /B's durations are a list, not an object$/],
+    ["a duration P6 doesn't store", withEntry({ limitations: [], stored, durations: { planned: 480 } }), /B's durations hold planned, which isn't remaining or atCompletion$/],
+    ["a duration in text", withEntry({ limitations: [], stored, durations: { remaining: "480" } }), /B's remaining is "480", not a number of work minutes$/],
+    ["a duration that isn't a number", withEntry({ limitations: [], stored, durations: { atCompletion: NaN } }), /B's atCompletion is NaN, not a number of work minutes$/],
+    ["an endless duration", withEntry({ limitations: [], stored, durations: { atCompletion: Infinity } }), /B's atCompletion is Infinity, not a number of work minutes$/],
+    ["a negative duration", withEntry({ limitations: [], stored, durations: { remaining: -1 } }), /B's remaining is -1, not a number of work minutes$/],
   ];
   for (const [what, read, message] of refusals) {
     assert.throws(() => call(read), (error) => error instanceof TypeError && message.test(error.message), what);

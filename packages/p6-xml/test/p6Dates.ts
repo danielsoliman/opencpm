@@ -1,17 +1,20 @@
 import assert from "node:assert/strict";
-import { activityIdSchema, durationMinutesSchema, lagMinutesSchema, localDateTimeSchema, type Activity, type DatedConstraintKind, type Predecessor, type Schedule } from "@opencpm/lang";
+import { activityIdSchema, durationMinutesSchema, lagMinutesSchema, localDateTimeSchema, type Activity, type DatedConstraintKind, type Durations, type Predecessor, type Schedule } from "@opencpm/lang";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import type { P6Comparison } from "../src/compare/compareWithP6.ts";
-import type { RecordedLimitation, StoredDates } from "../src/read.ts";
+import type { RecordedLimitation, StoredDates, StoredDurations } from "../src/read.ts";
 import { loadCpm } from "./fixtures.ts";
 
-export type P6Records = ReadonlyMap<string, { limitations: RecordedLimitation[]; stored: StoredDates }>;
+export type P6Records = ReadonlyMap<string, { limitations: RecordedLimitation[]; stored: StoredDates; durations: StoredDurations }>;
 
 const EARLY = ["earlyStart", "earlyFinish"] as const;
 const LATE = ["lateStart", "lateFinish"] as const;
 
 const withoutAsLateAsPossible = ({ constraint, ...activity }: Activity): Activity =>
   constraint === undefined || constraint.kind === "as-late-as-possible" ? activity : { ...activity, constraint };
+
+const storedDurations = (durations: Durations | undefined): StoredDurations =>
+  durations === undefined ? {} : { remaining: Math.round(durations.remainingHours * 60), atCompletion: Math.round(durations.atCompletionHours * 60) };
 
 /** What P6 would have stored for a schedule, with OpenCPM's calculation standing in for P6's. An As Late As Possible activity, whose early dates OpenCPM doesn't show, takes the ones the schedule gives without that constraint. */
 export function p6Dates(schedule: Schedule): P6Records {
@@ -29,7 +32,7 @@ export function p6Dates(schedule: Schedule): P6Records {
       const lateResult = late.get(id);
       if (earlyResult?.result === "scheduled") for (const date of EARLY) stored[date] = earlyResult[date];
       if (lateResult?.result === "scheduled" || lateResult?.result === "late-only") for (const date of LATE) stored[date] = lateResult[date];
-      return [id, { limitations: [], stored }];
+      return [id, { limitations: [], stored, durations: earlyResult && "durations" in earlyResult ? storedDurations(earlyResult.durations) : {} }];
     }),
   );
 }
@@ -89,8 +92,8 @@ export const withDataDate = (schedule: Schedule, at: string): Schedule => ({ ...
 export const withoutConstraint = (schedule: Schedule, ...ids: string[]): Schedule =>
   ids.reduce((without, id) => edited(without, id, ({ constraint: _constraint, ...activity }) => activity), schedule);
 
-export const withRecord = (records: P6Records, id: string, change: { limitations?: RecordedLimitation[]; stored?: StoredDates }): P6Records =>
-  new Map([...records, [id, { limitations: [], stored: {}, ...records.get(id), ...change }]]);
+export const withRecord = (records: P6Records, id: string, change: { limitations?: RecordedLimitation[]; stored?: StoredDates; durations?: StoredDurations }): P6Records =>
+  new Map([...records, [id, { limitations: [], stored: {}, durations: {}, ...records.get(id), ...change }]]);
 
 export const resultsOf = (comparisons: readonly P6Comparison[]): Record<string, P6Comparison["result"]> => Object.fromEntries(comparisons.map(({ id, result }) => [id, result]));
 

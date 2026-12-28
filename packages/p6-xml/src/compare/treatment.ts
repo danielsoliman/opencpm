@@ -9,7 +9,7 @@ import {
   type LimitationCode,
   type LocalDateTime,
 } from "@opencpm/lang";
-import { LIMITATION_ISSUES, type CpmIssue, type RecordedLimitation, type StoredDates } from "../read.ts";
+import { LIMITATION_ISSUES, type CpmIssue, type RecordedLimitation, type StoredDates, type StoredDurations } from "../read.ts";
 
 export type Hold = "held" | "held-with-unknown-duration" | "held-unless-duration-changed";
 
@@ -41,7 +41,7 @@ export type NotComparedReason =
   | { kind: "not-calculated"; code: Diagnostic["code"] }
   | { kind: "import-limitation"; limitation: RecordedLimitation; issue: CpmIssue };
 
-export type P6Record = { limitations: readonly RecordedLimitation[]; stored: StoredDates };
+export type P6Record = { limitations: readonly RecordedLimitation[]; stored: StoredDates; durations: StoredDurations };
 export type P6Dates = { early: Dates; late: Dates };
 
 export type Treatment =

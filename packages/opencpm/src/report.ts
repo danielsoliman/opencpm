@@ -3,7 +3,12 @@ import { formatWorkTime, type ActivityId, type Calculated, type Diagnostic, type
 export const diagnosticLine = ({ where, code, message }: Diagnostic) =>
   `${"file" in where ? `${where.file}:${where.line}` : where.path} ${code} ${message}`;
 
-const shown = (moment: string) => moment.replace("T", " ");
+export const shown = (moment: string) => moment.replace("T", " ");
+
+export function columns(table: readonly (readonly string[])[]): string[] {
+  const widths = table[0]!.map((_, column) => Math.max(...table.map((row) => row[column]!.length)));
+  return table.map((row) => `  ${row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd()}`);
+}
 
 function hoursPerDayByActivity(schedule: Schedule): Map<ActivityId, number> {
   const hoursByCalendar = new Map(schedule.calendars.map((calendar) => [calendar.id, calendar.hoursPerDay]));
@@ -25,13 +30,15 @@ function criticalPathLines(schedule: Schedule, calculated: Calculated): string[]
     if (result?.result !== "scheduled" || hours === undefined) return [];
     return [[id, shown(result.earlyStart), shown(result.earlyFinish), formatWorkTime(Math.round(result.totalFloatHours * 60), hours)]];
   });
-  const table = [["ID", "Start", "Finish", "Total Float"], ...rows];
-  const widths = table[0]!.map((_, column) => Math.max(...table.map((row) => row[column]!.length)));
-  return ["Critical path:", ...table.map((row) => `  ${row.map((cell, column) => cell.padEnd(widths[column]!)).join("  ").trimEnd()}`)];
+  return ["Critical path:", ...columns([["ID", "Start", "Finish", "Total Float"], ...rows])];
 }
 
+const PASSED_EXPECTED_FINISH: Diagnostic["code"] = "C0705";
+
+export const ordinaryLines = ({ diagnostics }: Calculated): string[] => diagnostics.filter(({ code }) => code !== PASSED_EXPECTED_FINISH).map(diagnosticLine);
+
 export const checkReport = (schedule: Schedule, calculated: Calculated): string[] => [
-  ...calculated.diagnostics.map(diagnosticLine),
+  ...ordinaryLines(calculated),
   `Finish: ${calculated.project.finish ? shown(calculated.project.finish) : "not calculated"}`,
   `Activities: ${calculated.activities.length}`,
   ...criticalPathLines(schedule, calculated),

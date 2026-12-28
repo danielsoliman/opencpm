@@ -6,9 +6,13 @@ const OUT_OF_SEQUENCE = ["progress-override", "retained-logic"] as const;
 
 type Options = { dataDate?: string; outOfSequence?: (typeof OUT_OF_SEQUENCE)[number]; calendar?: string };
 
-function resultsOf(activities: string, { dataDate = "2027-03-08", outOfSequence = "progress-override", calendar = FIVE_DAY }: Options = {}) {
+function calculatedWith(activities: string, { dataDate = "2027-03-08", outOfSequence = "progress-override", calendar = FIVE_DAY }: Options = {}) {
   const project = PROJECT.replace("data-date 2027-03-01", `data-date ${dataDate}`).replace("out-of-sequence progress-override", `out-of-sequence ${outOfSequence}`);
-  const { activities: results } = calculatedOf(withBasics({ "project.cpm": project, "calendars/5day.cpm": calendar, "activities.cpm": activities }));
+  return calculatedOf(withBasics({ "project.cpm": project, "calendars/5day.cpm": calendar, "activities.cpm": activities }));
+}
+
+function resultsOf(activities: string, options?: Options) {
+  const { activities: results } = calculatedWith(activities, options);
   return (id: string) => {
     const result = results.find((one) => one.id === id);
     assert.ok(result?.result === "scheduled", `${id} isn't scheduled`);
@@ -16,6 +20,11 @@ function resultsOf(activities: string, { dataDate = "2027-03-08", outOfSequence 
     return { earlyStart, earlyFinish, lateStart, lateFinish, totalFloatHours, remainingDays: durations.remainingHours / 8 };
   };
 }
+
+const warningsOf = (activities: string, options?: Options) =>
+  calculatedWith(activities, options)
+    .diagnostics.filter(({ code }) => code === "C0705" || code === "C0706")
+    .map(({ code, severity, message }) => `${severity} ${code} ${message}`);
 
 const early = ({ remainingDays, earlyStart, earlyFinish }: ReturnType<ReturnType<typeof resultsOf>>) => [remainingDays, earlyStart, earlyFinish];
 
@@ -80,20 +89,16 @@ describe("the date sets the remaining duration", () => {
   });
 
   test("an as-late-as-possible activity shows late dates only, with the remaining duration from the date", () => {
-    const calculated = calculatedOf(
-      withBasics({
-        "project.cpm": PROJECT.replace("data-date 2027-03-01", "data-date 2027-03-08"),
-        "activities.cpm": `${started("2027-03-12", "    constraint as-late-as-possible\n")}\nB "Longest" 10d\n`,
-      }),
-    );
+    const calculated = calculatedWith(`${started("2027-03-12", "    constraint as-late-as-possible\n")}\nB "Longest" 10d\n`);
     const result = calculated.activities.find(({ id }) => id === "A");
     assert.ok(result?.result === "late-only");
     assert.deepEqual([result.lateStart, result.lateFinish, result.durations.remainingHours], ["2027-03-15T08:00", "2027-03-19T16:00", 40]);
   });
 });
 
+const HOLDER = `P "Holds it" 10d\n    constraint start-on 2027-03-08\n\n`;
+
 describe("logic holds it past the date", () => {
-  const HOLDER = `P "Holds it" 10d\n    constraint start-on 2027-03-08\n\n`;
 
   test("under Retained Logic, an FS that starts it after the date leaves 0d at that start; Progress Override ignores the FS", () => {
     const activities = HOLDER + started("2027-03-12", "    preds P FS\n");
@@ -114,4 +119,65 @@ describe("logic holds it past the date", () => {
       assert.deepEqual(early(resultsOf(activities, { outOfSequence })("A")), [5, "2027-03-15T08:00", "2027-03-22T08:00"]);
     });
   }
+});
+
+describe("criterion 12: the warnings, in progress", () => {
+  const isPassed = (date: string) => [`warning C0705 A isn't complete, and its expected finish, ${date}, isn't after the data date`];
+  const isHeld = (date: string, finish: string) => [`warning C0706 A can't finish by its expected finish, ${date}: logic or a start constraint holds it to ${finish}`];
+
+  test("C0705 for a date before the data date, and for one equal to it, but not for one a minute after it", () => {
+    assert.deepEqual(warningsOf(started("2027-03-05"), { dataDate: "2027-03-08" }), isPassed("2027-03-05 16:00"));
+    assert.deepEqual(warningsOf(started("2027-03-10 12:00"), { dataDate: "2027-03-10 12:00" }), isPassed("2027-03-10 12:00"));
+    assert.deepEqual(warningsOf(started("2027-03-10 12:01"), { dataDate: "2027-03-10 12:00" }), []);
+  });
+
+  test("a date with its remaining duration to spare gives neither", () => {
+    assert.deepEqual(warningsOf(started("2027-03-12")), []);
+    assert.deepEqual(warningsOf(started("2027-03-13 12:00")), []);
+  });
+
+  test("a completed activity gives neither", () => {
+    assert.deepEqual(warningsOf(`A "Done" 5d\n    progress complete 2027-02-22 2027-02-26\n`), []);
+  });
+
+  test("C0706 when the early start is after the date, and when it's right on it", () => {
+    const held = HOLDER + started("2027-03-12", "    preds P FS\n");
+    assert.deepEqual(warningsOf(held, { outOfSequence: "retained-logic" }), isHeld("2027-03-12 16:00", "2027-03-22 08:00"));
+    const onTheStart = HOLDER + started("2027-03-22 08:00", "    preds P FS\n");
+    assert.deepEqual(warningsOf(onTheStart, { outOfSequence: "retained-logic" }), isHeld("2027-03-22 08:00", "2027-03-22 08:00"));
+  });
+
+  for (const outOfSequence of OUT_OF_SEQUENCE) {
+    test(`criterion 7: C0706 when an FF or SF makes it finish later than the date, and not when it finishes on it, under ${outOfSequence}`, () => {
+      assert.deepEqual(warningsOf(HOLDER + started("2027-03-12", "    preds P FF\n"), { outOfSequence }), isHeld("2027-03-12 16:00", "2027-03-19 16:00"));
+      assert.deepEqual(warningsOf(HOLDER + started("2027-03-12", "    preds P SF+10d\n"), { outOfSequence }), isHeld("2027-03-12 16:00", "2027-03-19 16:00"));
+      assert.deepEqual(warningsOf(HOLDER + started("2027-03-19", "    preds P FF\n"), { outOfSequence }), []);
+    });
+  }
+
+  test("an activity that gets C0705 doesn't also get C0706", () => {
+    assert.deepEqual(warningsOf(HOLDER + started("2027-03-05", "    preds P FF\n")), isPassed("2027-03-05 16:00"));
+  });
+
+  test("each is where its activity is, sorted in with the other diagnostics", () => {
+    const { diagnostics } = calculatedWith(`${HOLDER}${started("2027-03-12", "    preds P FF\n")}\nB "Late" 5d\n    progress started 2027-03-01 expected-finish 2027-03-05\n`);
+    assert.deepEqual(
+      diagnostics.map(({ code, where }) => [code, "line" in where && where.line]),
+      [
+        ["C0605", 1],
+        ["C0605", 8],
+        ["C0606", 4],
+        ["C0606", 8],
+        ["C0705", 8],
+        ["C0706", 4],
+      ],
+    );
+  });
+
+  test("C0705 is given even when out-of-sequence actual-dates stops the calculation", () => {
+    const project = PROJECT.replace("progress-override", "actual-dates");
+    const { calculated, diagnostics } = calculatedOf(withBasics({ "project.cpm": project, "activities.cpm": started("2027-02-26") }));
+    assert.equal(calculated, false);
+    assert.ok(diagnostics.some(({ code }) => code === "C0705"));
+  });
 });

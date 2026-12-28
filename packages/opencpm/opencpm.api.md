@@ -200,6 +200,8 @@ const calculatedSchema: z.ZodObject<{
             C0605: "C0605";
             C0606: "C0606";
             C0703: "C0703";
+            C0705: "C0705";
+            C0706: "C0706";
             C1002: "C1002";
             C1003: "C1003";
             C1004: "C1004";
@@ -421,6 +423,14 @@ export const diagnosticCodes: {
     readonly C0704: {
         readonly summary: "Expected finish where there can't be one";
     };
+    readonly C0705: {
+        readonly summary: "Expected finish isn't after the data date";
+        readonly severity: "warning";
+    };
+    readonly C0706: {
+        readonly summary: "Can't finish by the expected finish";
+        readonly severity: "warning";
+    };
     readonly C0801: {
         readonly summary: "Data doesn't match the input schema";
     };
@@ -578,6 +588,8 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0605: "C0605";
         C0606: "C0606";
         C0703: "C0703";
+        C0705: "C0705";
+        C0706: "C0706";
         C1002: "C1002";
         C1003: "C1003";
         C1004: "C1004";

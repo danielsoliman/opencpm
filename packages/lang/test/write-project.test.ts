@@ -8,6 +8,7 @@ import { FIVE_DAY, PROJECT, parse, scheduleOf, type Files } from "./helpers/proj
 
 const written = (schedule: Schedule): Files => Object.fromEntries(writeProject(schedule).map((file) => [file.path, file.source]));
 const writtenFrom = (files: Files) => written(scheduleOf(files));
+const EARLY = 'calendar early "Early"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n';
 const basics = { "project.cpm": PROJECT, "calendars/5day.cpm": FIVE_DAY };
 
 function activityFile(before: string, more: Files = {}): string | undefined {
@@ -335,10 +336,9 @@ describe("spellings", () => {
   });
 
   test("times are written only when they differ from the default", () => {
-    const early = 'calendar early "Early"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n';
     const before = 'A1 "x" 5d\n    calendar early\n    progress complete 2027-02-08 07:00 2027-02-12 16:00\n\nA2 "y" 5d\n    calendar early\n    progress started 2027-02-08 12:00 remaining 2d\n';
     const after = 'A1 "x" 5d\n    calendar early\n    progress complete 2027-02-08 2027-02-12\n\nA2 "y" 5d\n    calendar early\n    progress started 2027-02-08 12:00 remaining 2d\n';
-    assert.equal(activityFile(before, { "calendars/early.cpm": early }), after);
+    assert.equal(activityFile(before, { "calendars/early.cpm": EARLY }), after);
   });
 
   test("an expected finish takes the remaining duration's place on the progress line", () => {
@@ -348,10 +348,31 @@ describe("spellings", () => {
   });
 
   test("an expected finish leaves out the time at the end of that day's work, and keeps any other", () => {
-    const early = { "calendars/early.cpm": 'calendar early "Early"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n' };
     const line = (expectedFinish: string) => `A1 "x" 5d\n    calendar early\n    progress started 2027-02-22 expected-finish ${expectedFinish}\n`;
-    assert.equal(activityFile(line("2027-03-12 16:00"), early), line("2027-03-12"));
-    assert.equal(activityFile(line("2027-03-12 09:00"), early), line("2027-03-12 09:00"));
+    assert.equal(activityFile(line("2027-03-12 16:00"), { "calendars/early.cpm": EARLY }), line("2027-03-12"));
+    assert.equal(activityFile(line("2027-03-12 09:00"), { "calendars/early.cpm": EARLY }), line("2027-03-12 09:00"));
+  });
+
+  test("an expected finish on an activity that hasn't started, or a milestone, has a line of its own between calendar and codes", () => {
+    const sample = `A2200 "Install Storm Drain" 10d
+    calendar early
+    expected-finish 2027-03-26
+    codes Phase=Site
+
+M2900 "Utilities Complete" milestone finish
+    preds A2200 FS
+    expected-finish 2027-03-31
+`;
+    const files = { "calendars/early.cpm": EARLY, "codes/Phase.cpm": 'code Phase\n    value Site\n' };
+    assert.equal(activityFile(sample, files), sample);
+  });
+
+  test("on a milestone, an expected finish leaves out the time at its own end of that day's work, and keeps any other", () => {
+    const line = (edge: string, expectedFinish: string) => `M1 "x" milestone ${edge}\n    calendar early\n    expected-finish ${expectedFinish}\n`;
+    for (const [edge, own, other] of [["start", "07:00", "16:00"], ["finish", "16:00", "07:00"]] as const) {
+      assert.equal(activityFile(line(edge, `2027-03-26 ${own}`), { "calendars/early.cpm": EARLY }), line(edge, "2027-03-26"), edge);
+      assert.equal(activityFile(line(edge, `2027-03-26 ${other}`), { "calendars/early.cpm": EARLY }), line(edge, `2027-03-26 ${other}`), edge);
+    }
   });
 
   test("a finish at 00:00 is written as the day before when that day's default finish is 24:00", () => {

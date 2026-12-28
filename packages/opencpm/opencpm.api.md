@@ -1038,6 +1038,7 @@ const scheduleSchema: z.ZodObject<{
         duration: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
         progress: z.ZodDefault<z.ZodUnion<readonly [z.ZodDiscriminatedUnion<[z.ZodObject<{
             status: z.ZodLiteral<"not-started">;
+            expectedFinish: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">>;
         }, z.core.$strict>, z.ZodObject<{
             status: z.ZodLiteral<"in-progress">;
             actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
@@ -1096,6 +1097,7 @@ const scheduleSchema: z.ZodObject<{
         }>;
         progress: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
             status: z.ZodLiteral<"not-started">;
+            expectedFinish: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">>;
         }, z.core.$strict>, z.ZodObject<{
             status: z.ZodLiteral<"complete">;
             at: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;

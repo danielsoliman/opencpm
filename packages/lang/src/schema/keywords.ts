@@ -51,7 +51,7 @@ export const PROJECT_PROPERTIES = [
 ] as const;
 export const CALENDAR_PROPERTIES = ["scope", "hours-per-day", ...EXCEPTION_KINDS] as const;
 export const CODE_PROPERTIES = ["scope", "max-length", "secure", SORT_ORDER, "value"] as const;
-export const ACTIVITY_PROPERTIES = ["preds", "constraint", "calendar", "progress", "codes"] as const;
+export const ACTIVITY_PROPERTIES = ["preds", "constraint", "calendar", "progress", "expected-finish", "codes"] as const;
 
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number];

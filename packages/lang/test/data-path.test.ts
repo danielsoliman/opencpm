@@ -99,6 +99,10 @@ describe("bad states can't be written", () => {
     ["a complete activity with an expected finish", activity({ progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-12T16:00", ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
     ["a level of effort with an expected finish", levelOfEffort({ progress: { ...inProgress, ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
     ["an as-late-as-possible activity with an expected finish", activity({ constraint: { kind: "as-late-as-possible" }, progress: { ...inProgress, ...TO_DATE } }), "expectedFinish", "An as-late-as-possible activity can't have an expected finish: P6 ignores it"],
+    ["an as-late-as-possible activity that hasn't started, with an expected finish", activity({ constraint: { kind: "as-late-as-possible" }, progress: { status: "not-started", ...TO_DATE } }), "expectedFinish", "An as-late-as-possible activity can't have an expected finish: P6 ignores it"],
+    ["an as-late-as-possible milestone with an expected finish", milestone({ constraint: { kind: "as-late-as-possible" }, progress: { status: "not-started", ...TO_DATE } }), "expectedFinish", "An as-late-as-possible activity can't have an expected finish: P6 ignores it"],
+    ["a complete milestone with an expected finish", milestone({ progress: { status: "complete", at: "2027-02-08T08:00", ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
+    ["a level of effort that hasn't started, with an expected finish", levelOfEffort({ progress: { status: "not-started", ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
     ["a status that doesn't exist", activity({ progress: { ...inProgress, status: "started", ...TO_DATE } }), "status", "Invalid discriminator value. Expected 'not-started' | 'in-progress' | 'complete'"],
   ] as const) {
     test(`${what}, named with its path and message`, () => assert.deepEqual(problemIn(item), [["C0801", `activities[0].progress.${field}`, message]]));
@@ -135,6 +139,8 @@ describe("bad states can't be written", () => {
 describe("every union branch is accepted", () => {
   const branches: Record<string, unknown> = {
     "activity, not started": activity(),
+    "activity, not started, with an expected finish": activity({ progress: { status: "not-started", expectedFinish: "2027-03-26T16:00" } }),
+    "milestone, not started, with an expected finish": milestone({ progress: { status: "not-started", expectedFinish: "2027-03-31T08:00" } }),
     "as late as possible, with an expected finish that's undefined": activity({ constraint: { kind: "as-late-as-possible" }, progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240, expectedFinish: undefined } }),
     "activity, in progress": activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240 } }),
     "activity, in progress to an expected finish": activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", expectedFinish: "2027-03-12T16:00" } }),

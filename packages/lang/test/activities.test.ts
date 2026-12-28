@@ -321,6 +321,46 @@ describe("progress", () => {
     assert.deepEqual(saying('A1 "x" 5d', `${constraint}\n    ${progress}`), problem(where.line + 1));
   });
 
+  describe("the expected-finish line", () => {
+    const expectedFinish = "expected-finish 2027-03-26";
+
+    test("an activity that hasn't started and either milestone take one", () => {
+      for (const header of ['A2200 "x" 10d', 'M1 "x" milestone start', 'M1 "x" milestone finish']) {
+        const { activities, codes } = one(header, `${expectedFinish} 09:00`);
+        assert.deepEqual(codes, [], header);
+        assert.deepEqual(activities[0]?.progress, { status: "not-started", expectedFinish: { date: "2027-03-26", clock: "09:00" } }, header);
+      }
+    });
+
+    test("it needs a date, and nothing after it", () => {
+      assert.deepEqual(one('A1 "x" 5d', "expected-finish").codes, ["C0201"]);
+      assert.deepEqual(one('A1 "x" 5d', "expected-finish 2d").codes, ["C0201"]);
+      assert.deepEqual(one('A1 "x" 5d', `${expectedFinish} 2027-03-27`).codes, ["C0202"]);
+    });
+
+    const refused: [string, string, string, string][] = [
+      ["an activity in progress", 'A2100 "x" 5d', "progress started 2027-02-22 remaining 3d", "A2100 has started: write its expected finish on the progress line"],
+      ["an activity in progress that already has one there", 'A2100 "x" 5d', "progress started 2027-02-22 expected-finish 2027-03-12", "A2100 has started: write its expected finish on the progress line"],
+      ["a complete activity", 'A2100 "x" 5d', "progress complete 2027-02-22 2027-02-26", "A2100 is complete: remove its expected-finish line"],
+      ["a complete milestone", 'M2100 "x" milestone finish', "progress complete 2027-02-22", "M2100 is complete: remove its expected-finish line"],
+      ["a level of effort", 'L1 "x" level-of-effort', "calendar 5day", "A level of effort can't have an expected finish"],
+      ["a level of effort in progress", 'L1 "x" level-of-effort', "progress started 2027-02-22", "A level of effort can't have an expected finish"],
+      ["an as-late-as-possible activity", 'A2100 "x" 5d', "constraint as-late-as-possible", "A2100 is as late as possible, so it can't have an expected finish: P6 ignores it. Remove its expected-finish line."],
+      ["an as-late-as-possible milestone", 'M2100 "x" milestone start', "constraint as-late-as-possible", "M2100 is as late as possible, so it can't have an expected finish: P6 ignores it. Remove its expected-finish line."],
+    ];
+    for (const [what, header, line, message] of refused) {
+      test(`C0704 on ${what}, at the expected-finish line, above or below the other`, () => {
+        const problem = (at: number) => [{ code: "C0704", message, where: { ...where, line: at } }];
+        assert.deepEqual(saying(header, `${line}\n    ${expectedFinish}`), problem(where.line + 1));
+        assert.deepEqual(saying(header, `${expectedFinish}\n    ${line}`), problem(where.line));
+      });
+    }
+
+    test("a progress line that can't be read is the only problem reported", () => {
+      assert.deepEqual(one('A1 "x" 5d', `progress started 2027-02-22\n    ${expectedFinish}`).codes, ["C0701"]);
+    });
+  });
+
   test("a level of effort's progress line can't have an expected finish", () => {
     const expected = [{ code: "C0704", message: "A level of effort can't have an expected finish", where }];
     assert.deepEqual(saying('L1 "x" level-of-effort', "progress started 2027-02-22 expected-finish 2027-03-12"), expected);

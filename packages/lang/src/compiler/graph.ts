@@ -1,4 +1,4 @@
-import { actualsOf } from "../schema/actuals.ts";
+import { actualsOf, expectedFinishOf } from "../schema/actuals.ts";
 import type { ActivityId, CalendarId } from "../schema/ids.ts";
 import type { RelationshipType } from "../schema/keywords.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
@@ -12,7 +12,7 @@ export type Pins = ReadonlyMap<ActivityId, Pin>;
 export type Dates = { start: Moment; finish: Moment };
 
 export type Shape = { kind: "span"; minutes: number } | { kind: "point"; edge: "start" | "finish" | "zero" };
-export type Work = Shape | { kind: "until"; expectedFinish: Moment };
+export type Work = Shape | { kind: "until"; expectedFinish: Moment } | { kind: "milestone-until"; edge: "start" | "finish"; expectedFinish: Moment };
 
 export type Role =
   | { kind: "complete"; actualStart: Moment; actualFinish: Moment }
@@ -43,21 +43,31 @@ export type Graph = {
 const lasting = (minutes: number): Shape => (minutes === 0 ? { kind: "point", edge: "zero" } : { kind: "span", minutes });
 
 function workOf(activity: Activity): Work | undefined {
+  const date = expectedFinishOf(activity);
+  const expectedFinish = date === undefined ? undefined : momentFrom(date);
   switch (activity.kind) {
     case "milestone":
-      return { kind: "point", edge: activity.edge };
+      return expectedFinish === undefined ? { kind: "point", edge: activity.edge } : { kind: "milestone-until", edge: activity.edge, expectedFinish };
     case "level-of-effort":
       return undefined;
     case "activity": {
-      const { progress } = activity;
-      if (progress.status !== "in-progress") return lasting(activity.duration);
-      return progress.expectedFinish === undefined ? lasting(progress.remaining) : { kind: "until", expectedFinish: momentFrom(progress.expectedFinish) };
+      const { progress, duration } = activity;
+      if (progress.status === "in-progress" && progress.remaining !== undefined) return lasting(progress.remaining);
+      return expectedFinish === undefined ? lasting(duration) : { kind: "until", expectedFinish };
     }
   }
 }
 
-export const shapeFrom = (work: Work, calendar: WorkCalendar, start: Moment): Shape =>
-  work.kind === "until" ? lasting(Math.max(0, calendar.workBetween(start, work.expectedFinish))) : work;
+export function shapeFrom(work: Work, calendar: WorkCalendar, start: Moment): Shape {
+  switch (work.kind) {
+    case "until":
+      return lasting(Math.max(0, calendar.workBetween(start, work.expectedFinish)));
+    case "milestone-until":
+      return { kind: "point", edge: work.edge };
+    default:
+      return work;
+  }
+}
 
 function roleOf(activity: Activity, pin: Pin | undefined): Role {
   const actuals = actualsOf(activity);

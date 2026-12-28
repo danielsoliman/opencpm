@@ -1,4 +1,4 @@
-import { actualsOf } from "../schema/actuals.ts";
+import { expectedFinishOf } from "../schema/actuals.ts";
 import { whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { Activity, Schedule } from "../schema/schedule.ts";
 import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
@@ -11,8 +11,7 @@ const spoken = (at: LocalDateTime) => at.replace("T", " ");
 
 function expectedFinishes({ activities }: Schedule): ExpectedFinish[] {
   return activities.flatMap((activity, index) => {
-    const actuals = actualsOf(activity);
-    const expectedFinish = actuals.status === "in-progress" ? actuals.expectedFinish : undefined;
+    const expectedFinish = expectedFinishOf(activity);
     return expectedFinish === undefined ? [] : [{ activity, index, expectedFinish }];
   });
 }

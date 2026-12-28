@@ -29,7 +29,7 @@ import {
 } from "./lines.ts";
 import { checkLength, isBareWord, readActivityId, readCalendarId, readChoice, readMoment, readWorkTime, written, type TextMoment } from "./values.ts";
 
-type NotStarted = { status: "not-started" };
+type NotStarted = { status: "not-started"; expectedFinish?: TextMoment };
 type WorkLeft = { remaining: WorkTimeParts } | { expectedFinish: TextMoment };
 type Complete = { status: "complete"; actualStart: TextMoment; actualFinish: TextMoment };
 
@@ -38,7 +38,7 @@ type Header = { kind: "activity"; duration: WorkTimeParts } | { kind: "milestone
 export type ParsedKind =
   | { kind: "activity"; duration: WorkTimeParts; progress: NotStarted | ({ status: "in-progress"; actualStart: TextMoment } & WorkLeft) | Complete }
   | { kind: "milestone"; edge: "start" | "finish"; progress: NotStarted | { status: "complete"; at: TextMoment } }
-  | { kind: "level-of-effort"; progress: NotStarted | { status: "in-progress"; actualStart: TextMoment } | Complete };
+  | { kind: "level-of-effort"; progress: { status: "not-started" } | { status: "in-progress"; actualStart: TextMoment } | Complete };
 
 export type ParsedLag = { negative: boolean; time: WorkTimeParts };
 export type ParsedPredecessor = { id: ActivityId; type: RelationshipType; lag?: ParsedLag };
@@ -197,9 +197,9 @@ const LEVEL_OF_EFFORT_HAS_NO_EXPECTED_FINISH = "A level of effort can't have an 
 
 type ProgressWords = { status: "started" | "complete"; dates: TextMoment[]; left?: WorkLeft };
 
-function readExpectedFinish(words: readonly Word[], at: number, fail: Fail): WorkLeft | undefined {
+function readExpectedFinish(words: readonly Word[], at: number, fail: Fail, extraWords: "C0202" | "C0701"): { expectedFinish: TextMoment } | undefined {
   const read = readMoment(words, at, fail);
-  return read && expectEnd(words, read.next, fail, "C0701") ? { expectedFinish: read.moment } : undefined;
+  return read && expectEnd(words, read.next, fail, extraWords) ? { expectedFinish: read.moment } : undefined;
 }
 
 function readRemaining(words: readonly Word[], at: number, fail: Fail, hours: number | undefined): WorkLeft | undefined {
@@ -224,7 +224,7 @@ function readProgressWords(line: Line, id: string, kind: Header["kind"], fail: F
   const dates = readDates(dateWords, fail);
   if (dates === undefined) return undefined;
   if (leftAt === -1) return { status, dates };
-  const left = leftAt === remainingAt ? readRemaining(words, leftAt + 1, fail, hours) : readExpectedFinish(words, leftAt + 1, fail);
+  const left = leftAt === remainingAt ? readRemaining(words, leftAt + 1, fail, hours) : readExpectedFinish(words, leftAt + 1, fail, "C0701");
   return left && { status, dates, left };
 }
 
@@ -251,6 +251,23 @@ function withProgress(header: Header, id: string, line: Line | undefined, report
       if (read.status === "complete" && two) return { ...header, progress: { status: "complete", ...two } };
       return wrong();
   }
+}
+
+function withExpectedFinish(typed: ParsedKind, id: string, line: Line | undefined, report: Report): ParsedKind | undefined {
+  if (line === undefined) return typed;
+  const fail = failAt(report, line);
+  if (typed.kind === "level-of-effort") return fail("C0704", LEVEL_OF_EFFORT_HAS_NO_EXPECTED_FINISH);
+  if (typed.progress.status === "in-progress") return fail("C0704", `${id} has started: write its expected finish on the progress line`);
+  if (typed.progress.status === "complete") return fail("C0704", `${id} is complete: remove its expected-finish line`);
+  const read = readExpectedFinish(line.words, 1, fail, "C0202");
+  return read && { ...typed, progress: { status: "not-started", ...read } };
+}
+
+function ignoredExpectedFinish(typed: ParsedKind, constraint: ParsedConstraint | undefined): { on: ActivityProperty; instead: string } | undefined {
+  if (constraint?.kind !== "as-late-as-possible" || !("expectedFinish" in typed.progress)) return undefined;
+  return typed.progress.status === "in-progress"
+    ? { on: "progress", instead: "Write its remaining duration." }
+    : { on: "expected-finish", instead: "Remove its expected-finish line." };
 }
 
 function parseActivity(block: Block, wbs: string[], path: string, report: Report, hoursPerDay: HoursPerDay): ParsedActivity | undefined {
@@ -280,13 +297,13 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
   const predecessors = read("preds", readPredecessors);
   const constraint = read("constraint", readConstraint);
   const codes = read("codes", readCodes);
-  const typed = kind === undefined ? undefined : withProgress(kind, id ?? "This activity", lines.get("progress"), report, hours);
+  const named = id ?? "This activity";
+  const progressed = kind && withProgress(kind, named, lines.get("progress"), report, hours);
+  const typed = progressed && withExpectedFinish(progressed, named, lines.get("expected-finish"), report);
 
   if (broken || id === undefined || name === undefined || typed === undefined) return undefined;
-  const progressLine = lines.get("progress");
-  if (progressLine && constraint?.kind === "as-late-as-possible" && "expectedFinish" in typed.progress) {
-    return failAt(report, progressLine)("C0704", `${id} is as late as possible, so it can't have an expected finish: P6 ignores it. Write its remaining duration.`);
-  }
+  const ignored = ignoredExpectedFinish(typed, constraint);
+  if (ignored) return failAt(report, lines.get(ignored.on) ?? header)("C0704", `${id} is as late as possible, so it can't have an expected finish: P6 ignores it. ${ignored.instead}`);
   return {
     ...typed,
     id,

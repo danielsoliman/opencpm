@@ -3,10 +3,10 @@ import { cpSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, wri
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { DIST } from "../scripts/bundle.ts";
-import { criticalPathBlock, guideBlocks, runFromClinic, typeCheck, writeCheckConfig } from "./helpers/guide.ts";
+import { P6_EXPORT, criticalPathBlock, guideBlocks, runFromClinic, typeCheck, writeCheckConfig } from "./helpers/guide.ts";
 
 const GUIDE = readFileSync(join(DIST, "README.md"), "utf8");
-const PUBLIC_RUNTIME_NAMES = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "exportP6Xml", "summarizeNotRead", "formatWorkTime", "diagnosticCodes", "VERSION"];
+const PUBLIC_RUNTIME_NAMES = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "compareWithP6", "exportP6Xml", "summarizeNotRead", "formatWorkTime", "diagnosticCodes", "VERSION"];
 
 const folder = join(import.meta.dirname, "../../../.scratch/opencpm-guide");
 const tsBlocks = guideBlocks(GUIDE)
@@ -60,8 +60,44 @@ if (!imported.read) process.exit(1);
 
   test("every ts run block runs against the staged opencpm.mjs from examples/clinic and exits 0", () => {
     for (const { tag, file } of tsBlocks.filter(({ tag }) => tag === "ts run")) {
-      const { status, stderr } = runFromClinic(file);
+      const { status, stderr } = runFromClinic(file, P6_EXPORT);
       assert.equal(status, 0, `${tag} ${file}\n${stderr}`);
     }
+  });
+
+  describe("the script that compares a P6 file's dates", () => {
+    const script = () => {
+      const block = tsBlocks.find(({ code }) => code.includes("compareWithP6(read)"));
+      assert.ok(block);
+      return block.file;
+    };
+
+    test("matches every activity of the clinic's P6 export", () => {
+      const { stdout } = runFromClinic(script(), P6_EXPORT);
+      assert.equal(stdout, "6 of 6 activities match\n");
+    });
+
+    const afterEdit = (pattern: RegExp, replacement: string) => {
+      const xml = readFileSync(P6_EXPORT, "utf8");
+      const edited = xml.replace(pattern, replacement);
+      assert.notEqual(edited, xml);
+      const changed = join(folder, "changed.xml");
+      writeFileSync(changed, edited);
+      return runFromClinic(script(), changed).stdout.trimEnd().split("\n");
+    };
+
+    test("shows the footings' duration changed since the last F9, and nothing else", () => {
+      assert.deepEqual(afterEdit(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0"), [
+        "5 of 6 activities match",
+        "A1020: P6's dates don't fit { kind: 'duration', scheduleMinutes: 4800, p6Minutes: 2880 }",
+      ]);
+    });
+
+    test("shows both dates, and how many activities it may have thrown off, where a relationship was deleted", () => {
+      const intoPlumbing = /<Relationship>(?:(?!<\/Relationship>)[\s\S])*<SuccessorActivityObjectId>2837329<[\s\S]*?<\/Relationship>/;
+      const lines = afterEdit(intoPlumbing, "");
+      assert.ok(lines.includes("A1030: earlyStart is 2027-01-08T07:00 in P6, 2027-01-04T07:00 in OpenCPM"));
+      assert.ok(lines.includes("A1030: may have thrown off 2 more"));
+    });
   });
 });

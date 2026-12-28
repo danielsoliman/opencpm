@@ -214,6 +214,15 @@ export type CalendarId = z.infer<typeof calendarIdSchema>;
 const calendarIdSchema: z.core.$ZodBranded<z.ZodString, "CalendarId", "out">;
 
 // @public
+export function compareWithP6(read: {
+    schedule: Schedule;
+    activities: ReadonlyMap<string, {
+        limitations: readonly RecordedLimitation[];
+        stored: StoredDates;
+    }>;
+}): P6Comparison[];
+
+// @public
 export type Constraint = NonNullable<Activity["constraint"]>;
 
 // @public
@@ -643,6 +652,20 @@ export type LocalDateTime = z.infer<typeof localDateTimeSchema>;
 const localDateTimeSchema: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
 
 // @public
+export type NotComparedReason = {
+    kind: "complete";
+} | {
+    kind: "no-p6-dates";
+} | {
+    kind: "not-calculated";
+    code: Diagnostic["code"];
+} | {
+    kind: "import-limitation";
+    limitation: RecordedLimitation;
+    issue: CpmIssue;
+};
+
+// @public
 export type NotRead = Record<string, number>;
 
 // @public
@@ -674,6 +697,53 @@ export type P6Activity = {
     objectId: P6ObjectId;
     limitations: RecordedLimitation[];
     stored: StoredDates;
+};
+
+// @public
+export type P6Comparison = {
+    id: ActivityId;
+    result: "matches";
+} | {
+    id: ActivityId;
+    result: "stale";
+    conflicts: P6Conflict[];
+} | {
+    id: ActivityId;
+    result: "not-compared";
+    reason: NotComparedReason;
+} | {
+    id: ActivityId;
+    result: "unexplained";
+    differences: P6Difference[];
+    throwsOff: ActivityId[];
+} | {
+    id: ActivityId;
+    result: "thrown-off";
+    differences: P6Difference[];
+};
+
+// @public
+export type P6Conflict = {
+    kind: "duration";
+    scheduleMinutes: DurationMinutes;
+    p6Minutes: DurationMinutes;
+} | {
+    kind: "relationship";
+    predecessor: ActivityId;
+    type: Predecessor["type"];
+} | {
+    kind: "constraint";
+    constraint: Constraint;
+} | {
+    kind: "data-date";
+};
+
+// @public
+export type P6Difference = {
+    date: "earlyStart" | "earlyFinish" | "lateStart" | "lateFinish";
+    p6: LocalDateTime;
+    opencpm: LocalDateTime;
+    workMinutes: number;
 };
 
 // @public

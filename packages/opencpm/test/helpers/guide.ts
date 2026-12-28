@@ -1,10 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 const REPO = join(import.meta.dirname, "../../../..");
 const TSC = join(REPO, "node_modules/.bin/tsc");
 const CLINIC = join(REPO, "examples/clinic");
+export const P6_EXPORT = join(REPO, "packages/p6-xml/test/clinic-from-p6.xml");
 
 export type GuideBlock = { tag: string; code: string };
 
@@ -40,4 +41,13 @@ const outcome = ({ status, stdout, stderr }: { status: number | null; stdout: st
 
 export const typeCheck = (folder: string) => outcome(spawnSync(TSC, ["-p", folder], { encoding: "utf8" }));
 
-export const runFromClinic = (script: string) => outcome(spawnSync(process.execPath, [script], { cwd: CLINIC, encoding: "utf8" }));
+function clinicWith(p6File: string, folder: string): string {
+  cpSync(CLINIC, folder, { recursive: true });
+  cpSync(p6File, join(folder, "schedule.xml"));
+  return folder;
+}
+
+export function runFromClinic(script: string, p6File?: string) {
+  const cwd = p6File === undefined ? CLINIC : clinicWith(p6File, join(dirname(script), "clinic"));
+  return outcome(spawnSync(process.execPath, [script], { cwd, encoding: "utf8" }));
+}

@@ -137,7 +137,7 @@ The text holds only what a scheduler decides: activities, durations, logic, cale
 
 ## Checked against P6
 
-The tests load 13 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 42,838 compared dates match P6 to the minute. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
+The tests load 13 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 40,600 compared dates in 12 of them match P6 to the minute. The 13th is left out because its logic appears to have changed after P6's last F9. Activities OpenCPM doesn't schedule yet, such as resource dependent and level of effort, are held to P6's dates and left out of that count. So are eight whose stored dates no longer fit the file. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
 
 ## Status
 
@@ -151,7 +151,7 @@ The repository needs Node 24 and pnpm. Install with `pnpm install` and run the t
 |---|---|
 | `@opencpm/lang` | The language: what a schedule may hold, the parser, the CPM compiler, and `writeProject`, which writes a schedule back as text |
 | `opencpm` | The one package on npm: the library and the `opencpm` command (`check`, `schedule`, `import p6-xml`, `export p6-xml`, `--version`), built into one file with no imports |
-| `@opencpm/p6-xml` | P6 XML import and export |
+| `@opencpm/p6-xml` | P6 XML import and export, and the comparison with the dates stored in the file |
 
 ## Author
 

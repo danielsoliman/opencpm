@@ -1,10 +1,7 @@
 import type { Calculated } from "../src/schema/calculated.ts";
 
 export { canonical } from "./canonical.ts";
-export { calendarFor, momentFrom } from "../src/compiler/calendar.ts";
-export type { Moment, WorkCalendar } from "../src/compiler/calendar.ts";
-export { calculateWith as calculateWithPins } from "../src/compiler/calculate.ts";
-export type { ActivityDates, Pin, Pins } from "../src/compiler/graph.ts";
+export { calendarFor } from "../src/compiler/calendar.ts";
 
 function comparable(calculated: Calculated): string {
   const diagnostics = calculated.diagnostics.map(({ where: _where, text: _text, ...rest }) => JSON.stringify(rest)).sort();

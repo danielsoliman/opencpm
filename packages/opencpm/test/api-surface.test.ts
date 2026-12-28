@@ -142,12 +142,12 @@ describe("comparing a changed report with the committed one", () => {
     assert.deepEqual(edited("M3"), { lines: ['value added "P6Id" on P6ObjectId.brand', 'value removed "P6ObjectId" on P6ObjectId.brand'], bump: "breaking" });
   });
 
-  test("M4, a new error code: one value line, and the warning codes untouched", () => {
-    assert.deepEqual(edited("M4"), { lines: ['value added "C0999" on Diagnostic.code'], bump: "addition" });
+  test("M4, a new error code: one value line, naming the reason an activity isn't compared too, and the warning codes untouched", () => {
+    assert.deepEqual(edited("M4"), { lines: ['value added "C0999" on Diagnostic.code, NotComparedReason.code'], bump: "addition" });
   });
 
   test("M5, a retired error code: one value line, breaking", () => {
-    assert.deepEqual(edited("M5"), { lines: ['value removed "C0102" on Diagnostic.code'], bump: "breaking" });
+    assert.deepEqual(edited("M5"), { lines: ['value removed "C0102" on Diagnostic.code, NotComparedReason.code'], bump: "breaking" });
   });
 
   test("M6, totalFloatHours becomes a string: one retype, breaking", () => {
@@ -175,7 +175,7 @@ describe("comparing a changed report with the committed one", () => {
   });
 
   test("M12, a new code in every list in the report: one value line", () => {
-    assert.deepEqual(edited("M12"), { lines: ['value added "C0999" on Diagnostic.code, Calculated.diagnostics[].code'], bump: "addition" });
+    assert.deepEqual(edited("M12"), { lines: ['value added "C0999" on Diagnostic.code, NotComparedReason.code, Calculated.diagnostics[].code'], bump: "addition" });
   });
 
   test("M15, a warning code becomes an error code: the warnings lose it, breaking", () => {

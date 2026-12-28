@@ -24,15 +24,19 @@ export type {
   WbsNode,
   WbsRollup,
 } from "@opencpm/lang";
-export { exportP6Xml, importP6Xml, summarizeNotRead } from "@opencpm/p6-xml";
+export { compareWithP6, exportP6Xml, importP6Xml, summarizeNotRead } from "@opencpm/p6-xml";
 export type {
   CpmIssue,
   ExportResult,
   ImportResult,
+  NotComparedReason,
   NotRead,
   NotReadGroup,
   NotReadSummary,
   P6Activity,
+  P6Comparison,
+  P6Conflict,
+  P6Difference,
   P6ObjectId,
   P6Read,
   RecordedLimitation,

@@ -6,7 +6,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import { calculate } from "../../packages/lang/test/helpers/calculate.ts";
-import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
+import comparison from "../../packages/p6-xml/fixtures/comparison.json" with { type: "json" };
+import { LEFT_OUT, MATCHED_DATES, REAL_EXPORTS, TALLIED, TOTAL_MATCHED } from "../../packages/p6-xml/testkit/matchedDates.ts";
 import { PACKAGE_MANIFEST, REPO } from "../gen/pages.ts";
 import { run, withRunFolder } from "../gen/run.ts";
 import {
@@ -159,19 +160,13 @@ describe("the landing page", () => {
     }
   });
 
-  test("the P6 comparison counts the real exports and excludes the sample clinic and the out-of-sequence test schedule", () => {
-    const { "clinic-from-p6": clinic, p14, p15, p16, p17, p18, ...exports } = p6Counts;
-    for (const testSchedule of [p14, p15, p16, p17]) assert.deepEqual(Object.values(testSchedule.compared), [35, 35, 35, 35]);
-    assert.deepEqual(Object.values(p18.compared), [34, 34, 34, 34]);
-    const matched = (field: keyof typeof clinic.compared) =>
-      Object.values(exports).reduce((sum, { compared }) => sum + compared[field], 0).toLocaleString("en-US");
-    const total = Object.values(exports).flatMap(({ compared }) => Object.values(compared)).reduce((sum, count) => sum + count, 0);
-    assert.ok(landing.includes(`<b>${total.toLocaleString("en-US")}</b>`));
+  test("the P6 comparison shows the tally of the real exports, in all and by column", () => {
+    const shown = (count: number) => `<b>${count.toLocaleString("en-US")}</b>`;
+    assert.ok(landing.includes(shown(TOTAL_MATCHED)));
     assert.ok(landing.includes("Every one matches to the minute."));
-    for (const [column, field] of [["Early start", "earlyStart"], ["Early finish", "earlyFinish"], ["Late start", "lateStart"], ["Late finish", "lateFinish"]] as const) {
-      assert.ok(landing.includes(`<span>${column}</span><b>${matched(field)}</b>`), column);
+    for (const [column, date] of [["Early start", "earlyStart"], ["Early finish", "earlyFinish"], ["Late start", "lateStart"], ["Late finish", "lateFinish"]] as const) {
+      assert.ok(landing.includes(`<span>${column}</span>${shown(MATCHED_DATES[date])}`), column);
     }
-    assert.ok(Object.keys(exports).length > 0);
     assert.ok(linksTo(landing, "/checking-against-p6"));
   });
 
@@ -263,9 +258,9 @@ describe("Why your AI needs OpenCPM", () => {
     const withStatus = (status: string) => activities.filter((activity) => activity.progress.status === status).length;
     assert.equal(project.dataDate, "2026-06-17T00:00");
     assert.ok(why.includes(`${activities.length} activities, ${withStatus("complete")} complete and ${withStatus("in-progress")} in progress, with a data date of June 17, 2026`));
-    const { compared } = p6Counts.p09;
-    assert.ok(Object.values(compared).every((count) => count === compared.earlyStart));
-    assert.ok(why.includes(`scored the answers against ${(4 * compared.earlyStart).toLocaleString("en-US")} of them`));
+    const { matchedDates } = comparison.p09;
+    assert.ok(Object.values(matchedDates).every((count) => count === matchedDates.earlyStart));
+    assert.ok(why.includes(`scored the answers against ${(4 * matchedDates.earlyStart).toLocaleString("en-US")} of them`));
     const calculated = calculate(read.schedule);
     const p6Dated = activities.filter(
       (activity) => activity.progress.status !== "complete" && activity.constraint?.kind !== "as-late-as-possible" && read.activities.get(activity.id)?.stored.earlyStart !== undefined,
@@ -276,7 +271,7 @@ describe("Why your AI needs OpenCPM", () => {
       assert.ok(result?.result === "scheduled" && stored, activity.id);
       return (["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const).filter((field) => result[field] === stored[field]);
     });
-    assert.equal(matched.length, 4 * compared.earlyStart);
+    assert.equal(matched.length, 4 * matchedDates.earlyStart);
     assert.ok(why.includes(`OpenCPM matched all ${matched.length.toLocaleString("en-US")} of P6's dates.`));
   });
 
@@ -320,13 +315,14 @@ describe("Importing from P6", () => {
 describe("Checking against P6", () => {
   const checking = readPage("checking-against-p6.mdx");
 
-  test("imports the reader's own export, checks it and schedules it, with no clinic output shown", () => {
+  test("imports the reader's own export, checks it, schedules it and compares the dates, never naming the clinic", () => {
     assert.deepEqual(linesOf(checking), [
       "npx opencpm import p6-xml my-schedule.xml my-schedule",
       "npx opencpm check my-schedule",
       "npx opencpm schedule my-schedule",
+      "node check-dates.mjs",
     ]);
-    assert.deepEqual(commandsOf(checking).map((command) => command.shown), [{}, {}, {}]);
+    assert.deepEqual(commandsOf(checking).slice(0, 3).map((command) => command.shown), [{}, {}, {}]);
     assert.ok(!/clinic/i.test(checking));
   });
 
@@ -334,18 +330,50 @@ describe("Checking against P6", () => {
     for (const path of ["/quickstart", "/commands/schedule", "/library", "/limitations"]) assert.ok(linksTo(checking, path), path);
   });
 
-  test("the public API hands back P6's stored dates, and none differs for the clinic", () => {
-    const { read } = importP6Xml(readFileSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), "utf8"));
-    assert.ok(read);
-    const dates = calculate(read.schedule);
-    assert.ok(dates.calculated);
-    const fields = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const;
-    const differing = dates.activities.flatMap((activity) => {
-      const stored = read.activities.get(activity.id)?.stored;
-      assert.ok(stored && activity.result === "scheduled", activity.id);
-      return fields.filter((field) => stored[field] !== activity[field]).map((field) => `${activity.id} ${field}`);
+  const checkDatesAfter = (pattern: RegExp, replacement: string) =>
+    withRunFolder((folder) => {
+      const [script] = shownScripts(checking);
+      assert.ok(script);
+      const exportFile = join(folder, "my-schedule.xml");
+      const xml = readFileSync(exportFile, "utf8");
+      const edited = xml.replace(pattern, replacement);
+      assert.notEqual(edited, xml);
+      writeFileSync(exportFile, edited);
+      writeFileSync(join(folder, script.path), script.source);
+      const { status, stdout, stderr } = run("node", [script.path], folder);
+      assert.equal(status, 0, stderr);
+      return stdout.trimEnd().split("\n");
     });
-    assert.deepEqual(differing, []);
+
+  test("the script lists an activity whose duration changed without F9, as the page shows it", () => {
+    const [matches, stale, , , , ...listed] = checkDatesAfter(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0");
+    assert.deepEqual([matches, stale], ["matches       5", "stale         1"]);
+    assert.equal(listed.length, 1);
+    assert.ok(checking.includes(`\`${listed[0]}\``), listed[0]);
+  });
+
+  test("the script names the relationship, the constraint and the data date P6's dates don't fit", () => {
+    const lag = checkDatesAfter(/(<Lag>)16\.0/, "$140.0");
+    assert.ok(lag.includes("A1020 stale: relationship from A1010 SS"), lag.join("\n"));
+    const dataDate = checkDatesAfter(/(<DataDate>2027-01-)04/, "$105");
+    assert.ok(dataDate.includes("A1010 stale: data date"), dataDate.join("\n"));
+    const constraint = checkDatesAfter(/(?=<Id>A1030<\/Id>)/, "<PrimaryConstraintDate>2027-01-20T07:00:00</PrimaryConstraintDate><PrimaryConstraintType>Start On or After</PrimaryConstraintType>");
+    assert.ok(constraint.includes("A1030 stale: constraint start-on-or-after"), constraint.join("\n"));
+  });
+
+  test("the script lists the dates of the activity a deleted relationship moved, as unexplained", () => {
+    const listed = checkDatesAfter(/<Relationship>(?:(?!<\/Relationship>)[\s\S])*<SuccessorActivityObjectId>2837329<[\s\S]*?<\/Relationship>/, "");
+    assert.ok(listed.includes("A1030 unexplained: earlyStart is 2027-01-08T07:00 in P6, 2027-01-04T07:00 in OpenCPM"), listed.join("\n"));
+  });
+
+  test("says how many real exports the tests run, that one is left out of the count, and why", () => {
+    assert.ok(checking.includes(`runs against ${REAL_EXPORTS.length} real P6 exports`));
+    assert.equal(REAL_EXPORTS.length - TALLIED.length, 1);
+    assert.ok(checking.includes("One export is left out of the count of matching dates, because its logic appears to have changed after P6's last F9."));
+    const [unexplained, ...others] = comparison[LEFT_OUT].unexplained;
+    assert.deepEqual(others, []);
+    assert.equal(unexplained?.throwsOff.length, 8);
+    assert.ok(checking.includes("it throws off the late dates of eight others"));
   });
 });
 

@@ -150,6 +150,61 @@ for (const { path, fields } of unnamed) console.log(`Not brought in: ${path}, ${
 
 When `importP6Xml` can't import a file, it returns no `read`, and the diagnostics say why. A problem with its own code gets that code, such as C0902 for a mandatory constraint. Anything else is C0802: a file that's cut off, or one that holds something OpenCPM can't bring in yet, such as a WBS Summary activity. Show the user the message: it names the activity, calendar or code as P6 does, and what's wrong with it. `where.path` is the place in the P6 file, such as `Project.Activity[3].PlannedDuration`, or empty when the problem is the whole file. An error thrown on a file's text is a bug in OpenCPM. Passing something that isn't text throws too. Turn the imported schedule into text with `writeProject`.
 
+### Compare the dates with P6's
+
+A P6 XML file also holds the early and late dates from its last F9. `compareWithP6` calculates the schedule, compares its dates with those to the minute, and gives each activity one result.
+
+```ts
+import { readFileSync } from "node:fs";
+import { compareWithP6, importP6Xml } from "opencpm";
+
+const { read, diagnostics } = importP6Xml(readFileSync("schedule.xml", "utf8"));
+for (const diagnostic of diagnostics) console.error(diagnostic.code, diagnostic.message);
+if (!read) process.exit(1);
+
+const activities = compareWithP6(read);
+const matches = activities.filter(({ result }) => result === "matches");
+console.log(`${matches.length} of ${activities.length} activities match`);
+
+for (const activity of activities) {
+  if (activity.result === "stale") {
+    for (const conflict of activity.conflicts) console.log(`${activity.id}: P6's dates don't fit`, conflict);
+  }
+  if (activity.result === "unexplained") {
+    for (const { date, p6, opencpm } of activity.differences) console.log(`${activity.id}: ${date} is ${p6} in P6, ${opencpm} in OpenCPM`);
+    console.log(`${activity.id}: may have thrown off ${activity.throwsOff.length} more`);
+  }
+}
+```
+
+| `result` | What it means | What comes with it |
+| -- | -- | -- |
+| `matches` | Every date P6 stored is OpenCPM's date. | Nothing |
+| `stale` | P6's dates aren't possible with what the file says now. | `conflicts`: each duration, relationship, constraint or data date they don't fit |
+| `not-compared` | The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet. | `reason`. When its `kind` is `not-calculated`, look up its `code` in `diagnosticCodes`. |
+| `unexplained` | The dates differ, nothing explains it, and the difference starts here. | `differences`, and `throwsOff`: the IDs of the activities it may have thrown off |
+| `thrown-off` | The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it. | `differences` |
+
+Durations are in work minutes. So is each difference's `workMinutes`: the work time from P6's date to OpenCPM's on the activity's calendar, positive when OpenCPM's is later. It's 0 when there's no work time between them, such as 17:00 and 08:00 the next workday. A `thrown-off` activity can be on no `throwsOff` list, such as when only the project finish moved its late dates.
+
+A `stale` activity most likely means someone changed the file and didn't press F9. It could also be a bug in OpenCPM, so show the user what doesn't fit. The comparison sets each conflict aside, using P6's duration in place of a changed one, so that one edit doesn't make the activities around it differ. They can be `matches` while `calculate` gives them other dates.
+
+An `unexplained` activity is a clue that OpenCPM has a bug or something in the file isn't right. For either one, have the user press F9 in P6, export the file again and compare again. If the result is the same, open a GitHub issue.
+
+**A leveled schedule.** Leveling delays activities for resources, and OpenCPM doesn't level. Their early dates can be `unexplained`. Ask whether the schedule was leveled before calling it a bug.
+
+`compareWithP6` doesn't promise to catch every file edited without F9. The early and late dates come from the last F9. Everything else, actual dates included, is what the file says now. An edit that moves no compared date can leave no sign, and some edits don't show up as `stale`:
+
+- **An edit that loosens the schedule**, such as a deleted relationship, a shorter lag, a removed constraint or an earlier data date. P6's dates are still possible, so it shows up as `unexplained`.
+- **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity can be `stale`, with a duration conflict. Others can be `unexplained`.
+- **Actual dates entered without F9.** The activity itself is complete or in progress, and the ones after it can be `unexplained`.
+- **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
+- **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.
+
+One kind of activity is called `stale` when it isn't: one that hasn't started, with a remaining duration that differs from its planned duration. The import reads only the planned one.
+
+If your app reads P6 files its own way, pass an object with a `schedule` and an `activities` Map that gives each Activity ID its `limitations` (an empty list if none) and its `stored` dates. Anything else throws a `TypeError` that names the problem.
+
 ## 7. Use it in a browser
 
 The library is one file with no imports, so a page can load it straight from jsDelivr. Everything works there except `readProjectFolder`, which needs Node: pass `parseProject` the files' text yourself.

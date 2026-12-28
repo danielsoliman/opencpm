@@ -13,18 +13,24 @@ import {
   type Pins,
   type Schedule,
 } from "@opencpm/lang";
-import type { StoredDates } from "../read.ts";
+import type { StoredDates, StoredDurations } from "../read.ts";
 import { stopCode, type P6Dates } from "./treatment.ts";
 
-/** One date that differs: which one, P6's, OpenCPM's, and the work minutes from P6's to OpenCPM's on the activity's calendar, positive when OpenCPM's is later. The work time is 0 when only the clock time differs, such as 17:00 against 08:00 the next workday. */
-export type P6Difference = {
-  date: "earlyStart" | "earlyFinish" | "lateStart" | "lateFinish";
-  p6: LocalDateTime;
-  opencpm: LocalDateTime;
-  workMinutes: number;
-};
+/** One date or one duration that differs: which one, P6's and OpenCPM's. A date also holds the work minutes from P6's to OpenCPM's on the activity's calendar, positive when OpenCPM's is later. The work time is 0 when only the clock time differs, such as 17:00 against 08:00 the next workday. A duration's two values are in work minutes. */
+export type P6Difference =
+  | {
+      date: "earlyStart" | "earlyFinish" | "lateStart" | "lateFinish";
+      duration?: never;
+      p6: LocalDateTime;
+      opencpm: LocalDateTime;
+      workMinutes: number;
+    }
+  | { duration: "remaining" | "atCompletion"; date?: never; p6: number; opencpm: number };
 
-export type ComparedActivities = ReadonlyMap<ActivityId, { dates: P6Dates; stored: StoredDates }>;
+type DateDifference = Extract<P6Difference, { duration?: never }>;
+type DurationDifference = Extract<P6Difference, { date?: never }>;
+
+export type ComparedActivities = ReadonlyMap<ActivityId, { dates: P6Dates; stored: StoredDates; durations: StoredDurations }>;
 
 export type Searched =
   | { kind: "stopped"; code: Diagnostic["code"] }
@@ -34,11 +40,11 @@ export type Searched =
       thrownOff: ReadonlyMap<ActivityId, P6Difference[]>;
     };
 
-export const DATES = { early: ["earlyStart", "earlyFinish"], late: ["lateStart", "lateFinish"] } as const satisfies Record<string, readonly P6Difference["date"][]>;
+export const DATES = { early: ["earlyStart", "earlyFinish"], late: ["lateStart", "lateFinish"] } as const satisfies Record<string, readonly DateDifference["date"][]>;
 const PASSES = ["early", "late"] as const;
 type Pass = (typeof PASSES)[number];
 
-const differsIn = (pass: Pass, differences: readonly P6Difference[] = []) => differences.some(({ date }) => DATES[pass].some((name) => name === date));
+const differsIn = (pass: Pass, differences: readonly DateDifference[] = []) => differences.some(({ date }) => DATES[pass].some((name) => name === date));
 
 export function pinOf({ early, late }: P6Dates): Pin {
   return {
@@ -49,18 +55,42 @@ export function pinOf({ early, late }: P6Dates): Pin {
   };
 }
 
-function differencesNow(graph: Graph, calculated: Calculated, compared: ComparedActivities, pins: Pins): Map<number, P6Difference[]> {
+function differencesNow(graph: Graph, calculated: Calculated, compared: ComparedActivities, pins: Pins): Map<number, DateDifference[]> {
   const results = new Map(calculated.activities.map((result) => [result.id, result]));
-  const found = new Map<number, P6Difference[]>();
+  const found = new Map<number, DateDifference[]>();
   graph.nodes.forEach(({ activity: { id }, calendar }, index) => {
     const stored = compared.get(id)?.stored;
     const result = results.get(id);
     if (!stored || pins.has(id) || result?.result !== "scheduled") return;
-    const differences = PASSES.flatMap((pass) => DATES[pass]).flatMap((date): P6Difference[] => {
+    const differences = PASSES.flatMap((pass) => DATES[pass]).flatMap((date): DateDifference[] => {
       const p6 = stored[date];
       const opencpm = result[date];
       return p6 === undefined || p6 === opencpm ? [] : [{ date, p6, opencpm, workMinutes: calendar.workBetween(momentFrom(p6), momentFrom(opencpm)) }];
     });
+    if (differences.length > 0) found.set(index, differences);
+  });
+  return found;
+}
+
+const HALF_A_MINUTE = 0.5;
+
+function durationDifferences(graph: Graph, calculated: Calculated, compared: ComparedActivities): Map<number, DurationDifference[]> {
+  const results = new Map(calculated.activities.map((result) => [result.id, result]));
+  const found = new Map<number, DurationDifference[]>();
+  graph.nodes.forEach(({ activity, calendar }, index) => {
+    const p6 = compared.get(activity.id);
+    const result = results.get(activity.id);
+    if (!p6 || activity.kind !== "activity" || result?.result !== "scheduled") return;
+    const { remaining, atCompletion } = p6.durations;
+    const differs = (opencpm: number, stored: number) => Math.abs(opencpm - stored) > HALF_A_MINUTE;
+    const ours = { remaining: Math.round(result.durations.remainingHours * 60), atCompletion: Math.round(result.durations.atCompletionHours * 60) };
+    const start = activity.progress.status === "not-started" ? p6.dates.early.start : momentFrom(activity.progress.actualStart);
+    const startToFinish = () => calendar.workBetween(start, p6.dates.early.finish);
+    const differences: DurationDifference[] = [];
+    if (remaining !== undefined && differs(ours.remaining, remaining)) differences.push({ duration: "remaining", p6: remaining, opencpm: ours.remaining });
+    if (atCompletion !== undefined && differs(ours.atCompletion, atCompletion) && differs(startToFinish(), atCompletion)) {
+      differences.push({ duration: "atCompletion", p6: atCompletion, opencpm: ours.atCompletion });
+    }
     if (differences.length > 0) found.set(index, differences);
   });
   return found;
@@ -90,13 +120,15 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
   };
 
   const pins = new Map(held);
-  const firstDifferences = new Map<number, P6Difference[]>();
+  const firstDifferences = new Map<number, DateDifference[]>();
   const everDiffered: Record<Pass, Set<number>> = { early: new Set(), late: new Set() };
-  const unexplained = new Map<number, P6Difference[]>();
+  const unexplained = new Map<number, DateDifference[]>();
+  let durations: ReadonlyMap<number, DurationDifference[]> | undefined;
   for (;;) {
     const calculated = calculateWith(schedule, { pins });
     const code = stopCode(calculated);
     if (code !== undefined) return { kind: "stopped", code };
+    durations ??= durationDifferences(graph, calculated, compared);
     const found = differencesNow(graph, calculated, compared, pins);
     if (found.size === 0) break;
     for (const [index, differences] of found) {
@@ -110,7 +142,7 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
     }
   }
 
-  function throwsOff(start: number, differences: readonly P6Difference[]): ActivityId[] {
+  function throwsOff(start: number, differences: readonly DateDifference[]): ActivityId[] {
     const thrownOff = new Set<ActivityId>();
     for (const pass of PASSES.filter((pass) => differsIn(pass, differences))) {
       const reached = new Set([start]);
@@ -125,9 +157,13 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
     return [...thrownOff].sort();
   }
 
+  const withDurations = (index: number, differences: readonly DateDifference[]): P6Difference[] => [...differences, ...(durations?.get(index) ?? [])];
+  const onlyInDurations = [...(durations?.keys() ?? [])].filter((index) => !firstDifferences.has(index));
+  const starts = new Map([...unexplained, ...onlyInDurations.map((index): [number, DateDifference[]] => [index, []])]);
+
   return {
     kind: "searched",
-    unexplained: new Map([...unexplained].map(([index, differences]) => [idAt(index), { differences, throwsOff: throwsOff(index, differences) }])),
-    thrownOff: new Map([...firstDifferences].filter(([index]) => !unexplained.has(index)).map(([index, differences]) => [idAt(index), differences])),
+    unexplained: new Map([...starts].map(([index, differences]) => [idAt(index), { differences: withDurations(index, differences), throwsOff: throwsOff(index, differences) }])),
+    thrownOff: new Map([...firstDifferences].filter(([index]) => !starts.has(index)).map(([index, differences]) => [idAt(index), withDurations(index, differences)])),
   };
 }

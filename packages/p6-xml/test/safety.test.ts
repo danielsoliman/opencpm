@@ -42,6 +42,7 @@ const ORIGINAL = `<?xml version="1.0" encoding="UTF-8"?><APIBusinessObjects xmln
     <UseExpectedFinishDates>1</UseExpectedFinishDates>
     <UDF><TextValue>Okafor approved</TextValue><TypeObjectId>3</TypeObjectId></UDF>
     <Activity>
+      <ActualDuration>0.0</ActualDuration>
       <AtCompletionDuration>16.0</AtCompletionDuration>
       <CalendarObjectId>5</CalendarObjectId>
       <Code><TypeObjectId>71</TypeObjectId><ValueObjectId>710</ValueObjectId></Code>
@@ -171,7 +172,8 @@ describe("the anonymizer", () => {
   });
 
   test("keeps only the elements the reader reads", () => {
-    assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|AtCompletionDuration|xmlns/);
+    assert.doesNotMatch(fixture.xml, /Currency|Resource|UDF|ProjectList|ActualDuration|xmlns/);
+    assert.match(fixture.xml, /<AtCompletionDuration>16\.0<\/AtCompletionDuration>/);
     assert.match(fixture.xml, /<WBS>.*<SequenceNumber>2<\/SequenceNumber>/s);
     assert.deepEqual(scanForForbiddenWords(fixture.xml, [], []), []);
   });
@@ -181,7 +183,7 @@ describe("the anonymizer", () => {
       Currency: 1,
       "Project/ObjectId": 1,
       "Project/UDF": 1,
-      "Project/Activity/AtCompletionDuration": 1,
+      "Project/Activity/ActualDuration": 1,
       "Project/Relationship/ObjectId": 1,
       "Project/Relationship/PredecessorProjectObjectId": 1,
       "Project/Relationship/SuccessorProjectObjectId": 1,

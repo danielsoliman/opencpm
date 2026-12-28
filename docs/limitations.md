@@ -28,7 +28,6 @@ The reader skips these elements and names them in each file's not-read report.
 ### Dates and durations P6 calculates, and P6's internal IDs (never read: P6 recalculates or replaces them)
 
 - `Project/Activity/ActualDuration`
-- `Project/Activity/AtCompletionDuration`
 - `Project/Activity/FinishDate`
 - `Project/Activity/GUID`
 - `Project/Activity/PlannedFinishDate`

@@ -41,7 +41,7 @@ describe("criterion 9: where the differences start, and what each may have throw
     assert.deepEqual(resultsOf(comparisons), { A: "thrown-off", B: "thrown-off", C: "unexplained", D: "matches" });
     const { differences, throwsOff } = resultOf(comparisons, "C", "unexplained");
     assert.deepEqual(differences.map(({ date }) => date), ["lateStart", "lateFinish"]);
-    assert.ok(differences.every(({ workMinutes }) => workMinutes > 0));
+    assert.ok(differences.every((difference) => difference.date !== undefined && difference.workMinutes > 0));
     assert.deepEqual(throwsOff, ["A", "B"]);
   });
 

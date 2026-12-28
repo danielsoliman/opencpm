@@ -145,8 +145,15 @@ function withCauses(count: number, causes: number): Comparable {
   return { schedule: withoutConstraint(held, ...unexplained), activities: p6Dates(held), unexplained };
 }
 
+function withWrongDurations(count: number): Comparable {
+  const { schedule, activities } = untouched(count);
+  const wrong = new Map([...activities].map(([id, record]) => [id, { ...record, durations: { remaining: 1, atCompletion: 1 } }]));
+  return { schedule, activities: wrong, unexplained: [...wrong.keys()] };
+}
+
 const COMPARED: Record<string, { comparable: (count: number) => Comparable; maxRatio: number }> = {
   "untouched activities": { comparable: untouched, maxRatio: MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST },
+  "activities whose durations all differ": { comparable: withWrongDurations, maxRatio: MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST },
   "activities behind one unexplained one": { comparable: (count) => withCauses(count, 1), maxRatio: MAX_TIME_RATIO },
   "activities in a chain with 20 causes in a row": { comparable: (count) => withCauses(count, 20), maxRatio: MAX_TIME_RATIO },
 };

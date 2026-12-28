@@ -1,6 +1,6 @@
 ---
 title: "Checking against P6"
-description: "Run your own P6 schedule through OpenCPM and compare its dates with the ones P6 calculated."
+description: "Run your own P6 schedule through OpenCPM and compare its dates and durations with the ones P6 calculated."
 ---
 
 OpenCPM gives you the dates P6 gives you on F9, to the minute. You don't have to take that on faith. This page runs one of your own P6 schedules through OpenCPM and lines its dates up against P6's. Pick a schedule you know well. Every command runs in your work folder, the one you installed OpenCPM in; the [Quickstart](/quickstart) covers the install.
@@ -41,7 +41,7 @@ The [schedule page](/commands/schedule) shows what it prints.
 
 ## 4. Compare the dates
 
-A P6 XML file still holds the dates P6 calculated at its last F9. This script calculates the schedule and compares the early and late dates in the file with OpenCPM's. Save it as `check-dates.mjs` in your work folder:
+A P6 XML file still holds the dates P6 calculated at its last F9, and each activity's Remaining and At Completion durations. This script calculates the schedule and compares the early and late dates and those two durations with OpenCPM's. Save it as `check-dates.mjs` in your work folder:
 
 ```js check-dates.mjs
 import { readFileSync } from "node:fs";
@@ -77,8 +77,12 @@ for (const activity of activities) {
     }
   }
   if (activity.result === "unexplained") {
-    for (const { date, p6, opencpm } of activity.differences) {
-      console.log(`${activity.id} unexplained: ${date} is ${p6} in P6, ${opencpm} in OpenCPM`);
+    for (const difference of activity.differences) {
+      if (difference.date) {
+        console.log(`${activity.id} unexplained: ${difference.date} is ${difference.p6} in P6, ${difference.opencpm} in OpenCPM`);
+      } else {
+        console.log(`${activity.id} unexplained: ${difference.duration} is ${difference.p6 / 60}h in P6, ${difference.opencpm / 60}h in OpenCPM`);
+      }
     }
   }
 }
@@ -96,25 +100,25 @@ thrown-off    0
 not-compared  0
 ```
 
-This output is from a small schedule where every date matches. Under the counts, the script lists each stale and unexplained activity with what's wrong, such as `A1020 stale: duration is 80h in the file, 48h in P6's dates`.
+This output is from a small schedule where everything matches. Under the counts, the script lists each stale and unexplained activity with what's wrong, such as `A1020 stale: duration is 80h in the file, 48h in P6's dates`.
 
 ## When a date differs
 
 Every activity gets one of five results:
 
-- **matches.** Every date P6 stored is OpenCPM's date, to the minute.
+- **matches.** Every date and duration P6 stored is OpenCPM's, to the minute. P6 Professional counts At Completion from start to finish, and Primavera Cloud adds Actual and Remaining. Either one matches.
 - **stale.** P6's dates aren't possible with what the file says now. The script names what doesn't fit: a duration, a relationship, a constraint or the data date. Most likely someone changed it and didn't press F9. The script sets that change aside for the activities around it, so they can match here while step 3 gives them other dates.
-- **unexplained.** The dates differ, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule without F9, such as a deleted relationship or a shorter lag, shows up here too. So can the early dates of a schedule leveled in P6, because OpenCPM doesn't level.
+- **unexplained.** A date or a duration differs, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule without F9, such as a deleted relationship or a shorter lag, shows up here too. So can the early dates of a schedule leveled in P6, because OpenCPM doesn't level. When only At Completion differs, look for an actual start changed without F9.
 - **thrown-off.** The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it, or it moved the project finish. Look at the unexplained one first.
 - **not-compared.** The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet: a level of effort, an As Late As Possible activity, or one that's Resource Dependent, suspended, or has an expected finish date in P6. In a schedule set to Actual Dates, or to compute SS lag from the actual start, that's every activity. [Limitations](/limitations) lists what isn't calculated yet.
 
-For a stale or unexplained activity, press F9 in P6, export again and run the script again. If it's still there, open a GitHub issue with the Activity ID, P6's date and OpenCPM's date.
+For a stale or unexplained activity, press F9 in P6, export again and run the script again. If it's still there, open a GitHub issue with the Activity ID, P6's value and OpenCPM's.
 
-The script doesn't catch every file edited without F9. A change that moves no date can leave no sign. The [library guide](/library) lists the changes that don't show up as stale, and the one kind of activity that's called stale when it isn't.
+The script doesn't catch every file edited without F9. A change that moves no date or duration can leave no sign. The [library guide](/library) lists the changes that don't show up as stale, and the one kind of activity that's called stale when it isn't.
 
 ## How OpenCPM is tested
 
-Every change to OpenCPM runs against 13 real P6 exports. The test compares the early and late dates of every activity that isn't complete with the dates P6 stored, and fails when one is a minute off. A release can't be published while it fails.
+Every change to OpenCPM runs against 13 real P6 exports. The test compares the early and late dates of every activity that isn't complete with the ones P6 stored, and its Remaining and At Completion durations, and fails when one is a minute off. A release can't be published while it fails.
 
 Stale and not-compared activities are left out of the comparison. The tests hold how many there are in each export, so one more fails the test until someone reviews it.
 

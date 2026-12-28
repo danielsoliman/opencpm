@@ -55,6 +55,7 @@ const THROWS: Record<string, Bad[]> = {
     { args: [withA1010({ limitations: ["leveled"], stored: {} })], message: /: A1010 has the limitation "leveled", which OpenCPM doesn't know$/ },
     { args: [withA1010({ limitations: [], stored: { start: "2027-01-04T07:00" } })], message: /: A1010 stores start, which isn't an early or late date$/ },
     { args: [withA1010({ limitations: [], stored: { earlyStart: "2027-01-04" } })], message: /: A1010's earlyStart is "2027-01-04", not a date and time / },
+    { args: [withA1010({ limitations: [], stored: {}, durations: { remaining: "8" } })], message: /: A1010's remaining is "8", not a number of work minutes$/ },
   ],
   parseProject: [
     ...NOT_VALUES.map((value) => ({ args: [value], message: /^parseProject needs a list of \{ path, source \} files: / })),

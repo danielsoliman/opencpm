@@ -11,7 +11,7 @@ const TYPES = [
   ...["Calculated", "ActivityResult", "Durations", "Driver", "WbsRollup"],
   "Diagnostic",
   ...["ActivityId", "WbsCode", "CalendarId", "LocalDate", "LocalDateTime", "DurationMinutes", "LagMinutes"],
-  ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "P6ObjectId", "RecordedLimitation", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
+  ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "StoredDurations", "P6ObjectId", "RecordedLimitation", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
   ...["P6Comparison", "P6Conflict", "P6Difference", "NotComparedReason"],
 ];
 
@@ -34,8 +34,8 @@ test("the entry exports exactly the 10 public functions and 2 public values", ()
   assert.deepEqual(sorted(namesOf(false)), sorted([...FUNCTIONS, ...VALUES]));
 });
 
-test("the entry exports exactly the 39 public types", () => {
-  assert.equal(TYPES.length, 39);
+test("the entry exports exactly the 40 public types", () => {
+  assert.equal(TYPES.length, 40);
   assert.deepEqual(sorted(namesOf(true)), sorted(TYPES));
 });
 

@@ -91,8 +91,11 @@ export type StoredDates = {
   lateFinish?: LocalDateTime;
 };
 
-/** What the import kept about one activity beyond the `Schedule`: its ObjectId, its recorded limitations and its stored dates. */
-export type P6Activity = { objectId: P6ObjectId; limitations: RecordedLimitation[]; stored: StoredDates };
+/** The Remaining and At Completion durations P6 stored on an activity, in work minutes, not rounded. One P6 didn't write, or wrote as something other than a duration, is missing. */
+export type StoredDurations = { remaining?: number; atCompletion?: number };
+
+/** What the import kept about one activity beyond the `Schedule`: its ObjectId, its recorded limitations, its stored dates and its stored durations. */
+export type P6Activity = { objectId: P6ObjectId; limitations: RecordedLimitation[]; stored: StoredDates; durations: StoredDurations };
 
 /** A project, WBS or activity name the import cut because it was longer than P6 Professional holds, as Primavera Cloud allows: what it names, by project ID, WBS path or Activity ID, the full name P6 XML held, and how many of its characters the `Schedule` keeps. */
 export type ShortenedName = { of: "project" | "wbs" | "activity"; id: string; fullName: string; keptLength: number };
@@ -548,7 +551,7 @@ function recordOf(activity: PlacedActivity): P6Activity {
   const open = text(element, "Status") !== ACTIVITY_STATUS.complete;
   const calculatedByP6 = remaining.lateStart !== undefined || remaining.lateFinish !== undefined;
   const stored = open && calculatedByP6 && Object.keys(current).length === 0 ? remaining : current;
-  return { objectId: neededObjectId(item, fieldOf(activity, "ObjectId")), limitations, stored };
+  return { objectId: neededObjectId(item, fieldOf(activity, "ObjectId")), limitations, stored, durations: storedDurations(activity) };
 }
 
 const STORED_DATE_ELEMENTS = [
@@ -565,6 +568,22 @@ function storedDates(activity: PlacedActivity, item: Item, prefix: "" | "Remaini
     if (date) stored[key] = date.at;
   }
   return stored;
+}
+
+const STORED_DURATION_ELEMENTS = [
+  ["remaining", "RemainingDuration"],
+  ["atCompletion", "AtCompletionDuration"],
+] as const satisfies readonly (readonly [keyof StoredDurations, string])[];
+
+function storedDurations(activity: PlacedActivity): StoredDurations {
+  const durations: StoredDurations = {};
+  for (const [key, name] of STORED_DURATION_ELEMENTS) {
+    const { text: hours } = fieldOf(activity, name);
+    if (hours === undefined) continue;
+    const minutes = Number(hours) * 60;
+    if (Number.isFinite(minutes) && minutes >= 0) durations[key] = minutes;
+  }
+  return durations;
 }
 
 function linksTwoProjects(relationship: XmlElement): boolean {

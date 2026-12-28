@@ -541,7 +541,7 @@ describe("a file that would lose or misread something is refused, saying what is
 });
 
 describe("recorded per activity", () => {
-  test("expected finish, suspend and resume, the stored P6 dates and the ObjectId", () => {
+  test("expected finish, suspend and resume, the stored P6 dates and durations, and the ObjectId", () => {
     const result = read(
       p6({
         inside:
@@ -565,9 +565,22 @@ describe("recorded per activity", () => {
       objectId: "4242",
       limitations: ["expected-finish"],
       stored: { earlyStart: "2027-03-01T08:00", earlyFinish: "2027-03-01T16:00", lateStart: "2027-03-08T08:00", lateFinish: "2027-03-08T16:00" },
+      durations: { remaining: 480, atCompletion: 480 },
     });
     assert.deepEqual(result.activities.get("S1")?.limitations, ["suspend-resume"]);
     assert.deepEqual(result.activities.get("S2")?.limitations, ["suspend-resume"]);
+  });
+
+  test("P6's Remaining and At Completion, in work minutes; one that's missing or isn't a duration is left out", () => {
+    const durationsOf = (fields: Fields) => read(p6({ inside: wbs("100", "SITE", "Sitework") + activity("A1", fields) })).activities.get("A1")?.durations;
+    const started = { Status: "In Progress", ActualStartDate: "2027-02-26T08:00:00" };
+    assert.deepEqual(durationsOf({ ...started, RemainingDuration: "12.5", AtCompletionDuration: "20.0" }), { remaining: 750, atCompletion: 1200 });
+    assert.deepEqual(durationsOf({ RemainingDuration: "8.0", AtCompletionDuration: undefined }), { remaining: 480 });
+    assert.deepEqual(durationsOf({ ...started, RemainingDuration: "8.125", AtCompletionDuration: "8.125" }), { remaining: 487.5, atCompletion: 487.5 }, "not rounded");
+    for (const broken of [undefined, "", "banana", "-8.0", "Infinity"]) {
+      assert.deepEqual(durationsOf({ RemainingDuration: broken, AtCompletionDuration: "0.0" }), { atCompletion: 0 }, broken);
+      assert.deepEqual(durationsOf({ RemainingDuration: "8.0", AtCompletionDuration: broken }), { remaining: 480 }, broken);
+    }
   });
 
   test("a milestone keeps only the stored dates P6 wrote", () => {
@@ -821,7 +834,6 @@ describe("fields", () => {
       "Project/CalculateFloatBasedOnFinishDate": 1,
       "Project/ObjectId": 1,
       "Project/Activity/ActualDuration": 2,
-      "Project/Activity/AtCompletionDuration": 2,
       "Project/Activity/DurationType": 2,
       "Project/WBS/ProjectObjectId": 1,
       ProjectList: 1,

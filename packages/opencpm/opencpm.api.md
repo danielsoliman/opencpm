@@ -240,6 +240,7 @@ export function compareWithP6(read: {
     activities: ReadonlyMap<string, {
         limitations: readonly RecordedLimitation[];
         stored: StoredDates;
+        durations?: StoredDurations;
     }>;
 }): P6Comparison[];
 
@@ -732,6 +733,7 @@ export type P6Activity = {
     objectId: P6ObjectId;
     limitations: RecordedLimitation[];
     stored: StoredDates;
+    durations: StoredDurations;
 };
 
 // @public
@@ -776,9 +778,15 @@ export type P6Conflict = {
 // @public
 export type P6Difference = {
     date: "earlyStart" | "earlyFinish" | "lateStart" | "lateFinish";
+    duration?: never;
     p6: LocalDateTime;
     opencpm: LocalDateTime;
     workMinutes: number;
+} | {
+    duration: "remaining" | "atCompletion";
+    date?: never;
+    p6: number;
+    opencpm: number;
 };
 
 // @public
@@ -1133,6 +1141,12 @@ export type StoredDates = {
     earlyFinish?: LocalDateTime;
     lateStart?: LocalDateTime;
     lateFinish?: LocalDateTime;
+};
+
+// @public
+export type StoredDurations = {
+    remaining?: number;
+    atCompletion?: number;
 };
 
 // @public

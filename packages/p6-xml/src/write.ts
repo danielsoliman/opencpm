@@ -215,7 +215,7 @@ function durations(activity: Activity): { PlannedDuration?: string; RemainingDur
       return {};
     case "activity": {
       const remaining = activity.progress.status === "not-started" ? activity.duration : activity.progress.status === "in-progress" ? activity.progress.remaining : 0;
-      return { PlannedDuration: hours(activity.duration), RemainingDuration: hours(remaining) };
+      return { PlannedDuration: hours(activity.duration), ...(remaining === undefined ? {} : { RemainingDuration: hours(remaining) }) };
     }
   }
 }

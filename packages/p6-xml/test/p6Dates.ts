@@ -72,7 +72,8 @@ export const withDuration = (schedule: Schedule, id: string, days: number): Sche
 export const withRemaining = (schedule: Schedule, id: string, days: number): Schedule =>
   edited(schedule, id, (activity) => {
     assert.ok(activity.kind === "activity" && activity.progress.status === "in-progress");
-    return { ...activity, progress: { ...activity.progress, remaining: durationMinutesSchema.parse(minutes(days)) } };
+    const { status, actualStart } = activity.progress;
+    return { ...activity, progress: { status, actualStart, remaining: durationMinutesSchema.parse(minutes(days)) } };
   });
 
 export const withPredecessor = (schedule: Schedule, id: string, predecessor: string, type: Predecessor["type"], lagDays = 0): Schedule =>

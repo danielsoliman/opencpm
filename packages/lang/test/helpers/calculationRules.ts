@@ -21,7 +21,7 @@ function resultExpectedOf(activity: Activity): ActivityResult["result"] {
 
 function workLeft(activity: Activity): number {
   if (activity.kind !== "activity") return 0;
-  return activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
+  return activity.progress.status === "in-progress" ? (activity.progress.remaining ?? 0) : activity.duration;
 }
 
 const earlyOf = (result: ActivityResult): Dates | undefined =>

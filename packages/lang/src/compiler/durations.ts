@@ -14,8 +14,9 @@ function workMinutes({ duration: planned, progress }: Extract<Activity, { kind: 
     case "not-started":
       return { planned, remaining: planned, actual: 0, percentComplete: 0 };
     case "in-progress": {
+      const remaining = progress.remaining ?? 0;
       const actual = Math.max(0, calendar.workBetween(momentFrom(progress.actualStart), dataDate));
-      return { planned, remaining: progress.remaining, actual, percentComplete: percentComplete(planned, progress.remaining) };
+      return { planned, remaining, actual, percentComplete: percentComplete(planned, remaining) };
     }
     case "complete":
       return { planned, remaining: 0, actual: calendar.workBetween(momentFrom(progress.actualStart), momentFrom(progress.actualFinish)), percentComplete: 100 };

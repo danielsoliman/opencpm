@@ -48,6 +48,7 @@ function changedDuration(graph: Graph, index: number, treatment: Treatment): Cha
   if (activity.kind !== "activity" || activity.progress.status === "complete") return undefined;
   if (!hasP6Dates(treatment) || holdsOf(treatment).includes("held-with-unknown-duration")) return undefined;
   const scheduleMinutes = activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
+  if (scheduleMinutes === undefined) return undefined;
   const p6Minutes = calendar.workBetween(treatment.dates.late.start, treatment.dates.late.finish) as DurationMinutes;
   return p6Minutes === scheduleMinutes ? undefined : { kind: "duration", scheduleMinutes, p6Minutes };
 }
@@ -66,7 +67,8 @@ function withP6Dates(graph: Graph, index: number, treatment: Treatment, duration
 
 function withDuration(activity: Activity, duration: ChangedDuration | undefined): Activity {
   if (duration === undefined || activity.kind !== "activity") return activity;
-  if (activity.progress.status === "in-progress") return { ...activity, progress: { ...activity.progress, remaining: duration.p6Minutes } };
+  const { progress } = activity;
+  if (progress.status === "in-progress") return { ...activity, progress: { status: progress.status, actualStart: progress.actualStart, remaining: duration.p6Minutes } };
   return { ...activity, duration: duration.p6Minutes };
 }
 

@@ -95,7 +95,7 @@ function stretch(activity: Activity, by: number): Activity {
     ...activity,
     predecessors,
     duration: (activity.duration * by) as DurationMinutes,
-    progress: progress.status === "in-progress" ? { ...progress, remaining: (progress.remaining * by) as DurationMinutes } : progress,
+    progress: progress.status === "in-progress" && progress.remaining !== undefined ? { ...progress, remaining: (progress.remaining * by) as DurationMinutes } : progress,
   };
 }
 

@@ -151,11 +151,9 @@ const common = {
 
 const notStarted = z.strictObject({ status: z.literal("not-started") });
 const started = z.strictObject({ status: z.literal("in-progress"), actualStart: localDateTimeSchema });
-const inProgress = z.strictObject({
-  status: z.literal("in-progress"),
-  actualStart: localDateTimeSchema,
-  remaining: durationMinutesSchema,
-});
+const onlyOneOfTheTwo = z.never({ error: "An activity in progress has a remaining duration or an expected finish, not both" }).optional();
+const inProgress = started.extend({ remaining: durationMinutesSchema, expectedFinish: onlyOneOfTheTwo });
+const inProgressToDate = started.extend({ expectedFinish: localDateTimeSchema, remaining: onlyOneOfTheTwo });
 const complete = z.strictObject({
   status: z.literal("complete"),
   actualStart: localDateTimeSchema,
@@ -170,7 +168,7 @@ const activitySchema = z.discriminatedUnion("kind", [
     ...common,
     kind: z.literal("activity"),
     duration: durationMinutesSchema,
-    progress: z.discriminatedUnion("status", [notStarted, inProgress, complete]).default(notYetStarted),
+    progress: z.union([z.discriminatedUnion("status", [notStarted, inProgress, complete]), inProgressToDate]).default(notYetStarted),
   }),
   z.strictObject({
     ...common,
@@ -209,7 +207,7 @@ export type CodeDefinition = Schedule["codes"][number];
 export type CodeValueEntry = CodeDefinition["values"][number];
 /** A named node of the WBS, by its path of codes from the top, with its sort order when it has one. */
 export type WbsNode = Schedule["wbs"][number];
-/** An activity, by `kind`: `activity` (P6's Task Dependent), `milestone` (start or finish, no duration) or `level-of-effort`. Carries its predecessors, at most one constraint, its calendar when not the project's, and its progress. */
+/** An activity, by `kind`: `activity` (P6's Task Dependent), `milestone` (start or finish, no duration) or `level-of-effort`. Carries its predecessors, at most one constraint, its calendar when not the project's, and its progress. An `activity` in progress has a `remaining` duration or an `expectedFinish`, the date the field says it will finish, never both. */
 export type Activity = Schedule["activities"][number];
 /** An activity's constraint, by P6's name spelled out, such as `start-on-or-after`, with its date when it takes one. */
 export type Constraint = NonNullable<Activity["constraint"]>;

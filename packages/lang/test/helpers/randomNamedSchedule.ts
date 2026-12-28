@@ -131,16 +131,22 @@ const later = (moment: LocalDateTime, minutes: number) => localDateTimeFromMinut
 
 type Activity = Schedule["activities"][number];
 
+function withOddProgress(progress: Extract<Activity, { kind: "activity" }>["progress"], minutes: number) {
+  if (progress.status !== "in-progress") return progress;
+  const { status, remaining, expectedFinish } = progress;
+  const actualStart = later(progress.actualStart, minutes);
+  return expectedFinish === undefined ? { status, actualStart, remaining: remaining + minutes } : { status, actualStart, expectedFinish: later(expectedFinish, minutes) };
+}
+
 function withOddMinutes(activity: Activity, minutes: number): ActivityInput {
   const { constraint } = activity;
   const moved = { ...activity, ...(constraint && "at" in constraint && { constraint: { ...constraint, at: later(constraint.at, minutes) } }) };
   if (moved.kind !== "activity") return moved;
-  const { progress } = moved;
   return {
     ...moved,
     duration: moved.duration + minutes,
     predecessors: moved.predecessors.map((predecessor) => ({ ...predecessor, lag: predecessor.lag - minutes })),
-    progress: progress.status === "in-progress" ? { ...progress, actualStart: later(progress.actualStart, minutes), remaining: progress.remaining + minutes } : progress,
+    progress: withOddProgress(moved.progress, minutes),
   };
 }
 

@@ -1008,17 +1008,23 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>>;
         kind: z.ZodLiteral<"activity">;
         duration: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
-        progress: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        progress: z.ZodDefault<z.ZodUnion<readonly [z.ZodDiscriminatedUnion<[z.ZodObject<{
             status: z.ZodLiteral<"not-started">;
         }, z.core.$strict>, z.ZodObject<{
             status: z.ZodLiteral<"in-progress">;
             actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
             remaining: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
+            expectedFinish: z.ZodOptional<z.ZodNever>;
         }, z.core.$strict>, z.ZodObject<{
             status: z.ZodLiteral<"complete">;
             actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
             actualFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
-        }, z.core.$strict>], "status">>;
+        }, z.core.$strict>], "status">, z.ZodObject<{
+            status: z.ZodLiteral<"in-progress">;
+            actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+            expectedFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+            remaining: z.ZodOptional<z.ZodNever>;
+        }, z.core.$strict>]>>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
         name: z.ZodString;

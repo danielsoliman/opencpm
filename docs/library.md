@@ -43,6 +43,8 @@ console.log(dates.calculated ? `Finish: ${dates.project.finish}` : "Not calculat
 
 `parseProject` returns a `schedule` only when nothing is wrong. Otherwise it returns every error it found, each located by file and line, or by a path in the data when no single line holds it. `calculate` adds warnings, such as open ends, and limitations: things OpenCPM doesn't calculate yet. When `calculated` is `false`, its diagnostics say why.
 
+One warning needs an answer from the user: C0705, an activity that isn't complete and whose expected finish isn't after the data date. It has 0 days remaining, so unfinished work looks finished. Ask for a new date, or whether the activity is complete. Never make one up.
+
 ## 3. Print the critical path with total float
 
 Durations and lags are counted in work minutes, and float in work hours. `formatWorkTime` spells a count of minutes the way `.cpm` writes it, such as `2d4h` or `-1d`, a day being the calendar's `hoursPerDay`.
@@ -127,7 +129,7 @@ Each file is `{ path, source }`. Write each `source` to its `path` under the pro
 
 ## 6. Import and export P6 XML
 
-`importP6Xml` reads one P6 project from P6 XML text. Pass it `readFileSync("schedule.xml", "utf8")` from `node:fs`. Anything OpenCPM doesn't model yet is counted in `notRead`, never dropped silently, and `summarizeNotRead` groups those counts for a report. A project, WBS or activity name longer than P6 Professional holds is cut to its limit, and `shortenedNames` lists it in full. `exportP6Xml` writes P6 XML for P6 to import and calculate.
+`importP6Xml` reads one P6 project from P6 XML text. Pass it `readFileSync("schedule.xml", "utf8")` from `node:fs`. Anything OpenCPM doesn't model yet is counted in `notRead`, never dropped silently, and `summarizeNotRead` groups those counts for a report. A project, WBS or activity name longer than P6 Professional holds is cut to its limit, and `shortenedNames` lists it in full. An Expected Finish that didn't come in is in `expectedFinishesLeftOut`, with its `reason`: `option-off` when P6 wasn't using Expected Finish dates, `complete`, `level-of-effort`, or `as-late-as-possible`. `exportP6Xml` writes P6 XML for P6 to import and calculate.
 
 ```ts
 import { exportP6Xml, importP6Xml, parseProject, readProjectFolder, summarizeNotRead } from "opencpm";

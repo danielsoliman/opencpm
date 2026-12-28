@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { calculate } from "./helpers/calculate.ts";
 import { parse } from "./helpers/project.ts";
 
 const language = readFileSync(join(import.meta.dirname, "..", "..", "..", "LANGUAGE.md"), "utf8");
@@ -54,4 +55,31 @@ test("LANGUAGE.md's 5day sample is a Global calendar, and its 6day sample a proj
 test("LANGUAGE.md's code uses no retired spelling", () => {
   const offenders = [...samples, ...inlineCode].filter((code) => RETIRED.some((retired) => retired.test(code)));
   assert.deepEqual(offenders, []);
+});
+
+test("LANGUAGE.md's sample with an expected finish finishes on it, with no warning about the date", () => {
+  const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
+  assert.ok(schedule);
+  const { activities, diagnostics } = calculate(schedule);
+  const drain = activities.find(({ id }) => id === "A2050");
+  assert.ok(drain?.result === "scheduled");
+  assert.equal(drain.earlyFinish, "2027-03-05T16:00");
+  assert.equal(drain.durations.remainingHours, 40);
+  assert.deepEqual(
+    diagnostics.filter(({ code }) => code === "C0705" || code === "C0706"),
+    [],
+  );
+});
+
+test("LANGUAGE.md tells an AI what to do about C0705: the schedule isn't done, ask, and make up nothing", () => {
+  const rule = language.split("\n").find((line) => line.startsWith("- C0705"));
+  assert.ok(rule);
+  for (const sentence of [
+    "A check that shows C0705 isn't finished, even though it exits 0.",
+    "Ask the scheduler for a new date, or whether the activity is complete.",
+    "Never make up a date, and never write in a remaining duration of 0.",
+  ]) {
+    assert.ok(rule.includes(sentence), sentence);
+  }
+  assert.match(language.split("## When you finish writing")[1] ?? "", /C0705/);
 });

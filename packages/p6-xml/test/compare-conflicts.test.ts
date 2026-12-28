@@ -189,7 +189,7 @@ describe("how close P6's date has to be to the limit", () => {
 });
 
 describe("criterion 7: one edit blames one activity", () => {
-  const chain = `A "a" 1d\n\nB "b" 1d\n    preds A FS\n\nC "c" 1d\n    preds B FS\n\nD "d" 1d\n    preds C FS\n`;
+  const chain = `A "a" 1d\n\nB "b" 1d\n    preds A FS\n\nC "c" 1d\n    preds B FS+2d\n\nD "d" 1d\n    preds C FS\n`;
 
   test("a longer lag that sets early dates", () => {
     const schedule = madeUp(`${chain}\nZ "z" 40d\n`);

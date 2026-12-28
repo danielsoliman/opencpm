@@ -31,8 +31,9 @@ test(`in ${SCHEDULES} more, an activity made 8 hours longer after the calculatio
       const [{ id, duration }] = notStartedWithDuration(schedule) as [ReturnType<typeof notStartedWithDuration>[number]];
       const scheduleMinutes = durationMinutesSchema.parse(duration + EIGHT_HOURS);
       const longer = edited(schedule, id, (activity) => ({ ...activity, duration: scheduleMinutes }));
-      const { conflicts } = resultOf(compareWithP6({ schedule: longer, activities: p6Dates(schedule) }), id, "stale");
-      assert.deepEqual(conflicts.filter(({ kind }) => kind === "duration"), [{ kind: "duration", scheduleMinutes, p6Minutes: duration }], textOf(schedule));
+      const comparisons = compareWithP6({ schedule: longer, activities: p6Dates(schedule) });
+      assert.deepEqual(resultOf(comparisons, id, "stale").conflicts, [{ kind: "duration", scheduleMinutes, p6Minutes: duration }], textOf(schedule));
+      assert.deepEqual(comparisons.filter((comparison) => comparison.id !== id && comparison.result !== "matches" && comparison.result !== "not-compared"), [], textOf(schedule));
     },
   );
 });

@@ -162,6 +162,7 @@ test("criterion 13: anything but a read is refused, naming the activity and the 
     ["a limitation OpenCPM doesn't know", withEntry({ limitations: ["leveled"], stored }), /B has the limitation "leveled", which OpenCPM doesn't know$/],
     ["an undefined limitation", withEntry({ limitations: [undefined], stored }), /B has the limitation undefined/],
     ["an entry with no stored dates", withEntry({ limitations: [] }), /B has no stored dates/],
+    ["stored dates in a Map", withEntry({ limitations: [], stored: new Map(Object.entries(stored)) }), /B has no stored dates/],
     ["a stored field that isn't a date", withEntry({ limitations: [], stored: { ...stored, totalFloat: 0 } }), /B stores totalFloat, which isn't an early or late date$/],
     ["a stored date with seconds", withEntry({ limitations: [], stored: { ...stored, earlyStart: "2027-01-12T08:00:00" } }), /B's earlyStart is "2027-01-12T08:00:00", not a date and time such as/],
     ["a stored date that's null", withEntry({ limitations: [], stored: { ...stored, lateFinish: null } }), /B's lateFinish is null/],

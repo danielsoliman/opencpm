@@ -22,7 +22,7 @@ function refuse(wrong: string): never {
   throw new TypeError(`compareWithP6 needs the read importP6Xml returns: ${wrong}`);
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isObject = (value: unknown): value is Record<string, unknown> => Object.prototype.toString.call(value) === "[object Object]";
 const isMap = (value: unknown): value is ReadonlyMap<unknown, unknown> => Object.prototype.toString.call(value) === "[object Map]";
 const isStoredDate = (name: string): name is keyof StoredDates => [...DATES.early, ...DATES.late].some((date) => date === name);
 

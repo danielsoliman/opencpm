@@ -127,5 +127,371 @@ BEFORE-EARLIER-NEXT "Follows BEFORE-EARLIER" 2d
 START-AFTER-NEXT "Follows START-AFTER" 2d
     preds START-AFTER FS
 
+wbs TO-COME "Not started"
+
+N-LONG "Shrinks to its date" 10d
+    preds MOBILIZE FS
+    expected-finish 2027-03-12
+
+N-SHORT "Grows to its date" 2d
+    preds MOBILIZE FS
+    expected-finish 2027-03-12
+
+N-SATURDAY "Date on a Saturday" 5d
+    preds MOBILIZE FS
+    expected-finish 2027-03-13 16:00
+
+N-HOLIDAY "Date on a holiday" 5d
+    preds MOBILIZE FS
+    expected-finish 2027-03-18 16:00
+
+N-MORNING "Date at 09:00" 5d
+    preds MOBILIZE FS
+    expected-finish 2027-03-12 09:00
+
+N-LUNCH "Date at lunch" 5d
+    preds MOBILIZE FS
+    expected-finish 2027-03-12 11:30
+
+N-PASSED "Date before the data date" 5d
+    preds MOBILIZE FS
+    expected-finish 2027-03-03
+
+N-DATADATE "Date at the data date" 5d
+    preds MOBILIZE FS
+    expected-finish 2027-03-08 00:00
+
+N-HELD "Predecessor holds it past its date" 5d
+    preds DIG FS
+    expected-finish 2027-03-12
+
+N-FREED "Predecessor finishes before its date" 5d
+    preds DIG FS
+    expected-finish 2027-03-24
+
+N-SIDE "Starts with its predecessor" 5d
+    preds DIG SS+3d
+    expected-finish 2027-03-24
+
+N-TOGETHER "Finishes after its predecessor, inside its date" 5d
+    preds DIG FF
+    expected-finish 2027-03-24
+
+N-ON-LATER "Finish On later than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on 2027-03-17
+    expected-finish 2027-03-12
+
+N-ON-EARLIER "Finish On earlier than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on 2027-03-10
+    expected-finish 2027-03-12
+
+N-AFTER-LATER "Finish On or After later than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on-or-after 2027-03-17
+    expected-finish 2027-03-12
+
+N-BEFORE-EARLIER "Finish On or Before earlier than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on-or-before 2027-03-10
+    expected-finish 2027-03-12
+
+N-START-ON "Start On before its date" 5d
+    preds MOBILIZE FS
+    constraint start-on 2027-03-10
+    expected-finish 2027-03-12
+
+N-START-AFTER "Start On or After before its date" 5d
+    preds MOBILIZE FS
+    constraint start-on-or-after 2027-03-10
+    expected-finish 2027-03-12
+
+N-START-PAST "Start On after its date" 5d
+    preds MOBILIZE FS
+    constraint start-on 2027-03-16
+    expected-finish 2027-03-12
+
+N-START-BEFORE "Start On or Before" 5d
+    preds MOBILIZE FS
+    constraint start-on-or-before 2027-03-10
+    expected-finish 2027-03-12
+
+N-LONG-NEXT "Follows N-LONG" 2d
+    preds N-LONG FS
+
+N-SHORT-NEXT "Follows N-SHORT" 2d
+    preds N-SHORT FS
+
+N-SATURDAY-NEXT "Follows N-SATURDAY" 2d
+    preds N-SATURDAY FS
+
+N-HOLIDAY-NEXT "Follows N-HOLIDAY" 2d
+    preds N-HOLIDAY FS
+
+N-MORNING-NEXT "Follows N-MORNING" 2d
+    preds N-MORNING FS
+
+N-LUNCH-NEXT "Follows N-LUNCH" 2d
+    preds N-LUNCH FS
+
+N-PASSED-NEXT "Follows N-PASSED" 2d
+    preds N-PASSED FS
+
+N-DATADATE-NEXT "Follows N-DATADATE" 2d
+    preds N-DATADATE FS
+
+N-HELD-NEXT "Follows N-HELD" 2d
+    preds N-HELD FS
+
+N-FREED-NEXT "Follows N-FREED" 2d
+    preds N-FREED FS
+
+N-SIDE-NEXT "Follows N-SIDE" 2d
+    preds N-SIDE FS
+
+N-TOGETHER-NEXT "Follows N-TOGETHER" 2d
+    preds N-TOGETHER FS
+
+N-ON-LATER-NEXT "Follows N-ON-LATER" 2d
+    preds N-ON-LATER FS
+
+N-ON-EARLIER-NEXT "Follows N-ON-EARLIER" 2d
+    preds N-ON-EARLIER FS
+
+N-AFTER-LATER-NEXT "Follows N-AFTER-LATER" 2d
+    preds N-AFTER-LATER FS
+
+N-BEFORE-EARLIER-NEXT "Follows N-BEFORE-EARLIER" 2d
+    preds N-BEFORE-EARLIER FS
+
+N-START-ON-NEXT "Follows N-START-ON" 2d
+    preds N-START-ON FS
+
+N-START-AFTER-NEXT "Follows N-START-AFTER" 2d
+    preds N-START-AFTER FS
+
+N-START-PAST-NEXT "Follows N-START-PAST" 2d
+    preds N-START-PAST FS
+
+N-START-BEFORE-NEXT "Follows N-START-BEFORE" 2d
+    preds N-START-BEFORE FS
+
+wbs MILESTONES "Milestones"
+
+S-LATER "Start, date later than its logic" milestone start
+    preds MOBILIZE FS
+    expected-finish 2027-03-12
+
+S-EARLIER "Start, date earlier than its logic" milestone start
+    preds DIG FS
+    expected-finish 2027-03-10
+
+S-PASSED "Start, date before the data date" milestone start
+    preds MOBILIZE FS
+    expected-finish 2027-03-03
+
+S-SATURDAY "Start, date on a Saturday" milestone start
+    preds MOBILIZE FS
+    expected-finish 2027-03-13 12:00
+
+S-HOLIDAY "Start, date on a holiday" milestone start
+    preds MOBILIZE FS
+    expected-finish 2027-03-18 12:00
+
+S-MORNING "Start, date at 09:00" milestone start
+    preds MOBILIZE FS
+    expected-finish 2027-03-12 09:00
+
+S-START-ON-1 "Start, Start On later than a date later than its logic" milestone start
+    preds MOBILIZE FS
+    constraint start-on 2027-03-17
+    expected-finish 2027-03-12
+
+S-START-ON-2 "Start, Start On later than a date earlier than its logic" milestone start
+    preds DIG FS
+    constraint start-on 2027-03-24
+    expected-finish 2027-03-10
+
+S-START-ON-AFTER-1 "Start, Start On or After later than a date later than its logic" milestone start
+    preds MOBILIZE FS
+    constraint start-on-or-after 2027-03-17
+    expected-finish 2027-03-12
+
+S-START-ON-AFTER-2 "Start, Start On or After later than a date earlier than its logic" milestone start
+    preds DIG FS
+    constraint start-on-or-after 2027-03-24
+    expected-finish 2027-03-10
+
+S-FINISH-ON-1 "Start, Finish On later than a date later than its logic" milestone start
+    preds MOBILIZE FS
+    constraint finish-on 2027-03-17
+    expected-finish 2027-03-12
+
+S-FINISH-ON-2 "Start, Finish On later than a date earlier than its logic" milestone start
+    preds DIG FS
+    constraint finish-on 2027-03-24
+    expected-finish 2027-03-10
+
+S-FINISH-ON-AFTER-1 "Start, Finish On or After later than a date later than its logic" milestone start
+    preds MOBILIZE FS
+    constraint finish-on-or-after 2027-03-17
+    expected-finish 2027-03-12
+
+S-FINISH-ON-AFTER-2 "Start, Finish On or After later than a date earlier than its logic" milestone start
+    preds DIG FS
+    constraint finish-on-or-after 2027-03-24
+    expected-finish 2027-03-10
+
+F-LATER "Finish, date later than its logic" milestone finish
+    preds MOBILIZE FS
+    expected-finish 2027-03-12
+
+F-EARLIER "Finish, date earlier than its logic" milestone finish
+    preds DIG FS
+    expected-finish 2027-03-10
+
+F-PASSED "Finish, date before the data date" milestone finish
+    preds MOBILIZE FS
+    expected-finish 2027-03-03
+
+F-SATURDAY "Finish, date on a Saturday" milestone finish
+    preds MOBILIZE FS
+    expected-finish 2027-03-13 12:00
+
+F-HOLIDAY "Finish, date on a holiday" milestone finish
+    preds MOBILIZE FS
+    expected-finish 2027-03-18 12:00
+
+F-MORNING "Finish, date at 09:00" milestone finish
+    preds MOBILIZE FS
+    expected-finish 2027-03-12 09:00
+
+F-START-ON-1 "Finish, Start On later than a date later than its logic" milestone finish
+    preds MOBILIZE FS
+    constraint start-on 2027-03-17
+    expected-finish 2027-03-12
+
+F-START-ON-2 "Finish, Start On later than a date earlier than its logic" milestone finish
+    preds DIG FS
+    constraint start-on 2027-03-24
+    expected-finish 2027-03-10
+
+F-START-ON-AFTER-1 "Finish, Start On or After later than a date later than its logic" milestone finish
+    preds MOBILIZE FS
+    constraint start-on-or-after 2027-03-17
+    expected-finish 2027-03-12
+
+F-START-ON-AFTER-2 "Finish, Start On or After later than a date earlier than its logic" milestone finish
+    preds DIG FS
+    constraint start-on-or-after 2027-03-24
+    expected-finish 2027-03-10
+
+F-FINISH-ON-1 "Finish, Finish On later than a date later than its logic" milestone finish
+    preds MOBILIZE FS
+    constraint finish-on 2027-03-17
+    expected-finish 2027-03-12
+
+F-FINISH-ON-2 "Finish, Finish On later than a date earlier than its logic" milestone finish
+    preds DIG FS
+    constraint finish-on 2027-03-24
+    expected-finish 2027-03-10
+
+F-FINISH-ON-AFTER-1 "Finish, Finish On or After later than a date later than its logic" milestone finish
+    preds MOBILIZE FS
+    constraint finish-on-or-after 2027-03-17
+    expected-finish 2027-03-12
+
+F-FINISH-ON-AFTER-2 "Finish, Finish On or After later than a date earlier than its logic" milestone finish
+    preds DIG FS
+    constraint finish-on-or-after 2027-03-24
+    expected-finish 2027-03-10
+
+S-LATER-NEXT "Follows S-LATER" 2d
+    preds S-LATER FS
+
+S-EARLIER-NEXT "Follows S-EARLIER" 2d
+    preds S-EARLIER FS
+
+S-PASSED-NEXT "Follows S-PASSED" 2d
+    preds S-PASSED FS
+
+S-SATURDAY-NEXT "Follows S-SATURDAY" 2d
+    preds S-SATURDAY FS
+
+S-HOLIDAY-NEXT "Follows S-HOLIDAY" 2d
+    preds S-HOLIDAY FS
+
+S-MORNING-NEXT "Follows S-MORNING" 2d
+    preds S-MORNING FS
+
+S-START-ON-1-NEXT "Follows S-START-ON-1" 2d
+    preds S-START-ON-1 FS
+
+S-START-ON-2-NEXT "Follows S-START-ON-2" 2d
+    preds S-START-ON-2 FS
+
+S-START-ON-AFTER-1-NEXT "Follows S-START-ON-AFTER-1" 2d
+    preds S-START-ON-AFTER-1 FS
+
+S-START-ON-AFTER-2-NEXT "Follows S-START-ON-AFTER-2" 2d
+    preds S-START-ON-AFTER-2 FS
+
+S-FINISH-ON-1-NEXT "Follows S-FINISH-ON-1" 2d
+    preds S-FINISH-ON-1 FS
+
+S-FINISH-ON-2-NEXT "Follows S-FINISH-ON-2" 2d
+    preds S-FINISH-ON-2 FS
+
+S-FINISH-ON-AFTER-1-NEXT "Follows S-FINISH-ON-AFTER-1" 2d
+    preds S-FINISH-ON-AFTER-1 FS
+
+S-FINISH-ON-AFTER-2-NEXT "Follows S-FINISH-ON-AFTER-2" 2d
+    preds S-FINISH-ON-AFTER-2 FS
+
+F-LATER-NEXT "Follows F-LATER" 2d
+    preds F-LATER FS
+
+F-EARLIER-NEXT "Follows F-EARLIER" 2d
+    preds F-EARLIER FS
+
+F-PASSED-NEXT "Follows F-PASSED" 2d
+    preds F-PASSED FS
+
+F-SATURDAY-NEXT "Follows F-SATURDAY" 2d
+    preds F-SATURDAY FS
+
+F-HOLIDAY-NEXT "Follows F-HOLIDAY" 2d
+    preds F-HOLIDAY FS
+
+F-MORNING-NEXT "Follows F-MORNING" 2d
+    preds F-MORNING FS
+
+F-START-ON-1-NEXT "Follows F-START-ON-1" 2d
+    preds F-START-ON-1 FS
+
+F-START-ON-2-NEXT "Follows F-START-ON-2" 2d
+    preds F-START-ON-2 FS
+
+F-START-ON-AFTER-1-NEXT "Follows F-START-ON-AFTER-1" 2d
+    preds F-START-ON-AFTER-1 FS
+
+F-START-ON-AFTER-2-NEXT "Follows F-START-ON-AFTER-2" 2d
+    preds F-START-ON-AFTER-2 FS
+
+F-FINISH-ON-1-NEXT "Follows F-FINISH-ON-1" 2d
+    preds F-FINISH-ON-1 FS
+
+F-FINISH-ON-2-NEXT "Follows F-FINISH-ON-2" 2d
+    preds F-FINISH-ON-2 FS
+
+F-FINISH-ON-AFTER-1-NEXT "Follows F-FINISH-ON-AFTER-1" 2d
+    preds F-FINISH-ON-AFTER-1 FS
+
+F-FINISH-ON-AFTER-2-NEXT "Follows F-FINISH-ON-AFTER-2" 2d
+    preds F-FINISH-ON-AFTER-2 FS
+
+wbs FIELD
+
 M9 "Complete" milestone finish
-    preds STEEL FS, LONG-NEXT FS, SHORT-NEXT FS, SATURDAY-NEXT FS, HOLIDAY-NEXT FS, MORNING-NEXT FS, LUNCH-NEXT FS, PASSED-NEXT FS, DATADATE-NEXT FS, HELD-NEXT FS, FREED-NEXT FS, SIDE-NEXT FS, ON-LATER-NEXT FS, ON-EARLIER-NEXT FS, AFTER-LATER-NEXT FS, BEFORE-EARLIER-NEXT FS, START-AFTER-NEXT FS
+    preds STEEL FS, LONG-NEXT FS, SHORT-NEXT FS, SATURDAY-NEXT FS, HOLIDAY-NEXT FS, MORNING-NEXT FS, LUNCH-NEXT FS, PASSED-NEXT FS, DATADATE-NEXT FS, HELD-NEXT FS, FREED-NEXT FS, SIDE-NEXT FS, ON-LATER-NEXT FS, ON-EARLIER-NEXT FS, AFTER-LATER-NEXT FS, BEFORE-EARLIER-NEXT FS, START-AFTER-NEXT FS, N-LONG-NEXT FS, N-SHORT-NEXT FS, N-SATURDAY-NEXT FS, N-HOLIDAY-NEXT FS, N-MORNING-NEXT FS, N-LUNCH-NEXT FS, N-PASSED-NEXT FS, N-DATADATE-NEXT FS, N-HELD-NEXT FS, N-FREED-NEXT FS, N-SIDE-NEXT FS, N-TOGETHER-NEXT FS, N-ON-LATER-NEXT FS, N-ON-EARLIER-NEXT FS, N-AFTER-LATER-NEXT FS, N-BEFORE-EARLIER-NEXT FS, N-START-ON-NEXT FS, N-START-AFTER-NEXT FS, N-START-PAST-NEXT FS, N-START-BEFORE-NEXT FS, S-LATER-NEXT FS, S-EARLIER-NEXT FS, S-PASSED-NEXT FS, S-SATURDAY-NEXT FS, S-HOLIDAY-NEXT FS, S-MORNING-NEXT FS, S-START-ON-1-NEXT FS, S-START-ON-2-NEXT FS, S-START-ON-AFTER-1-NEXT FS, S-START-ON-AFTER-2-NEXT FS, S-FINISH-ON-1-NEXT FS, S-FINISH-ON-2-NEXT FS, S-FINISH-ON-AFTER-1-NEXT FS, S-FINISH-ON-AFTER-2-NEXT FS, F-LATER-NEXT FS, F-EARLIER-NEXT FS, F-PASSED-NEXT FS, F-SATURDAY-NEXT FS, F-HOLIDAY-NEXT FS, F-MORNING-NEXT FS, F-START-ON-1-NEXT FS, F-START-ON-2-NEXT FS, F-START-ON-AFTER-1-NEXT FS, F-START-ON-AFTER-2-NEXT FS, F-FINISH-ON-1-NEXT FS, F-FINISH-ON-2-NEXT FS, F-FINISH-ON-AFTER-1-NEXT FS, F-FINISH-ON-AFTER-2-NEXT FS

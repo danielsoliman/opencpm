@@ -188,6 +188,8 @@ A `stale` activity most likely means someone changed the file and didn't press F
 
 An `unexplained` activity is a clue that OpenCPM has a bug or something in the file isn't right. For either one, have the user press F9 in P6, export the file again and compare again. If the result is the same, open a GitHub issue.
 
+**A leveled schedule.** Leveling delays activities for resources, and OpenCPM doesn't level. Their early dates can be `unexplained`. Ask whether the schedule was leveled before calling it a bug.
+
 `compareWithP6` doesn't promise to catch every file edited without F9. The early and late dates come from the last F9. Everything else, actual dates included, is what the file says now. An edit that moves no compared date can leave no sign, and some edits don't show up as `stale`:
 
 - **An edit that loosens the schedule**, such as a deleted relationship, a shorter lag, a removed constraint or an earlier data date. P6's dates are still possible, so it shows up as `unexplained`.

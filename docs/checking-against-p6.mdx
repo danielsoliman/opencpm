@@ -104,7 +104,7 @@ Every activity gets one of five results:
 
 - **matches.** Every date P6 stored is OpenCPM's date, to the minute.
 - **stale.** P6's dates aren't possible with what the file says now. The script names what doesn't fit: a duration, a relationship, a constraint or the data date. Most likely someone changed it and didn't press F9. The script sets that change aside for the activities around it, so they can match here while step 3 gives them other dates.
-- **unexplained.** The dates differ, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule without F9, such as a deleted relationship or a shorter lag, shows up here too.
+- **unexplained.** The dates differ, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule without F9, such as a deleted relationship or a shorter lag, shows up here too. So can the early dates of a schedule leveled in P6, because OpenCPM doesn't level.
 - **thrown-off.** The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it, or it moved the project finish. Look at the unexplained one first.
 - **not-compared.** The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet: a level of effort, an As Late As Possible activity, or one that's Resource Dependent, suspended, or has an expected finish date in P6. In a schedule set to Actual Dates, or to compute SS lag from the actual start, that's every activity. [Limitations](/limitations) lists what isn't calculated yet.
 

@@ -87,6 +87,8 @@ export const ANSWERED_BY_PRIMAVERA_CLOUD: readonly AnsweredSchedule[] = [
   answeredFixture("p18"),
   answeredFolder("carried-lag", `${dir}carried-lag/`),
   answeredFolder("used-up-lag", `${dir}used-up-lag/`),
+  answeredFolder("constraints-retained", `${dir}constraints-retained/`),
+  answeredFolder("constraints-override", `${dir}constraints-override/`),
   answeredFolder("medical-office", `${repo}examples/medical-office/`),
 ];
 

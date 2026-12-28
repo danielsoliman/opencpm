@@ -218,6 +218,15 @@ describe("criterion 7: one edit blames one activity", () => {
     onlyStale(compared(withConstraint(schedule, "C", "finish-on-or-before", at), p6Dates(schedule)), "C", [{ kind: "constraint", constraint: { kind: "finish-on-or-before", at } }]);
   });
 
+  test("a finish constraint later than P6's early finish isn't a conflict once the activity has started", () => {
+    const schedule = madeUp(`S "s" 5d\n    progress started 2027-01-05 remaining 3d\n\nZ "z" 40d\n`);
+    for (const kind of ["finish-on", "finish-on-or-after"] as const) {
+      const constrained = withConstraint(schedule, "S", kind, "2027-01-20T17:00");
+      const lateDates: Record<string, string> = kind === "finish-on" ? { lateStart: "2027-01-18T08:00", lateFinish: "2027-01-20T17:00" } : {};
+      assert.deepEqual(resultsOf(compared(constrained, withStored(p6Dates(schedule), "S", lateDates))), { S: "matches", Z: "matches" }, kind);
+    }
+  });
+
   test("a constraint that breaks both early and late dates is reported once", () => {
     const schedule = withConstraint(madeUp(`${chain}\nZ "z" 40d\n`), "B", "start-on", "2027-01-13T08:00");
     const later = compared(withConstraint(schedule, "B", "start-on", "2027-01-18T08:00"), p6Dates(schedule));

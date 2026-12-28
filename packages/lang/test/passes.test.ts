@@ -174,6 +174,17 @@ describe("AC 48: each dated constraint's effect, on activities with no successor
     const activities = `A "Started" 3d\n    constraint start-on 2027-03-03\n    progress started 2027-02-22 remaining 2d\n`;
     assert.equal(passes(activities).A, "2027-03-01T08:00 2027-03-02T16:00 / 2027-03-01T08:00 2027-03-02T16:00");
   });
+
+  test("a finish constraint doesn't move an in-progress activity's early dates, and finish-on and finish-on-or-before still hold its late finish", () => {
+    const started = (kind: string) => `A "Started" 5d\n    constraint ${kind} 2027-03-10\n    progress started 2027-02-22 remaining 3d\n\nB "After" 1d\n    preds A FS\n\nZ "Sets the finish" 15d\n`;
+    const AFTER = "2027-03-04T08:00 2027-03-04T16:00 / 2027-03-19T08:00 2027-03-19T16:00";
+    const early = "2027-03-01T08:00 2027-03-03T16:00";
+    const lateDates = { "finish-on": "2027-03-08T08:00 2027-03-10T16:00", "finish-on-or-after": "2027-03-16T08:00 2027-03-18T16:00", "finish-on-or-before": "2027-03-08T08:00 2027-03-10T16:00" };
+    for (const [kind, late] of Object.entries(lateDates)) {
+      const { A, B } = passes(started(kind));
+      assert.deepEqual({ A, B }, { A: `${early} / ${late}`, B: AFTER }, kind);
+    }
+  });
 });
 
 describe("AC 49: open ends and the anchor", () => {

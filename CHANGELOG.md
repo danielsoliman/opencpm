@@ -4,6 +4,11 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Notes
+
+- Once an activity has started, a Finish On or Finish On or After constraint no longer moves its early dates, as in Primavera Cloud. Finish On still holds its late finish. Dates, float and the critical path change in a schedule that has one later than the activity's remaining work.
+- `compareWithP6` no longer calls such an activity `stale` because of that constraint.
+
 ## 0.7.0
 
 ### Added

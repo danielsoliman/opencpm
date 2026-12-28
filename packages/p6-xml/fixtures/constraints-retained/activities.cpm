@@ -1,0 +1,236 @@
+P "Not started" 5d
+
+C01A "Start On, early: not started" 3d
+    constraint start-on 2027-03-09
+
+C01B "Start On, early: in progress" 6d
+    constraint start-on 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C01C "Start On, early: after the one in progress" 2d
+    preds C01B FS
+
+C01D "Start On, early: in progress out of sequence" 6d
+    preds P FS
+    constraint start-on 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C01E "Start On, early: in progress with nothing left" 6d
+    constraint start-on 2027-03-09
+    progress started 2027-03-01 remaining 0d
+
+C02A "Start On, late: not started" 3d
+    constraint start-on 2027-03-17
+
+C02B "Start On, late: in progress" 6d
+    constraint start-on 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C02C "Start On, late: after the one in progress" 2d
+    preds C02B FS
+
+C02D "Start On, late: in progress out of sequence" 6d
+    preds P FS
+    constraint start-on 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C02E "Start On, late: in progress with nothing left" 6d
+    constraint start-on 2027-03-17
+    progress started 2027-03-01 remaining 0d
+
+C03A "Start On or After, early: not started" 3d
+    constraint start-on-or-after 2027-03-09
+
+C03B "Start On or After, early: in progress" 6d
+    constraint start-on-or-after 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C03C "Start On or After, early: after the one in progress" 2d
+    preds C03B FS
+
+C03D "Start On or After, early: in progress out of sequence" 6d
+    preds P FS
+    constraint start-on-or-after 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C03E "Start On or After, early: in progress with nothing left" 6d
+    constraint start-on-or-after 2027-03-09
+    progress started 2027-03-01 remaining 0d
+
+C04A "Start On or After, late: not started" 3d
+    constraint start-on-or-after 2027-03-17
+
+C04B "Start On or After, late: in progress" 6d
+    constraint start-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C04C "Start On or After, late: after the one in progress" 2d
+    preds C04B FS
+
+C04D "Start On or After, late: in progress out of sequence" 6d
+    preds P FS
+    constraint start-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C04E "Start On or After, late: in progress with nothing left" 6d
+    constraint start-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 0d
+
+C05A "Start On or Before, early: not started" 3d
+    constraint start-on-or-before 2027-03-09
+
+C05B "Start On or Before, early: in progress" 6d
+    constraint start-on-or-before 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C05C "Start On or Before, early: after the one in progress" 2d
+    preds C05B FS
+
+C05D "Start On or Before, early: in progress out of sequence" 6d
+    preds P FS
+    constraint start-on-or-before 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C05E "Start On or Before, early: in progress with nothing left" 6d
+    constraint start-on-or-before 2027-03-09
+    progress started 2027-03-01 remaining 0d
+
+C06A "Start On or Before, late: not started" 3d
+    constraint start-on-or-before 2027-03-17
+
+C06B "Start On or Before, late: in progress" 6d
+    constraint start-on-or-before 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C06C "Start On or Before, late: after the one in progress" 2d
+    preds C06B FS
+
+C06D "Start On or Before, late: in progress out of sequence" 6d
+    preds P FS
+    constraint start-on-or-before 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C06E "Start On or Before, late: in progress with nothing left" 6d
+    constraint start-on-or-before 2027-03-17
+    progress started 2027-03-01 remaining 0d
+
+C07A "Finish On, early: not started" 3d
+    constraint finish-on 2027-03-09
+
+C07B "Finish On, early: in progress" 6d
+    constraint finish-on 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C07C "Finish On, early: after the one in progress" 2d
+    preds C07B FS
+
+C07D "Finish On, early: in progress out of sequence" 6d
+    preds P FS
+    constraint finish-on 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C07E "Finish On, early: in progress with nothing left" 6d
+    constraint finish-on 2027-03-09
+    progress started 2027-03-01 remaining 0d
+
+C08A "Finish On, late: not started" 3d
+    constraint finish-on 2027-03-17
+
+C08B "Finish On, late: in progress" 6d
+    constraint finish-on 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C08C "Finish On, late: after the one in progress" 2d
+    preds C08B FS
+
+C08D "Finish On, late: in progress out of sequence" 6d
+    preds P FS
+    constraint finish-on 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C08E "Finish On, late: in progress with nothing left" 6d
+    constraint finish-on 2027-03-17
+    progress started 2027-03-01 remaining 0d
+
+C09A "Finish On or After, early: not started" 3d
+    constraint finish-on-or-after 2027-03-09
+
+C09B "Finish On or After, early: in progress" 6d
+    constraint finish-on-or-after 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C09C "Finish On or After, early: after the one in progress" 2d
+    preds C09B FS
+
+C09D "Finish On or After, early: in progress out of sequence" 6d
+    preds P FS
+    constraint finish-on-or-after 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C09E "Finish On or After, early: in progress with nothing left" 6d
+    constraint finish-on-or-after 2027-03-09
+    progress started 2027-03-01 remaining 0d
+
+C10A "Finish On or After, late: not started" 3d
+    constraint finish-on-or-after 2027-03-17
+
+C10B "Finish On or After, late: in progress" 6d
+    constraint finish-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C10C "Finish On or After, late: after the one in progress" 2d
+    preds C10B FS
+
+C10D "Finish On or After, late: in progress out of sequence" 6d
+    preds P FS
+    constraint finish-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C10E "Finish On or After, late: in progress with nothing left" 6d
+    constraint finish-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 0d
+
+C11A "Finish On or Before, early: not started" 3d
+    constraint finish-on-or-before 2027-03-09
+
+C11B "Finish On or Before, early: in progress" 6d
+    constraint finish-on-or-before 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C11C "Finish On or Before, early: after the one in progress" 2d
+    preds C11B FS
+
+C11D "Finish On or Before, early: in progress out of sequence" 6d
+    preds P FS
+    constraint finish-on-or-before 2027-03-09
+    progress started 2027-03-01 remaining 3d
+
+C11E "Finish On or Before, early: in progress with nothing left" 6d
+    constraint finish-on-or-before 2027-03-09
+    progress started 2027-03-01 remaining 0d
+
+C12A "Finish On or Before, late: not started" 3d
+    constraint finish-on-or-before 2027-03-17
+
+C12B "Finish On or Before, late: in progress" 6d
+    constraint finish-on-or-before 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C12C "Finish On or Before, late: after the one in progress" 2d
+    preds C12B FS
+
+C12D "Finish On or Before, late: in progress out of sequence" 6d
+    preds P FS
+    constraint finish-on-or-before 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+C12E "Finish On or Before, late: in progress with nothing left" 6d
+    constraint finish-on-or-before 2027-03-17
+    progress started 2027-03-01 remaining 0d
+
+C13A "Finish On or After, late: in progress with an FF predecessor" 6d
+    preds P FF
+    constraint finish-on-or-after 2027-03-17
+    progress started 2027-03-01 remaining 3d
+
+Z "Sets the finish" 30d

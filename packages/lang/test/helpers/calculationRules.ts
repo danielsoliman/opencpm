@@ -174,7 +174,8 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
       else if (reported.includes(from)) limits.push({ end, at: early[end], from });
     }
     const { constraint } = activity;
-    if ((constraint?.kind === "start-on" || constraint?.kind === "start-on-or-after") && activity.progress.status === "not-started") {
+    if (activity.progress.status !== "not-started") return limits;
+    if (constraint?.kind === "start-on" || constraint?.kind === "start-on-or-after") {
       limits.push({ end: "start", at: momentFrom(constraint.at), from: "constraint" });
     }
     if (constraint?.kind === "finish-on" || constraint?.kind === "finish-on-or-after") {

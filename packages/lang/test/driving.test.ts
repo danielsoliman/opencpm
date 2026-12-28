@@ -68,6 +68,26 @@ describe("AC 59: drivenBy", () => {
     });
   });
 
+  describe("criterion 9: an expected finish before the start, and on a milestone", () => {
+    const toCome = (expectedFinish: string, more = "") => `S "To come" 5d\n    preds P1 FF\n${more}    expected-finish ${expectedFinish}\n`;
+    const milestone = (expectedFinish: string, more = "") => `M "Milestone" milestone finish\n    preds P1 FS\n${more}    expected-finish ${expectedFinish}\n`;
+
+    test("drives the activity that finishes on it, after the constraint that starts it", () => {
+      assert.deepEqual(drivers(`${PREDECESSORS}${toCome("2027-03-04", "    constraint start-on 2027-03-02\n")}`, "S"), [{ kind: "constraint" }, { kind: "expected-finish" }]);
+    });
+
+    test("doesn't drive when an FF sets the finish, or nothing remains", () => {
+      assert.deepEqual(drivers(`${PREDECESSORS}${toCome("2027-03-01")}`, "S"), [{ kind: "relationship", predecessor: "P1", type: "FF" }]);
+      assert.deepEqual(drivers(`S "To come" 5d\n    expected-finish 2027-02-26\n`, "S"), [{ kind: "data-date" }]);
+    });
+
+    test("drives the milestone it moves, and not one its logic or its start constraint holds later", () => {
+      assert.deepEqual(drivers(`${PREDECESSORS}${milestone("2027-03-04")}`, "M"), [{ kind: "expected-finish" }]);
+      assert.deepEqual(drivers(`${PREDECESSORS}${milestone("2027-03-01")}`, "M"), [{ kind: "relationship", predecessor: "P1", type: "FS" }]);
+      assert.deepEqual(drivers(`${PREDECESSORS}${milestone("2027-03-03", "    constraint start-on 2027-03-05\n")}`, "M"), [{ kind: "constraint" }]);
+    });
+  });
+
   test("AC 4: under Retained Logic, a started activity held by an unfinished FS predecessor lists it", () => {
     const activities = `A "Started" 5d\n    progress started 2027-02-22 remaining 3d\n\nB "Started" 4d\n    preds A FS+1d\n    progress started 2027-02-22 remaining 2d\n`;
     const retainedLogic = PROJECT.replace("out-of-sequence progress-override", "out-of-sequence retained-logic");

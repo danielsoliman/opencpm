@@ -536,7 +536,7 @@ describe("a file that would lose or misread something is refused, saying what is
 });
 
 describe("recorded per activity", () => {
-  test("expected finish, suspend and resume, the stored P6 dates and durations, and the ObjectId", () => {
+  test("suspend and resume, the stored P6 dates and durations, and the ObjectId", () => {
     const result = read(
       p6({
         inside:
@@ -558,7 +558,7 @@ describe("recorded per activity", () => {
     );
     assert.deepEqual(result.activities.get("E1"), {
       objectId: "4242",
-      limitations: ["expected-finish"],
+      limitations: [],
       stored: { earlyStart: "2027-03-01T08:00", earlyFinish: "2027-03-01T16:00", lateStart: "2027-03-08T08:00", lateFinish: "2027-03-08T16:00" },
       durations: { remaining: 480, atCompletion: 480 },
     });

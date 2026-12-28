@@ -65,6 +65,10 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
     const periods = periodsOf(calendar);
     const start = (moment: TextMoment) => momentOf(moment, "start", periods, fail);
     const finish = (moment: TextMoment) => momentOf(moment, "finish", periods, fail);
+    const toDate = ({ status, expectedFinish }: { status: "not-started"; expectedFinish?: TextMoment }, edge: "start" | "finish") => ({
+      status,
+      ...(expectedFinish !== undefined && { expectedFinish: momentOf(expectedFinish, edge, periods, fail) }),
+    });
     const constraint = (c: ParsedConstraint) =>
       c.kind === "as-late-as-possible" ? c : { kind: c.kind, at: c.kind.startsWith("start") ? start(c.at) : finish(c.at) };
 
@@ -98,7 +102,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
                 }
               : progress.status === "complete"
                 ? { status: "complete", actualStart: start(progress.actualStart), actualFinish: finish(progress.actualFinish) }
-                : progress,
+                : toDate(progress, "finish"),
         };
       }
       case "milestone": {
@@ -107,7 +111,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
           ...common,
           kind: "milestone",
           edge,
-          progress: progress.status === "complete" ? { status: "complete", at: momentOf(progress.at, edge, periods, fail) } : progress,
+          progress: progress.status === "complete" ? { status: "complete", at: momentOf(progress.at, edge, periods, fail) } : toDate(progress, edge),
         };
       }
       case "level-of-effort": {

@@ -183,7 +183,7 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
     wbs: rollups(schedule, new Map(activities.map((result) => [result.id, result]))),
     codes: codesOf(schedule),
     ...(critical.kind === "float-at-most" ? { criticalPath: criticalPath(onPath) } : {}),
-    diagnostics: sortDiagnostics([...diagnostics, ...missedExpectedFinishWarnings(schedule, early)]),
+    diagnostics: sortDiagnostics([...diagnostics, ...missedExpectedFinishWarnings(graph, early)]),
   };
 }
 

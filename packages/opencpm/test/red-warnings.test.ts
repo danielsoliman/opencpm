@@ -33,10 +33,10 @@ A2100 "Install Underground Utilities" 15d
 `;
 
 const THREE = `${ONE}
-A2300 "Test" 2d
+A2050 "Test" 2d
     progress started 2027-03-01 expected-finish 2027-03-15 00:00
 
-A2200 "Install Storm Drain" 10d
+A2090 "Install Storm Drain" 10d
     progress started 2027-03-01 expected-finish 2027-03-12
 
 A2400 "Backfill" 5d
@@ -49,9 +49,9 @@ An activity here has 0 days remaining, so unfinished work looks finished. Get a 
 `;
 
 const THREE_BLOCK = `WARNING: 3 activities aren't complete, and their Expected Finish isn't after the data date, 2027-03-15 00:00
+  A2090  Install Storm Drain            2027-03-12 16:00  utilities.cpm:9
   A2100  Install Underground Utilities  2027-03-12 16:00  utilities.cpm:3
-  A2200  Install Storm Drain            2027-03-12 16:00  utilities.cpm:9
-  A2300  Test                           2027-03-15 00:00  utilities.cpm:6
+  A2050  Test                           2027-03-15 00:00  utilities.cpm:6
 An activity here has 0 days remaining, so unfinished work looks finished. Get a new date from the field, or mark it complete.
 `;
 

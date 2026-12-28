@@ -1,6 +1,6 @@
 import type { SourceFile } from "../parser/lines.ts";
 import { periodsOn, type PeriodsOn } from "../parser/values.ts";
-import { actualsOf } from "../schema/actuals.ts";
+import { actualsOf, expectedFinishOf } from "../schema/actuals.ts";
 import type { CalendarId } from "../schema/ids.ts";
 import { SORT_ORDER, WEEKDAYS, type Weekday } from "../schema/keywords.ts";
 import { requireSchedule } from "../schema/readSchedule.ts";
@@ -127,16 +127,14 @@ function writeChecked(schedule: Schedule): SourceFile[] {
 
     let progressLine: string | undefined;
     const actuals = actualsOf(activity);
+    const expectedFinish = expectedFinishOf(activity);
+    const expectedFinishText = expectedFinish && `expected-finish ${activity.kind === "milestone" ? spellMoment(expectedFinish, activity.edge, periods) : finish(expectedFinish)}`;
     if (actuals.status === "complete") {
       const dates = activity.kind === "milestone" ? spellMoment(actuals.finish, activity.edge, periods) : `${start(actuals.start)} ${finish(actuals.finish)}`;
       progressLine = `progress complete ${dates}`;
     } else if (actuals.status === "in-progress") {
-      const { remaining, expectedFinish } = actuals;
-      progressLine = [
-        `progress started ${start(actuals.start)}`,
-        ...(remaining === undefined ? [] : [`remaining ${formatWorkTime(remaining, hours)}`]),
-        ...(expectedFinish === undefined ? [] : [`expected-finish ${finish(expectedFinish)}`]),
-      ].join(" ");
+      const workLeft = actuals.remaining === undefined ? expectedFinishText : `remaining ${formatWorkTime(actuals.remaining, hours)}`;
+      progressLine = [`progress started ${start(actuals.start)}`, ...(workLeft === undefined ? [] : [workLeft])].join(" ");
     }
 
     return block(`${activity.id} ${quote(activity.name)} ${type}`, [
@@ -144,6 +142,7 @@ function writeChecked(schedule: Schedule): SourceFile[] {
       constraintLine,
       activity.calendar !== undefined && activity.calendar !== project.calendar ? `calendar ${activity.calendar}` : undefined,
       progressLine,
+      actuals.status === "not-started" ? expectedFinishText : undefined,
       activity.codes.length > 0 ? `codes ${activity.codes.map((code) => `${spellBare(code.type)}=${spellBare(code.value)}`).join(" ")}` : undefined,
     ]);
   }

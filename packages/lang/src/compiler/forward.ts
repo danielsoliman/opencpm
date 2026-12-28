@@ -24,6 +24,7 @@ function logicBounds(graph: Graph, index: number, early: readonly (Dates | undef
 }
 
 const CONSTRAINT: Driver = { kind: "constraint" };
+const EXPECTED_FINISH: Driver = { kind: "expected-finish" };
 
 function boundsBeforeDuration(graph: Graph, index: number, early: readonly (Dates | undefined)[]): DrivingBound[] {
   const bounds = logicBounds(graph, index, early);
@@ -37,8 +38,9 @@ function boundsBeforeDuration(graph: Graph, index: number, early: readonly (Date
 function boundsAfterDuration(graph: Graph, index: number, shape: Shape): DrivingBound[] {
   const { activity, calendar, role } = graph.nodes[index]!;
   if (role.kind === "scheduled" && role.work.kind === "until") {
-    return shape.kind === "span" ? [{ side: "finish", at: calendar.prevFinish(role.work.expectedFinish), driver: { kind: "expected-finish" } }] : [];
+    return shape.kind === "span" ? [{ side: "finish", at: calendar.prevFinish(role.work.expectedFinish), driver: EXPECTED_FINISH }] : [];
   }
+  if (role.kind === "scheduled" && role.work.kind === "milestone-until") return [{ side: role.work.edge, at: role.work.expectedFinish, driver: EXPECTED_FINISH }];
   const { constraint, progress } = activity;
   if (progress.status !== "not-started" || (constraint?.kind !== "finish-on" && constraint?.kind !== "finish-on-or-after")) return [];
   const at = momentFrom(constraint.at);

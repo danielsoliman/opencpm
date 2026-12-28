@@ -164,7 +164,6 @@ describe("opencpm import p6-xml", () => {
         "  Not yet tied to an issue: Project/Foo (1), Zed (1)",
         "Changed on the way in:",
         "  2 Resource Dependent activities are now Task Dependent (CPM-26)",
-        "  2 expected finish dates dropped (CPM-25)",
         "  2 activities lost their suspend and resume dates (CPM-27)",
         "",
       ].join("\n"),
@@ -182,7 +181,6 @@ describe("opencpm import p6-xml", () => {
         "  Not yet tied to an issue: Project/Foo (1)",
         "Changed on the way in:",
         "  1 Resource Dependent activity is now Task Dependent (CPM-26)",
-        "  1 expected finish date dropped (CPM-25)",
         "  1 activity lost its suspend and resume dates (CPM-27)",
         "",
       ].join("\n"),
@@ -221,7 +219,7 @@ describe("opencpm import p6-xml", () => {
     const complete = activity(2200, { Status: "Completed", ActualStartDate: "2027-02-22T08:00:00", ActualFinishDate: "2027-02-26T16:00:00", ExpectedFinishDate: "2027-02-26T16:00:00" });
     const levelOfEffort = activity(2300, { Type: "Level of Effort", ExpectedFinishDate: "2027-03-26T16:00:00" });
     const late = activity(2500, { ...started("2027-03-26T16:00:00", "Finishes"), PrimaryConstraintType: "As Late As Possible" });
-    assert.deepEqual(importReport("left-out", p6({ activities: levelOfEffort + complete + late + activity(2400, started("2027-03-26T16:00:00", "Backfill")) })), [
+    assert.deepEqual(importReport("left-out", p6({ activities: levelOfEffort + complete + late + activity(2400, started("2027-03-26T16:00:00", "Backfill")) + activity(2600, { ExpectedFinishDate: "2027-03-26T16:00:00" }) })), [
       "Wrote 3 .cpm files to <folder>",
       "Changed on the way in:",
       "  The Expected Finish of A2200, 2027-02-26 16:00, left out: it's complete",
@@ -241,9 +239,8 @@ describe("opencpm import p6-xml", () => {
     });
     const one = ONE_OF_EACH.replace("<APIBusinessObjects>", `<APIBusinessObjects>${resourceCalendar("61", "Crew 1")}`);
     const oneFolder = join(scratch, "resource-one");
-    assert.deepEqual(opencpm("import", "p6-xml", scratchFile("resource-one.xml", one), oneFolder).stdout.split("\n").slice(-5), [
+    assert.deepEqual(opencpm("import", "p6-xml", scratchFile("resource-one.xml", one), oneFolder).stdout.split("\n").slice(-4), [
       "  1 Resource Dependent activity is now Task Dependent (CPM-26)",
-      "  1 expected finish date dropped (CPM-25)",
       "  1 activity lost its suspend and resume dates (CPM-27)",
       "  1 Resource calendar not brought in (CPM-80)",
       "",

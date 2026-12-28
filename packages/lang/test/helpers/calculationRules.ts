@@ -20,7 +20,7 @@ function resultExpectedOf(activity: Activity): ActivityResult["result"] {
 }
 
 function expectedFinishOf({ progress }: Activity): Moment | undefined {
-  return progress.status === "in-progress" && "expectedFinish" in progress && progress.expectedFinish !== undefined ? momentFrom(progress.expectedFinish) : undefined;
+  return "expectedFinish" in progress && progress.expectedFinish !== undefined ? momentFrom(progress.expectedFinish) : undefined;
 }
 
 function typedWork(activity: Activity): number {
@@ -168,14 +168,16 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
 
   function workLeft(activity: Activity, reportedMinutes: number): number {
     const expectedFinish = expectedFinishOf(activity);
-    if (expectedFinish === undefined) return typedWork(activity);
+    if (expectedFinish === undefined || activity.kind === "milestone") return typedWork(activity);
+    const { constraint } = activity;
+    const startConstraint = activity.progress.status === "not-started" && (constraint?.kind === "start-on" || constraint?.kind === "start-on-or-after") ? [momentFrom(constraint.at)] : [];
     const starts = activity.predecessors.flatMap((link) => {
       const predecessor = activities.get(link.id)!;
       return restrains(predecessor, link, activity) && SUCCESSOR_END[link.type] === "start" ? [fedForward(predecessor, link, activity)] : [];
     });
     const known = starts.filter((at) => at !== undefined);
     const calendar = calendarOf(activity);
-    const most = Math.max(0, calendar.workBetween(calendar.nextStart(Math.max(dataDate, ...known) as Moment), expectedFinish));
+    const most = Math.max(0, calendar.workBetween(calendar.nextStart(Math.max(dataDate, ...startConstraint, ...known) as Moment), expectedFinish));
     return known.length === starts.length ? most : Math.min(most, reportedMinutes);
   }
 
@@ -191,13 +193,14 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
       else if (reported.includes(from)) limits.push({ end, at: early[end], from });
     }
     const expectedFinish = expectedFinishOf(activity);
+    if (expectedFinish !== undefined && activity.kind === "milestone") limits.push({ end: "finish", at: expectedFinish, from: "expected-finish" });
     if (expectedFinish !== undefined && work > 0) limits.push({ end: "finish", at: calendarOf(activity).prevFinish(expectedFinish), from: "expected-finish" });
     const { constraint } = activity;
     if (activity.progress.status !== "not-started") return limits;
     if (constraint?.kind === "start-on" || constraint?.kind === "start-on-or-after") {
       limits.push({ end: "start", at: momentFrom(constraint.at), from: "constraint" });
     }
-    if (constraint?.kind === "finish-on" || constraint?.kind === "finish-on-or-after") {
+    if (expectedFinish === undefined && (constraint?.kind === "finish-on" || constraint?.kind === "finish-on-or-after")) {
       const at = momentFrom(constraint.at);
       limits.push({ end: "finish", at: work > 0 ? calendarOf(activity).prevFinish(at) : at, from: "constraint" });
     }

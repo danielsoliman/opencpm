@@ -76,7 +76,7 @@ function withDuration(activity: Activity, duration: ChangedDuration | undefined)
   if (duration === undefined || activity.kind !== "activity") return activity;
   const { progress } = activity;
   if (progress.status === "in-progress") return { ...activity, progress: { status: progress.status, actualStart: progress.actualStart, remaining: duration.p6Minutes } };
-  return { ...activity, duration: duration.p6Minutes };
+  return { ...activity, duration: duration.p6Minutes, progress: { status: "not-started" } };
 }
 
 function dataDateP6Used(schedule: Schedule, fileDataDate: Moment, p6: readonly (WithP6Dates | undefined)[]): Schedule {

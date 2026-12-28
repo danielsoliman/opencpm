@@ -325,6 +325,22 @@ A2 "Two" 1d4h
     assert.match(xml, /<UseExpectedFinishDates>1<\/UseExpectedFinishDates>\s*<WBSCodeSeparator>/);
   });
 
+  test("an activity that hasn't started with an expected finish keeps its typed duration as the planned one, and has no remaining duration", () => {
+    const xml = exported(load('A1 "One" 5d\n    expected-finish 2027-03-26\n'));
+    assert.equal(
+      activity(xml, "A1"),
+      "<Activity><CalendarObjectId>2</CalendarObjectId><ExpectedFinishDate>2027-03-26T16:00:00</ExpectedFinishDate><Id>A1</Id><Name>One</Name><ObjectId>3</ObjectId>" +
+        "<PlannedDuration>40</PlannedDuration><ProjectObjectId>1</ProjectObjectId><Status>Not Started</Status><Type>Task Dependent</Type></Activity>",
+    );
+    assert.match(xml, /<UseExpectedFinishDates>1<\/UseExpectedFinishDates>/);
+  });
+
+  test("a milestone's expected finish is written at its own end of the day", () => {
+    const xml = exported(load('M1 "Start" milestone start\n    expected-finish 2027-03-26\n\nM2 "Finish" milestone finish\n    expected-finish 2027-03-26\n'));
+    assert.deepEqual(["M1", "M2"].map((id) => field(activity(xml, id), "ExpectedFinishDate")), ["2027-03-26T07:00:00", "2027-03-26T16:00:00"]);
+    assert.match(xml, /<UseExpectedFinishDates>1<\/UseExpectedFinishDates>/);
+  });
+
   test("without an expected finish, the option isn't written", () => {
     assert.doesNotMatch(xml, /ExpectedFinish/);
   });

@@ -50,6 +50,7 @@ export { backwardLimits } from "./compiler/backward.ts";
 export { calculate, calculateWith } from "./compiler/calculate.ts";
 export { momentFrom } from "./compiler/calendar.ts";
 export type { Moment } from "./compiler/calendar.ts";
+export { expectedFinishOf } from "./schema/actuals.ts";
 export { passedExpectedFinishes } from "./compiler/expectedFinish.ts";
 export type { ExpectedFinish } from "./compiler/expectedFinish.ts";
 export { forwardBounds } from "./compiler/forward.ts";

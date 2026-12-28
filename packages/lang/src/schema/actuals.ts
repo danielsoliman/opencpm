@@ -4,8 +4,10 @@ import type { DurationMinutes } from "./workTime.ts";
 
 export type Actuals =
   | { status: "not-started" }
-  | { status: "in-progress"; start: LocalDateTime; remaining: DurationMinutes | undefined; expectedFinish: LocalDateTime | undefined }
+  | { status: "in-progress"; start: LocalDateTime; remaining: DurationMinutes | undefined }
   | { status: "complete"; start: LocalDateTime; finish: LocalDateTime };
+
+export const expectedFinishOf = ({ progress }: Activity): LocalDateTime | undefined => ("expectedFinish" in progress ? progress.expectedFinish : undefined);
 
 type ProgressOf<Kind extends Activity["kind"]> = Extract<Activity, { kind: Kind }>["progress"];
 
@@ -14,7 +16,7 @@ function activityActuals(progress: ProgressOf<"activity">): Actuals {
     case "not-started":
       return { status: "not-started" };
     case "in-progress":
-      return { status: "in-progress", start: progress.actualStart, remaining: progress.remaining, expectedFinish: progress.expectedFinish };
+      return { status: "in-progress", start: progress.actualStart, remaining: progress.remaining };
     case "complete":
       return { status: "complete", start: progress.actualStart, finish: progress.actualFinish };
   }
@@ -34,7 +36,7 @@ function levelOfEffortActuals(progress: ProgressOf<"level-of-effort">): Actuals 
     case "not-started":
       return { status: "not-started" };
     case "in-progress":
-      return { status: "in-progress", start: progress.actualStart, remaining: undefined, expectedFinish: undefined };
+      return { status: "in-progress", start: progress.actualStart, remaining: undefined };
     case "complete":
       return { status: "complete", start: progress.actualStart, finish: progress.actualFinish };
   }

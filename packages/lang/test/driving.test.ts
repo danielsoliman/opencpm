@@ -25,6 +25,12 @@ describe("AC 59: drivenBy", () => {
     assert.deepEqual(drivers(`${PREDECESSORS}S "Held" 1d\n    preds P1 FS\n    constraint start-on-or-after 2027-03-04\n`, "S"), [{ kind: "constraint" }]);
   });
 
+  test("a finish constraint doesn't drive an activity in progress, even on the day its remaining work finishes", () => {
+    for (const kind of ["finish-on", "finish-on-or-after"]) {
+      assert.deepEqual(drivers(`S "Started" 5d\n    constraint ${kind} 2027-03-03\n    progress started 2027-02-22 remaining 3d\n`, "S"), [{ kind: "data-date" }], kind);
+    }
+  });
+
   test("lists the data date when it wins", () => {
     assert.deepEqual(drivers(`S "Alone" 1d\n`, "S"), [{ kind: "data-date" }]);
   });

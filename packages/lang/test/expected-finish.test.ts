@@ -11,11 +11,19 @@ function calculatedWith(activities: string, { dataDate = "2027-03-08", outOfSequ
   return calculatedOf(withBasics({ "project.cpm": project, "calendars/5day.cpm": calendar, "activities.cpm": activities }));
 }
 
-function resultsOf(activities: string, options?: Options) {
+function scheduledOf(activities: string, options?: Options) {
   const { activities: results } = calculatedWith(activities, options);
   return (id: string) => {
     const result = results.find((one) => one.id === id);
     assert.ok(result?.result === "scheduled", `${id} isn't scheduled`);
+    return result;
+  };
+}
+
+function resultsOf(activities: string, options?: Options) {
+  const resultOf = scheduledOf(activities, options);
+  return (id: string) => {
+    const result = resultOf(id);
     const { earlyStart, earlyFinish, lateStart, lateFinish, totalFloatHours, durations } = result;
     return { earlyStart, earlyFinish, lateStart, lateFinish, totalFloatHours, remainingDays: durations.remainingHours / 8 };
   };
@@ -91,6 +99,77 @@ describe("the date sets the remaining duration", () => {
 
 const HOLDER = `P "Holds it" 10d\n    constraint start-on 2027-03-08\n\n`;
 
+const toCome = (expectedFinish: string, more = "") => `A "To come" 10d\n${more}    expected-finish ${expectedFinish}\n`;
+const milestone = (edge: "start" | "finish", expectedFinish: string, more = "") => `A "Milestone" milestone ${edge}\n${more}    expected-finish ${expectedFinish}\n`;
+
+describe("an activity that hasn't started", () => {
+  test("runs from its early start to the date, whatever duration is typed", () => {
+    for (const duration of ["2d", "5d", "20d"]) {
+      const { durations, ...result } = scheduledOf(`A "To come" ${duration}\n    expected-finish 2027-03-12\n`)("A");
+      assert.deepEqual([result.earlyStart, result.earlyFinish], ["2027-03-08T08:00", "2027-03-12T16:00"], duration);
+      assert.deepEqual(durations, { plannedHours: 40, remainingHours: 40, actualHours: 0, atCompletionHours: 40, durationPercentComplete: 0 }, duration);
+    }
+  });
+
+  for (const outOfSequence of OUT_OF_SEQUENCE) {
+    test(`an FS from Fri Mar 19 starts it Mon Mar 22, and it still finishes on its date, under ${outOfSequence}`, () => {
+      assert.deepEqual(early(resultsOf(HOLDER + toCome("2027-03-26", "    preds P FS\n"), { outOfSequence })("A")), [5, "2027-03-22T08:00", "2027-03-26T16:00"]);
+    });
+
+    test(`an FS that starts it after the date leaves 0d at that start, under ${outOfSequence}`, () => {
+      assert.deepEqual(early(resultsOf(HOLDER + toCome("2027-03-12", "    preds P FS\n"), { outOfSequence })("A")), [0, "2027-03-22T08:00", "2027-03-22T08:00"]);
+    });
+  }
+
+  test("a Start On or Start On or After starts it, and it finishes on the date", () => {
+    for (const kind of ["start-on", "start-on-or-after"]) {
+      assert.deepEqual(early(resultsOf(toCome("2027-03-12", `    constraint ${kind} 2027-03-10\n`))("A")), [3, "2027-03-10T08:00", "2027-03-12T16:00"], kind);
+    }
+  });
+
+  test("a Finish On or Finish On or After doesn't move its early dates, and only Finish On limits its late finish", () => {
+    const beside = `\nB "Longest" 20d\n`;
+    for (const [kind, lateFinish] of [["finish-on", "2027-03-17T16:00"], ["finish-on-or-after", "2027-04-02T16:00"]] as const) {
+      const result = resultsOf(toCome("2027-03-12", `    constraint ${kind} 2027-03-17\n`) + beside)("A");
+      assert.deepEqual([...early(result), result.lateFinish], [5, "2027-03-08T08:00", "2027-03-12T16:00", lateFinish], kind);
+    }
+  });
+});
+
+describe("a milestone", () => {
+  const at = (activities: string, options?: Options) => resultsOf(activities, options)("A").earlyFinish;
+
+  test("moves to a later date, a start milestone to the start of that day's work and a finish milestone to its end", () => {
+    assert.equal(at(milestone("start", "2027-03-31")), "2027-03-31T08:00");
+    assert.equal(at(milestone("finish", "2027-03-31")), "2027-03-31T16:00");
+    assert.equal(at(milestone("finish", "2027-03-31 10:00")), "2027-03-31T10:00");
+  });
+
+  test("ignores a date earlier than its logic, even one before the data date", () => {
+    for (const date of ["2027-03-12", "2027-03-03"]) {
+      assert.equal(at(HOLDER + milestone("start", date, "    preds P FS\n")), "2027-03-22T08:00", date);
+      assert.equal(at(HOLDER + milestone("finish", date, "    preds P FS\n")), "2027-03-19T16:00", date);
+    }
+  });
+
+  test("moves to a later Start On or Start On or After, but not to a later Finish On or Finish On or After", () => {
+    for (const kind of ["start-on", "start-on-or-after"]) assert.equal(at(milestone("start", "2027-03-12", `    constraint ${kind} 2027-03-17\n`)), "2027-03-17T08:00", kind);
+    for (const kind of ["finish-on", "finish-on-or-after"]) {
+      assert.equal(at(milestone("finish", "2027-03-12", `    constraint ${kind} 2027-03-17\n`)), "2027-03-12T16:00", kind);
+      assert.equal(at(HOLDER + milestone("finish", "2027-03-12", `    preds P FS\n    constraint ${kind} 2027-03-24\n`)), "2027-03-19T16:00", `${kind}, with the date before its logic`);
+    }
+  });
+
+  test("a Finish On still limits its late date", () => {
+    const { lateFinish } = resultsOf(`${milestone("finish", "2027-03-12", "    constraint finish-on 2027-03-17\n")}\nB "Longest" 20d\n`)("A");
+    assert.equal(lateFinish, "2027-03-17T16:00");
+  });
+
+  test("has no durations", () => {
+    assert.deepEqual(scheduledOf(milestone("finish", "2027-03-12"))("A").durations, { plannedHours: 0, remainingHours: 0, actualHours: 0, atCompletionHours: 0, durationPercentComplete: 0 });
+  });
+});
+
 describe("logic holds it past the date", () => {
 
   test("under Retained Logic, an FS that starts it after the date leaves 0d at that start; Progress Override ignores the FS", () => {
@@ -105,6 +184,12 @@ describe("logic holds it past the date", () => {
         const activities = `${HOLDER}A "Started" ${duration}\n    preds P FF\n    progress started 2027-03-01 expected-finish 2027-03-12\n`;
         assert.deepEqual(early(resultsOf(activities, { outOfSequence })("A")), [5, "2027-03-15T08:00", "2027-03-19T16:00"]);
       });
+
+      test(`criterion 7: the same when it hasn't started and the first line says ${duration}, under ${outOfSequence}`, () => {
+        const activities = `${HOLDER}A "To come" ${duration}\n    preds P FF\n    expected-finish 2027-03-12\n`;
+        assert.deepEqual(early(resultsOf(activities, { outOfSequence })("A")), [5, "2027-03-15T08:00", "2027-03-19T16:00"]);
+        assert.deepEqual(warningsOf(activities, { outOfSequence }), ["warning C0706 A can't finish by its expected finish, 2027-03-12 16:00: logic or a start constraint holds it to 2027-03-19 16:00"]);
+      });
     }
 
     test(`an SF gives the same as an FF, under ${outOfSequence}`, () => {
@@ -114,7 +199,7 @@ describe("logic holds it past the date", () => {
   }
 });
 
-describe("criterion 12: the warnings, in progress", () => {
+describe("criterion 12: the warnings", () => {
   const isPassed = (date: string) => [`warning C0705 A isn't complete, and its expected finish, ${date}, isn't after the data date`];
   const isHeld = (date: string, finish: string) => [`warning C0706 A can't finish by its expected finish, ${date}: logic or a start constraint holds it to ${finish}`];
 
@@ -148,8 +233,32 @@ describe("criterion 12: the warnings, in progress", () => {
     });
   }
 
-  test("an activity that gets C0705 doesn't also get C0706", () => {
+  test("an activity or milestone that gets C0705 doesn't also get C0706", () => {
     assert.deepEqual(warningsOf(HOLDER + started("2027-03-05", "    preds P FF\n")), isPassed("2027-03-05 16:00"));
+    assert.deepEqual(warningsOf(HOLDER + toCome("2027-03-05", "    preds P FF\n")), isPassed("2027-03-05 16:00"));
+    assert.deepEqual(warningsOf(HOLDER + milestone("finish", "2027-03-05", "    preds P FS\n")), isPassed("2027-03-05 16:00"));
+  });
+
+  test("C0705 for an activity that hasn't started and for each milestone, before the data date and on it, but not a minute after it", () => {
+    for (const written of [toCome, (date: string) => milestone("start", date), (date: string) => milestone("finish", date)]) {
+      assert.deepEqual(warningsOf(written("2027-03-09 12:00"), { dataDate: "2027-03-10 12:00" }), isPassed("2027-03-09 12:00"));
+      assert.deepEqual(warningsOf(written("2027-03-10 12:00"), { dataDate: "2027-03-10 12:00" }), isPassed("2027-03-10 12:00"));
+      assert.deepEqual(warningsOf(written("2027-03-10 12:01"), { dataDate: "2027-03-10 12:00" }), []);
+    }
+  });
+
+  test("C0706 when an FS or a start constraint starts an activity after its date", () => {
+    assert.deepEqual(warningsOf(HOLDER + toCome("2027-03-12", "    preds P FS\n")), isHeld("2027-03-12 16:00", "2027-03-22 08:00"));
+    assert.deepEqual(warningsOf(toCome("2027-03-12", "    constraint start-on 2027-03-17\n")), isHeld("2027-03-12 16:00", "2027-03-17 08:00"));
+    assert.deepEqual(warningsOf(HOLDER + toCome("2027-03-26", "    preds P FS\n")), []);
+  });
+
+  test("C0706 when logic or a start constraint puts a milestone later than its date, with work time in between", () => {
+    assert.deepEqual(warningsOf(HOLDER + milestone("finish", "2027-03-12", "    preds P FS\n")), isHeld("2027-03-12 16:00", "2027-03-19 16:00"));
+    assert.deepEqual(warningsOf(milestone("start", "2027-03-12", "    constraint start-on 2027-03-17\n")), isHeld("2027-03-12 08:00", "2027-03-17 08:00"));
+    assert.deepEqual(warningsOf(HOLDER + milestone("start", "2027-03-19 16:00", "    preds P FS\n")), []);
+    assert.deepEqual(warningsOf(HOLDER + milestone("start", "2027-03-19 15:59", "    preds P FS\n")), isHeld("2027-03-19 15:59", "2027-03-22 08:00"));
+    assert.deepEqual(warningsOf(milestone("finish", "2027-03-31")), []);
   });
 
   test("each is where its activity is, sorted in with the other diagnostics", () => {

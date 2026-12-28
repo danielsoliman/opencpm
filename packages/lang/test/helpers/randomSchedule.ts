@@ -6,7 +6,9 @@ import type { Schedule, ScheduleInput } from "../../src/schema/schedule.ts";
 import { localDateTimeFromMinutes, minutesFromEpoch, localDateTimeSchema } from "../../src/schema/time.ts";
 
 type ActivityInput = ScheduleInput["activities"][number];
-type StartedInput = Extract<NonNullable<Extract<ActivityInput, { kind: "activity" }>["progress"]>, { status: "in-progress" }>;
+type ProgressInput<Kind extends ActivityInput["kind"]> = NonNullable<Extract<ActivityInput, { kind: Kind }>["progress"]>;
+type StartedInput = Extract<ProgressInput<"activity">, { status: "in-progress" }>;
+type NotStartedInput = Extract<ProgressInput<"activity">, { status: "not-started" }>;
 type CalendarInput = ScheduleInput["calendars"][number];
 
 const DATA_DATE = "2027-03-01T08:00";
@@ -61,30 +63,40 @@ function withoutAnIgnoredDate<Fields extends { constraint: { kind: string } | un
   return fields.constraint?.kind === "as-late-as-possible" && "expectedFinish" in fields.progress ? { ...fields, constraint: undefined } : fields;
 }
 
-const activityWhere = (started: fc.Arbitrary<StartedInput>) =>
+const notStartedWithExpectedFinish = fc.record({ status: fc.constant("not-started" as const), expectedFinish: dateWithin(-3, 40) });
+
+type Unfinished = { toCome: fc.Arbitrary<NotStartedInput>; started: fc.Arbitrary<StartedInput> };
+
+const activityWhere = ({ toCome, started }: Unfinished) =>
   fc
     .record({
       ...sharedFields,
       kind: fc.constant("activity" as const),
       duration,
-      progress: fc.oneof({ weight: 4, arbitrary: notStarted }, { weight: 2, arbitrary: started }, { weight: 1, arbitrary: complete }),
+      progress: fc.oneof({ weight: 4, arbitrary: toCome }, { weight: 2, arbitrary: started }, { weight: 1, arbitrary: complete }),
     })
     .map(withoutAnIgnoredDate);
 
-const milestone = fc.record({
-  ...sharedFields,
-  kind: fc.constant("milestone" as const),
-  edge: fc.constantFrom(...MILESTONE_EDGES),
-  progress: fc.oneof({ weight: 5, arbitrary: notStarted }, { weight: 1, arbitrary: fc.record({ status: fc.constant("complete" as const), at: dateWithin(-30, 2) }) }),
-});
+const milestoneWhere = ({ toCome }: Unfinished) =>
+  fc
+    .record({
+      ...sharedFields,
+      kind: fc.constant("milestone" as const),
+      edge: fc.constantFrom(...MILESTONE_EDGES),
+      progress: fc.oneof({ weight: 5, arbitrary: toCome }, { weight: 1, arbitrary: fc.record({ status: fc.constant("complete" as const), at: dateWithin(-30, 2) }) }),
+    })
+    .map(withoutAnIgnoredDate);
 
 const levelOfEffort = fc.record({ ...sharedFields, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, started, complete) });
 
-const fieldsWhere = (started: fc.Arbitrary<StartedInput>) =>
-  fc.oneof({ weight: 7, arbitrary: activityWhere(started) }, { weight: 3, arbitrary: milestone }, { weight: 1, arbitrary: levelOfEffort });
+const fieldsWhere = (unfinished: Unfinished) =>
+  fc.oneof({ weight: 7, arbitrary: activityWhere(unfinished) }, { weight: 3, arbitrary: milestoneWhere(unfinished) }, { weight: 1, arbitrary: levelOfEffort });
 
-const activityFields = fieldsWhere(withRemaining);
-const activityFieldsWithExpectedFinishes = fieldsWhere(fc.oneof({ weight: 1, arbitrary: withRemaining }, { weight: 3, arbitrary: withExpectedFinish }));
+const activityFields = fieldsWhere({ toCome: notStarted, started: withRemaining });
+const activityFieldsWithExpectedFinishes = fieldsWhere({
+  toCome: fc.oneof({ weight: 1, arbitrary: notStarted }, { weight: 1, arbitrary: notStartedWithExpectedFinish }),
+  started: fc.oneof({ weight: 1, arbitrary: withRemaining }, { weight: 3, arbitrary: withExpectedFinish }),
+});
 
 const links = fc.array(fc.record({ activitiesBack: fc.integer({ min: 1, max: MOST_ACTIVITIES }), type: fc.constantFrom(...RELATIONSHIP_TYPES), lag }), { maxLength: 4 });
 type Link = typeof links extends fc.Arbitrary<(infer Item)[]> ? Item : never;

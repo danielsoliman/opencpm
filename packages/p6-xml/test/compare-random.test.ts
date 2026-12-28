@@ -10,8 +10,10 @@ const EIGHT_HOURS = 480;
 
 const calculable = randomNamedSchedule.filter(({ project: { options } }) => options.outOfSequence !== "actual-dates" && options.ssLagFrom === "early-start");
 
+const hasNoExpectedFinish = ({ progress }: Schedule["activities"][number]) => !("expectedFinish" in progress);
+
 const notStartedWithDuration = (schedule: Schedule) =>
-  schedule.activities.flatMap((activity) => (activity.kind === "activity" && activity.progress.status === "not-started" && activity.duration > 0 ? [activity] : []));
+  schedule.activities.flatMap((activity) => (activity.kind === "activity" && activity.progress.status === "not-started" && hasNoExpectedFinish(activity) && activity.duration > 0 ? [activity] : []));
 
 test(`${SCHEDULES} random schedules, calculated and left alone, give only matches and not-compared`, async () => {
   let matches = 0;

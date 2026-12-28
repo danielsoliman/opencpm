@@ -61,6 +61,30 @@ describe("an Expected Finish on an activity in progress", () => {
   });
 });
 
+describe("an Expected Finish on an activity or milestone that hasn't started", () => {
+  const TO_COME = { status: "not-started", expectedFinish: "2027-03-12T16:00" };
+  const TYPES = ["Task Dependent", "Resource Dependent", "Start Milestone", "Finish Milestone"];
+
+  test("comes in, whatever remaining duration the file has, or none", () => {
+    for (const Type of TYPES) {
+      const limitations = Type === "Resource Dependent" ? ["resource-dependent"] : [];
+      for (const RemainingDuration of ["8.0", undefined]) assert.deepEqual(onA1({ Type, RemainingDuration }), { progress: TO_COME, limitations, expectedFinishesLeftOut: [] }, Type);
+    }
+  });
+
+  test("is left out, and the planned duration stands, when P6's option is off", () => {
+    for (const Type of TYPES) {
+      const { progress, expectedFinishesLeftOut } = onA1({ Type }, { UseExpectedFinishDates: "0" });
+      assert.deepEqual([progress, expectedFinishesLeftOut], [{ status: "not-started" }, leftOut("option-off")], Type);
+    }
+  });
+
+  test("the planned duration still has to be there, because the date doesn't replace it", () => {
+    const { diagnostics } = importP6Xml(fileWith({ A1: { ExpectedFinishDate: DATE, PlannedDuration: undefined } }));
+    assert.deepEqual(diagnostics.map(({ code, message }) => `${code} ${message}`), ["C0801 Activity A1: it has no Planned Duration"]);
+  });
+});
+
 describe("an Expected Finish that's left out", () => {
   test("on a complete activity or milestone, and on a level of effort, complete or not", () => {
     assert.deepEqual(onA1(COMPLETE).expectedFinishesLeftOut, leftOut("complete"));

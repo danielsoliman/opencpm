@@ -47,19 +47,23 @@ for (const [logic, schedules] of RANDOM_LOGIC) {
   });
 }
 
-test("the random expected finishes include some that leave nothing remaining, some that are met, and some an FF or SF pushes the finish past", async () => {
-  const seen = { usedUp: 0, onTheDate: 0, pushedPast: 0 };
+test("the random expected finishes include, for each kind of activity, some that leave nothing remaining, some that are met, and some that logic holds past the date", async () => {
+  const seen = {
+    "in-progress": { usedUp: 0, onTheDate: 0, pushedPast: 0 },
+    "not-started": { usedUp: 0, onTheDate: 0, pushedPast: 0 },
+    milestone: { onTheDate: 0, pushedPast: 0 },
+  };
   for (const schedule of await fc.sample(randomScheduleWithExpectedFinishes, { numRuns: 1000, seed: 25 })) {
     const results = new Map(calculate(schedule).activities.map((result) => [result.id, result]));
-    for (const { id, progress } of schedule.activities) {
+    for (const { id, kind, progress } of schedule.activities) {
       const result = results.get(id);
-      if (progress.status !== "in-progress" || !("expectedFinish" in progress) || result?.result !== "scheduled") continue;
-      if (result.durations.remainingHours === 0) seen.usedUp += 1;
-      else if (result.drivenBy.some(({ kind }) => kind === "expected-finish")) seen.onTheDate += 1;
-      else seen.pushedPast += 1;
+      if (progress.status === "complete" || !("expectedFinish" in progress) || result?.result !== "scheduled") continue;
+      const outcome = result.drivenBy.some((driver) => driver.kind === "expected-finish") ? "onTheDate" : "pushedPast";
+      if (kind === "milestone") seen.milestone[outcome] += 1;
+      else seen[progress.status][result.durations.remainingHours === 0 ? "usedUp" : outcome] += 1;
     }
   }
-  assert.ok(Object.values(seen).every((count) => count >= 10), JSON.stringify(seen));
+  assert.ok(Object.values(seen).every((counts) => Object.values(counts).every((count) => count >= 10)), JSON.stringify(seen));
 });
 
 const DATE_FIELDS = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const;

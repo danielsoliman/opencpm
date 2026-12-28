@@ -1,5 +1,6 @@
 import {
   activityLimitations,
+  expectedFinishOf,
   momentFrom,
   type Activity,
   type ActivityLimitation,
@@ -63,7 +64,7 @@ function p6DatesOf(activity: Activity, { earlyStart, earlyFinish, lateStart, lat
   return early && late && { early, late };
 }
 
-export const carriesExpectedFinish = ({ progress }: Activity) => "expectedFinish" in progress && progress.expectedFinish !== undefined;
+export const carriesExpectedFinish = (activity: Activity) => expectedFinishOf(activity) !== undefined;
 
 export function treatmentOf(activity: Activity, { limitations, stored }: P6Record): Treatment {
   if (activity.progress.status === "complete") return { kind: "complete" };

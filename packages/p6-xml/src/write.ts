@@ -1,4 +1,5 @@
 import {
+  expectedFinishOf,
   codesInDisplayOrder,
   displayOrder,
   requireSchedule,
@@ -207,6 +208,17 @@ function activityType(activity: Activity): ActivityType {
   return activity.kind === "milestone" ? `milestone ${activity.edge}` : activity.kind;
 }
 
+function remainingMinutes({ duration, progress }: Extract<Activity, { kind: "activity" }>): number | undefined {
+  switch (progress.status) {
+    case "not-started":
+      return progress.expectedFinish === undefined ? duration : undefined;
+    case "in-progress":
+      return progress.remaining;
+    case "complete":
+      return 0;
+  }
+}
+
 function durations(activity: Activity): { PlannedDuration?: string; RemainingDuration?: string } {
   switch (activity.kind) {
     case "milestone":
@@ -214,7 +226,7 @@ function durations(activity: Activity): { PlannedDuration?: string; RemainingDur
     case "level-of-effort":
       return {};
     case "activity": {
-      const remaining = activity.progress.status === "not-started" ? activity.duration : activity.progress.status === "in-progress" ? activity.progress.remaining : 0;
+      const remaining = remainingMinutes(activity);
       return { PlannedDuration: hours(activity.duration), ...(remaining === undefined ? {} : { RemainingDuration: hours(remaining) }) };
     }
   }
@@ -229,8 +241,6 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
     ...("actualFinish" in progress ? { ActualFinishDate: dateTime(progress.actualFinish) } : {}),
   };
 }
-
-const expectedFinishOf = ({ progress }: Activity) => ("expectedFinish" in progress ? progress.expectedFinish : undefined);
 
 function exportChecked(schedule: Schedule): ExportResult {
   let lastObjectId = Number(PROJECT_OBJECT_ID);

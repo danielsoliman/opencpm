@@ -64,7 +64,7 @@ for (const id of dates.criticalPath ?? []) {
 }
 ```
 
-`criticalPath` is there when the project's critical setting is a float threshold, which is the default (`critical float-at-most 0d`). Each activity's result also carries `critical`, its free float and its drivers.
+`criticalPath` is there when the project's critical setting is a float threshold, which is the default (`critical float-at-most 0d`). Each activity's result also carries `critical`, its free float, its drivers and its `durations`: Planned, Remaining, Actual and At Completion in work hours, and `durationPercentComplete`. At Completion is Actual plus Remaining. A level of effort has no durations yet.
 
 ## 4. Check a schedule built as data
 

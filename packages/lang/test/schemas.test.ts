@@ -16,6 +16,8 @@ test("the schedule schema's calendar scope is global or project, project by defa
   assert.deepEqual(schema.properties.calendars.items.properties.scope, { default: "project", type: "string", enum: ["global", "project"] });
 });
 
+const durations = { plannedHours: 40, remainingHours: 24, actualHours: 16, atCompletionHours: 40, durationPercentComplete: 40 };
+
 const scheduled = {
   id: "A1",
   result: "scheduled",
@@ -26,6 +28,7 @@ const scheduled = {
   totalFloatHours: 8,
   freeFloatHours: -1,
   critical: false,
+  durations,
   drivenBy: [{ kind: "relationship", predecessor: "M1", type: "FS" }, { kind: "constraint" }, { kind: "data-date" }],
 };
 
@@ -46,19 +49,24 @@ test("calculatedSchema accepts each activity result", () => {
   const result = calculatedSchema.safeParse(
     calculated([
       scheduled,
-      { id: "A2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00" },
-      { id: "A3", result: "late-only", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00" },
+      { id: "A2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00", durations },
+      { id: "L2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00" },
+      { id: "A3", result: "late-only", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00", durations },
       { id: "L1", result: "not-calculated" },
     ]),
   );
   assert.deepEqual(result.error?.issues, undefined);
 });
 
-test("calculatedSchema rejects early dates on a late-only result, and a scheduled result without float", () => {
-  const { totalFloatHours: _dropped, ...withoutFloat } = scheduled;
+test("calculatedSchema rejects early dates on a late-only result, a scheduled result without float, and either without durations", () => {
+  const { totalFloatHours: _float, ...withoutFloat } = scheduled;
+  const { durations: _durations, ...withoutDurations } = scheduled;
+  const lateOnly = { id: "A3", result: "late-only", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00" };
   for (const bad of [
-    { id: "A3", result: "late-only", earlyStart: "2027-03-01T08:00", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00" },
+    { ...lateOnly, durations, earlyStart: "2027-03-01T08:00" },
+    lateOnly,
     withoutFloat,
+    withoutDurations,
   ]) {
     assert.equal(calculatedSchema.safeParse(calculated([bad])).success, false);
   }

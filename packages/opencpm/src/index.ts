@@ -12,6 +12,7 @@ export type {
   Diagnostic,
   Driver,
   DurationMinutes,
+  Durations,
   LagMinutes,
   LocalDate,
   LocalDateTime,

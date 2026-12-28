@@ -1,11 +1,13 @@
 import { calculatedSchema } from "@opencpm/lang";
 
-const [scheduledSchema, completeAnswerSchema] = calculatedSchema.shape.activities.element.options;
+const [scheduledSchema, completeSchema] = calculatedSchema.shape.activities.element.options;
 
 const scheduledAnswerSchema = scheduledSchema
-  .omit({ result: true, drivenBy: true })
+  .omit({ result: true, drivenBy: true, durations: true })
   .partial({ earlyStart: true, earlyFinish: true, lateStart: true, lateFinish: true })
   .required({ critical: true });
+
+const completeAnswerSchema = completeSchema.omit({ durations: true });
 
 const answersSchema = scheduledAnswerSchema
   .or(completeAnswerSchema)

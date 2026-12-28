@@ -131,3 +131,19 @@ for (const outOfSequence of ["progress-override", "retained-logic"] as const) {
     assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
   });
 }
+
+test(`the durations of 20,000 activities, a tenth in progress and a tenth complete, calculate in under ${CALCULATE_BUDGET_MS / 1000} seconds, at most ${MAX_TIME_RATIO} times as long as 2,000`, () => {
+  const options = { startedEvery: 10, completeEvery: 10 };
+  const big = scheduleOf(generate(20000, options));
+  const small = scheduleOf(generate(2000, options));
+  const statuses = big.activities.map((a) => a.progress.status);
+  assert.deepEqual([statuses.filter((s) => s === "in-progress").length, statuses.filter((s) => s === "complete").length], [2000, 2000]);
+  for (const schedule of [small, big]) assert.ok(calculate(schedule).activities.every((result) => result.result !== "not-calculated" && result.durations !== undefined));
+  const { smallMs, bigMs, ratio } = timeRatio(
+    () => calculateUnchecked(small),
+    () => calculateUnchecked(big),
+    cpuMs,
+  );
+  assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
+  assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+});

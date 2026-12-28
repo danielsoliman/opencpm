@@ -1,7 +1,7 @@
 import type { OUT_OF_SEQUENCE } from "../../src/schema/keywords.ts";
 import type { Files } from "./project.ts";
 
-type Options = { outOfSequence?: (typeof OUT_OF_SEQUENCE)[number]; startedEvery?: number };
+type Options = { outOfSequence?: (typeof OUT_OF_SEQUENCE)[number]; startedEvery?: number; completeEvery?: number };
 
 const ACTIVITIES_PER_FILE = 100;
 const FILES_PER_AREA = 10;
@@ -10,21 +10,30 @@ const SECOND_LINK = ["SS+2d", "FF", "SF-4h"] as const;
 const id = (n: number) => `A${String(n).padStart(6, "0")}`;
 const duration = (n: number) => (n % 1000 === 501 ? "2000d" : `${1 + (n % 9)}d${n % 4}h`);
 
-function activity(n: number, startedEvery: number | undefined): string {
+const everyNth = (n: number, every: number | undefined, offset = 0) => every !== undefined && n % every === offset;
+
+function progress(n: number, { startedEvery, completeEvery }: Options): string | undefined {
+  if (everyNth(n, startedEvery)) return "    progress started 2027-01-04 remaining 2d";
+  if (everyNth(n, completeEvery, 1)) return "    progress complete 2027-01-04 2027-01-15";
+  return undefined;
+}
+
+function activity(n: number, options: Options): string {
   const preds = [n > 0 ? `${id(n - 1)} FS` : undefined, n >= 37 ? `${id(n - 37)} ${SECOND_LINK[n % SECOND_LINK.length]}` : undefined].filter(Boolean);
   return [
     `${id(n)} "Activity ${n}" ${duration(n)}`,
     preds.length > 0 ? `    preds ${preds.join(", ")}` : undefined,
     n % 5 === 0 ? "    calendar 6day" : undefined,
     n % 11 === 0 ? `    codes Phase=P${n % 7} Area="Area ${n % 3}"` : undefined,
-    startedEvery !== undefined && n % startedEvery === 0 ? "    progress started 2027-01-04 remaining 2d" : undefined,
+    progress(n, options),
   ]
     .filter((line) => line !== undefined)
     .join("\n");
 }
 
-export function generate(count: number, { outOfSequence = "progress-override", startedEvery }: Options = {}): Files {
-  const dataDate = startedEvery === undefined ? "2027-01-04" : "2027-03-01";
+export function generate(count: number, options: Options = {}): Files {
+  const { outOfSequence = "progress-override", startedEvery, completeEvery } = options;
+  const dataDate = startedEvery === undefined && completeEvery === undefined ? "2027-01-04" : "2027-03-01";
   const files: Files = {
     "project.cpm": `project "Generated"\n    id GENERATED\n    start 2027-01-04\n    data-date ${dataDate}\n    calendar 5day\n    out-of-sequence ${outOfSequence}\n`,
     "calendars/5day.cpm": `calendar 5day "Five"\n    hours-per-day 8\n    mon-fri 08:00-12:00 13:00-17:00\n    holiday 2027-05-31\n`,
@@ -36,7 +45,7 @@ export function generate(count: number, { outOfSequence = "progress-override", s
     const area = `AREA${Math.floor(file / FILES_PER_AREA)}`;
     const areaLine = file % FILES_PER_AREA === 0 ? `wbs ${area} "Area ${area}"\n` : "";
     const first = file * ACTIVITIES_PER_FILE;
-    const activities = Array.from({ length: Math.min(ACTIVITIES_PER_FILE, count - first) }, (_, i) => activity(first + i, startedEvery));
+    const activities = Array.from({ length: Math.min(ACTIVITIES_PER_FILE, count - first) }, (_, i) => activity(first + i, options));
     files[`areas/${area}/part-${file}.cpm`] = `${areaLine}wbs ${area}.P${file} "Part ${file}"\n\n${activities.join("\n\n")}\n`;
   }
   return files;

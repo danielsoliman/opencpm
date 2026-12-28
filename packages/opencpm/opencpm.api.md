@@ -49,6 +49,13 @@ const calculatedSchema: z.ZodObject<{
         totalFloatHours: z.ZodNumber;
         freeFloatHours: z.ZodNumber;
         critical: z.ZodOptional<z.ZodBoolean>;
+        durations: z.ZodObject<{
+            plannedHours: z.ZodNumber;
+            remainingHours: z.ZodNumber;
+            actualHours: z.ZodNumber;
+            atCompletionHours: z.ZodNumber;
+            durationPercentComplete: z.ZodNumber;
+        }, z.core.$strict>;
         drivenBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
             kind: z.ZodLiteral<"relationship">;
             predecessor: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
@@ -68,11 +75,25 @@ const calculatedSchema: z.ZodObject<{
         result: z.ZodLiteral<"complete">;
         actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
         actualFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        durations: z.ZodOptional<z.ZodObject<{
+            plannedHours: z.ZodNumber;
+            remainingHours: z.ZodNumber;
+            actualHours: z.ZodNumber;
+            atCompletionHours: z.ZodNumber;
+            durationPercentComplete: z.ZodNumber;
+        }, z.core.$strict>>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
         result: z.ZodLiteral<"late-only">;
         lateStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
         lateFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        durations: z.ZodObject<{
+            plannedHours: z.ZodNumber;
+            remainingHours: z.ZodNumber;
+            actualHours: z.ZodNumber;
+            atCompletionHours: z.ZodNumber;
+            durationPercentComplete: z.ZodNumber;
+        }, z.core.$strict>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
         result: z.ZodLiteral<"not-calculated">;
@@ -602,6 +623,20 @@ export type DurationMinutes = z.infer<typeof durationMinutesSchema>;
 
 // @public
 const durationMinutesSchema: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
+
+// Warning: (ae-forgotten-export) The symbol "durationsSchema" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type Durations = z.output<typeof durationsSchema>;
+
+// @public
+const durationsSchema: z.ZodObject<{
+    plannedHours: z.ZodNumber;
+    remainingHours: z.ZodNumber;
+    actualHours: z.ZodNumber;
+    atCompletionHours: z.ZodNumber;
+    durationPercentComplete: z.ZodNumber;
+}, z.core.$strict>;
 
 // @public
 export function exportP6Xml(schedule: Schedule): ExportResult;

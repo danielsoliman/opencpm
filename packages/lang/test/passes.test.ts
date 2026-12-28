@@ -418,12 +418,13 @@ describe("AC 53: complete activities", () => {
   test("a complete level of effort, a complete As Late As Possible activity and a complete milestone are each complete, the milestone with its one date as both actuals", () => {
     const activities = `L "Supervision" level-of-effort\n    progress complete 2027-02-01 2027-02-12\n\nX "Late" 2d\n    constraint as-late-as-possible\n    progress complete 2027-02-15 2027-02-16\n\nM "Done" milestone finish\n    progress complete 2027-02-19\n\nA "Next" 1d\n    preds M FS\n`;
     const result = calculated(activities);
+    const done = { remainingHours: 0, durationPercentComplete: 100 };
     assert.deepEqual(
       result.activities.filter((a) => a.id !== "A"),
       [
         { id: "L", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-12T16:00" },
-        { id: "M", result: "complete", actualStart: "2027-02-19T16:00", actualFinish: "2027-02-19T16:00" },
-        { id: "X", result: "complete", actualStart: "2027-02-15T08:00", actualFinish: "2027-02-16T16:00" },
+        { id: "M", result: "complete", actualStart: "2027-02-19T16:00", actualFinish: "2027-02-19T16:00", durations: { ...done, plannedHours: 0, actualHours: 0, atCompletionHours: 0 } },
+        { id: "X", result: "complete", actualStart: "2027-02-15T08:00", actualFinish: "2027-02-16T16:00", durations: { ...done, plannedHours: 16, actualHours: 16, atCompletionHours: 16 } },
       ],
     );
     assert.deepEqual(result.diagnostics.filter((d) => d.severity === "limitation"), []);

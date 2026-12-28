@@ -42,7 +42,7 @@ export type { CodeClash } from "./schema/projectChecks.ts";
 export { readSchedule, readShape, requireSchedule } from "./schema/readSchedule.ts";
 export { describeValue } from "./schema/requireInput.ts";
 export { calculatedSchema } from "./schema/calculated.ts";
-export type { ActivityResult, Calculated, Driver, WbsRollup } from "./schema/calculated.ts";
+export type { ActivityResult, Calculated, Driver, Durations, WbsRollup } from "./schema/calculated.ts";
 export { parseProject } from "./parser/parseProject.ts";
 export type { SourceFile } from "./parser/lines.ts";
 export { writeProject } from "./writer/writeProject.ts";

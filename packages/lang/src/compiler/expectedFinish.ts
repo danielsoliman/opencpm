@@ -1,7 +1,8 @@
 import { expectedFinishOf } from "../schema/actuals.ts";
 import { whereOf, type Diagnostic } from "../schema/diagnostic.ts";
-import type { Activity, Schedule } from "../schema/schedule.ts";
+import type { Activity, Constraint, Schedule } from "../schema/schedule.ts";
 import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
+import type { DurationMinutes } from "../schema/workTime.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 import type { Dates, Graph } from "./graph.ts";
 
@@ -31,6 +32,26 @@ export const passedExpectedFinishWarnings = (schedule: Schedule): Diagnostic[] =
     where: whereOf(activity.source, `activities[${index}]`),
     message: `${activity.id} isn't complete, and its expected finish, ${spoken(expectedFinish)}, isn't after the data date`,
   }));
+
+function whatAnExpectedFinishLeavesOf(constraint: Constraint | undefined): Constraint | undefined {
+  switch (constraint?.kind) {
+    case "finish-on":
+      return { kind: "finish-on-or-before", at: constraint.at };
+    case "finish-on-or-after":
+      return undefined;
+    default:
+      return constraint;
+  }
+}
+
+export function withFixedDuration(activity: Extract<Activity, { kind: "activity" }>, minutes: DurationMinutes): Activity {
+  const { progress } = activity;
+  if (progress.status === "in-progress") return { ...activity, progress: { status: progress.status, actualStart: progress.actualStart, remaining: minutes } };
+  if (expectedFinishOf(activity) === undefined) return { ...activity, duration: minutes };
+  const { constraint, ...unconstrained } = activity;
+  const left = whatAnExpectedFinishLeavesOf(constraint);
+  return { ...unconstrained, ...(left && { constraint: left }), duration: minutes, progress: { status: "not-started" } };
+}
 
 function isMet(activity: Activity, calendar: WorkCalendar, own: Dates, date: Moment): boolean {
   return activity.kind === "milestone" ? calendar.workBetween(date, own.finish) <= 0 : own.start < date && own.finish <= date;

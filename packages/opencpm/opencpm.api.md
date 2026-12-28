@@ -727,6 +727,8 @@ export type NotComparedReason = {
     kind: "import-limitation";
     limitation: RecordedLimitation;
     issue: CpmIssue;
+} | {
+    kind: "logic-past-expected-finish";
 };
 
 // @public
@@ -793,6 +795,9 @@ export type P6Conflict = {
     scheduleMinutes: DurationMinutes;
     p6Minutes: DurationMinutes;
 } | {
+    kind: "expected-finish";
+    expectedFinish: LocalDateTime;
+} | {
     kind: "relationship";
     predecessor: ActivityId;
     type: Predecessor["type"];
@@ -854,7 +859,7 @@ export function readSchedule(data: unknown): {
 };
 
 // @public
-export type RecordedLimitation = "resource-dependent" | "expected-finish" | "suspend-resume";
+export type RecordedLimitation = "resource-dependent" | "suspend-resume";
 
 // Warning: (ae-forgotten-export) The symbol "scheduleSchema" needs to be exported by the entry point index.d.ts
 //

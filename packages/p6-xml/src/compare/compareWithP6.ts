@@ -94,11 +94,10 @@ export function compareWithP6(read: {
       .filter(({ id }) => !leftOut.has(id))
       .map((activity) => ({ ...activity, predecessors: activity.predecessors.filter(({ id }) => !leftOut.has(id)) })),
   };
-  const { schedule: asP6HadIt, held, conflicts } = undoConflicts(calculable, treatments, records);
+  const { schedule: asP6HadIt, held, conflicts, pastExpectedFinish } = undoConflicts(calculable, treatments, records);
   const compared = new Map(
-    [...treatments].flatMap(([id, treatment]) =>
-      {
-      if (treatment.kind !== "compared" || conflicts.has(id)) return [];
+    [...treatments].flatMap(([id, treatment]) => {
+      if (treatment.kind !== "compared" || conflicts.has(id) || pastExpectedFinish.has(id)) return [];
       const { stored, durations } = records.get(id)!;
       return [[id, { dates: treatment.dates, stored, durations }] as const];
     }),
@@ -111,6 +110,7 @@ export function compareWithP6(read: {
     if (found) return { id, result: "stale", conflicts: found };
     if (searched.kind === "stopped") return notCompared(id, { kind: "not-calculated", code: searched.code });
     if (treatment.kind !== "compared") return notCompared(id, treatment.reason);
+    if (pastExpectedFinish.has(id)) return notCompared(id, { kind: "logic-past-expected-finish" });
     const unexplained = searched.unexplained.get(id);
     if (unexplained) return { id, result: "unexplained", ...unexplained };
     const differences = searched.thrownOff.get(id);

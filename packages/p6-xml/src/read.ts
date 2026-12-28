@@ -63,15 +63,14 @@ export type XmlElement = { name: string; text: string; children: XmlElement[] };
 /** A P6 ObjectId as the XML holds it. Kept only to report where something came from; OpenCPM links by Activity ID. */
 export type P6ObjectId = string & { readonly brand: "P6ObjectId" };
 
-/** Something P6 XML held that the import changed on the way in: a Resource Dependent activity read as Task Dependent, or suspend and resume dates dropped. `expected-finish` is only in what `compareWithP6` returns, as why it doesn't compare an activity that has one yet. */
-export type RecordedLimitation = "resource-dependent" | "expected-finish" | "suspend-resume";
+/** Something P6 XML held that the import changed on the way in: a Resource Dependent activity read as Task Dependent, or suspend and resume dates dropped. */
+export type RecordedLimitation = "resource-dependent" | "suspend-resume";
 
 /** A CPM issue key, such as `CPM-26`: the issue that tracks something OpenCPM doesn't do yet. */
 export type CpmIssue = `CPM-${number}`;
 
 export const LIMITATION_ISSUES: Record<RecordedLimitation, CpmIssue> = {
   "resource-dependent": "CPM-26",
-  "expected-finish": "CPM-25",
   "suspend-resume": "CPM-27",
 };
 

@@ -1,6 +1,5 @@
 import {
   activityLimitations,
-  expectedFinishOf,
   momentFrom,
   type Activity,
   type ActivityLimitation,
@@ -12,7 +11,7 @@ import {
 } from "@opencpm/lang";
 import { LIMITATION_ISSUES, type CpmIssue, type RecordedLimitation, type StoredDates, type StoredDurations } from "../read.ts";
 
-export type Hold = "held" | "held-with-unknown-duration" | "held-unless-duration-changed";
+export type Hold = "held" | "held-with-unknown-duration";
 
 export type CodeTreatments = Record<ActivityLimitation, "no-dates" | Hold> & Record<Exclude<LimitationCode, ActivityLimitation>, "no-effect-on-dates" | "stops-everything">;
 export type ImportTreatments = Record<RecordedLimitation, Hold>;
@@ -27,7 +26,6 @@ const CODE_TREATMENTS = {
 
 const IMPORT_TREATMENTS = {
   "resource-dependent": "held-with-unknown-duration",
-  "expected-finish": "held-unless-duration-changed",
   "suspend-resume": "held-with-unknown-duration",
 } as const satisfies ImportTreatments;
 
@@ -35,12 +33,13 @@ const IMPORT_LIMITATIONS = Object.keys(IMPORT_TREATMENTS) as RecordedLimitation[
 
 export const isRecordedLimitation = (value: unknown): value is RecordedLimitation => IMPORT_LIMITATIONS.some((limitation) => limitation === value);
 
-/** Why an activity's dates weren't compared, by `kind`: it's `complete`, P6 stored no dates for it or only some (`no-p6-dates`), OpenCPM doesn't calculate it yet (`not-calculated`, with the `code` that says why), or the import left out something its dates depend on (`import-limitation`). */
+/** Why an activity's dates weren't compared, by `kind`: it's `complete`, P6 stored no dates for it or only some (`no-p6-dates`), OpenCPM doesn't calculate it yet (`not-calculated`, with the `code` that says why), the import left out something its dates depend on (`import-limitation`), or an FF or SF predecessor needs it to finish later than its Expected Finish, where P6's dates depend on how many times F9 was pressed (`logic-past-expected-finish`). */
 export type NotComparedReason =
   | { kind: "complete" }
   | { kind: "no-p6-dates" }
   | { kind: "not-calculated"; code: Diagnostic["code"] }
-  | { kind: "import-limitation"; limitation: RecordedLimitation; issue: CpmIssue };
+  | { kind: "import-limitation"; limitation: RecordedLimitation; issue: CpmIssue }
+  | { kind: "logic-past-expected-finish" };
 
 export type P6Record = { limitations: readonly RecordedLimitation[]; stored: StoredDates; durations: StoredDurations };
 export type P6Dates = { early: Dates; late: Dates };
@@ -64,14 +63,11 @@ function p6DatesOf(activity: Activity, { earlyStart, earlyFinish, lateStart, lat
   return early && late && { early, late };
 }
 
-export const carriesExpectedFinish = (activity: Activity) => expectedFinishOf(activity) !== undefined;
-
 export function treatmentOf(activity: Activity, { limitations, stored }: P6Record): Treatment {
   if (activity.progress.status === "complete") return { kind: "complete" };
-  const recorded: readonly RecordedLimitation[] = carriesExpectedFinish(activity) ? [...limitations, "expected-finish"] : limitations;
   const causes: { treatment: "no-dates" | Hold; reason: NotComparedReason }[] = [
     ...activityLimitations(activity).map((code) => ({ treatment: CODE_TREATMENTS[code], reason: { kind: "not-calculated" as const, code } })),
-    ...IMPORT_LIMITATIONS.filter((limitation) => recorded.includes(limitation)).map((limitation) => ({
+    ...IMPORT_LIMITATIONS.filter((limitation) => limitations.includes(limitation)).map((limitation) => ({
       treatment: IMPORT_TREATMENTS[limitation],
       reason: { kind: "import-limitation" as const, limitation, issue: LIMITATION_ISSUES[limitation] },
     })),

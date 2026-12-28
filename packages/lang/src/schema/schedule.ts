@@ -164,7 +164,7 @@ const milestoneDone = z.strictObject({ status: z.literal("complete"), at: localD
 const notYetStarted = () => ({ status: "not-started" as const });
 
 type Constrained = { constraint?: z.output<typeof constraintSchema> | undefined; progress: object };
-const expectedFinishCounts = ({ constraint, progress }: Constrained) => constraint?.kind !== "as-late-as-possible" || !("expectedFinish" in progress);
+const expectedFinishCounts = ({ constraint, progress }: Constrained) => constraint?.kind !== "as-late-as-possible" || !("expectedFinish" in progress) || progress.expectedFinish === undefined;
 const EXPECTED_FINISH_IGNORED = { path: ["progress", "expectedFinish"], error: "An as-late-as-possible activity can't have an expected finish: P6 ignores it" };
 
 const activitySchema = z.discriminatedUnion("kind", [

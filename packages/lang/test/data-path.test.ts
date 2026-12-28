@@ -135,6 +135,7 @@ describe("bad states can't be written", () => {
 describe("every union branch is accepted", () => {
   const branches: Record<string, unknown> = {
     "activity, not started": activity(),
+    "as late as possible, with an expected finish that's undefined": activity({ constraint: { kind: "as-late-as-possible" }, progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240, expectedFinish: undefined } }),
     "activity, in progress": activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240 } }),
     "activity, in progress to an expected finish": activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", expectedFinish: "2027-03-12T16:00" } }),
     "activity, complete": activity({ progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-08T16:00" } }),

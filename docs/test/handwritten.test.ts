@@ -7,7 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import { calculate } from "../../packages/lang/test/helpers/calculate.ts";
 import comparison from "../../packages/p6-xml/fixtures/comparison.json" with { type: "json" };
-import { MATCHED_DATES, TOTAL_MATCHED } from "../../packages/p6-xml/testkit/matchedDates.ts";
+import { LEFT_OUT, MATCHED_DATES, REAL_EXPORTS, TALLIED, TOTAL_MATCHED } from "../../packages/p6-xml/testkit/matchedDates.ts";
 import { PACKAGE_MANIFEST, REPO } from "../gen/pages.ts";
 import { run, withRunFolder } from "../gen/run.ts";
 import {
@@ -315,13 +315,14 @@ describe("Importing from P6", () => {
 describe("Checking against P6", () => {
   const checking = readPage("checking-against-p6.mdx");
 
-  test("imports the reader's own export, checks it and schedules it, with no clinic output shown", () => {
+  test("imports the reader's own export, checks it, schedules it and compares every date, never naming the clinic", () => {
     assert.deepEqual(linesOf(checking), [
       "npx opencpm import p6-xml my-schedule.xml my-schedule",
       "npx opencpm check my-schedule",
       "npx opencpm schedule my-schedule",
+      "node check-dates.mjs",
     ]);
-    assert.deepEqual(commandsOf(checking).map((command) => command.shown), [{}, {}, {}]);
+    assert.deepEqual(commandsOf(checking).slice(0, 3).map((command) => command.shown), [{}, {}, {}]);
     assert.ok(!/clinic/i.test(checking));
   });
 
@@ -329,18 +330,49 @@ describe("Checking against P6", () => {
     for (const path of ["/quickstart", "/commands/schedule", "/library", "/limitations"]) assert.ok(linksTo(checking, path), path);
   });
 
-  test("the public API hands back P6's stored dates, and none differs for the clinic", () => {
-    const { read } = importP6Xml(readFileSync(join(REPO, "packages/p6-xml/test/clinic-from-p6.xml"), "utf8"));
-    assert.ok(read);
-    const dates = calculate(read.schedule);
-    assert.ok(dates.calculated);
-    const fields = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const;
-    const differing = dates.activities.flatMap((activity) => {
-      const stored = read.activities.get(activity.id)?.stored;
-      assert.ok(stored && activity.result === "scheduled", activity.id);
-      return fields.filter((field) => stored[field] !== activity[field]).map((field) => `${activity.id} ${field}`);
+  const checkDatesAfter = (pattern: RegExp, replacement: string) =>
+    withRunFolder((folder) => {
+      const [script] = shownScripts(checking);
+      assert.ok(script);
+      const exportFile = join(folder, "my-schedule.xml");
+      const xml = readFileSync(exportFile, "utf8");
+      const edited = xml.replace(pattern, replacement);
+      assert.notEqual(edited, xml);
+      writeFileSync(exportFile, edited);
+      writeFileSync(join(folder, script.path), script.source);
+      const { status, stdout, stderr } = run("node", [script.path], folder);
+      assert.equal(status, 0, stderr);
+      return stdout.trimEnd().split("\n");
     });
-    assert.deepEqual(differing, []);
+
+  test("the script lists an activity whose duration changed without F9, as the page shows it", () => {
+    const [, , , , , ...listed] = checkDatesAfter(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0");
+    assert.equal(listed.length, 1);
+    assert.ok(checking.includes(`\`${listed[0]}\``), listed[0]);
+  });
+
+  test("the script names the relationship, the constraint and the data date P6's dates don't fit", () => {
+    const lag = checkDatesAfter(/(<Lag>)16\.0/, "$140.0");
+    assert.ok(lag.includes("A1020 stale: relationship from A1010 SS"), lag.join("\n"));
+    const dataDate = checkDatesAfter(/(<DataDate>2027-01-)04/, "$105");
+    assert.ok(dataDate.includes("A1010 stale: data date"), dataDate.join("\n"));
+    const constraint = checkDatesAfter(/(?=<Id>A1030<\/Id>)/, "<PrimaryConstraintDate>2027-01-20T07:00:00</PrimaryConstraintDate><PrimaryConstraintType>Start On or After</PrimaryConstraintType>");
+    assert.ok(constraint.includes("A1030 stale: constraint start-on-or-after"), constraint.join("\n"));
+  });
+
+  test("the script lists the dates of the activity a deleted relationship moved, as unexplained", () => {
+    const listed = checkDatesAfter(/<Relationship>(?:(?!<\/Relationship>)[\s\S])*<SuccessorActivityObjectId>2837329<[\s\S]*?<\/Relationship>/, "");
+    assert.ok(listed.includes("A1030 unexplained: earlyStart is 2027-01-08T07:00 in P6, 2027-01-04T07:00 in OpenCPM"), listed.join("\n"));
+  });
+
+  test("says how many real exports the tests run, that one is left out of the count, and why", () => {
+    assert.ok(checking.includes(`runs against ${REAL_EXPORTS.length} real P6 exports`));
+    assert.equal(REAL_EXPORTS.length - TALLIED.length, 1);
+    assert.ok(checking.includes("One export is left out of the count of matching dates, because its logic appears to have changed after P6's last F9."));
+    const [unexplained, ...others] = comparison[LEFT_OUT].unexplained;
+    assert.deepEqual(others, []);
+    assert.equal(unexplained?.throwsOff.length, 8);
+    assert.ok(checking.includes("it throws off the late dates of eight others"));
   });
 });
 

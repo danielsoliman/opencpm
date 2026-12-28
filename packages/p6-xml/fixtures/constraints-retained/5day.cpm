@@ -1,0 +1,3 @@
+calendar 5day "Five Day"
+    hours-per-day 8
+    mon-fri 08:00-16:00

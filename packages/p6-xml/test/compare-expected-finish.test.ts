@@ -32,6 +32,7 @@ const moved = (date: string) => ({ kind: "expected-finish", expectedFinish: date
 
 const STARTED = `P "p" 1d\n\nX "x" 5d\n    progress started 2027-01-06 expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
 const NOT_STARTED = `P "p" 1d\n\nX "x" 2d\n    preds P FS\n    expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
+const MILESTONE = `P "p" 1d\n\nX "x" milestone finish\n    preds P FS\n    expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
 
 describe("AC 20, step 1: P6's late dates don't span the remaining duration in the file", () => {
   for (const [name, text] of Object.entries({ "in progress": STARTED, "not started": NOT_STARTED })) {
@@ -130,7 +131,7 @@ describe("AC 20, step 2: an FF or SF needs a finish later than the expected fini
     const lateX = { lateStart: at("2027-01-18T08:00"), lateFinish: at("2027-01-22T17:00") };
     assert.ok(lateBefore > lateX.lateFinish);
     const comparisons = compared(schedule, withStored(ignoringIt, "X", lateX));
-    assert.deepEqual({ ...resultsOf(comparisons), N: "matches" }, { F: "matches", X: "not-compared", N: "matches", Z: "matches" });
+    assert.deepEqual(resultsOf(comparisons), { F: "matches", X: "not-compared", N: "matches", Z: "matches" });
   });
 
   test("a changed FS into the same activity is still a relationship conflict, in its predecessor's late dates", () => {
@@ -144,6 +145,18 @@ describe("AC 20, step 2: an FF or SF needs a finish later than the expected fini
     const ignoringIt = p6Dates(edited(schedule, "X", (activity) => ({ ...activity, predecessors: [] })));
     const comparisons = compared(schedule, withRecord(ignoringIt, "X", { durations: { remaining: 480 } }));
     assert.deepEqual(conflictsOf(comparisons, "X"), [{ kind: "duration", scheduleMinutes: 480, p6Minutes: 2400 }]);
+  });
+
+  test("a predecessor whose early finish P6 moved with its duration, without F9, is taken at the duration P6 calculated with", () => {
+    const schedule = finishing("FF", "+1d");
+    const records = p6Dates(schedule);
+    for (const [remaining, earlyFinish] of [[7, "2027-01-19T17:00"], [2, "2027-01-12T17:00"]] as const) {
+      const comparisons = compared(withDuration(schedule, "F", remaining), withStored(records, "F", { earlyFinish: at(earlyFinish) }));
+      onlyStale(comparisons, "F", [{ kind: "duration", scheduleMinutes: remaining * 480, p6Minutes: 1920 }]);
+    }
+    const past = finishing("FF", "+3d");
+    const comparisons = compared(withDuration(past, "F", 1), withStored(p6Dates(past), "F", { earlyFinish: at("2027-01-11T17:00") }));
+    assert.deepEqual(resultsOf(comparisons), { F: "stale", X: "not-compared", N: "matches", Z: "matches" });
   });
 
   test("an FF that Progress Override follows counts, and an FS it ignores doesn't", () => {
@@ -207,8 +220,6 @@ describe("AC 20, step 3: the date was changed without F9", () => {
     onlyStale(compared(withExpectedFinish(schedule, "X", "2027-01-13T17:00"), records), "X", [moved("2027-01-13T17:00")]);
   });
 
-  const MILESTONE = `P "p" 1d\n\nX "x" milestone finish\n    preds P FS\n    expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
-
   test("a milestone P6 has before its new date is stale, and every other activity matches", () => {
     const schedule = madeUp(MILESTONE);
     onlyStale(compared(withExpectedFinish(schedule, "X", "2027-01-20T17:00"), p6Dates(schedule)), "X", [moved("2027-01-20T17:00")]);
@@ -237,7 +248,7 @@ describe("AC 20, step 3: the date was changed without F9", () => {
 
 describe("AC 20, step 4: otherwise it's compared like any other", () => {
   test("in progress, not started and a milestone match, dates and durations", () => {
-    for (const text of [STARTED, NOT_STARTED, STARTED.replace("2027-01-15", "2027-01-08"), NOT_STARTED.replace("2027-01-15", "2027-01-11")]) {
+    for (const text of [STARTED, NOT_STARTED, MILESTONE, STARTED.replace("2027-01-15", "2027-01-08"), NOT_STARTED.replace("2027-01-15", "2027-01-11")]) {
       const schedule = madeUp(text);
       assert.deepEqual(resultsOf(compared(schedule, p6Dates(schedule))), { P: "matches", X: "matches", N: "matches", Z: "matches" });
     }

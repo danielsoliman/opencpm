@@ -182,14 +182,18 @@ const inReportedOrder = (a: Predecessor, b: Predecessor) => (a.id === b.id ? REL
 export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<ActivityId, Treatment>, records: ReadonlyMap<ActivityId, P6Record>): WithoutConflicts {
   const fileGraph = buildGraph(schedule, new Map());
   const treatmentAt = (index: number) => treatments.get(schedule.activities[index]!.id)!;
-  const p6Early = schedule.activities.map((_, index) => {
-    const treatment = treatmentAt(index);
-    return hasP6Dates(treatment) ? treatment.dates.early : undefined;
-  });
-  const finishLogicPast = schedule.activities.map((_, index) => finishLogicPastExpectedFinish(fileGraph, index, treatmentAt(index), p6Early));
+  const finishLogicPast: ReadonlySet<Predecessor>[] = new Array(schedule.activities.length);
+  const changes: (ChangedWork | undefined)[] = new Array(schedule.activities.length);
+  const p6: (WithP6Dates | undefined)[] = new Array(schedule.activities.length);
+  const p6Early: (Dates | undefined)[] = new Array(schedule.activities.length);
   const isPast = (index: number) => finishLogicPast[index]!.size > 0;
-  const changes = schedule.activities.map(({ id }, index) => changedWork(fileGraph, index, treatmentAt(index), records.get(id)!.durations, isPast(index)));
-  const p6 = schedule.activities.map((_, index) => withP6Dates(fileGraph, index, treatmentAt(index), changes[index], isPast(index)));
+  for (const index of fileGraph.order) {
+    const treatment = treatmentAt(index);
+    finishLogicPast[index] = finishLogicPastExpectedFinish(fileGraph, index, treatment, p6Early);
+    changes[index] = changedWork(fileGraph, index, treatment, records.get(schedule.activities[index]!.id)!.durations, isPast(index));
+    p6[index] = withP6Dates(fileGraph, index, treatment, changes[index], isPast(index));
+    p6Early[index] = p6[index]?.dates.early;
+  }
   const beforeTheDataDate = (index: number) => p6[index]?.tested === true && p6[index].dates.early.start < fileGraph.dataDate;
 
   const asP6HadIt = dataDateP6Used({ ...schedule, activities: schedule.activities.map((_, index) => withP6Work(fileGraph, index, treatmentAt(index), changes[index])) }, fileGraph.dataDate, p6);

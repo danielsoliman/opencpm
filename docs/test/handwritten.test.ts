@@ -238,6 +238,60 @@ describe("the Quickstart", () => {
   });
 });
 
+describe("Update a schedule with field dates", () => {
+  const updating = readPage("update-with-field-dates.mdx");
+
+  function scheduledIn(files: readonly { path: string; source: string }[]) {
+    const { schedule } = parseProject(files);
+    assert.ok(schedule);
+    const dates = calculate(schedule);
+    assert.ok(dates.calculated);
+    const activity = (id: string) => {
+      const result = dates.activities.find((entry) => entry.id === id);
+      assert.ok(result?.result === "scheduled");
+      return { finish: result.earlyFinish, daysLeft: result.durations.remainingHours / 8, critical: result.critical };
+    };
+    return { finish: dates.project.finish, activity, codes: dates.diagnostics.map(({ code }) => code) };
+  }
+
+  const updates = updatedFiles(updating);
+  const [firstProject, firstDates, secondProject, dateLeftBehind, newDate] = updates;
+  const withFiles = (...changed: (typeof firstProject)[]) => CLINIC.map((file) => changed.find((update) => update?.path === file.path) ?? file);
+
+  test("checks the clinic three times, showing what each one prints", () => {
+    assert.deepEqual(linesOf(updating), Array.from({ length: 3 }, () => "npx opencpm check clinic"));
+    for (const command of commandsOf(updating)) assert.notEqual(command.shown.output, undefined);
+    assert.deepEqual(updates.map(({ path }) => path), ["project.cpm", "foundations.cpm", "project.cpm", "foundations.cpm", "foundations.cpm"]);
+  });
+
+  test("the first update gives the days remaining and the finish the page names", () => {
+    const { finish, activity } = scheduledIn(withFiles(firstProject, firstDates));
+    assert.deepEqual([activity("A1020").daysLeft, activity("A1030").daysLeft], [4, 6]);
+    assert.equal(scheduledIn(CLINIC).finish, "2027-01-20T16:00");
+    assert.equal(finish, "2027-01-22T16:00");
+    assert.ok(updating.includes("The footings have 4 days remaining, the work time from the data date to January 14."));
+    assert.ok(updating.includes("The plumbing was planned at 5 days, and its date makes it 6: seven weekdays from January 11 to January 19, less the holiday on January 18."));
+    assert.ok(updating.includes("from January 20 to January 22"));
+  });
+
+  test("only the update with the date that passed gives the red warning, and its finish is the day too early the page says", () => {
+    const passed = scheduledIn(withFiles(secondProject, dateLeftBehind));
+    const cleared = scheduledIn(withFiles(secondProject, newDate));
+    assert.ok(passed.codes.includes("C0705"));
+    assert.ok(!cleared.codes.includes("C0705"));
+    assert.equal(passed.activity("A1020").daysLeft, 0);
+    assert.deepEqual([passed.finish, cleared.finish], ["2027-01-26T16:00", "2027-01-27T16:00"]);
+    assert.deepEqual(cleared.activity("A1020"), { finish: "2027-01-22T16:00", daysLeft: 4, critical: true });
+    assert.ok(updating.includes("The January 26 finish can't be trusted."));
+    assert.ok(updating.includes("the project finish is January 27, a day later"));
+  });
+
+  test("the Quickstart links it, and it links the language reference and the import page", () => {
+    assert.ok(linksTo(readPage("quickstart.mdx"), "/update-with-field-dates"));
+    for (const path of ["/language#expected-finish", "/importing-from-p6", "/diagnostics"]) assert.ok(linksTo(updating, path), path);
+  });
+});
+
 describe("Why your AI needs OpenCPM", () => {
   const why = readPage("ai-scheduling-without-opencpm.mdx");
   const clinicSchedule = (files: typeof CLINIC) => {

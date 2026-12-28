@@ -44,6 +44,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - An activity or milestone can hold P6's Expected Finish, `expected-finish` in the text, and its remaining duration is worked out from the date. An activity in progress has `remaining` or `expectedFinish`, so check which before reading `remaining`.
 - `importP6Xml` brings Expected Finish dates in, and `exportP6Xml` writes them back. Dates the import leaves out are in `expectedFinishesLeftOut`, which replaces `useExpectedFinishDates`: the option was off in P6 when their `reason` is `option-off`.
 - `compareWithP6` now compares activities and milestones with an Expected Finish. A date changed without F9 is a new kind of conflict, `expected-finish`. When an FF or SF needs an activity to finish later than its Expected Finish, it's `not-compared`, with the new reason `logic-past-expected-finish`, because Primavera Cloud's dates can change from one F9 to the next.
+- `opencpm check` ends with a list of the expected finishes, when there are any: each date, the finish, the durations and the total float.
 - A `P6Difference` is now a date or a duration. Check `date` before reading `workMinutes`: a duration has neither, and its `p6` and `opencpm` are work minutes.
 
 ## 0.7.1

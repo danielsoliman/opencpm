@@ -191,7 +191,7 @@ An `unexplained` activity is a clue that OpenCPM has a bug or something in the f
 `compareWithP6` doesn't promise to catch every file edited without F9. The early and late dates come from the last F9. Everything else, actual dates included, is what the file says now. An edit that moves no compared date can leave no sign, and some edits don't show up as `stale`:
 
 - **An edit that loosens the schedule**, such as a deleted relationship, a shorter lag, a removed constraint or an earlier data date. P6's dates are still possible, so it shows up as `unexplained`.
-- **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity is `stale`, with a duration conflict. Others can be `unexplained`.
+- **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity can be `stale`, with a duration conflict. Others can be `unexplained`.
 - **Actual dates entered without F9.** The activity itself is complete or in progress, and the ones after it can be `unexplained`.
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
 - **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.

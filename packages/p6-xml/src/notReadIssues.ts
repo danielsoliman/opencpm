@@ -17,7 +17,6 @@ export const NOT_READ_GROUPS: readonly NotReadGroup[] = [
     elements: [
       "Calendar/ProjectObjectId",
       "Project/Activity/ActualDuration",
-      "Project/Activity/AtCompletionDuration",
       "Project/Activity/FinishDate",
       "Project/Activity/GUID",
       "Project/Activity/PlannedFinishDate",

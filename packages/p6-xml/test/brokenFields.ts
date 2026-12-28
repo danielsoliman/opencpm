@@ -38,6 +38,7 @@ const inProgress = (fields: Fields) =>
     {
       ObjectId: "1",
       Status: "In Progress",
+      AtCompletionDuration: "168.0",
       ActualStartDate: "2027-02-01T08:00:00",
       EarlyStartDate: "2027-03-01T08:00:00",
       EarlyFinishDate: "2027-03-01T16:00:00",
@@ -172,6 +173,7 @@ export const OUTCOMES: Readonly<Record<ReadPath, OnePerEntry<typeof BREAKS, Outc
   "Project/Activity/CalendarObjectId": ["C0802", "C0802", "C0802", "C0802", "C0802", "C0802"],
   "Project/Activity/PlannedDuration": ["C0801", "C0801", "C0801", "C0801", "C0801", "C0801"],
   "Project/Activity/RemainingDuration": ["C0801", "C0801", "C0801", "C0801", "C0801", "C0801"],
+  "Project/Activity/AtCompletionDuration": ["loads", "loads", "loads", "loads", "loads", "loads"],
   "Project/Activity/ActualStartDate": ["C0802", "C0802", "C0802", "C0802", "C0802", "C0801"],
   "Project/Activity/ActualFinishDate": ["C0802", "C0802", "C0802", "C0802", "C0802", "C0801"],
   "Project/Activity/EarlyStartDate": ["loads", "C0802", "C0802", "C0802", "C0802", "loads"],
@@ -257,6 +259,7 @@ export const NEVER_STOP_AN_IMPORT: readonly ReadPath[] = [
   "Project/WBS/ParentObjectId",
   "Project/WBS/Name",
   "Project/Activity/Name",
+  "Project/Activity/AtCompletionDuration",
   "Project/Activity/SecondaryConstraintDate",
   "Project/Activity/ExpectedFinishDate",
   "Project/Activity/SuspendDate",

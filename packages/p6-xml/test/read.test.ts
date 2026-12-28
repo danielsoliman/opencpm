@@ -821,7 +821,6 @@ describe("fields", () => {
       "Project/CalculateFloatBasedOnFinishDate": 1,
       "Project/ObjectId": 1,
       "Project/Activity/ActualDuration": 2,
-      "Project/Activity/AtCompletionDuration": 2,
       "Project/Activity/DurationType": 2,
       "Project/WBS/ProjectObjectId": 1,
       ProjectList: 1,

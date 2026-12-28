@@ -1,6 +1,6 @@
 import { FIRST_MINUTE } from "../schema/time.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
-import type { Dates, Graph, Shape } from "./graph.ts";
+import type { Dates, Graph, Link, Shape } from "./graph.ts";
 import { backwardBound, counts, type Bound } from "./relationships.ts";
 
 const earliest = (bounds: readonly Bound[]) => Math.min(...bounds.map((b) => b.at)) as Moment;
@@ -13,32 +13,43 @@ function projectFinish(graph: Graph, early: readonly (Dates | undefined)[]): Mom
   return finish;
 }
 
-function backwardBounds(graph: Graph, index: number, anchor: Moment, early: Dates, late: readonly (Dates | undefined)[]): Bound[] {
-  const node = graph.nodes[index]!;
-  const bounds: Bound[] = [{ side: "finish", at: anchor }];
-  if (node.successors.length === 0 && graph.schedule.project.options.openEndsCritical) bounds.push({ side: "finish", at: early.finish });
-  for (const link of node.successors) {
+export type BackwardLimit = Bound & { from: { kind: "relationship"; link: Link } | { kind: "constraint" } };
+
+function successorLimits(graph: Graph, index: number, late: readonly (Dates | undefined)[]): BackwardLimit[] {
+  const limits: BackwardLimit[] = [];
+  for (const link of graph.nodes[index]!.successors) {
     if (!counts(graph, link)) continue;
     const bound = backwardBound(graph, link, late);
-    if (bound) bounds.push(bound);
+    if (bound) limits.push({ ...bound, from: { kind: "relationship", link } });
   }
-  const constraint = node.activity.constraint;
+  return limits;
+}
+
+export function backwardLimits(graph: Graph, index: number, late: readonly (Dates | undefined)[]): BackwardLimit[] {
+  const { constraint, progress } = graph.nodes[index]!.activity;
+  const limits = successorLimits(graph, index, late);
+  const from = { kind: "constraint" } as const;
   switch (constraint?.kind) {
     case "finish-on":
     case "finish-on-or-before":
-      bounds.push({ side: "finish", at: momentFrom(constraint.at) });
+      limits.push({ side: "finish", at: momentFrom(constraint.at), from });
       break;
     case "start-on":
     case "start-on-or-before":
-      if (node.activity.progress.status === "not-started") bounds.push({ side: "start", at: momentFrom(constraint.at) });
+      if (progress.status === "not-started") limits.push({ side: "start", at: momentFrom(constraint.at), from });
       break;
   }
-  return bounds;
+  return limits;
+}
+
+function backwardBounds(graph: Graph, index: number, anchor: Moment, early: Dates, late: readonly (Dates | undefined)[]): Bound[] {
+  const bounds: Bound[] = [{ side: "finish", at: anchor }];
+  if (graph.nodes[index]!.successors.length === 0 && graph.schedule.project.options.openEndsCritical) bounds.push({ side: "finish", at: early.finish });
+  return [...bounds, ...backwardLimits(graph, index, late)];
 }
 
 function carriedLate(graph: Graph, index: number, anchor: Moment, late: readonly (Dates | undefined)[]): Dates {
-  const limits = graph.nodes[index]!.successors.flatMap((link) => (counts(graph, link) ? (backwardBound(graph, link, late)?.at ?? []) : []));
-  const at = Math.min(anchor, ...limits) as Moment;
+  const at = Math.min(anchor, ...successorLimits(graph, index, late).map((limit) => limit.at)) as Moment;
   return { start: at, finish: at };
 }
 

@@ -1,12 +1,12 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { backwardPass } from "../src/compiler/backward.ts";
+import { backwardLimits, backwardPass } from "../src/compiler/backward.ts";
 import { momentFrom, type Moment } from "../src/compiler/calendar.ts";
 import { forwardPass } from "../src/compiler/forward.ts";
 import { buildGraph, type Dates, type Graph, type Pin, type Pins } from "../src/compiler/graph.ts";
 import { OUT_OF_SEQUENCE_RULES, backwardBound, counts, forwardBound, lagCalendar, lagInUse, predecessorDates, successorDates } from "../src/compiler/relationships.ts";
 import type { ActivityId } from "../src/schema/ids.ts";
-import { OUT_OF_SEQUENCE, RELATIONSHIP_TYPES, type RelationshipType } from "../src/schema/keywords.ts";
+import { CONSTRAINT_KINDS, OUT_OF_SEQUENCE, RELATIONSHIP_TYPES, type ConstraintKind, type RelationshipType } from "../src/schema/keywords.ts";
 import { localDateTimeFromMinutes, localDateTimeSchema } from "../src/schema/time.ts";
 import { PROJECT, scheduleOf, withBasics } from "./helpers/project.ts";
 
@@ -276,5 +276,66 @@ describe("SS lag from a predecessor that started after the data date", () => {
   test("no lag has expired, so the lag is used as written", () => {
     const graph = graphOf(`P "Started late" 5d\n    progress started 2027-03-03 remaining 3d\n\nS "After" 1d\n    preds P SS+1d\n`);
     assert.equal(lagInUse(graph, onlyLinkInto(graph, "S")), 480);
+  });
+});
+
+describe("the late limits from an activity's successors and its constraint", () => {
+  const FINISH_BY = `${PROJECT.trimEnd()}\n    finish-by 2027-03-02\n    open-ends-critical yes\n`;
+  const LATE = dates("2027-03-08T08:00", "2027-03-09T16:00");
+
+  function limitsOn(graph: Graph, id: string, late: Dates = LATE) {
+    return backwardLimits(graph, indexOf(graph, id), graph.nodes.map(() => late)).map(({ side, at: limit, from }) => {
+      const source = from.kind === "constraint" ? "constraint" : `${graph.nodes[from.link.successor]!.activity.id} ${from.link.type}`;
+      return `${side} ${shown(limit)} from ${source}`;
+    });
+  }
+
+  test("each relationship type limits the end it leaves, less its lag, and names the successor", () => {
+    const expected: Record<RelationshipType, string> = {
+      FS: "finish 2027-03-05T08:00 from S FS",
+      SS: "start 2027-03-05T08:00 from S SS",
+      FF: "finish 2027-03-09T08:00 from S FF",
+      SF: "start 2027-03-09T08:00 from S SF",
+    };
+    for (const type of RELATIONSHIP_TYPES) {
+      assert.deepEqual(limitsOn(graphOf(pair("not-started", "not-started", type, "+1d"), new Map(), FINISH_BY), "P"), [expected[type]]);
+    }
+  });
+
+  const constrained = (kind: ConstraintKind, status: Status = "not-started") =>
+    graphOf(`A "Work" 5d\n    constraint ${kind}${kind === "as-late-as-possible" ? "" : " 2027-03-15 12:00"}${PROGRESS[status]}\n`, new Map(), FINISH_BY);
+  const HOLDS_START = ["start 2027-03-15T12:00 from constraint"];
+  const HOLDS_FINISH = ["finish 2027-03-15T12:00 from constraint"];
+
+  test("each constraint gives its limit, or none when it holds only early dates", () => {
+    const expected: Record<ConstraintKind, string[]> = {
+      "start-on": HOLDS_START,
+      "start-on-or-before": HOLDS_START,
+      "start-on-or-after": [],
+      "finish-on": HOLDS_FINISH,
+      "finish-on-or-before": HOLDS_FINISH,
+      "finish-on-or-after": [],
+      "as-late-as-possible": [],
+    };
+    for (const kind of CONSTRAINT_KINDS) assert.deepEqual(limitsOn(constrained(kind), "A"), expected[kind], kind);
+  });
+
+  test("once the activity has started, a constraint on its start gives no limit and one on its finish still does", () => {
+    const started = CONSTRAINT_KINDS.filter((kind) => limitsOn(constrained(kind, "in-progress"), "A").length > 0);
+    assert.deepEqual(started, ["finish-on", "finish-on-or-before"]);
+  });
+
+  test("every successor and the constraint are each listed, and a relationship Progress Override ignores isn't", () => {
+    const activities = `P "Predecessor" 3d\n    constraint finish-on-or-before 2027-03-10\n\nS "After" 2d\n    preds P FS, P SS\n\nT "Started" 2d\n    preds P FS, P FF${PROGRESS["in-progress"]}\n`;
+    assert.deepEqual(limitsOn(graphOf(activities), "P"), [
+      "finish 2027-03-08T08:00 from S FS",
+      "start 2027-03-08T08:00 from S SS",
+      "finish 2027-03-09T16:00 from T FF",
+      "finish 2027-03-10T16:00 from constraint",
+    ]);
+  });
+
+  test("an open end has none, whatever the project finish", () => {
+    assert.deepEqual(limitsOn(graphOf(`A "Work" 5d\n`, new Map(), FINISH_BY), "A"), []);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { FIVE_DAY, PROJECT, calculatedOf, withBasics } from "./helpers/project.ts";
+import { calculate } from "./helpers/calculate.ts";
+import { FIVE_DAY, PROJECT, calculatedOf, scheduleOf, withBasics } from "./helpers/project.ts";
 
 const OUT_OF_SEQUENCE = ["progress-override", "retained-logic"] as const;
 
@@ -233,6 +234,13 @@ describe("criterion 12: the warnings", () => {
     });
   }
 
+  test("C0706 when it starts before its date, and an FF makes it finish a day later than the date", () => {
+    const finishesMonday = `P "Holds it" 5d\n    constraint start-on 2027-03-09\n\n`;
+    const activities = finishesMonday + toCome("2027-03-12", "    preds P FF\n");
+    assert.deepEqual(early(resultsOf(activities)("A")), [5, "2027-03-09T08:00", "2027-03-15T16:00"]);
+    assert.deepEqual(warningsOf(activities), isHeld("2027-03-12 16:00", "2027-03-15 16:00"));
+  });
+
   test("an activity or milestone that gets C0705 doesn't also get C0706", () => {
     assert.deepEqual(warningsOf(HOLDER + started("2027-03-05", "    preds P FF\n")), isPassed("2027-03-05 16:00"));
     assert.deepEqual(warningsOf(HOLDER + toCome("2027-03-05", "    preds P FF\n")), isPassed("2027-03-05 16:00"));
@@ -272,6 +280,18 @@ describe("criterion 12: the warnings", () => {
         ["C0606", 8],
         ["C0705", 8],
         ["C0706", 4],
+      ],
+    );
+  });
+
+  test("each names the activity's place in the data when the schedule didn't come from text", () => {
+    const { activities, ...rest } = scheduleOf(withBasics({ "project.cpm": PROJECT.replace("2027-03-01", "2027-03-08"), "activities.cpm": `${HOLDER}${toCome("2027-03-12", "    preds P FF\n")}\nB "Late" 5d\n    expected-finish 2027-03-05\n` }));
+    const { diagnostics } = calculate({ ...rest, activities: activities.map(({ source, ...activity }) => activity) });
+    assert.deepEqual(
+      diagnostics.filter(({ code }) => code === "C0705" || code === "C0706").map(({ code, where }) => [code, where]),
+      [
+        ["C0705", { path: "activities[2]" }],
+        ["C0706", { path: "activities[1]" }],
       ],
     );
   });

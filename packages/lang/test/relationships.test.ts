@@ -253,6 +253,11 @@ describe("pins", () => {
     assert.deepEqual([early[0], late[0], shown(finish)], [dates("2027-03-08T08:00", "2027-03-10T16:00"), dates("2027-03-15T08:00", "2027-03-17T16:00"), "2027-03-10T16:00"]);
   });
 
+  test("a pinned activity with an expected finish lasts from its stored start to that date", () => {
+    const graph = graphOf(`P "Pinned" 10d\n    expected-finish 2027-03-12\n`, pins("P", PINNED));
+    assert.deepEqual(forwardPass(graph).shapes, [{ kind: "span", minutes: 5 * 480 }]);
+  });
+
   test("under Retained Logic, a pinned activity's stored finish carries through a complete successor to the activity after it", () => {
     const activities = `P "Pinned" 3d\n\nC "Done early" 1d\n    preds P FS${PROGRESS.complete}\n\nB "Last" 1d\n    preds C FS\n`;
     const graph = graphOf(activities, pins("P", PINNED), RETAINED_LOGIC);

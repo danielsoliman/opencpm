@@ -87,13 +87,6 @@ describe("the date sets the remaining duration", () => {
     const { earlyFinish, lateFinish } = resultsOf(started("2027-03-12", "    constraint finish-on 2027-03-17\n") + beside)("A");
     assert.deepEqual([earlyFinish, lateFinish], ["2027-03-12T16:00", "2027-03-17T16:00"]);
   });
-
-  test("an as-late-as-possible activity shows late dates only, with the remaining duration from the date", () => {
-    const calculated = calculatedWith(`${started("2027-03-12", "    constraint as-late-as-possible\n")}\nB "Longest" 10d\n`);
-    const result = calculated.activities.find(({ id }) => id === "A");
-    assert.ok(result?.result === "late-only");
-    assert.deepEqual([result.lateStart, result.lateFinish, result.durations.remainingHours], ["2027-03-15T08:00", "2027-03-19T16:00", 40]);
-  });
 });
 
 const HOLDER = `P "Holds it" 10d\n    constraint start-on 2027-03-08\n\n`;

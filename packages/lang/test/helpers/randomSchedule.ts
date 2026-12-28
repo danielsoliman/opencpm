@@ -57,13 +57,19 @@ const complete = actualDates.map((actuals) => ({ status: "complete" as const, ..
 const withRemaining = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2), remaining: duration });
 const withExpectedFinish = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2), expectedFinish: dateWithin(-3, 25) });
 
+function withoutAnIgnoredDate<Fields extends { constraint: { kind: string } | undefined; progress: object }>(fields: Fields): Fields {
+  return fields.constraint?.kind === "as-late-as-possible" && "expectedFinish" in fields.progress ? { ...fields, constraint: undefined } : fields;
+}
+
 const activityWhere = (started: fc.Arbitrary<StartedInput>) =>
-  fc.record({
-    ...sharedFields,
-    kind: fc.constant("activity" as const),
-    duration,
-    progress: fc.oneof({ weight: 4, arbitrary: notStarted }, { weight: 2, arbitrary: started }, { weight: 1, arbitrary: complete }),
-  });
+  fc
+    .record({
+      ...sharedFields,
+      kind: fc.constant("activity" as const),
+      duration,
+      progress: fc.oneof({ weight: 4, arbitrary: notStarted }, { weight: 2, arbitrary: started }, { weight: 1, arbitrary: complete }),
+    })
+    .map(withoutAnIgnoredDate);
 
 const milestone = fc.record({
   ...sharedFields,

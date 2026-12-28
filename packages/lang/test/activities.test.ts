@@ -314,6 +314,13 @@ describe("progress", () => {
     assert.deepEqual(saying('A2100 "x" 5d', "progress started 2027-02-22"), [{ code: "C0701", message, where }]);
   });
 
+  test("an as-late-as-possible activity can't have an expected finish, in either order of its lines", () => {
+    const [progress, constraint] = ["progress started 2027-02-22 expected-finish 2027-03-12", "constraint as-late-as-possible"];
+    const problem = (line: number) => [{ code: "C0704", message: "A1 is as late as possible, so it can't have an expected finish: P6 ignores it. Write its remaining duration.", where: { ...where, line } }];
+    assert.deepEqual(saying('A1 "x" 5d', `${progress}\n    ${constraint}`), problem(where.line));
+    assert.deepEqual(saying('A1 "x" 5d', `${constraint}\n    ${progress}`), problem(where.line + 1));
+  });
+
   test("a level of effort's progress line can't have an expected finish", () => {
     const expected = [{ code: "C0704", message: "A level of effort can't have an expected finish", where }];
     assert.deepEqual(saying('L1 "x" level-of-effort', "progress started 2027-02-22 expected-finish 2027-03-12"), expected);

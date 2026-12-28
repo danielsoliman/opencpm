@@ -283,6 +283,10 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
   const typed = kind === undefined ? undefined : withProgress(kind, id ?? "This activity", lines.get("progress"), report, hours);
 
   if (broken || id === undefined || name === undefined || typed === undefined) return undefined;
+  const progressLine = lines.get("progress");
+  if (progressLine && constraint?.kind === "as-late-as-possible" && "expectedFinish" in typed.progress) {
+    return failAt(report, progressLine)("C0704", `${id} is as late as possible, so it can't have an expected finish: P6 ignores it. Write its remaining duration.`);
+  }
   return {
     ...typed,
     id,

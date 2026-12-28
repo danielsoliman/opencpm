@@ -98,6 +98,7 @@ describe("bad states can't be written", () => {
     ["an in-progress activity with neither", activity({ progress: inProgress }), "remaining", "Invalid input: expected number, received undefined"],
     ["a complete activity with an expected finish", activity({ progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-12T16:00", ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
     ["a level of effort with an expected finish", levelOfEffort({ progress: { ...inProgress, ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
+    ["an as-late-as-possible activity with an expected finish", activity({ constraint: { kind: "as-late-as-possible" }, progress: { ...inProgress, ...TO_DATE } }), "expectedFinish", "An as-late-as-possible activity can't have an expected finish: P6 ignores it"],
     ["a status that doesn't exist", activity({ progress: { ...inProgress, status: "started", ...TO_DATE } }), "status", "Invalid discriminator value. Expected 'not-started' | 'in-progress' | 'complete'"],
   ] as const) {
     test(`${what}, named with its path and message`, () => assert.deepEqual(problemIn(item), [["C0801", `activities[0].progress.${field}`, message]]));

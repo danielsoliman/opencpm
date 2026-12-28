@@ -9,9 +9,10 @@ import type { Activity, Schedule } from "../schema/schedule.ts";
 import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
 import { backwardPass } from "./backward.ts";
 import { drivenBy } from "./driving.ts";
+import { durationsOf } from "./durations.ts";
 import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
-import { buildGraph, type Pins } from "./graph.ts";
+import { buildGraph, type Graph, type Node, type Pins } from "./graph.ts";
 import { activityLimitations, type ActivityLimitation } from "./notCalculated.ts";
 import { OUT_OF_SEQUENCE_RULES } from "./relationships.ts";
 import { rollups } from "./rollups.ts";
@@ -93,9 +94,11 @@ function limitations(schedule: Schedule): Diagnostic[] {
 
 const SCHEDULE_WIDE = new Set<Diagnostic["code"]>([...notCalculated.map((rule) => rule.limitation), "C0916"]);
 
-function completeResult(activity: Activity): ActivityResult | undefined {
+function completeResult({ activity, calendar }: Node, { dataDate }: Graph): ActivityResult | undefined {
   const actuals = actualsOf(activity);
-  return actuals.status === "complete" ? { id: activity.id, result: "complete", actualStart: actuals.start, actualFinish: actuals.finish } : undefined;
+  if (actuals.status !== "complete") return undefined;
+  const durations = durationsOf(activity, calendar, dataDate);
+  return { id: activity.id, result: "complete", actualStart: actuals.start, actualFinish: actuals.finish, ...(durations === undefined ? {} : { durations }) };
 }
 
 const codesOf = (schedule: Schedule): Calculated["codes"] =>
@@ -127,13 +130,13 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   const problems = projectChecks(schedule);
   if (problems.length > 0) return stoppedBy(problems);
 
+  const graph = buildGraph(schedule, pins);
   const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule)]);
   if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
-    const activities = schedule.activities.map((activity): ActivityResult => completeResult(activity) ?? { id: activity.id, result: "not-calculated" });
+    const activities = graph.nodes.map((node): ActivityResult => completeResult(node, graph) ?? { id: node.activity.id, result: "not-calculated" });
     return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), codes: codesOf(schedule), diagnostics };
   }
 
-  const graph = buildGraph(schedule, pins);
   const { early, pastLastMinute } = forwardPass(graph);
   if (pastLastMinute.length > 0) return stoppedBy(outOfRange(schedule, pastLastMinute, "past"));
   const { late, beforeFirstMinute, finish } = backwardPass(graph, early);
@@ -144,13 +147,13 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   const activities = graph.nodes.map((node, i): ActivityResult => {
     const { activity, role } = node;
     const id = activity.id;
-    const complete = completeResult(activity);
+    const complete = completeResult(node, graph);
     if (complete) return complete;
     const e = early[i];
     const l = late[i];
-    const limitedBy = activityLimitations(activity);
-    if (limitedBy.includes("C0910") || !e || !l || finish === undefined) return { id, result: "not-calculated" };
-    if (limitedBy.includes("C0911")) return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish) };
+    const durations = durationsOf(activity, node.calendar, graph.dataDate);
+    if (!durations || !e || !l || finish === undefined) return { id, result: "not-calculated" };
+    if (activityLimitations(activity).includes("C0911")) return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish), durations };
     const totalFloatMinutes = totalFloat(node.calendar, e, l, floatKind);
     const isOnPath = isCritical(totalFloatMinutes, critical);
     if (isOnPath) onPath.push({ id, early: e });
@@ -164,6 +167,7 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
       totalFloatHours: totalFloatMinutes / 60,
       freeFloatHours: freeFloat(graph, i, early, finish) / 60,
       ...(isOnPath === undefined ? {} : { critical: isOnPath }),
+      durations,
       drivenBy: role.kind === "scheduled" ? drivenBy(graph, i, role.shape, early) : [],
     };
   });
@@ -181,5 +185,5 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   };
 }
 
-/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error, or dates outside the years 0000 to 9999, leaves `activities`, `wbs` and `codes` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
+/** Calculates a schedule, as P6's F9 does: early and late dates, total and free float, the critical path, each activity's durations, what drives each activity, and a rollup for every WBS node. Never changes the `Schedule`. Throws only when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would; a schedule's own problems come back as `diagnostics`. `calculated` is `false` when a project-wide error or a limitation stops the calculation, and `diagnostics` says which: a project-wide error, or dates outside the years 0000 to 9999, leaves `activities`, `wbs` and `codes` empty, and a limitation keeps complete activities' actual dates and marks the rest `not-calculated`. */
 export const calculate = (schedule: Schedule): Calculated => calculateWith(requireSchedule(schedule, "calculate"), { pins: new Map() });

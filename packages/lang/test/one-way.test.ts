@@ -21,6 +21,12 @@ type ComputedField =
   | "finish"
   | "totalFloatHours"
   | "freeFloatHours"
+  | "durations"
+  | "plannedHours"
+  | "remainingHours"
+  | "actualHours"
+  | "atCompletionHours"
+  | "durationPercentComplete"
   | "drivenBy"
   | "criticalPath";
 

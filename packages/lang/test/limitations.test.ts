@@ -34,7 +34,7 @@ describe("AC 63: As Late As Possible", () => {
   test("gets late-only, with the late dates it would have anyway, and C0911", () => {
     const plain = resultOf(without, "X");
     assert.ok(plain?.result === "scheduled");
-    assert.deepEqual(resultOf(withIt, "X"), { id: "X", result: "late-only", lateStart: plain.lateStart, lateFinish: plain.lateFinish });
+    assert.deepEqual(resultOf(withIt, "X"), { id: "X", result: "late-only", lateStart: plain.lateStart, lateFinish: plain.lateFinish, durations: plain.durations });
     assert.ok(codes(withIt).includes("C0911"));
   });
 
@@ -79,7 +79,13 @@ describe("AC 64: schedule-wide limitations", () => {
       assert.equal(c.calculated, false);
       assert.deepEqual(c.activities, [
         { id: "A", result: "not-calculated" },
-        { id: "D", result: "complete", actualStart: "2027-02-15T08:00", actualFinish: "2027-02-16T16:00" },
+        {
+          id: "D",
+          result: "complete",
+          actualStart: "2027-02-15T08:00",
+          actualFinish: "2027-02-16T16:00",
+          durations: { plannedHours: 16, remainingHours: 0, actualHours: 16, atCompletionHours: 16, durationPercentComplete: 100 },
+        },
       ]);
       assert.deepEqual(c.wbs, [{ path: ["SITE"], activities: 2 }]);
       assert.equal("criticalPath" in c, false);

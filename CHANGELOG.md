@@ -4,6 +4,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Added
+
+- `ActivityResult.durations`
+
 ## 0.7.1
 
 No change to the public API.

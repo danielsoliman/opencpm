@@ -262,7 +262,7 @@ M2070 "Storm Drain Complete" milestone finish
 - Dates are `YYYY-MM-DD`, with an optional time after a space: `2027-02-08 12:00`. Leave the time out unless it matters:
   - `start` and `data-date` mean 00:00.
   - A start (an actual start, a `start-*` constraint) means the start of that day's first work period.
-  - A finish (an actual finish, an `expected-finish`, a `finish-*` constraint, `finish-by`) means the end of that day's last work period.
+  - A finish (an actual finish, an `expected-finish`, a `finish-*` constraint, `finish-by`) means the end of that day's last work period. An `expected-finish` on a `milestone start` means the start of its first one.
 
 ## Writing a good schedule
 

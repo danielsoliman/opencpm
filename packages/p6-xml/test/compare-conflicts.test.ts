@@ -93,8 +93,8 @@ describe("criterion 6: a relationship P6's dates don't allow", () => {
     });
   }
 
-  test("one that shows only in the late dates", () => {
-    const schedule = madeUp(`A "a" 1d\n\nB "b" 1d\n    constraint start-on-or-after 2027-01-20\n\nC "c" 1d\n    preds B FS\n    constraint finish-on-or-before 2027-01-22\n\nZ "z" 40d\n`);
+  test("one that shows only in the late dates, after an activity whose own constraint fits", () => {
+    const schedule = madeUp(`A "a" 1d\n    constraint finish-on-or-before 2027-02-26\n\nB "b" 1d\n    constraint start-on-or-after 2027-01-20\n\nC "c" 1d\n    preds B FS\n    constraint finish-on-or-before 2027-01-22\n\nZ "z" 40d\n`);
     const records = p6Dates(schedule);
     assert.ok(records.get("A")!.stored.earlyFinish! < records.get("B")!.stored.earlyStart!);
     assert.ok(records.get("A")!.stored.lateFinish! > records.get("B")!.stored.lateStart!);
@@ -148,12 +148,57 @@ describe("criterion 6: a relationship P6's dates don't allow", () => {
   });
 });
 
+describe("how close P6's date has to be to the limit", () => {
+  const schedule = madeUp(`M "m" milestone start\n\nB "b" 1d\n\nZ "z" 40d\n`);
+  const at = "2027-01-12T08:00";
+
+  test("17:00 against a limit of 08:00 the next workday is too early, for a stored start and a stored finish", () => {
+    const records = withStored(withStored(p6Dates(schedule), "M", { earlyStart: "2027-01-11T17:00", earlyFinish: "2027-01-11T17:00" }), "B", { earlyStart: "2027-01-11T08:00", earlyFinish: "2027-01-11T17:00" });
+    assert.deepEqual(conflictsOf(compared(withConstraint(schedule, "M", "start-on-or-after", at), records), "M"), [{ kind: "constraint", constraint: { kind: "start-on-or-after", at } }]);
+    const finishLimit = withPredecessor(madeUp(`M "m" milestone start\n    constraint start-on-or-after 2027-01-12\n\nB "b" 1d\n\nZ "z" 40d\n`), "B", "M", "FF");
+    assert.deepEqual(conflictsOf(compared(finishLimit, withStored(records, "M", { earlyStart: at, earlyFinish: at })), "B"), [relationship("M", "FF")]);
+  });
+
+  const moved = withStored(p6Dates(schedule), "B", { earlyFinish: "2027-01-13T17:00" });
+  const longer = withDuration(schedule, "B", 3);
+  const DURATION = { kind: "duration", scheduleMinutes: 1440, p6Minutes: 480 };
+
+  test("a finish worked out from P6's duration may be at 17:00 against 08:00 the next workday, and no earlier", () => {
+    const pushedTo = (day: string) => {
+      const start = `${day}T08:00`;
+      const pushed = withPredecessor(withConstraint(longer, "M", "start-on-or-after", start), "B", "M", "FF");
+      return conflictsOf(compared(pushed, withStored(moved, "M", { earlyStart: start, earlyFinish: start })), "B");
+    };
+    assert.deepEqual(pushedTo("2027-01-12"), [DURATION]);
+    assert.deepEqual(pushedTo("2027-01-13"), [DURATION, relationship("M", "FF")]);
+  });
+
+  test("a start at 17:00 is still too early on an activity whose finish was worked out", () => {
+    const records = withStored(moved, "B", { earlyStart: "2027-01-11T17:00" });
+    const constraint = { kind: "start-on-or-after", at } as const;
+    assert.deepEqual(conflictsOf(compared(withConstraint(longer, "B", constraint.kind, at), records), "B"), [DURATION, { kind: "constraint", constraint }]);
+  });
+
+  test("an early finish that spans P6's duration is kept as P6 stored it", () => {
+    const activities = (start: string) => `A "a" 5d\n    constraint as-late-as-possible\n\nB "b" 1d\n    preds A FS+10h\n${start}\nZ "z" 40d\n`;
+    const options = "lag-calendar 24-hour";
+    const records = p6Dates(madeUp(activities("    constraint start-on-or-after 2027-01-19\n"), { options }));
+    const comparisons = compared(withDuration(madeUp(activities(""), { options }), "A", 10), withStored(records, "A", { earlyFinish: "2027-01-18T08:00" }));
+    onlyStale(comparisons, "A", [{ kind: "duration", scheduleMinutes: 4800, p6Minutes: 2400 }]);
+  });
+});
+
 describe("criterion 7: one edit blames one activity", () => {
   const chain = `A "a" 1d\n\nB "b" 1d\n    preds A FS\n\nC "c" 1d\n    preds B FS\n\nD "d" 1d\n    preds C FS\n`;
 
   test("a longer lag that sets early dates", () => {
     const schedule = madeUp(`${chain}\nZ "z" 40d\n`);
     onlyStale(compared(withPredecessor(schedule, "C", "B", "FS", 3), p6Dates(schedule)), "C", [relationship("B", "FS")]);
+  });
+
+  test("a lag mistyped 5,000 days longer", () => {
+    const schedule = madeUp(`${chain}\nZ "z" 40d\n`);
+    onlyStale(compared(withPredecessor(schedule, "C", "B", "FS", 5000), p6Dates(schedule)), "C", [relationship("B", "FS")]);
   });
 
   test("a longer lag that sets late dates", () => {
@@ -328,6 +373,8 @@ describe("a schedule with every kind of conflict", () => {
     ];
     const comparisons = compared(after, records);
     assert.deepEqual(conflictsOf(comparisons, "C"), expected);
+    const listedBackwards = edited(after, "C", (activity) => ({ ...activity, predecessors: [...activity.predecessors].reverse() }));
+    assert.deepEqual(compared(listedBackwards, records), comparisons);
     assert.deepEqual(resultsOf(comparisons), { A: "stale", B: "stale", C: "stale", D: "matches", Z: "stale" });
   });
 

@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { localDateTimeSchema, type Schedule } from "@opencpm/lang";
 import { compareWithP6 } from "../src/compare/compareWithP6.ts";
-import { edited, madeUp, p6Dates, resultOf, resultsOf, withoutConstraint, withPredecessor, withRecord, type P6Records } from "./p6Dates.ts";
+import { edited, madeUp, p6Dates, resultOf, resultsOf, withoutConstraint, withPredecessor, withDuration, withRecord, type P6Records } from "./p6Dates.ts";
 
 const FINISH_BY = "2027-02-26";
 
@@ -151,6 +151,60 @@ describe("what the search follows", () => {
     const comparisons = compared(withoutConstraint(schedule, "A", "C"), withRecord(p6Dates(schedule), "H", { limitations: ["resource-dependent"] }));
     assert.deepEqual(resultsOf(comparisons), { A: "unexplained", C: "unexplained", H: "not-compared" });
     assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, []);
+  });
+
+  test("an activity thrown off by another isn't listed when only a held or a matching activity connects it", () => {
+    const schedule = madeUp(
+      `A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nM "m" 1d\n    preds A FS\n    constraint start-on-or-after 2027-01-20\n\nE "e" 1d\n    constraint start-on-or-after 2027-01-25\n\nD "d" 1d\n    preds M FS, E FS\n`,
+      { finishBy: FINISH_BY },
+    );
+    const matching = afterRemovingConstraints(schedule, "A", "E");
+    assert.deepEqual(resultsOf(matching), { A: "unexplained", D: "thrown-off", E: "unexplained", M: "matches" });
+    const held = compared(withoutConstraint(schedule, "A", "E"), withRecord(p6Dates(schedule), "M", { limitations: ["resource-dependent"] }));
+    for (const comparisons of [matching, held]) {
+      assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, []);
+      assert.deepEqual(resultOf(comparisons, "E", "unexplained").throwsOff, ["D"]);
+    }
+  });
+
+  test("an unexplained early date doesn't list a predecessor whose late dates another activity threw off", () => {
+    const schedule = madeUp(
+      `P "p" 1d\n\nA "a" 1d\n    preds P FS\n    constraint start-on-or-after 2027-01-13\n\nC "c" 1d\n    preds P FS\n    constraint finish-on-or-before 2027-01-20\n`,
+      { finishBy: FINISH_BY },
+    );
+    const comparisons = afterRemovingConstraints(schedule, "A", "C");
+    assert.deepEqual(resultsOf(comparisons), { A: "unexplained", C: "unexplained", P: "thrown-off" });
+    assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, []);
+    assert.deepEqual(resultOf(comparisons, "C", "unexplained").throwsOff, ["P"]);
+  });
+
+  test("an unexplained early date doesn't list a successor whose late dates alone another activity threw off", () => {
+    const schedule = madeUp(
+      `A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nX "x" 1d\n    preds A FS\n    constraint start-on-or-after 2027-01-20\n\nC "c" 1d\n    preds X FS\n    constraint finish-on-or-before 2027-01-29\n`,
+      { finishBy: FINISH_BY },
+    );
+    const comparisons = afterRemovingConstraints(schedule, "A", "C");
+    assert.deepEqual(resultsOf(comparisons), { A: "unexplained", C: "unexplained", X: "thrown-off" });
+    assert.deepEqual(resultOf(comparisons, "X", "thrown-off").differences.map(({ date }) => date), ["lateStart", "lateFinish"]);
+    assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, []);
+    assert.deepEqual(resultOf(comparisons, "C", "unexplained").throwsOff, ["X"]);
+  });
+
+  test("a relationship Progress Override ignores doesn't put an activity in progress on an early list", () => {
+    const schedule = madeUp(
+      `A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nC "c" 1d\n    constraint start-on-or-after 2027-01-20\n\nB "b" 5d\n    preds A FS, C FF\n    progress started 2027-01-05 remaining 1d\n`,
+      { finishBy: FINISH_BY, outOfSequence: "progress-override" },
+    );
+    const comparisons = afterRemovingConstraints(schedule, "A", "C");
+    assert.deepEqual(resultsOf(comparisons), { A: "unexplained", B: "thrown-off", C: "unexplained" });
+    assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, []);
+    assert.deepEqual(resultOf(comparisons, "C", "unexplained").throwsOff, ["B"]);
+  });
+
+  test("a difference that starts right after a stale activity is unexplained", () => {
+    const schedule = madeUp(`S "s" 5d\n\nC "c" 1d\n    preds S FS\n    constraint start-on-or-after 2027-01-25\n`, { finishBy: FINISH_BY });
+    const comparisons = compared(withoutConstraint(withDuration(schedule, "S", 6), "C"), p6Dates(schedule));
+    assert.deepEqual(resultsOf(comparisons), { C: "unexplained", S: "stale" });
   });
 
   test("a deleted relationship and a shorter lag start at the successor", () => {

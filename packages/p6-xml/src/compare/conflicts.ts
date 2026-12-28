@@ -126,7 +126,7 @@ function longestLagThatFits(link: Link, fits: (link: Link) => boolean): LagMinut
   return longest as LagMinutes;
 }
 
-const inReportedOrder = (a: Predecessor, b: Predecessor) => (a.id < b.id ? -1 : a.id > b.id ? 1 : RELATIONSHIP_TYPES.indexOf(a.type) - RELATIONSHIP_TYPES.indexOf(b.type));
+const inReportedOrder = (a: Predecessor, b: Predecessor) => (a.id === b.id ? RELATIONSHIP_TYPES.indexOf(a.type) - RELATIONSHIP_TYPES.indexOf(b.type) : a.id < b.id ? -1 : 1);
 
 export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<ActivityId, Treatment>): WithoutConflicts {
   const fileGraph = buildGraph(schedule, new Map());

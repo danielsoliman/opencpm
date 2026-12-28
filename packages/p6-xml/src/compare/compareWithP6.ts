@@ -1,7 +1,7 @@
 import { calculateWith, describeValue, localDateTimeSchema, requireSchedule, type ActivityId, type LocalDateTime, type Schedule } from "@opencpm/lang";
 import type { RecordedLimitation, StoredDates } from "../read.ts";
 import { undoConflicts, type P6Conflict } from "./conflicts.ts";
-import { searchDifferences, type P6Difference } from "./differences.ts";
+import { DATES, searchDifferences, type P6Difference } from "./differences.ts";
 import { isRecordedLimitation, stopCode, treatmentOf, type NotComparedReason, type P6Record, type Treatment } from "./treatment.ts";
 
 export type { P6Conflict } from "./conflicts.ts";
@@ -18,15 +18,13 @@ export type P6Comparison =
 
 const DATES_OUT_OF_RANGE = "C0803";
 
-const STORED_DATES = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const satisfies readonly (keyof StoredDates)[];
-
 function refuse(wrong: string): never {
   throw new TypeError(`compareWithP6 needs the read importP6Xml returns: ${wrong}`);
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const isMap = (value: unknown): value is ReadonlyMap<unknown, unknown> => Object.prototype.toString.call(value) === "[object Map]";
-const isStoredDate = (name: string): name is keyof StoredDates => STORED_DATES.some((date) => date === name);
+const isStoredDate = (name: string): name is keyof StoredDates => [...DATES.early, ...DATES.late].some((date) => date === name);
 
 function requireDate(id: ActivityId, name: string, value: unknown): LocalDateTime {
   const { data } = localDateTimeSchema.safeParse(value);
@@ -57,7 +55,7 @@ function requireRead(read: unknown): { schedule: Schedule; records: ReadonlyMap<
   return { schedule, records: new Map(schedule.activities.map(({ id }) => [id, requireRecord(id, activities.get(id))])) };
 }
 
-const byId = (a: P6Comparison, b: P6Comparison) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const byId = (a: P6Comparison, b: P6Comparison) => (a.id < b.id ? -1 : 1);
 
 const notCompared = (id: ActivityId, reason: NotComparedReason): P6Comparison => ({ id, result: "not-compared", reason });
 

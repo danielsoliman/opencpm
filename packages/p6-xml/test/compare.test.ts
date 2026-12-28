@@ -123,8 +123,11 @@ test("criterion 11: Actual Dates gives every open activity C0915, ahead of its o
 });
 
 test("the results come back sorted by Activity ID", () => {
-  const ids = (activities: string) => compared(madeUp(activities)).map(({ id }) => id);
-  assert.deepEqual(ids(`B "b" 1d\n\nA10 "a10" 1d\n\nA2 "a2" 1d\n\nA "a" 1d\n`), ["A", "A10", "A2", "B"]);
+  const activities = `B "b" 1d\n\nA10 "a10" 1d\n\nA2 "a2" 1d\n\nA "a" 1d\n`;
+  const records = p6Dates(madeUp(activities));
+  for (const outOfSequence of ["retained-logic", "actual-dates"]) {
+    assert.deepEqual(compared(madeUp(activities, { outOfSequence }), records).map(({ id }) => id), ["A", "A10", "A2", "B"]);
+  }
 });
 
 test("criterion 12: an import's read and a plain object holding the same schedule, limitations and dates give the same result, and anything else on it is ignored", () => {
@@ -146,6 +149,7 @@ test("criterion 13: anything but a read is refused, naming the activity and the 
   const stored = records.get("B")!.stored;
   const refusals: [string, unknown, RegExp][] = [
     ["nothing", undefined, /^compareWithP6 needs the read importP6Xml returns: it got undefined$/],
+    ["null", null, /it got null$/],
     ["a list", [], /it got a list$/],
     ["the whole import result", { read: { schedule, activities: records }, diagnostics: [] }, /^compareWithP6 needs a Schedule/],
     ["a schedule with a duration missing", { schedule: edited(schedule, "B", ({ ...activity }) => ({ ...activity, duration: undefined }) as never), activities: records }, /^compareWithP6 needs a Schedule: activities\[1\]\.duration/],
@@ -153,6 +157,7 @@ test("criterion 13: anything but a read is refused, naming the activity and the 
     ["activities in an object", { schedule, activities: Object.fromEntries(records) }, /activities is an object, not a Map$/],
     ["no entry for an activity", { schedule, activities: new Map([...records].filter(([id]) => id !== "B")) }, /activities has no entry for B$/],
     ["an entry that isn't an object", withEntry("dates"), /the entry for B is "dates"$/],
+    ["a null entry", withEntry(null), /the entry for B is null$/],
     ["an entry with no limitations", withEntry({ stored }), /B has no list of limitations$/],
     ["a limitation OpenCPM doesn't know", withEntry({ limitations: ["leveled"], stored }), /B has the limitation "leveled", which OpenCPM doesn't know$/],
     ["an undefined limitation", withEntry({ limitations: [undefined], stored }), /B has the limitation undefined/],

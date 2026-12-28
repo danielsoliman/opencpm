@@ -34,7 +34,7 @@ export type Searched =
       thrownOff: ReadonlyMap<ActivityId, P6Difference[]>;
     };
 
-const DATES = { early: ["earlyStart", "earlyFinish"], late: ["lateStart", "lateFinish"] } as const satisfies Record<string, readonly P6Difference["date"][]>;
+export const DATES = { early: ["earlyStart", "earlyFinish"], late: ["lateStart", "lateFinish"] } as const satisfies Record<string, readonly P6Difference["date"][]>;
 const PASSES = ["early", "late"] as const;
 type Pass = (typeof PASSES)[number];
 

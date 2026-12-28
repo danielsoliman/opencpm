@@ -87,6 +87,7 @@ pnpm test repo   # only the repo's own tests, in tests/
 pnpm test ./packages/p6-xml --shard=1/2   # half of one package's test files
 pnpm mutation mutation/calculation.config.mjs   # breaks the calculation about 1,000 ways and lists each break no test caught; about 20 minutes
 pnpm mutation mutation/p6-xml.config.mjs   # the same for the P6 XML reader and writer
+pnpm mutation mutation/compare.config.mjs   # the same for the comparison with P6's stored dates
 ```
 
 Mutation testing is run by hand, never in CI. Its reports are `.scratch/mutation/*.html`. The random tests use one fixed seed there; `MUTATION_SEED=<n>` changes it.

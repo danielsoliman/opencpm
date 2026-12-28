@@ -248,8 +248,8 @@ describe("pins", () => {
 
   test("a pinned activity keeps its stored dates in both passes, and the latest one sets the project finish", () => {
     const graph = graphOf(`P "Pinned" 3d\n`, pins("P", PINNED));
-    const { early } = forwardPass(graph);
-    const { late, finish } = backwardPass(graph, early);
+    const { early, shapes } = forwardPass(graph);
+    const { late, finish } = backwardPass(graph, { early, shapes });
     assert.deepEqual([early[0], late[0], shown(finish)], [dates("2027-03-08T08:00", "2027-03-10T16:00"), dates("2027-03-15T08:00", "2027-03-17T16:00"), "2027-03-10T16:00"]);
   });
 

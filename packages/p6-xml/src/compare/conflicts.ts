@@ -7,6 +7,7 @@ import {
   forwardBounds,
   localDateTimeFromMinutes,
   RELATIONSHIP_TYPES,
+  shapeFrom,
   type Activity,
   type ActivityId,
   type Bound,
@@ -97,10 +98,12 @@ function possibleDates(graph: Graph, p6: readonly (WithP6Dates | undefined)[]) {
   }
 
   function constraintFits(index: number): boolean {
-    const { role } = graph.nodes[index]!;
-    if (!p6[index]?.tested || role.kind !== "scheduled") return true;
+    const { role, calendar } = graph.nodes[index]!;
+    const own = p6[index];
+    if (!own?.tested || role.kind !== "scheduled") return true;
+    const shape = shapeFrom(role.work, calendar, own.dates.early.start);
     return (
-      forwardBounds(graph, index, role.shape, early).every((limit) => limit.driver.kind !== "constraint" || earlyFits(index, limit)) &&
+      forwardBounds(graph, index, shape, early).every((limit) => limit.driver.kind !== "constraint" || earlyFits(index, limit)) &&
       backwardLimits(graph, index, late).every((limit) => limit.from.kind !== "constraint" || lateFits(index, limit))
     );
   }

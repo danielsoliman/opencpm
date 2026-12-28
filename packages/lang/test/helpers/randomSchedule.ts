@@ -6,6 +6,7 @@ import type { Schedule, ScheduleInput } from "../../src/schema/schedule.ts";
 import { localDateTimeFromMinutes, minutesFromEpoch, localDateTimeSchema } from "../../src/schema/time.ts";
 
 type ActivityInput = ScheduleInput["activities"][number];
+type StartedInput = Extract<NonNullable<Extract<ActivityInput, { kind: "activity" }>["progress"]>, { status: "in-progress" }>;
 type CalendarInput = ScheduleInput["calendars"][number];
 
 const DATA_DATE = "2027-03-01T08:00";
@@ -53,16 +54,16 @@ const notStarted = fc.constant({ status: "not-started" as const });
 const started = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2) });
 const complete = actualDates.map((actuals) => ({ status: "complete" as const, ...actuals }));
 
-const task = fc.record({
-  ...sharedFields,
-  kind: fc.constant("activity" as const),
-  duration,
-  progress: fc.oneof(
-    { weight: 4, arbitrary: notStarted },
-    { weight: 2, arbitrary: fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2), remaining: duration }) },
-    { weight: 1, arbitrary: complete },
-  ),
-});
+const withRemaining = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2), remaining: duration });
+const withExpectedFinish = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2), expectedFinish: dateWithin(-3, 25) });
+
+const activityWhere = (started: fc.Arbitrary<StartedInput>) =>
+  fc.record({
+    ...sharedFields,
+    kind: fc.constant("activity" as const),
+    duration,
+    progress: fc.oneof({ weight: 4, arbitrary: notStarted }, { weight: 2, arbitrary: started }, { weight: 1, arbitrary: complete }),
+  });
 
 const milestone = fc.record({
   ...sharedFields,
@@ -73,7 +74,11 @@ const milestone = fc.record({
 
 const levelOfEffort = fc.record({ ...sharedFields, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, started, complete) });
 
-const activityFields = fc.oneof({ weight: 7, arbitrary: task }, { weight: 3, arbitrary: milestone }, { weight: 1, arbitrary: levelOfEffort });
+const fieldsWhere = (started: fc.Arbitrary<StartedInput>) =>
+  fc.oneof({ weight: 7, arbitrary: activityWhere(started) }, { weight: 3, arbitrary: milestone }, { weight: 1, arbitrary: levelOfEffort });
+
+const activityFields = fieldsWhere(withRemaining);
+const activityFieldsWithExpectedFinishes = fieldsWhere(fc.oneof({ weight: 1, arbitrary: withRemaining }, { weight: 3, arbitrary: withExpectedFinish }));
 
 const links = fc.array(fc.record({ activitiesBack: fc.integer({ min: 1, max: MOST_ACTIVITIES }), type: fc.constantFrom(...RELATIONSHIP_TYPES), lag }), { maxLength: 4 });
 type Link = typeof links extends fc.Arbitrary<(infer Item)[]> ? Item : never;
@@ -109,19 +114,23 @@ function scheduleFrom(input: ScheduleInput, read: typeof readSchedule): Schedule
   return schedule;
 }
 
-function scheduleWhere(predecessorAt: PredecessorAt, read = readSchedule): fc.Arbitrary<Schedule> {
+function scheduleWhere(predecessorAt: PredecessorAt, { read = readSchedule, fields: activity = activityFields }: { read?: typeof readSchedule; fields?: typeof activityFields } = {}): fc.Arbitrary<Schedule> {
   const activities = fc
-    .array(fc.record({ fields: activityFields, links }), { minLength: 1, maxLength: MOST_ACTIVITIES, size: "max" })
+    .array(fc.record({ fields: activity, links }), { minLength: 1, maxLength: MOST_ACTIVITIES, size: "max" })
     .map((all) => all.map(({ fields, links }, n): ActivityInput => ({ ...fields, id: activityId(n), name: `Activity ${n}`, predecessors: predecessorsOf(n, all.length, links, predecessorAt) })));
   return fc.record({ project, calendars: fc.constant(CALENDARS), activities }).map((input) => scheduleFrom(input, read));
 }
 
-export const randomSchedule = scheduleWhere((activity, activitiesBack) => (activitiesBack > activity ? undefined : activity - activitiesBack));
+const earlierActivity: PredecessorAt = (activity, activitiesBack) => (activitiesBack > activity ? undefined : activity - activitiesBack);
+
+export const randomSchedule = scheduleWhere(earlierActivity);
+
+export const randomScheduleWithExpectedFinishes = scheduleWhere(earlierActivity, { fields: activityFieldsWithExpectedFinishes });
 
 export const randomScheduleWithLoops = scheduleWhere((activity, activitiesBack, count) => {
   const predecessor = (activity + activitiesBack) % count;
   return predecessor === activity ? undefined : predecessor;
-}, readShape);
+}, { read: readShape });
 
 const inAnyOrder = <T>(items: readonly T[]) => fc.shuffledSubarray([...items], { minLength: items.length });
 

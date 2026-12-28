@@ -4,11 +4,11 @@ import { drivenBy } from "../src/compiler/driving.ts";
 import { PROJECT, passesOf, withBasics } from "./helpers/project.ts";
 
 function drivers(activities: string, id: string, project = PROJECT) {
-  const { graph, early, indexOf } = passesOf(withBasics({ "project.cpm": project, "activities.cpm": activities }));
+  const { graph, early, shapes, indexOf } = passesOf(withBasics({ "project.cpm": project, "activities.cpm": activities }));
   const index = indexOf(id);
-  const role = graph.nodes[index]!.role;
-  assert.equal(role.kind, "scheduled");
-  return role.kind === "scheduled" ? drivenBy(graph, index, role.shape, early) : [];
+  const shape = shapes[index];
+  assert.ok(shape, `${id} isn't scheduled`);
+  return drivenBy(graph, index, shape, early);
 }
 
 const PREDECESSORS = `P1 "First" 2d\n\nP2 "Second" 2d\n\n`;
@@ -49,6 +49,23 @@ describe("AC 59: drivenBy", () => {
   test("a relationship, a constraint and the data date that all tie are listed in that order", () => {
     const activities = `P "Done" 1d\n    progress complete 2027-02-26 2027-02-26\n\nS "Tie" 1d\n    preds P FS\n    constraint start-on-or-after 2027-03-01\n`;
     assert.deepEqual(drivers(activities, "S"), [{ kind: "relationship", predecessor: "P", type: "FS" }, { kind: "constraint" }, { kind: "data-date" }]);
+  });
+
+  describe("criterion 9: an expected finish in progress", () => {
+    const started = (expectedFinish: string) => `S "Started" 5d\n    preds P1 FF\n    progress started 2027-02-22 expected-finish ${expectedFinish}\n`;
+
+    test("drives the activity that finishes on it, after the relationships and before the data date", () => {
+      assert.deepEqual(drivers(`${PREDECESSORS}${started("2027-03-04")}`, "S"), [{ kind: "expected-finish" }, { kind: "data-date" }]);
+      assert.deepEqual(drivers(`${PREDECESSORS}${started("2027-03-02")}`, "S"), [{ kind: "relationship", predecessor: "P1", type: "FF" }, { kind: "expected-finish" }, { kind: "data-date" }]);
+    });
+
+    test("doesn't drive when an FF sets the finish", () => {
+      assert.deepEqual(drivers(`${PREDECESSORS}${started("2027-03-01")}`, "S"), [{ kind: "relationship", predecessor: "P1", type: "FF" }]);
+    });
+
+    test("doesn't drive when nothing remains", () => {
+      assert.deepEqual(drivers(`S "Started" 5d\n    progress started 2027-02-22 expected-finish 2027-02-26\n`, "S"), [{ kind: "data-date" }]);
+    });
   });
 
   test("AC 4: under Retained Logic, a started activity held by an unfinished FS predecessor lists it", () => {

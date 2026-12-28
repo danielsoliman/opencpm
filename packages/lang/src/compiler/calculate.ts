@@ -97,7 +97,7 @@ const SCHEDULE_WIDE = new Set<Diagnostic["code"]>([...notCalculated.map((rule) =
 function completeResult({ activity, calendar }: Node, { dataDate }: Graph): ActivityResult | undefined {
   const actuals = actualsOf(activity);
   if (actuals.status !== "complete") return undefined;
-  const durations = durationsOf(activity, calendar, dataDate);
+  const durations = durationsOf(activity, calendar, dataDate, 0);
   return { id: activity.id, result: "complete", actualStart: actuals.start, actualFinish: actuals.finish, ...(durations === undefined ? {} : { durations }) };
 }
 
@@ -137,9 +137,9 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
     return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), codes: codesOf(schedule), diagnostics };
   }
 
-  const { early, pastLastMinute } = forwardPass(graph);
+  const { early, shapes, pastLastMinute } = forwardPass(graph);
   if (pastLastMinute.length > 0) return stoppedBy(outOfRange(schedule, pastLastMinute, "past"));
-  const { late, beforeFirstMinute, finish } = backwardPass(graph, early);
+  const { late, beforeFirstMinute, finish } = backwardPass(graph, { early, shapes });
   if (beforeFirstMinute.length > 0) return stoppedBy(outOfRange(schedule, beforeFirstMinute, "before"));
   const { totalFloat: floatKind, critical } = schedule.project.options;
   const onPath: { id: ActivityId; early: NonNullable<(typeof early)[number]> }[] = [];
@@ -151,7 +151,8 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
     if (complete) return complete;
     const e = early[i];
     const l = late[i];
-    const durations = durationsOf(activity, node.calendar, graph.dataDate);
+    const shape = shapes[i];
+    const durations = shape && durationsOf(activity, node.calendar, graph.dataDate, shape.kind === "span" ? shape.minutes : 0);
     if (!durations || !e || !l || finish === undefined) return { id, result: "not-calculated" };
     if (activityLimitations(activity).includes("C0911")) return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish), durations };
     const totalFloatMinutes = totalFloat(node.calendar, e, l, floatKind);
@@ -168,7 +169,7 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
       freeFloatHours: freeFloat(graph, i, early, finish) / 60,
       ...(isOnPath === undefined ? {} : { critical: isOnPath }),
       durations,
-      drivenBy: role.kind === "scheduled" ? drivenBy(graph, i, role.shape, early) : [],
+      drivenBy: role.kind === "scheduled" ? drivenBy(graph, i, shape, early) : [],
     };
   });
 

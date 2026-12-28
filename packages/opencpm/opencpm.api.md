@@ -68,6 +68,8 @@ const calculatedSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             kind: z.ZodLiteral<"constraint">;
         }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"expected-finish">;
+        }, z.core.$strict>, z.ZodObject<{
             kind: z.ZodLiteral<"data-date">;
         }, z.core.$strict>], "kind">>;
     }, z.core.$strict>, z.ZodObject<{
@@ -618,6 +620,8 @@ const driverSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>;
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"constraint">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"expected-finish">;
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"data-date">;
 }, z.core.$strict>], "kind">;

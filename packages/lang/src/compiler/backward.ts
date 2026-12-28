@@ -1,5 +1,6 @@
 import { FIRST_MINUTE } from "../schema/time.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
+import type { ForwardPass } from "./forward.ts";
 import type { Dates, Graph, Link, Shape } from "./graph.ts";
 import { backwardBound, counts, type Bound } from "./relationships.ts";
 
@@ -67,26 +68,29 @@ function lateDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound[
   return held < start ? { start: held, finish: calendar.walk(held, shape.minutes) } : { start, finish };
 }
 
-function lateDatesAt(graph: Graph, index: number, anchor: Moment, early: readonly (Dates | undefined)[], late: readonly (Dates | undefined)[]): Dates | undefined {
+type Placements = Pick<ForwardPass, "early" | "shapes">;
+
+function lateDatesAt(graph: Graph, index: number, anchor: Moment, { early, shapes }: Placements, late: readonly (Dates | undefined)[]): Dates | undefined {
   const { role, calendar } = graph.nodes[index]!;
   const own = early[index];
+  const shape = shapes[index];
   switch (role.kind) {
     case "pinned":
       return role.late;
     case "carries-logic":
       return carriedLate(graph, index, anchor, late);
     case "scheduled":
-      return own && lateDates(calendar, role.shape, backwardBounds(graph, index, anchor, own, late));
+      return own && shape && lateDates(calendar, shape, backwardBounds(graph, index, anchor, own, late));
     case "complete":
     case "no-dates":
       return undefined;
   }
 }
 
-export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]): { late: (Dates | undefined)[]; beforeFirstMinute: number[]; finish?: Moment } {
+export function backwardPass(graph: Graph, forward: Placements): { late: (Dates | undefined)[]; beforeFirstMinute: number[]; finish?: Moment } {
   const late: (Dates | undefined)[] = new Array(graph.nodes.length);
   const beforeFirstMinute: number[] = [];
-  const finish = projectFinish(graph, early);
+  const finish = projectFinish(graph, forward.early);
   if (finish === undefined) return { late, beforeFirstMinute };
   const finishBy = graph.schedule.project.finishBy;
   const anchor = finishBy === undefined ? finish : momentFrom(finishBy);
@@ -97,7 +101,7 @@ export function backwardPass(graph: Graph, early: readonly (Dates | undefined)[]
       stopped.add(index);
       continue;
     }
-    const dates = lateDatesAt(graph, index, anchor, early, late);
+    const dates = lateDatesAt(graph, index, anchor, forward, late);
     if (dates && dates.start < FIRST_MINUTE) {
       beforeFirstMinute.push(index);
       stopped.add(index);

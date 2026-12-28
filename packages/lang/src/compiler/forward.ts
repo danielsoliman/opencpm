@@ -1,7 +1,7 @@
 import type { Driver } from "../schema/calculated.ts";
 import { LAST_MINUTE } from "../schema/time.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
-import type { Dates, Graph, Shape } from "./graph.ts";
+import { shapeFrom, type Dates, type Graph, type Shape } from "./graph.ts";
 import { counts, forwardBound, type Bound, type Side } from "./relationships.ts";
 
 export type DrivingBound = Bound & { driver: Driver };
@@ -23,33 +23,41 @@ function logicBounds(graph: Graph, index: number, early: readonly (Dates | undef
   return bounds;
 }
 
-export function forwardBounds(graph: Graph, index: number, shape: Shape, early: readonly (Dates | undefined)[]): DrivingBound[] {
-  const node = graph.nodes[index]!;
+const CONSTRAINT: Driver = { kind: "constraint" };
+
+function boundsBeforeDuration(graph: Graph, index: number, early: readonly (Dates | undefined)[]): DrivingBound[] {
   const bounds = logicBounds(graph, index, early);
-  const { constraint, progress } = node.activity;
-  if (progress.status !== "not-started") return bounds;
-  const driver: Driver = { kind: "constraint" };
-  switch (constraint?.kind) {
-    case "start-on":
-    case "start-on-or-after":
-      bounds.push({ side: "start", at: momentFrom(constraint.at), driver });
-      break;
-    case "finish-on":
-    case "finish-on-or-after": {
-      const at = momentFrom(constraint.at);
-      bounds.push({ side: "finish", at: shape.kind === "span" ? node.calendar.prevFinish(at) : at, driver });
-      break;
-    }
+  const { constraint, progress } = graph.nodes[index]!.activity;
+  if (progress.status === "not-started" && (constraint?.kind === "start-on" || constraint?.kind === "start-on-or-after")) {
+    bounds.push({ side: "start", at: momentFrom(constraint.at), driver: CONSTRAINT });
   }
   return bounds;
 }
+
+function boundsAfterDuration(graph: Graph, index: number, shape: Shape): DrivingBound[] {
+  const { activity, calendar, role } = graph.nodes[index]!;
+  if (role.kind === "scheduled" && role.work.kind === "until") {
+    return shape.kind === "span" ? [{ side: "finish", at: calendar.prevFinish(role.work.expectedFinish), driver: { kind: "expected-finish" } }] : [];
+  }
+  const { constraint, progress } = activity;
+  if (progress.status !== "not-started" || (constraint?.kind !== "finish-on" && constraint?.kind !== "finish-on-or-after")) return [];
+  const at = momentFrom(constraint.at);
+  return [{ side: "finish", at: shape.kind === "span" ? calendar.prevFinish(at) : at, driver: CONSTRAINT }];
+}
+
+export const forwardBounds = (graph: Graph, index: number, shape: Shape, early: readonly (Dates | undefined)[]): DrivingBound[] => [
+  ...boundsBeforeDuration(graph, index, early),
+  ...boundsAfterDuration(graph, index, shape),
+];
+
+const earliestStart = (calendar: WorkCalendar, bounds: readonly Bound[]) => calendar.nextStart(latest(bounds.filter((b) => b.side === "start")));
 
 function earlyDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound[]): Dates {
   if (shape.kind === "point") {
     const at = forwardSnap(calendar, shape, "start")(latest(bounds));
     return { start: at, finish: at };
   }
-  const start = calendar.nextStart(latest(bounds.filter((b) => b.side === "start")));
+  const start = earliestStart(calendar, bounds);
   const finish = calendar.walk(start, shape.minutes);
   const finishBounds = bounds.filter((b) => b.side === "finish");
   if (finishBounds.length === 0) return { start, finish };
@@ -57,25 +65,33 @@ function earlyDates(calendar: WorkCalendar, shape: Shape, bounds: readonly Bound
   return pushed > finish ? { start: calendar.walk(pushed, -shape.minutes), finish: pushed } : { start, finish };
 }
 
-function earlyDatesAt(graph: Graph, index: number, early: readonly (Dates | undefined)[]): Dates | undefined {
+type Placed = { dates: Dates; shape?: Shape };
+
+function placedAt(graph: Graph, index: number, early: readonly (Dates | undefined)[]): Placed | undefined {
   const { role, calendar } = graph.nodes[index]!;
   switch (role.kind) {
     case "pinned":
-      return role.early;
+      return { dates: role.early, ...(role.work && { shape: shapeFrom(role.work, calendar, role.early.start) }) };
     case "carries-logic": {
       const at = latest(logicBounds(graph, index, early));
-      return { start: at, finish: at };
+      return { dates: { start: at, finish: at } };
     }
-    case "scheduled":
-      return earlyDates(calendar, role.shape, forwardBounds(graph, index, role.shape, early));
+    case "scheduled": {
+      const before = boundsBeforeDuration(graph, index, early);
+      const shape = shapeFrom(role.work, calendar, earliestStart(calendar, before));
+      return { dates: earlyDates(calendar, shape, [...before, ...boundsAfterDuration(graph, index, shape)]), shape };
+    }
     case "complete":
     case "no-dates":
       return undefined;
   }
 }
 
-export function forwardPass(graph: Graph): { early: (Dates | undefined)[]; pastLastMinute: number[] } {
-  const early: (Dates | undefined)[] = new Array(graph.nodes.length);
+export type ForwardPass = { early: (Dates | undefined)[]; shapes: (Shape | undefined)[]; pastLastMinute: number[] };
+
+export function forwardPass(graph: Graph): ForwardPass {
+  const early: ForwardPass["early"] = new Array(graph.nodes.length);
+  const shapes: ForwardPass["shapes"] = new Array(graph.nodes.length);
   const pastLastMinute: number[] = [];
   const stopped = new Set<number>();
   for (const index of graph.order) {
@@ -83,11 +99,14 @@ export function forwardPass(graph: Graph): { early: (Dates | undefined)[]; pastL
       stopped.add(index);
       continue;
     }
-    const dates = earlyDatesAt(graph, index, early);
-    if (dates && dates.finish > LAST_MINUTE) {
+    const placed = placedAt(graph, index, early);
+    if (placed && placed.dates.finish > LAST_MINUTE) {
       pastLastMinute.push(index);
       stopped.add(index);
-    } else early[index] = dates;
+    } else {
+      early[index] = placed?.dates;
+      shapes[index] = placed?.shape;
+    }
   }
-  return { early, pastLastMinute };
+  return { early, shapes, pastLastMinute };
 }

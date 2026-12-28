@@ -10,7 +10,7 @@ import { localDateTimeFromMinutes, minutesFromEpoch } from "../src/schema/time.t
 import { sameCalculated } from "../testkit/index.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { brokenRules } from "./helpers/calculationRules.ts";
-import { randomSchedule, randomScheduleWithLoops, shuffled } from "./helpers/randomSchedule.ts";
+import { randomSchedule, randomScheduleWithExpectedFinishes, randomScheduleWithLoops, shuffled } from "./helpers/randomSchedule.ts";
 
 const SCHEDULES = { numRuns: 2000 };
 
@@ -19,25 +19,47 @@ const textOf = (schedule: Schedule) =>
     .map(({ path, source }) => `${path}\n${source}`)
     .join("\n");
 
-describe("the calculation's rules, on random logic", () => {
-  test("every date is allowed by the logic and held by something, so early dates are the earliest possible and late dates the latest", async () => {
-    await fc.assert(
-      fc.property(randomSchedule, (schedule) => {
-        const broken = brokenRules(schedule, calculateUnchecked(schedule));
-        assert.deepEqual(broken, [], `${broken.join("\n")}\n\n${textOf(schedule)}`);
-      }),
-      SCHEDULES,
-    );
-  });
+const RANDOM_LOGIC = [
+  ["random logic", randomSchedule],
+  ["random logic with expected finishes", randomScheduleWithExpectedFinishes],
+] as const;
 
-  test("the order activities, calendars and predecessors are listed in doesn't change the result", async () => {
-    await fc.assert(
-      fc.property(randomSchedule.chain((schedule) => fc.tuple(fc.constant(schedule), shuffled(schedule))), ([schedule, reordered]) => {
-        assert.ok(sameCalculated(calculate(schedule), calculate(reordered)), textOf(schedule));
-      }),
-      SCHEDULES,
-    );
+for (const [logic, schedules] of RANDOM_LOGIC) {
+  describe(`the calculation's rules, on ${logic}`, () => {
+    test("every date is allowed by the logic and held by something, so early dates are the earliest possible and late dates the latest", async () => {
+      await fc.assert(
+        fc.property(schedules, (schedule) => {
+          const broken = brokenRules(schedule, calculateUnchecked(schedule));
+          assert.deepEqual(broken, [], `${broken.join("\n")}\n\n${textOf(schedule)}`);
+        }),
+        SCHEDULES,
+      );
+    });
+
+    test("the order activities, calendars and predecessors are listed in doesn't change the result", async () => {
+      await fc.assert(
+        fc.property(schedules.chain((schedule) => fc.tuple(fc.constant(schedule), shuffled(schedule))), ([schedule, reordered]) => {
+          assert.ok(sameCalculated(calculate(schedule), calculate(reordered)), textOf(schedule));
+        }),
+        SCHEDULES,
+      );
+    });
   });
+}
+
+test("the random expected finishes include some that leave nothing remaining, some that are met, and some an FF or SF pushes the finish past", async () => {
+  const seen = { usedUp: 0, onTheDate: 0, pushedPast: 0 };
+  for (const schedule of await fc.sample(randomScheduleWithExpectedFinishes, { numRuns: 1000, seed: 25 })) {
+    const results = new Map(calculate(schedule).activities.map((result) => [result.id, result]));
+    for (const { id, progress } of schedule.activities) {
+      const result = results.get(id);
+      if (progress.status !== "in-progress" || !("expectedFinish" in progress) || result?.result !== "scheduled") continue;
+      if (result.durations.remainingHours === 0) seen.usedUp += 1;
+      else if (result.drivenBy.some(({ kind }) => kind === "expected-finish")) seen.onTheDate += 1;
+      else seen.pushedPast += 1;
+    }
+  }
+  assert.ok(Object.values(seen).every((count) => count >= 10), JSON.stringify(seen));
 });
 
 const DATE_FIELDS = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const;
@@ -54,15 +76,17 @@ function withOneDateMoved(calculated: Calculated, { activity, field, minutes }: 
   return { ...calculated, activities: calculated.activities.map((result) => (result === chosen ? moved : result)) };
 }
 
-test("moving any one early or late date breaks a rule", async () => {
-  await fc.assert(
-    fc.property(randomSchedule, move, (schedule, move) => {
-      const moved = withOneDateMoved(calculate(schedule), move);
-      assert.notDeepEqual(brokenRules(schedule, moved), [], `${JSON.stringify(moved.activities, null, 1)}\n\n${textOf(schedule)}`);
-    }),
-    SCHEDULES,
-  );
-});
+for (const [logic, schedules] of RANDOM_LOGIC) {
+  test(`moving any one early or late date breaks a rule, on ${logic}`, async () => {
+    await fc.assert(
+      fc.property(schedules, move, (schedule, move) => {
+        const moved = withOneDateMoved(calculate(schedule), move);
+        assert.notDeepEqual(brokenRules(schedule, moved), [], `${JSON.stringify(moved.activities, null, 1)}\n\n${textOf(schedule)}`);
+      }),
+      SCHEDULES,
+    );
+  });
+}
 
 const LOGIC_LOOP = "C0604";
 

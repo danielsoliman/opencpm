@@ -51,7 +51,7 @@ export { calculate, calculateWith } from "./compiler/calculate.ts";
 export { momentFrom } from "./compiler/calendar.ts";
 export type { Moment } from "./compiler/calendar.ts";
 export { forwardBounds } from "./compiler/forward.ts";
-export { buildGraph } from "./compiler/graph.ts";
+export { buildGraph, shapeFrom } from "./compiler/graph.ts";
 export type { Dates, Graph, Link, Pin, Pins } from "./compiler/graph.ts";
 export { activityLimitations } from "./compiler/notCalculated.ts";
 export type { ActivityLimitation } from "./compiler/notCalculated.ts";

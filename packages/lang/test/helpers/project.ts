@@ -48,15 +48,15 @@ export function passesOf(files: Files) {
   const schedule = scheduleOf(files);
   calculate(schedule);
   const graph = buildGraph(schedule, new Map());
-  const { early } = forwardPass(graph);
-  const { late, finish } = backwardPass(graph, early);
+  const { early, shapes } = forwardPass(graph);
+  const { late, finish } = backwardPass(graph, { early, shapes });
   assert.ok(finish !== undefined);
   const indexOf = (id: string) => {
     const index = graph.nodes.findIndex((node) => node.activity.id === id);
     assert.ok(index >= 0, `no activity ${id}`);
     return index;
   };
-  return { schedule, graph, early, late, finish, indexOf };
+  return { schedule, graph, early, shapes, late, finish, indexOf };
 }
 
 export function calculatedOf(files: Files): Calculated {

@@ -15,6 +15,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `Activity.progress.expectedFinish`
 - `diagnosticCodes.C0704`
 - `Diagnostic.code` value `"C0704"`
+- `Driver.kind` value `"expected-finish"`
 
 ### Changed
 

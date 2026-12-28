@@ -12,13 +12,14 @@ export type Pins = ReadonlyMap<ActivityId, Pin>;
 export type Dates = { start: Moment; finish: Moment };
 
 export type Shape = { kind: "span"; minutes: number } | { kind: "point"; edge: "start" | "finish" | "zero" };
+export type Work = Shape | { kind: "until"; expectedFinish: Moment };
 
 export type Role =
   | { kind: "complete"; actualStart: Moment; actualFinish: Moment }
   | { kind: "carries-logic" }
   | { kind: "no-dates" }
-  | { kind: "pinned"; early: Dates; late: Dates }
-  | { kind: "scheduled"; shape: Shape };
+  | { kind: "pinned"; early: Dates; late: Dates; work: Work | undefined }
+  | { kind: "scheduled"; work: Work };
 
 export type Link = { predecessor: number; successor: number; type: RelationshipType; lag: number };
 
@@ -39,26 +40,39 @@ export type Graph = {
   twentyFourHour: WorkCalendar;
 };
 
-function shapeOf(activity: Extract<Activity, { kind: "activity" | "milestone" }>): Shape {
-  if (activity.kind === "milestone") return { kind: "point", edge: activity.edge };
-  const actuals = actualsOf(activity);
-  const minutes = (actuals.status === "in-progress" ? actuals.remaining : undefined) ?? activity.duration;
-  return minutes === 0 ? { kind: "point", edge: "zero" } : { kind: "span", minutes };
+const lasting = (minutes: number): Shape => (minutes === 0 ? { kind: "point", edge: "zero" } : { kind: "span", minutes });
+
+function workOf(activity: Activity): Work | undefined {
+  switch (activity.kind) {
+    case "milestone":
+      return { kind: "point", edge: activity.edge };
+    case "level-of-effort":
+      return undefined;
+    case "activity": {
+      const { progress } = activity;
+      if (progress.status !== "in-progress") return lasting(activity.duration);
+      return progress.expectedFinish === undefined ? lasting(progress.remaining) : { kind: "until", expectedFinish: momentFrom(progress.expectedFinish) };
+    }
+  }
 }
+
+export const shapeFrom = (work: Work, calendar: WorkCalendar, start: Moment): Shape =>
+  work.kind === "until" ? lasting(Math.max(0, calendar.workBetween(start, work.expectedFinish))) : work;
 
 function roleOf(activity: Activity, pin: Pin | undefined): Role {
   const actuals = actualsOf(activity);
   if (actuals.status === "complete") return { kind: "complete", actualStart: momentFrom(actuals.start), actualFinish: momentFrom(actuals.finish) };
   if (pin === "no-dates") return { kind: "no-dates" };
+  const work = workOf(activity);
   if (pin) {
     return {
       kind: "pinned",
       early: { start: momentFrom(pin.earlyStart), finish: momentFrom(pin.earlyFinish) },
       late: { start: momentFrom(pin.lateStart), finish: momentFrom(pin.lateFinish) },
+      work,
     };
   }
-  if (activity.kind === "level-of-effort") return { kind: "no-dates" };
-  return { kind: "scheduled", shape: shapeOf(activity) };
+  return work ? { kind: "scheduled", work } : { kind: "no-dates" };
 }
 
 function passesLogicOn(predecessor: Node): boolean {

@@ -164,6 +164,19 @@
                       "properties": {
                         "kind": {
                           "type": "string",
+                          "const": "expected-finish"
+                        }
+                      },
+                      "required": [
+                        "kind"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
                           "const": "data-date"
                         }
                       },

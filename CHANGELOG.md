@@ -20,6 +20,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `diagnosticCodes.C0706`
 - `Diagnostic.code` value `"C0705"`
 - `Diagnostic.code` value `"C0706"`
+- `ExpectedFinishLeftOut`
+- `P6Read.expectedFinishesLeftOut`
 
 ### Changed
 
@@ -27,6 +29,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `P6Difference.date`: `string literal` → `string literal | undefined`
 - `P6Difference.opencpm`: `string` → `number | string`
 - `Activity.progress.remaining`: `number` → `number | undefined`
+
+### Removed
+
+- `P6Read.useExpectedFinishDates`
 
 ### Notes
 

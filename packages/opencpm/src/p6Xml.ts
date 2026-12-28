@@ -1,10 +1,11 @@
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type P6Read, type RecordedLimitation, type ShortenedName } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type ExpectedFinishLeftOut, type P6Read, type RecordedLimitation, type ShortenedName } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { print, type Output } from "./print.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
-import { diagnosticLine } from "./report.ts";
+import { expectedFinishesNotUsedBlock, inRed, passedExpectedFinishBlock } from "./redWarnings.ts";
+import { diagnosticLine, shown } from "./report.ts";
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
@@ -21,6 +22,15 @@ const NAMED = { project: "project", wbs: "WBS", activity: "activity" } as const 
 const shortenedLine = ({ of, id, fullName, keptLength }: ShortenedName) =>
   `  The name of ${NAMED[of]} ${id} cut from ${fullName.length} to ${keptLength} characters, the most P6 Professional holds. In full: ${JSON.stringify(fullName)}`;
 
+const WHY_LEFT_OUT = {
+  complete: "it's complete",
+  "level-of-effort": "it's a level of effort",
+  "as-late-as-possible": "it's As Late As Possible, so P6 ignores the date",
+} as const satisfies Record<Exclude<ExpectedFinishLeftOut["reason"], "option-off">, string>;
+
+const leftOutLine = ({ id, date, reason }: ExpectedFinishLeftOut) =>
+  reason === "option-off" ? [] : [`  The Expected Finish of ${id}, ${shown(date)}, left out: ${WHY_LEFT_OUT[reason]}`];
+
 function importReport(read: P6Read, files: number, folder: string): string[] {
   const { groups, unnamed } = summarizeNotRead(read.notRead);
   const notBroughtIn = [
@@ -35,6 +45,7 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
       return n === 0 ? [] : [`  ${CHANGES[limitation](n)} (${LIMITATION_ISSUES[limitation]})`];
     }),
     ...(resourceCalendars === 0 ? [] : [`  ${counted(resourceCalendars, "Resource calendar", "Resource calendars")} not brought in (${RESOURCE_CALENDARS_ISSUE})`]),
+    ...read.expectedFinishesLeftOut.flatMap(leftOutLine),
     ...read.shortenedNames.map(shortenedLine),
   ];
   return [
@@ -86,7 +97,8 @@ export function runImportP6Xml({ file, folder }: { readonly file: string; readon
       fs.writeFileSync(target, written.source);
     });
   }
-  report(importReport(result.read, files.length, folder), process.stdout);
+  const redLines = [...passedExpectedFinishBlock(result.read.schedule), ...expectedFinishesNotUsedBlock(result.read)];
+  report([...inRed(redLines, process.stdout, process.env), ...importReport(result.read, files.length, folder)], process.stdout);
   return 0;
 }
 

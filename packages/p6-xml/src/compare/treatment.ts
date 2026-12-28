@@ -63,11 +63,14 @@ function p6DatesOf(activity: Activity, { earlyStart, earlyFinish, lateStart, lat
   return early && late && { early, late };
 }
 
+export const carriesExpectedFinish = ({ progress }: Activity) => "expectedFinish" in progress && progress.expectedFinish !== undefined;
+
 export function treatmentOf(activity: Activity, { limitations, stored }: P6Record): Treatment {
   if (activity.progress.status === "complete") return { kind: "complete" };
+  const recorded: readonly RecordedLimitation[] = carriesExpectedFinish(activity) ? [...limitations, "expected-finish"] : limitations;
   const causes: { treatment: "no-dates" | Hold; reason: NotComparedReason }[] = [
     ...activityLimitations(activity).map((code) => ({ treatment: CODE_TREATMENTS[code], reason: { kind: "not-calculated" as const, code } })),
-    ...IMPORT_LIMITATIONS.filter((limitation) => limitations.includes(limitation)).map((limitation) => ({
+    ...IMPORT_LIMITATIONS.filter((limitation) => recorded.includes(limitation)).map((limitation) => ({
       treatment: IMPORT_TREATMENTS[limitation],
       reason: { kind: "import-limitation" as const, limitation, issue: LIMITATION_ISSUES[limitation] },
     })),

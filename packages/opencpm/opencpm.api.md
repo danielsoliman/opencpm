@@ -661,6 +661,13 @@ const durationsSchema: z.ZodObject<{
 }, z.core.$strict>;
 
 // @public
+export type ExpectedFinishLeftOut = {
+    id: string;
+    date: LocalDateTime;
+    reason: "option-off" | "complete" | "level-of-effort" | "as-late-as-possible";
+};
+
+// @public
 export function exportP6Xml(schedule: Schedule): ExportResult;
 
 // @public
@@ -821,7 +828,7 @@ export type P6Read = {
     shortenedNames: readonly ShortenedName[];
     resourceCalendars: readonly string[];
     activities: ReadonlyMap<string, P6Activity>;
-    useExpectedFinishDates: boolean;
+    expectedFinishesLeftOut: readonly ExpectedFinishLeftOut[];
     notRead: NotRead;
 };
 

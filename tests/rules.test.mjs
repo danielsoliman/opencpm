@@ -25,6 +25,7 @@ const RULES = [
       "packages/opencpm/test/staged.test.ts: t.skip(list.reason);",
       "packages/p6-xml/test/fixtures.test.ts: t.skip(list.reason);",
       "packages/p6-xml/test/p6-schema.test.ts: test(\"P6's schema refuses an export with a required element missing, out of order or misspelled, in xmllint's words\", { skip }, () => {",
+      "packages/p6-xml/test/p6-schema.test.ts: test(\"P6's schema takes an Expected Finish and its option only where the export writes them\", { skip }, () => {",
       "packages/p6-xml/test/p6-schema.test.ts: test(\"a day off without a WorkTime is still the one problem let through; when CPM-164 is settled, drop DAY_OFF_WITHOUT_WORK_TIME_CPM_164\", { skip }, () => {",
       "packages/p6-xml/test/safety.test.ts: t.skip(list.reason);",
     ],

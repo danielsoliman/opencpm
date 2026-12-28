@@ -8,7 +8,7 @@ import { readSchedule, readShape } from "../../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../../src/schema/schedule.ts";
 import { localDateTimeFromMinutes, minutesFromEpoch, type LocalDateTime } from "../../src/schema/time.ts";
 import { writeProject } from "../../src/writer/writeProject.ts";
-import { CALENDARS, MOST_ACTIVITIES, randomSchedule } from "./randomSchedule.ts";
+import { CALENDARS, MOST_ACTIVITIES, randomScheduleWithExpectedFinishes } from "./randomSchedule.ts";
 
 type ActivityInput = ScheduleInput["activities"][number];
 type WbsInput = NonNullable<ScheduleInput["wbs"]>[number];
@@ -152,7 +152,7 @@ function withOddMinutes(activity: Activity, minutes: number): ActivityInput {
 
 export const randomNamedSchedule: fc.Arbitrary<Schedule> = fc
   .record({
-    schedule: randomSchedule,
+    schedule: randomScheduleWithExpectedFinishes,
     project: projectDetails,
     options: optionDetails,
     calendars: fc.uniqueArray(calendar, { minLength: CALENDARS.length, maxLength: CALENDARS.length, selector: ({ id }) => id }),

@@ -192,6 +192,7 @@ A `stale` activity most likely means someone changed the file and didn't press F
 - **A changed calendar**, such as an added holiday. An activity whose late dates span the changed day is `stale`, with a duration conflict. One whose late dates don't can be `unexplained`.
 - **Actual dates entered without F9.** The activity itself is complete or in progress, and the ones after it can be `unexplained`.
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
+- **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.
 
 One kind of activity is called `stale` when it isn't: one that hasn't started, with a remaining duration that differs from its planned duration. The import reads only the planned one.
 

@@ -23,4 +23,6 @@ export const MATCHED_DATES = {
   lateFinish: matched("lateFinish"),
 };
 
+export const STALE_ACTIVITIES = TALLIED.reduce((sum, name) => sum + comparison[name].stale.length, 0);
+
 export const TOTAL_MATCHED = Object.values(MATCHED_DATES).reduce((sum, count) => sum + count, 0);

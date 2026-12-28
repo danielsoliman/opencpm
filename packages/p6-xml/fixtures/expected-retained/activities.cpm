@@ -1,0 +1,131 @@
+wbs FIELD "Field dates"
+
+MOBILIZE "Mobilize" 1d
+    progress complete 2027-03-01 2027-03-01
+
+DIG "Excavate" 10d
+    preds MOBILIZE FS
+    progress started 2027-03-02 remaining 6d
+
+STEEL "Longest path" 30d
+    preds MOBILIZE FS
+
+LONG "Shrinks to its date" 10d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+SHORT "Grows to its date" 2d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+SATURDAY "Date on a Saturday" 5d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-13 16:00
+
+HOLIDAY "Date on a holiday" 5d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-18 16:00
+
+MORNING "Date at 09:00" 5d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-12 09:00
+
+LUNCH "Date at lunch" 5d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-12 11:30
+
+PASSED "Date before the data date" 5d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-03
+
+DATADATE "Date at the data date" 5d
+    preds MOBILIZE FS
+    progress started 2027-03-02 expected-finish 2027-03-08 00:00
+
+HELD "Predecessor holds it past its date" 5d
+    preds DIG FS
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+FREED "Predecessor finishes before its date" 5d
+    preds DIG FS
+    progress started 2027-03-02 expected-finish 2027-03-24
+
+SIDE "Starts with its predecessor" 5d
+    preds DIG SS+3d
+    progress started 2027-03-02 expected-finish 2027-03-24
+
+ON-LATER "Finish On later than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on 2027-03-17
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+ON-EARLIER "Finish On earlier than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on 2027-03-10
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+AFTER-LATER "Finish On or After later than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on-or-after 2027-03-17
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+BEFORE-EARLIER "Finish On or Before earlier than its date" 5d
+    preds MOBILIZE FS
+    constraint finish-on-or-before 2027-03-10
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+START-AFTER "Start On or After, already started" 5d
+    preds MOBILIZE FS
+    constraint start-on-or-after 2027-03-10
+    progress started 2027-03-02 expected-finish 2027-03-12
+
+LONG-NEXT "Follows LONG" 2d
+    preds LONG FS
+
+SHORT-NEXT "Follows SHORT" 2d
+    preds SHORT FS
+
+SATURDAY-NEXT "Follows SATURDAY" 2d
+    preds SATURDAY FS
+
+HOLIDAY-NEXT "Follows HOLIDAY" 2d
+    preds HOLIDAY FS
+
+MORNING-NEXT "Follows MORNING" 2d
+    preds MORNING FS
+
+LUNCH-NEXT "Follows LUNCH" 2d
+    preds LUNCH FS
+
+PASSED-NEXT "Follows PASSED" 2d
+    preds PASSED FS
+
+DATADATE-NEXT "Follows DATADATE" 2d
+    preds DATADATE FS
+
+HELD-NEXT "Follows HELD" 2d
+    preds HELD FS
+
+FREED-NEXT "Follows FREED" 2d
+    preds FREED FS
+
+SIDE-NEXT "Follows SIDE" 2d
+    preds SIDE FS
+
+ON-LATER-NEXT "Follows ON-LATER" 2d
+    preds ON-LATER FS
+
+ON-EARLIER-NEXT "Follows ON-EARLIER" 2d
+    preds ON-EARLIER FS
+
+AFTER-LATER-NEXT "Follows AFTER-LATER" 2d
+    preds AFTER-LATER FS
+
+BEFORE-EARLIER-NEXT "Follows BEFORE-EARLIER" 2d
+    preds BEFORE-EARLIER FS
+
+START-AFTER-NEXT "Follows START-AFTER" 2d
+    preds START-AFTER FS
+
+M9 "Complete" milestone finish
+    preds STEEL FS, LONG-NEXT FS, SHORT-NEXT FS, SATURDAY-NEXT FS, HOLIDAY-NEXT FS, MORNING-NEXT FS, LUNCH-NEXT FS, PASSED-NEXT FS, DATADATE-NEXT FS, HELD-NEXT FS, FREED-NEXT FS, SIDE-NEXT FS, ON-LATER-NEXT FS, ON-EARLIER-NEXT FS, AFTER-LATER-NEXT FS, BEFORE-EARLIER-NEXT FS, START-AFTER-NEXT FS

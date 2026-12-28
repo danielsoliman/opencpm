@@ -32,6 +32,7 @@ const moved = (date: string) => ({ kind: "expected-finish", expectedFinish: date
 
 const STARTED = `P "p" 1d\n\nX "x" 5d\n    progress started 2027-01-06 expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
 const NOT_STARTED = `P "p" 1d\n\nX "x" 2d\n    preds P FS\n    expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
+const FF_PAST = `P "p" 12d\n\nX "x" 2d\n    preds P FF\n    expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
 const MILESTONE = `P "p" 1d\n\nX "x" milestone finish\n    preds P FS\n    expected-finish 2027-01-15\n\nN "n" 2d\n    preds X FS\n\nZ "z" 40d\n`;
 
 describe("AC 20, step 1: P6's late dates don't span the remaining duration in the file", () => {
@@ -183,6 +184,18 @@ describe("AC 20, step 2: an FF or SF needs a finish later than the expected fini
   });
 });
 
+describe("AC 20, steps 1 and 2 together", () => {
+  test("a changed remaining duration on one an FF holds past its date is stale, and P6's dates are kept for the activities around it", () => {
+    const schedule = madeUp(FF_PAST);
+    const records = p6Dates(schedule);
+    const { stored, durations } = records.get("X")!;
+    const p6Minutes = durations.remaining!;
+    const firstF9 = withRecord(records, "X", { stored: { ...stored, earlyStart: at("2027-01-11T08:00"), earlyFinish: at("2027-01-15T17:00") }, durations: { remaining: p6Minutes + 480 } });
+    const comparisons = compared(schedule, withStored(firstF9, "N", { earlyStart: at("2027-01-18T08:00"), earlyFinish: at("2027-01-19T17:00") }));
+    onlyStale(comparisons, "X", [{ kind: "duration", scheduleMinutes: p6Minutes + 480, p6Minutes }]);
+  });
+});
+
 describe("AC 20, step 3: the date was changed without F9", () => {
   for (const [name, text] of Object.entries({ "in progress": STARTED, "not started": NOT_STARTED })) {
     for (const date of ["2027-01-13T17:00", "2027-01-20T17:00", "2027-01-05T17:00", "2027-01-15T16:59"]) {
@@ -234,6 +247,13 @@ describe("AC 20, step 3: the date was changed without F9", () => {
     const schedule = madeUp(MILESTONE);
     const comparisons = compared(withExpectedFinish(schedule, "X", "2027-01-13T17:00"), p6Dates(schedule));
     assert.deepEqual(resultsOf(comparisons), { P: "matches", X: "unexplained", N: "thrown-off", Z: "matches" });
+  });
+
+  test("a date moved to where an FF already held the activity fits P6's finish, so its early start is unexplained", () => {
+    const schedule = madeUp(FF_PAST);
+    const comparisons = compared(withExpectedFinish(schedule, "X", p6Dates(schedule).get("X")!.stored.earlyFinish!), p6Dates(schedule));
+    assert.deepEqual(resultsOf(comparisons), { P: "matches", X: "unexplained", N: "matches", Z: "matches" });
+    assert.deepEqual(resultOf(comparisons, "X", "unexplained").differences.map(({ date, duration }) => date ?? duration), ["earlyStart", "lateStart", "remaining"]);
   });
 
   test("a milestone's date moved past its P6 date with no work time in between isn't stale: only the clock time differs", () => {

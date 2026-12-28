@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { durationMinutesSchema, expectedFinishOf, localDateTimeFromMinutes, momentFrom, type Schedule } from "@opencpm/lang";
 import { checkEvery, randomNamedSchedule, textOf } from "../../lang/test/helpers/randomNamedSchedule.ts";
-import { compareWithP6 } from "../src/compare/compareWithP6.ts";
+import { compareWithP6, type P6Comparison } from "../src/compare/compareWithP6.ts";
 import { edited, p6Dates, resultOf } from "./p6Dates.ts";
 
 const SCHEDULES = 2000;
@@ -57,11 +57,13 @@ test(`in ${SCHEDULES} more, an expected finish moved a week later after the calc
       });
       const comparisons = compareWithP6({ schedule: later, activities: p6Dates(schedule) });
       const own = comparisons.find((comparison) => comparison.id === id)!;
+      const others = new Set<P6Comparison["result"]>(["matches", "not-compared"]);
       if (own.result === "stale") {
         stale += 1;
         assert.deepEqual(own.conflicts, [{ kind: "expected-finish", expectedFinish: expectedFinishOf(later.activities.find((activity) => activity.id === id)!) }], textOf(schedule));
       }
-      assert.deepEqual(comparisons.filter((comparison) => comparison.id !== id && comparison.result !== "matches" && comparison.result !== "not-compared"), [], textOf(schedule));
+      if (own.result === "unexplained") others.add("thrown-off");
+      assert.deepEqual(comparisons.filter((comparison) => comparison.id !== id && !others.has(comparison.result)), [], textOf(schedule));
     },
   );
   assert.ok(stale > SCHEDULES / 4);

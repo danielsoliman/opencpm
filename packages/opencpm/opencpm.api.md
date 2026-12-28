@@ -68,6 +68,8 @@ const calculatedSchema: z.ZodObject<{
         }, z.core.$strict>, z.ZodObject<{
             kind: z.ZodLiteral<"constraint">;
         }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"expected-finish">;
+        }, z.core.$strict>, z.ZodObject<{
             kind: z.ZodLiteral<"data-date">;
         }, z.core.$strict>], "kind">>;
     }, z.core.$strict>, z.ZodObject<{
@@ -172,6 +174,7 @@ const calculatedSchema: z.ZodObject<{
             C0607: "C0607";
             C0701: "C0701";
             C0702: "C0702";
+            C0704: "C0704";
             C0801: "C0801";
             C0802: "C0802";
             C0803: "C0803";
@@ -197,6 +200,8 @@ const calculatedSchema: z.ZodObject<{
             C0605: "C0605";
             C0606: "C0606";
             C0703: "C0703";
+            C0705: "C0705";
+            C0706: "C0706";
             C1002: "C1002";
             C1003: "C1003";
             C1004: "C1004";
@@ -415,6 +420,17 @@ export const diagnosticCodes: {
         readonly summary: "Actual date after the data date";
         readonly severity: "warning";
     };
+    readonly C0704: {
+        readonly summary: "Expected finish where there can't be one";
+    };
+    readonly C0705: {
+        readonly summary: "Expected finish isn't after the data date";
+        readonly severity: "warning";
+    };
+    readonly C0706: {
+        readonly summary: "Can't finish by the expected finish";
+        readonly severity: "warning";
+    };
     readonly C0801: {
         readonly summary: "Data doesn't match the input schema";
     };
@@ -546,6 +562,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0607: "C0607";
         C0701: "C0701";
         C0702: "C0702";
+        C0704: "C0704";
         C0801: "C0801";
         C0802: "C0802";
         C0803: "C0803";
@@ -571,6 +588,8 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0605: "C0605";
         C0606: "C0606";
         C0703: "C0703";
+        C0705: "C0705";
+        C0706: "C0706";
         C1002: "C1002";
         C1003: "C1003";
         C1004: "C1004";
@@ -614,6 +633,8 @@ const driverSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"constraint">;
 }, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"expected-finish">;
+}, z.core.$strict>, z.ZodObject<{
     kind: z.ZodLiteral<"data-date">;
 }, z.core.$strict>], "kind">;
 
@@ -638,6 +659,13 @@ const durationsSchema: z.ZodObject<{
     atCompletionHours: z.ZodNumber;
     durationPercentComplete: z.ZodNumber;
 }, z.core.$strict>;
+
+// @public
+export type ExpectedFinishLeftOut = {
+    id: string;
+    date: LocalDateTime;
+    reason: "option-off" | "complete" | "level-of-effort" | "as-late-as-possible";
+};
 
 // @public
 export function exportP6Xml(schedule: Schedule): ExportResult;
@@ -800,7 +828,7 @@ export type P6Read = {
     shortenedNames: readonly ShortenedName[];
     resourceCalendars: readonly string[];
     activities: ReadonlyMap<string, P6Activity>;
-    useExpectedFinishDates: boolean;
+    expectedFinishesLeftOut: readonly ExpectedFinishLeftOut[];
     notRead: NotRead;
 };
 
@@ -1008,17 +1036,23 @@ const scheduleSchema: z.ZodObject<{
         }, z.core.$strict>>;
         kind: z.ZodLiteral<"activity">;
         duration: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
-        progress: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
+        progress: z.ZodDefault<z.ZodUnion<readonly [z.ZodDiscriminatedUnion<[z.ZodObject<{
             status: z.ZodLiteral<"not-started">;
         }, z.core.$strict>, z.ZodObject<{
             status: z.ZodLiteral<"in-progress">;
             actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
             remaining: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
+            expectedFinish: z.ZodOptional<z.ZodNever>;
         }, z.core.$strict>, z.ZodObject<{
             status: z.ZodLiteral<"complete">;
             actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
             actualFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
-        }, z.core.$strict>], "status">>;
+        }, z.core.$strict>], "status">, z.ZodObject<{
+            status: z.ZodLiteral<"in-progress">;
+            actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+            expectedFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+            remaining: z.ZodOptional<z.ZodNever>;
+        }, z.core.$strict>]>>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
         name: z.ZodString;

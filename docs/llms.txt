@@ -188,7 +188,7 @@ Property lines, each at most once per activity, in this order:
 - `preds A1050 FS, A1040 SS+2d, A1030 FF-4h`: the predecessors. The type (`FS`, `SS`, `FF`, `SF`) is always written; a lag follows it with its sign and no spaces.
 - `constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, and `as-late-as-possible` with no date.
 - `calendar <id>` when the activity doesn't use the project's calendar.
-- `progress`, once the activity has started: its actual dates and remaining duration. See Progress, below.
+- `progress`, once the activity has started: its actual dates, and its remaining duration or expected finish. See Progress, below.
 - `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`. Each code and value must be declared in a code file: an undeclared code gives C0511, an undeclared value C0512.
 
 Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, percent complete, and comments.
@@ -218,13 +218,30 @@ The permit and the erosion control are complete, the pond is in progress with 9 
 
 | Type | In progress | Complete |
 |---|---|---|
-| Activity | `progress started <date> remaining 6d` | `progress complete <start> <finish>` |
+| Activity | `progress started <date> remaining 6d` or `progress started <date> expected-finish <date>` | `progress complete <start> <finish>` |
 | Milestone | not allowed | `progress complete <date>` |
 | Level of effort | `progress started <date>` | `progress complete <start> <finish>` |
 
 - The dates are the actual start and the actual finish.
 - `remaining` is the remaining duration, the work left as of the data date. The duration on the activity's first line stays the planned duration: don't shorten it as work gets done.
 - To update a schedule, move `data-date` in the project file, then write progress up to that date. An actual date after the data date gives the warning C0703.
+
+### Expected finish
+
+When the field gives you a finish date instead of a remaining duration, write `expected-finish <date>` in place of `remaining`. It's P6's Expected Finish.
+
+```cpm
+A2050 "Install Storm Drain" 10d
+    preds A2020 FS
+    progress started 2027-02-22 expected-finish 2027-03-05
+```
+
+- OpenCPM works out the remaining duration: the work time from the activity's early start to the date, on its calendar. When the data date moves, the remaining duration changes and the date stays.
+- A date on a weekend or a holiday finishes the activity on the workday before.
+- Write `remaining` or `expected-finish`, never both. An activity that's `as-late-as-possible` can't have an expected finish, because P6 ignores it there: write its remaining duration. A level of effort can't have one either.
+- When the activity finishes, replace the line with `progress complete <start> <finish>`.
+- C0706 is a warning that logic holds the activity past its date. Tell the user which activity, and don't change the logic or the date to clear it.
+- C0705 is a red warning, printed above everything else: the date isn't after the data date, and the activity isn't complete. It has 0 days remaining, so unfinished work looks finished. A check that shows C0705 isn't finished, even though it exits 0. Ask the scheduler for a new date, or whether the activity is complete. Never make up a date, and never write in a remaining duration of 0.
 
 ## Work time and dates
 
@@ -233,7 +250,7 @@ The permit and the erosion control are complete, the pond is in progress with 9 
 - Dates are `YYYY-MM-DD`, with an optional time after a space: `2027-02-08 12:00`. Leave the time out unless it matters:
   - `start` and `data-date` mean 00:00.
   - A start (an actual start, a `start-*` constraint) means the start of that day's first work period.
-  - A finish (an actual finish, a `finish-*` constraint, `finish-by`) means the end of that day's last work period.
+  - A finish (an actual finish, an `expected-finish`, a `finish-*` constraint, `finish-by`) means the end of that day's last work period.
 
 ## Writing a good schedule
 
@@ -246,6 +263,6 @@ The permit and the erosion control are complete, the pond is in progress with 9 
 
 ## When you finish writing
 
-Run `opencpm check <folder>` on the project folder (`npx opencpm check <folder>` if the command isn't installed). If it fails, fix the errors it prints and run it again. Don't say you're done until it passes, which means it exits 0; warnings, such as open ends, don't fail it.
+Run `opencpm check <folder>` on the project folder (`npx opencpm check <folder>` if the command isn't installed). If it fails, fix the errors it prints and run it again. Don't say you're done until it passes, which means it exits 0; warnings, such as open ends, don't fail it. One warning does mean you aren't done, though: C0705, an expected finish that isn't after the data date. See Expected finish, above.
 
 If you can't run it, or it fails on something other than the schedule, such as a file it can't read, tell the user the schedule isn't checked and why.

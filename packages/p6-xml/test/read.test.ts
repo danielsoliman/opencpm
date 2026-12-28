@@ -477,11 +477,6 @@ describe("the project and its options", () => {
   test("a Must Finish By date becomes finish-by", () => {
     assert.equal(scheduleOf(p6({ project: { MustFinishByDate: "2028-06-30T16:00:00" } })).project.finishBy, "2028-06-30T16:00");
   });
-
-  test("UseExpectedFinishDates is recorded", () => {
-    assert.equal(read(p6({})).useExpectedFinishDates, true);
-    assert.equal(read(p6({ project: { UseExpectedFinishDates: "0" } })).useExpectedFinishDates, false);
-  });
 });
 
 describe("a file that would lose or misread something is refused, saying what is wrong and where", () => {
@@ -635,10 +630,9 @@ describe("the ScheduleOptions block", () => {
 
   test("when the block and the project disagree, the block wins", () => {
     const { project } = scheduleOf(
-      p6({ project: { CriticalActivityPathType: "Critical Float" }, inside: `${block({ CriticalActivityPathType: "Longest Path", UseExpectedFinishDates: "0" })}${site}` }),
+      p6({ project: { CriticalActivityPathType: "Critical Float" }, inside: `${block({ CriticalActivityPathType: "Longest Path" })}${site}` }),
     );
     assert.deepEqual(project.options.critical, { kind: "longest-path" });
-    assert.equal(read(p6({ inside: `${block({ UseExpectedFinishDates: "0" })}${site}` })).useExpectedFinishDates, false);
   });
 
   test("the block's other fields are reported, never read", () => {

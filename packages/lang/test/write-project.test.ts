@@ -341,6 +341,19 @@ describe("spellings", () => {
     assert.equal(activityFile(before, { "calendars/early.cpm": early }), after);
   });
 
+  test("an expected finish takes the remaining duration's place on the progress line", () => {
+    const sample = 'A2100 "Install Underground Utilities" 15d\n    preds A2010 SS+5d\n    progress started 2027-02-22 expected-finish 2027-03-12\n';
+    const before = `A2010 "Clear and Grade Building Pad" 10d\n\n${sample}`;
+    assert.equal(activityFile(before), before);
+  });
+
+  test("an expected finish leaves out the time at the end of that day's work, and keeps any other", () => {
+    const early = { "calendars/early.cpm": 'calendar early "Early"\n    hours-per-day 8\n    mon-fri 07:00-11:00 12:00-16:00\n' };
+    const line = (expectedFinish: string) => `A1 "x" 5d\n    calendar early\n    progress started 2027-02-22 expected-finish ${expectedFinish}\n`;
+    assert.equal(activityFile(line("2027-03-12 16:00"), early), line("2027-03-12"));
+    assert.equal(activityFile(line("2027-03-12 09:00"), early), line("2027-03-12 09:00"));
+  });
+
   test("a finish at 00:00 is written as the day before when that day's default finish is 24:00", () => {
     const sundayOff = 'calendar 5day "Standard"\n    hours-per-day 8\n    mon-sat 08:00-16:00\n';
     const always = 'calendar 5day "Always"\n    hours-per-day 24\n    mon-sun 00:00-24:00\n';

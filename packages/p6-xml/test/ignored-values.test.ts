@@ -72,7 +72,7 @@ describe("a value the import doesn't need is ignored, however broken", () => {
   ignores("PrimaryConstraintDate with no constraint", activityWith("PrimaryConstraintDate"), { broken: "banana" });
   ignores("PrimaryConstraintDate with As Late As Possible", activityWith("PrimaryConstraintDate", { PrimaryConstraintType: "As Late As Possible" }), { broken: "banana" });
 
-  for (const field of ["SecondaryConstraintDate", "SuspendDate", "ResumeDate", "ExpectedFinishDate"]) ignores(field, activityWith(field), { broken: "banana" });
+  for (const field of ["SecondaryConstraintDate", "SuspendDate", "ResumeDate"]) ignores(field, activityWith(field), { broken: "banana" });
 
   for (const broken of ["banana", "-1"]) {
     ignores(`a critical float limit of "${broken}" when critical means Longest Path`, (value) => p6({ project: { CriticalActivityPathType: "Longest Path", CriticalActivityFloatLimit: value } }), { broken });
@@ -132,8 +132,8 @@ describe("a value that changes the schedule, and still loads", () => {
   });
 
   test("a value other than 1 for Make open-ended activities critical or Use expected finish dates reads as no (CPM-196)", () => {
-    const { read } = importP6Xml(p6({ project: { MakeOpenEndedActivitiesCritical: "yes", UseExpectedFinishDates: "yes" } }));
-    assert.deepEqual([read?.schedule.project.options.openEndsCritical, read?.useExpectedFinishDates], [false, false]);
+    const { read } = importP6Xml(p6({ project: { MakeOpenEndedActivitiesCritical: "yes", UseExpectedFinishDates: "yes" }, inside: SITE + activity("A1", { ExpectedFinishDate: FINISHED }) }));
+    assert.deepEqual([read?.schedule.project.options.openEndsCritical, read?.expectedFinishesLeftOut.map(({ reason }) => reason)], [false, ["option-off"]]);
   });
 });
 

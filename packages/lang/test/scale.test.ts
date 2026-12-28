@@ -147,3 +147,18 @@ test(`the durations of 20,000 activities, a tenth in progress and a tenth comple
   assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 });
+
+test(`20,000 activities, every tenth started with an expected finish, calculate in under ${CALCULATE_BUDGET_MS / 1000} seconds, at most ${MAX_TIME_RATIO} times as long as 2,000`, () => {
+  const options = { outOfSequence: "retained-logic", startedEvery: 10, expectedFinishes: true } as const;
+  const big = scheduleOf(generate(20000, options));
+  const small = scheduleOf(generate(2000, options));
+  assert.equal(big.activities.filter(({ progress }) => progress.status === "in-progress" && "expectedFinish" in progress).length, 2000);
+  for (const schedule of [small, big]) assert.equal(calculate(schedule).calculated, true);
+  const { smallMs, bigMs, ratio } = timeRatio(
+    () => calculateUnchecked(small),
+    () => calculateUnchecked(big),
+    cpuMs,
+  );
+  assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
+  assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+});

@@ -28,6 +28,7 @@ export type {
 export { compareWithP6, exportP6Xml, importP6Xml, summarizeNotRead } from "@opencpm/p6-xml";
 export type {
   CpmIssue,
+  ExpectedFinishLeftOut,
   ExportResult,
   ImportResult,
   NotComparedReason,

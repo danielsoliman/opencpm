@@ -29,12 +29,12 @@ test("actualsOf gives one answer for every activity type in every progress state
   const { activities } = scheduleOf(withBasics({ "activities.cpm": ACTIVITIES }));
   assert.deepEqual(Object.fromEntries(activities.map((activity) => [activity.id, actualsOf(activity)])), {
     A1: { status: "not-started" },
-    A2: { status: "in-progress", start: "2027-02-08T08:00", remaining: 240 },
+    A2: { status: "in-progress", start: "2027-02-08T08:00", remaining: 240, expectedFinish: undefined },
     A3: { status: "complete", start: "2027-02-08T08:00", finish: "2027-02-10T16:00" },
     M1: { status: "not-started" },
     M2: { status: "complete", start: "2027-02-08T16:00", finish: "2027-02-08T16:00" },
     L1: { status: "not-started" },
-    L2: { status: "in-progress", start: "2027-02-08T08:00", remaining: undefined },
+    L2: { status: "in-progress", start: "2027-02-08T08:00", remaining: undefined, expectedFinish: undefined },
     L3: { status: "complete", start: "2027-02-08T08:00", finish: "2027-02-10T16:00" },
   });
 });

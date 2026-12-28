@@ -72,10 +72,11 @@ describe("criterion 5: a changed duration", () => {
   test("C10B in p15 with 1 more day remaining, whether P6 moved its early finish or not, has a duration conflict and no relationship conflict", () => {
     const { schedule, activities } = readFixture("p15");
     const inP6 = schedule.activities.find(({ id }) => id === "C10B");
-    assert.ok(inP6?.kind === "activity" && inP6.progress.status === "in-progress");
-    const longer = withRemaining(schedule, "C10B", inP6.progress.remaining / 480 + 1);
+    assert.ok(inP6?.kind === "activity" && inP6.progress.status === "in-progress" && inP6.progress.remaining !== undefined);
+    const p6Minutes = inP6.progress.remaining;
+    const longer = withRemaining(schedule, "C10B", p6Minutes / 480 + 1);
     for (const records of [activities as P6Records, withStored(activities as P6Records, "C10B", { earlyFinish: "2027-01-18T17:00" })]) {
-      onlyStale(compared(longer, records), "C10B", [{ kind: "duration", scheduleMinutes: inP6.progress.remaining + 480, p6Minutes: inP6.progress.remaining }]);
+      onlyStale(compared(longer, records), "C10B", [{ kind: "duration", scheduleMinutes: p6Minutes + 480, p6Minutes }]);
     }
   });
 });

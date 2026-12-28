@@ -313,6 +313,22 @@ A2 "Two" 1d4h
     ]);
   });
 
+  test("an activity in progress with an expected finish writes it before its ID, with no remaining duration, and turns P6's option on", () => {
+    const xml = exported(load('A1 "One" 5d\n    progress started 2027-02-22 expected-finish 2027-03-12\n\nA2 "Two" 5d\n'));
+    assert.equal(
+      activity(xml, "A1"),
+      "<Activity><ActualStartDate>2027-02-22T07:00:00</ActualStartDate><CalendarObjectId>2</CalendarObjectId><ExpectedFinishDate>2027-03-12T16:00:00</ExpectedFinishDate>" +
+        "<Id>A1</Id><Name>One</Name><ObjectId>3</ObjectId><PlannedDuration>40</PlannedDuration><ProjectObjectId>1</ProjectObjectId>" +
+        "<Status>In Progress</Status><Type>Task Dependent</Type></Activity>",
+    );
+    assert.equal(field(activity(xml, "A2"), "RemainingDuration"), "40");
+    assert.match(xml, /<UseExpectedFinishDates>1<\/UseExpectedFinishDates>\s*<WBSCodeSeparator>/);
+  });
+
+  test("without an expected finish, the option isn't written", () => {
+    assert.doesNotMatch(xml, /ExpectedFinish/);
+  });
+
   test("an activity name of 120 characters exports in full and reads back unchanged", () => {
     const name = "N".repeat(120);
     const again = readBack(exported(load(`A1 "${name}" 1d\n`)));

@@ -70,6 +70,15 @@ test(`importing 20,000 activities takes at most ${MAX_TIME_RATIO} times as long 
   assert.equal(scheduleOf(big).activities.length, 20000);
 });
 
+test(`importing 20,000 expected finishes takes at most ${MAX_TIME_RATIO} times as long as 2,000, and brings in all 20,000`, () => {
+  const started = { Status: "In Progress", ActualStartDate: "2027-02-22T08:00:00", ExpectedFinishDate: "2027-03-12T16:00:00" };
+  const file = (count: number) => p6({ inside: SITE + numbered(count, (n) => activity(`A${n}`, started)) });
+  const small = file(2000);
+  const big = file(20000);
+  assertScales("expected finishes", () => scheduleOf(small), () => scheduleOf(big));
+  assert.equal(scheduleOf(big).activities.filter(({ progress }) => "expectedFinish" in progress).length, 20000);
+});
+
 const withCodeValues = (count: number) =>
   p6({
     codes:

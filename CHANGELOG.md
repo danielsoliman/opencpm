@@ -12,12 +12,27 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `P6Activity.durations`
 - `P6Difference.duration`
 - `compareWithP6(0:read).activities<1>.durations`
+- `Activity.progress.expectedFinish`
+- `diagnosticCodes.C0704`
+- `Diagnostic.code` value `"C0704"`
+- `Driver.kind` value `"expected-finish"`
+- `diagnosticCodes.C0705`
+- `diagnosticCodes.C0706`
+- `Diagnostic.code` value `"C0705"`
+- `Diagnostic.code` value `"C0706"`
+- `ExpectedFinishLeftOut`
+- `P6Read.expectedFinishesLeftOut`
 
 ### Changed
 
 - `P6Difference.p6`: `string` → `number | string`
 - `P6Difference.date`: `string literal` → `string literal | undefined`
 - `P6Difference.opencpm`: `string` → `number | string`
+- `Activity.progress.remaining`: `number` → `number | undefined`
+
+### Removed
+
+- `P6Read.useExpectedFinishDates`
 
 ### Notes
 

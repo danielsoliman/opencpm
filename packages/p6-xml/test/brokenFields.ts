@@ -51,7 +51,6 @@ const inProgress = (fields: Fields) =>
       PrimaryConstraintType: "Start On or After",
       PrimaryConstraintDate: "2027-02-01T08:00:00",
       SecondaryConstraintDate: "2027-04-05T16:00:00",
-      ExpectedFinishDate: "2027-03-05T16:00:00",
       SuspendDate: "2027-02-08T08:00:00",
       ...fields,
     },
@@ -65,6 +64,7 @@ const completed = activity("A2", {
   CalendarObjectId: "6",
   ActualStartDate: "2027-01-05T08:00:00",
   ActualFinishDate: "2027-01-08T16:00:00",
+  ExpectedFinishDate: "2027-01-08T16:00:00",
   ResumeDate: "2027-01-07T08:00:00",
 });
 
@@ -188,7 +188,7 @@ export const OUTCOMES: Readonly<Record<ReadPath, OnePerEntry<typeof BREAKS, Outc
   "Project/Activity/PrimaryConstraintDate": ["C0802", "C0802", "C0802", "C0802", "C0802", "C0801"],
   "Project/Activity/SecondaryConstraintType": ["loads", "C0901", "C0901", "C0901", "C0901", "C0901"],
   "Project/Activity/SecondaryConstraintDate": ["loads", "loads", "loads", "loads", "loads", "loads"],
-  "Project/Activity/ExpectedFinishDate": ["loads", "loads", "loads", "loads", "loads", "loads"],
+  "Project/Activity/ExpectedFinishDate": ["loads", "C0802", "C0802", "C0802", "C0802", "C0801"],
   "Project/Activity/SuspendDate": ["loads", "loads", "loads", "loads", "loads", "loads"],
   "Project/Activity/ResumeDate": ["loads", "loads", "loads", "loads", "loads", "loads"],
   "Project/Activity/Code/TypeObjectId": ["C0802", "C0802", "C0802", "C0802", "C0802", "C0802"],
@@ -261,7 +261,6 @@ export const NEVER_STOP_AN_IMPORT: readonly ReadPath[] = [
   "Project/Activity/Name",
   "Project/Activity/AtCompletionDuration",
   "Project/Activity/SecondaryConstraintDate",
-  "Project/Activity/ExpectedFinishDate",
   "Project/Activity/SuspendDate",
   "Project/Activity/ResumeDate",
   "Project/ScheduleOptions/MakeOpenEndedActivitiesCritical",

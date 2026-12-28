@@ -1,0 +1,6 @@
+project "Expected Finishes, Progress Override"
+    id EXPECTED-OVERRIDE
+    start 2027-03-01
+    data-date 2027-03-08
+    calendar 5day
+    out-of-sequence progress-override

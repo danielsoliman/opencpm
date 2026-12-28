@@ -215,7 +215,7 @@ function durations(activity: Activity): { PlannedDuration?: string; RemainingDur
       return {};
     case "activity": {
       const remaining = activity.progress.status === "not-started" ? activity.duration : activity.progress.status === "in-progress" ? activity.progress.remaining : 0;
-      return { PlannedDuration: hours(activity.duration), RemainingDuration: hours(remaining) };
+      return { PlannedDuration: hours(activity.duration), ...(remaining === undefined ? {} : { RemainingDuration: hours(remaining) }) };
     }
   }
 }
@@ -229,6 +229,8 @@ function actualDates(activity: Activity): { ActualStartDate?: string; ActualFini
     ...("actualFinish" in progress ? { ActualFinishDate: dateTime(progress.actualFinish) } : {}),
   };
 }
+
+const expectedFinishOf = ({ progress }: Activity) => ("expectedFinish" in progress ? progress.expectedFinish : undefined);
 
 function exportChecked(schedule: Schedule): ExportResult {
   let lastObjectId = Number(PROJECT_OBJECT_ID);
@@ -309,6 +311,7 @@ function exportChecked(schedule: Schedule): ExportResult {
     PlannedStartDate: dateTime(project.start),
     RelationshipLagCalendar: LAG_CALENDAR[project.options.lagCalendar],
     StartToStartLagCalculationType: SS_LAG_FROM[project.options.ssLagFrom],
+    UseExpectedFinishDates: schedule.activities.some((activity) => expectedFinishOf(activity) !== undefined) ? yesNo(true) : undefined,
     WBSCodeSeparator: project.wbsSeparator,
     Calendar: calendarRecords("project"),
     WBS: wbs.map((node) =>
@@ -323,10 +326,12 @@ function exportChecked(schedule: Schedule): ExportResult {
     ),
     ActivityCodeType: codeTypeRecords(false),
     ActivityCode: codeValueRecords(false),
-    Activity: schedule.activities.map((activity) =>
-      record("activity", {
+    Activity: schedule.activities.map((activity) => {
+      const expectedFinish = expectedFinishOf(activity);
+      return record("activity", {
         ...actualDates(activity),
         CalendarObjectId: calendarObjectId(activity.calendar ?? project.calendar),
+        ExpectedFinishDate: expectedFinish === undefined ? undefined : dateTime(expectedFinish),
         Id: activity.id,
         Name: activity.name,
         ObjectId: activityObjectId(activity.id),
@@ -340,8 +345,8 @@ function exportChecked(schedule: Schedule): ExportResult {
         Code: activity.codes.map((code) =>
           record("code", { TypeObjectId: codeTypeObjectId(code.type), ValueObjectId: codeValueObjectId(pathKey([code.type, code.value])) }),
         ),
-      }),
-    ),
+      });
+    }),
     Relationship: relationships,
   });
 
@@ -359,7 +364,7 @@ function exportChecked(schedule: Schedule): ExportResult {
   return { xml: serialize(root), diagnostics: [...ignoredByP6Professional(project), ...writtenAsProjectCodes(schedule.codes), ...writtenWithoutSomeCharacters(schedule)] };
 }
 
-/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. A character XML can't hold, such as an invisible control character in a name, is written as `�` with a C1004 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
+/** Exports a schedule as P6 XML for P6 to import and calculate. Writes no computed dates. An activity with an Expected Finish is written with no remaining duration, and "Use expected finish dates" is turned on, so P6 works the duration out. Warns about options P6 Professional ignores. Writes every activity code and value the schedule declares, used or not; a Global code goes at the top of the file, and an EPS code goes inside the project as a Project code with a C1003 warning. A character XML can't hold, such as an invisible control character in a name, is written as `�` with a C1004 warning. Expects a schedule that loaded without errors: throws when a calendar, predecessor, WBS path or code the schedule names isn't in it, and when given something that isn't a `Schedule`, naming the path and the problem as `readSchedule` would. */
 export function exportP6Xml(schedule: Schedule): ExportResult {
   return exportChecked(requireSchedule(schedule, "exportP6Xml"));
 }

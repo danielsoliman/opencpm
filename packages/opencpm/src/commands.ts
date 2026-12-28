@@ -2,9 +2,10 @@ import { calculate, parseProject, VERSION, type Diagnostic } from "@opencpm/lang
 import { usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { runExportP6Xml, runImportP6Xml } from "./p6Xml.ts";
-import { print } from "./print.ts";
+import { print, type Output } from "./print.ts";
 import { readProjectFolder } from "./readProjectFolder.ts";
-import { checkReport, diagnosticLine } from "./report.ts";
+import { inRed, passedExpectedFinishBlock } from "./redWarnings.ts";
+import { checkReport, diagnosticLine, ordinaryLines } from "./report.ts";
 
 export type ArgumentKind = "file" | "existing-folder" | "new-folder";
 export type Argument = { readonly name: string; readonly kind: ArgumentKind };
@@ -34,10 +35,11 @@ function calculateFolder(report: "check" | "schedule", folder: string): number {
   if (!schedule) return failWith(report, diagnostics);
   const calculated = calculate(schedule);
   if (calculated.diagnostics.some(isError)) return failWith(report, calculated.diagnostics);
+  const reportTo = (output: Output, lines: readonly string[]) => print(output, linesOf([...inRed(passedExpectedFinishBlock(schedule), output, process.env), ...lines]));
   if (report === "check") {
-    print(process.stdout, linesOf(checkReport(schedule, calculated)));
+    reportTo(process.stdout, checkReport(schedule, calculated));
   } else {
-    print(process.stderr, linesOf(calculated.diagnostics.map(diagnosticLine)));
+    reportTo(process.stderr, ordinaryLines(calculated));
     print(process.stdout, `${JSON.stringify(calculated, null, 2)}\n`);
   }
   return 0;

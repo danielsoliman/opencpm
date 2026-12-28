@@ -106,17 +106,27 @@ const ONE_OF_EACH = p6({
   activities: [activity(1, { Type: "Resource Dependent" }), activity(2, { ExpectedFinishDate: "2027-03-05T16:00:00" }), activity(3, { SuspendDate: "2027-03-02T16:00:00" })].join(""),
 });
 
+const ZERO_DAYS_REMAINING = "An activity here has 0 days remaining, so unfinished work looks finished. Get a new date from the field, or mark it complete.";
+
 const resourceCalendar = (objectId: string, name: string) =>
   el("Calendar", fields({ HoursPerDay: "8.0", Name: name, ObjectId: objectId, Type: "Resource" }) + el("StandardWorkWeek", WEEK));
 
 describe("opencpm import p6-xml", () => {
-  test("a fixture becomes .cpm files that opencpm check accepts, with the report of what changed", () => {
+  test("a fixture becomes .cpm files that opencpm check accepts, with the warning about an expected finish the data date has passed", () => {
     const file = scratchFile("p05.xml", gunzipSync(readFileSync(P05)).toString("utf8"));
     const folder = join(scratch, "p05");
     const imported = opencpm("import", "p6-xml", file, folder);
     assert.deepEqual(imported, {
       status: 0,
-      stdout: `Wrote 158 .cpm files to ${folder}\nChanged on the way in:\n  5 expected finish dates dropped (CPM-25)\n`,
+      stdout: [
+        "WARNING: 1 activity isn't complete, and its Expected Finish isn't after the data date, 2026-08-12 00:00",
+        "  E5-PBX-101  UPS Conduit & Feeders  2026-07-23 16:00",
+        ZERO_DAYS_REMAINING,
+        `Wrote 158 .cpm files to ${folder}`,
+        "Changed on the way in:",
+        "  The Expected Finish of BD120, 2026-08-31 16:00, left out: it's As Late As Possible, so P6 ignores the date",
+        "",
+      ].join("\n"),
       stderr: "",
     });
     assert.equal(opencpm("check", folder).status, 0);
@@ -177,6 +187,48 @@ describe("opencpm import p6-xml", () => {
         "",
       ].join("\n"),
     );
+  });
+
+  const started = (ExpectedFinishDate: string, name: string) => ({ Name: name, Status: "In Progress", ActualStartDate: "2027-02-22T08:00:00", ExpectedFinishDate });
+  const importReport = (name: string, xml: string) => {
+    const folder = join(scratch, name);
+    const { status, stdout, stderr } = opencpm("import", "p6-xml", scratchFile(`${name}.xml`, xml), folder);
+    assert.deepEqual([status, stderr], [0, ""]);
+    return stdout.replaceAll(folder, "<folder>").split("\n");
+  };
+  const optionOff = el("UseExpectedFinishDates", "0");
+  const TURN_IT_ON = 'The remaining durations came in instead. To bring in the dates: turn on "Use expected finish dates" in P6, press F9, export, and import again.';
+
+  test("with P6's option off, the import lists the expected finishes it left out, first", () => {
+    const pipe = activity(2100, started("2027-03-12T16:00:00", "Install Underground Utilities"));
+    const drain = activity(2200, { Name: "Install Storm Drain", ExpectedFinishDate: "2027-03-26T16:00:00" });
+    assert.deepEqual(importReport("option-off-two", p6({ project: optionOff, activities: drain + pipe })), [
+      "WARNING: P6 wasn't using Expected Finish dates, so 2 were left out",
+      "  A2100  Install Underground Utilities  2027-03-12 16:00",
+      "  A2200  Install Storm Drain            2027-03-26 16:00",
+      TURN_IT_ON,
+      "Wrote 3 .cpm files to <folder>",
+      "",
+    ]);
+    assert.deepEqual(importReport("option-off-one", p6({ project: optionOff, activities: pipe })).slice(0, 3), [
+      "WARNING: P6 wasn't using Expected Finish dates, so 1 was left out",
+      "  A2100  Install Underground Utilities  2027-03-12 16:00",
+      TURN_IT_ON,
+    ]);
+  });
+
+  test("an expected finish left out because the activity is complete, a level of effort or As Late As Possible gets its own line", () => {
+    const complete = activity(2200, { Status: "Completed", ActualStartDate: "2027-02-22T08:00:00", ActualFinishDate: "2027-02-26T16:00:00", ExpectedFinishDate: "2027-02-26T16:00:00" });
+    const levelOfEffort = activity(2300, { Type: "Level of Effort", ExpectedFinishDate: "2027-03-26T16:00:00" });
+    const late = activity(2500, { ...started("2027-03-26T16:00:00", "Finishes"), PrimaryConstraintType: "As Late As Possible" });
+    assert.deepEqual(importReport("left-out", p6({ activities: levelOfEffort + complete + late + activity(2400, started("2027-03-26T16:00:00", "Backfill")) })), [
+      "Wrote 3 .cpm files to <folder>",
+      "Changed on the way in:",
+      "  The Expected Finish of A2200, 2027-02-26 16:00, left out: it's complete",
+      "  The Expected Finish of A2300, 2027-03-26 16:00, left out: it's a level of effort",
+      "  The Expected Finish of A2500, 2027-03-26 16:00, left out: it's As Late As Possible, so P6 ignores the date",
+      "",
+    ]);
   });
 
   test("Resource calendars are counted last under the changes, the heading printed when theirs is the only line", () => {

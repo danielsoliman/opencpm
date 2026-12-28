@@ -9,6 +9,7 @@ import { localDateTimeSchema } from "./time.ts";
 const driverSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("relationship"), predecessor: activityIdSchema, type: z.enum(RELATIONSHIP_TYPES) }),
   z.strictObject({ kind: z.literal("constraint") }),
+  z.strictObject({ kind: z.literal("expected-finish") }),
   z.strictObject({ kind: z.literal("data-date") }),
 ]);
 
@@ -90,9 +91,9 @@ export const calculatedSchema = z.strictObject({
 export type Calculated = z.output<typeof calculatedSchema>;
 /** One activity's result, by `result`: `scheduled` (early and late dates, total and free float in work hours, the same size on every calendar, whether it's critical, its durations and its drivers), `complete` (actual dates and durations), `late-only` (late dates and durations, for an `as-late-as-possible` activity) or `not-calculated`. A complete level of effort has no `durations`. */
 export type ActivityResult = Calculated["activities"][number];
-/** An activity's durations, in work hours on its calendar. Actual runs from the actual start to the data date, or to the actual finish once complete, and At Completion is Actual plus Remaining. Before the activity starts, Planned is the same as Remaining. `durationPercentComplete` is how much of Planned is no longer remaining, from 0 to 100, rounded to two decimals. A milestone's durations are 0. */
+/** An activity's durations, in work hours on its calendar. Actual runs from the actual start to the data date, or to the actual finish once complete, and At Completion is Actual plus Remaining. With an expected finish, Remaining is the work time from the earliest start its logic allows to that date. Before the activity starts, Planned is the same as Remaining. `durationPercentComplete` is how much of Planned is no longer remaining, from 0 to 100, rounded to two decimals. A milestone's durations are 0. */
 export type Durations = z.output<typeof durationsSchema>;
-/** What sets a scheduled activity's early dates: a predecessor's relationship, its constraint, or the data date. */
+/** What sets a scheduled activity's early dates: a predecessor's relationship, its constraint, its expected finish, or the data date. */
 export type Driver = z.output<typeof driverSchema>;
 /** A WBS node's rollup: the earliest start and latest finish of the activities under it, their late dates, and how many there are. Rollups come in display order: depth first, siblings by sort order, or by code when they have none. */
 export type WbsRollup = Calculated["wbs"][number];

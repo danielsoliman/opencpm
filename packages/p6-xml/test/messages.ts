@@ -156,8 +156,8 @@ type ActivityMessage =
   | "75 a level of effort in progress with no Actual Start"
   | "75 a Start Milestone, Completed with no dates"
   | "75 a Finish Milestone, Completed with no dates"
-  | `76 ${"Actual Start" | "Actual Finish" | StoredDate} not as P6 writes it`
-  | `76 ${"Actual Start" | "Actual Finish"} on February 30`
+  | `76 ${"Actual Start" | "Actual Finish" | "Expected Finish" | StoredDate} not as P6 writes it`
+  | `76 ${"Actual Start" | "Actual Finish" | "Expected Finish"} on February 30`
   | "76 a finished Start Milestone with only an Actual Finish, on February 30"
   | "76 a finished Finish Milestone with only an Actual Start, on February 30"
   | "77 a WBS that isn't in the file"
@@ -688,6 +688,7 @@ const fromTheActivities: Record<ActivityMessage, Expected> = {
   "75 a Finish Milestone, Completed with no dates": onA1010({ Type: "Finish Milestone", Status: "Completed" }, "ActualFinishDate", "it's Completed and has no Actual Finish"),
   "76 Actual Start not as P6 writes it": activityDateNotAsWritten("ActualStartDate", "Actual Start"),
   "76 Actual Finish not as P6 writes it": activityDateNotAsWritten("ActualFinishDate", "Actual Finish"),
+  "76 Expected Finish not as P6 writes it": activityDateNotAsWritten("ExpectedFinishDate", "Expected Finish"),
   "76 Early Start not as P6 writes it": activityDateNotAsWritten("EarlyStartDate", "Early Start"),
   "76 Early Finish not as P6 writes it": activityDateNotAsWritten("EarlyFinishDate", "Early Finish"),
   "76 Late Start not as P6 writes it": activityDateNotAsWritten("LateStartDate", "Late Start"),
@@ -698,6 +699,7 @@ const fromTheActivities: Record<ActivityMessage, Expected> = {
   "76 Remaining Late Finish not as P6 writes it": activityDateNotAsWritten("RemainingLateFinishDate", "Remaining Late Finish"),
   "76 Actual Start on February 30": activityDateNotReal(COMPLETED, "ActualStartDate", "Actual Start"),
   "76 Actual Finish on February 30": activityDateNotReal(COMPLETED, "ActualFinishDate", "Actual Finish"),
+  "76 Expected Finish on February 30": activityDateNotReal(IN_PROGRESS, "ExpectedFinishDate", "Expected Finish"),
   "76 a finished Start Milestone with only an Actual Finish, on February 30": activityDateNotReal({ Type: "Start Milestone", Status: "Completed" }, "ActualFinishDate", "Actual Finish"),
   "76 a finished Finish Milestone with only an Actual Start, on February 30": activityDateNotReal({ Type: "Finish Milestone", Status: "Completed" }, "ActualStartDate", "Actual Start"),
   "77 a WBS that isn't in the file": onA1010({ WBSObjectId: "555" }, "WBSObjectId", `its WBS isn't in this file (ObjectId 555). ${AGAIN}`),

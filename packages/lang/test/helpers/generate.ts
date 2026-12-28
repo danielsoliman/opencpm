@@ -1,7 +1,7 @@
 import type { OUT_OF_SEQUENCE } from "../../src/schema/keywords.ts";
 import type { Files } from "./project.ts";
 
-type Options = { outOfSequence?: (typeof OUT_OF_SEQUENCE)[number]; startedEvery?: number; completeEvery?: number };
+type Options = { outOfSequence?: (typeof OUT_OF_SEQUENCE)[number]; startedEvery?: number; completeEvery?: number; expectedFinishes?: boolean };
 
 const ACTIVITIES_PER_FILE = 100;
 const FILES_PER_AREA = 10;
@@ -12,8 +12,8 @@ const duration = (n: number) => (n % 1000 === 501 ? "2000d" : `${1 + (n % 9)}d${
 
 const everyNth = (n: number, every: number | undefined, offset = 0) => every !== undefined && n % every === offset;
 
-function progress(n: number, { startedEvery, completeEvery }: Options): string | undefined {
-  if (everyNth(n, startedEvery)) return "    progress started 2027-01-04 remaining 2d";
+function progress(n: number, { startedEvery, completeEvery, expectedFinishes }: Options): string | undefined {
+  if (everyNth(n, startedEvery)) return `    progress started 2027-01-04 ${expectedFinishes ? "expected-finish 2027-03-12" : "remaining 2d"}`;
   if (everyNth(n, completeEvery, 1)) return "    progress complete 2027-01-04 2027-01-15";
   return undefined;
 }

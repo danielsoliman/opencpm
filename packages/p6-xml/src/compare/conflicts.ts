@@ -7,6 +7,7 @@ import {
   forwardBounds,
   localDateTimeFromMinutes,
   RELATIONSHIP_TYPES,
+  shapeFrom,
   type Activity,
   type ActivityId,
   type Bound,
@@ -20,8 +21,9 @@ import {
   type Predecessor,
   type Schedule,
 } from "@opencpm/lang";
+import type { StoredDurations } from "../read.ts";
 import { pinOf } from "./differences.ts";
-import type { P6Dates, Treatment } from "./treatment.ts";
+import { carriesExpectedFinish, type P6Dates, type P6Record, type Treatment } from "./treatment.ts";
 
 /** One thing in the file that P6's stored dates don't fit, by `kind`. `duration`: the file's duration and the one P6's late dates span, both remaining durations when the activity is in progress. `relationship`: the predecessor and type, always on the successor. `constraint`: the one on the activity now. `data-date`: P6 starts the activity before the file's data date. */
 export type P6Conflict =
@@ -43,11 +45,17 @@ export type WithoutConflicts = {
 const hasP6Dates = (treatment: Treatment) => treatment.kind === "compared" || treatment.kind === "held";
 const holdsOf = (treatment: Treatment) => (treatment.kind === "held" ? treatment.holds : []);
 
-function changedDuration(graph: Graph, index: number, treatment: Treatment): ChangedDuration | undefined {
+function remainingInTheFile(activity: Extract<Activity, { kind: "activity" }>, durations: StoredDurations): DurationMinutes | undefined {
+  if (carriesExpectedFinish(activity)) return durations.remaining === undefined ? undefined : (Math.round(durations.remaining) as DurationMinutes);
+  return activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
+}
+
+function changedDuration(graph: Graph, index: number, treatment: Treatment, durations: StoredDurations): ChangedDuration | undefined {
   const { activity, calendar } = graph.nodes[index]!;
   if (activity.kind !== "activity" || activity.progress.status === "complete") return undefined;
   if (!hasP6Dates(treatment) || holdsOf(treatment).includes("held-with-unknown-duration")) return undefined;
-  const scheduleMinutes = activity.progress.status === "in-progress" ? activity.progress.remaining : activity.duration;
+  const scheduleMinutes = remainingInTheFile(activity, durations);
+  if (scheduleMinutes === undefined) return undefined;
   const p6Minutes = calendar.workBetween(treatment.dates.late.start, treatment.dates.late.finish) as DurationMinutes;
   return p6Minutes === scheduleMinutes ? undefined : { kind: "duration", scheduleMinutes, p6Minutes };
 }
@@ -66,7 +74,8 @@ function withP6Dates(graph: Graph, index: number, treatment: Treatment, duration
 
 function withDuration(activity: Activity, duration: ChangedDuration | undefined): Activity {
   if (duration === undefined || activity.kind !== "activity") return activity;
-  if (activity.progress.status === "in-progress") return { ...activity, progress: { ...activity.progress, remaining: duration.p6Minutes } };
+  const { progress } = activity;
+  if (progress.status === "in-progress") return { ...activity, progress: { status: progress.status, actualStart: progress.actualStart, remaining: duration.p6Minutes } };
   return { ...activity, duration: duration.p6Minutes };
 }
 
@@ -95,10 +104,12 @@ function possibleDates(graph: Graph, p6: readonly (WithP6Dates | undefined)[]) {
   }
 
   function constraintFits(index: number): boolean {
-    const { role } = graph.nodes[index]!;
-    if (!p6[index]?.tested || role.kind !== "scheduled") return true;
+    const { role, calendar } = graph.nodes[index]!;
+    const own = p6[index];
+    if (!own?.tested || role.kind !== "scheduled") return true;
+    const shape = shapeFrom(role.work, calendar, own.dates.early.start);
     return (
-      forwardBounds(graph, index, role.shape, early).every((limit) => limit.driver.kind !== "constraint" || earlyFits(index, limit)) &&
+      forwardBounds(graph, index, shape, early).every((limit) => limit.driver.kind !== "constraint" || earlyFits(index, limit)) &&
       backwardLimits(graph, index, late).every((limit) => limit.from.kind !== "constraint" || lateFits(index, limit))
     );
   }
@@ -128,10 +139,10 @@ function longestLagThatFits(link: Link, fits: (link: Link) => boolean): LagMinut
 
 const inReportedOrder = (a: Predecessor, b: Predecessor) => (a.id === b.id ? RELATIONSHIP_TYPES.indexOf(a.type) - RELATIONSHIP_TYPES.indexOf(b.type) : a.id < b.id ? -1 : 1);
 
-export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<ActivityId, Treatment>): WithoutConflicts {
+export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<ActivityId, Treatment>, records: ReadonlyMap<ActivityId, P6Record>): WithoutConflicts {
   const fileGraph = buildGraph(schedule, new Map());
   const treatmentAt = (index: number) => treatments.get(schedule.activities[index]!.id)!;
-  const durations = schedule.activities.map((_, index) => changedDuration(fileGraph, index, treatmentAt(index)));
+  const durations = schedule.activities.map(({ id }, index) => changedDuration(fileGraph, index, treatmentAt(index), records.get(id)!.durations));
   const p6 = schedule.activities.map((_, index) => withP6Dates(fileGraph, index, treatmentAt(index), durations[index]));
   const beforeTheDataDate = (index: number) => p6[index]?.tested === true && p6[index].dates.early.start < fileGraph.dataDate;
 

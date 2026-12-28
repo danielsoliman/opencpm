@@ -2,7 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "./helpers/calculate.ts";
 import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
-import type { ScheduleInput } from "../src/schema/schedule.ts";
+import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { sameCalculated } from "../testkit/index.ts";
 import { scheduleOf, withBasics } from "./helpers/project.ts";
 
@@ -86,6 +86,28 @@ describe("bad states can't be written", () => {
     rejects(schedule([milestone({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00" } })]), "activities[0].progress.status"));
   test("an in-progress activity without remaining", () =>
     rejects(schedule([activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00" } })]), "activities[0].progress.remaining"));
+  const inProgress = { status: "in-progress", actualStart: "2027-02-08T08:00" };
+  const TO_DATE = { expectedFinish: "2027-03-12T16:00" };
+  const problemIn = (item: unknown) => {
+    const { schedule: none, diagnostics } = readSchedule(schedule([item]));
+    assert.equal(none, undefined);
+    return diagnostics.map(({ code, where, message }) => [code, "path" in where && where.path, message]);
+  };
+  for (const [what, item, field, message] of [
+    ["an in-progress activity with remaining and an expected finish", activity({ progress: { ...inProgress, remaining: 240, ...TO_DATE } }), "expectedFinish", "An activity in progress has a remaining duration or an expected finish, not both"],
+    ["an in-progress activity with neither", activity({ progress: inProgress }), "remaining", "Invalid input: expected number, received undefined"],
+    ["a complete activity with an expected finish", activity({ progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-12T16:00", ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
+    ["a level of effort with an expected finish", levelOfEffort({ progress: { ...inProgress, ...TO_DATE } }), "expectedFinish", 'Unknown field "expectedFinish"'],
+    ["an as-late-as-possible activity with an expected finish", activity({ constraint: { kind: "as-late-as-possible" }, progress: { ...inProgress, ...TO_DATE } }), "expectedFinish", "An as-late-as-possible activity can't have an expected finish: P6 ignores it"],
+    ["a status that doesn't exist", activity({ progress: { ...inProgress, status: "started", ...TO_DATE } }), "status", "Invalid discriminator value. Expected 'not-started' | 'in-progress' | 'complete'"],
+  ] as const) {
+    test(`${what}, named with its path and message`, () => assert.deepEqual(problemIn(item), [["C0801", `activities[0].progress.${field}`, message]]));
+  }
+  test("an expected finish that isn't a date and time", () => rejects(schedule([activity({ progress: { ...inProgress, expectedFinish: "2027-03-12" } })]), "activities[0].progress.expectedFinish"));
+  test("calculate refuses both by the same path and message", () => {
+    const both = schedule([activity({ progress: { ...inProgress, remaining: 240, ...TO_DATE } })]);
+    assert.throws(() => calculate(both as Schedule), /activities\[0\]\.progress\.expectedFinish: An activity in progress has a remaining duration or an expected finish, not both/);
+  });
   test("remaining on an in-progress level of effort", () =>
     rejects(
       schedule([levelOfEffort({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240 } })]),
@@ -113,7 +135,9 @@ describe("bad states can't be written", () => {
 describe("every union branch is accepted", () => {
   const branches: Record<string, unknown> = {
     "activity, not started": activity(),
+    "as late as possible, with an expected finish that's undefined": activity({ constraint: { kind: "as-late-as-possible" }, progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240, expectedFinish: undefined } }),
     "activity, in progress": activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", remaining: 240 } }),
+    "activity, in progress to an expected finish": activity({ progress: { status: "in-progress", actualStart: "2027-02-08T08:00", expectedFinish: "2027-03-12T16:00" } }),
     "activity, complete": activity({ progress: { status: "complete", actualStart: "2027-02-08T08:00", actualFinish: "2027-02-08T16:00" } }),
     "start milestone, not started": milestone(),
     "finish milestone, complete": milestone({ edge: "finish", progress: { status: "complete", at: "2027-02-08T16:00" } }),

@@ -91,7 +91,11 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
           duration: minutes(activity.duration, calendar),
           progress:
             progress.status === "in-progress"
-              ? { status: "in-progress", actualStart: start(progress.actualStart), remaining: minutes(progress.remaining, calendar) }
+              ? {
+                  status: "in-progress",
+                  actualStart: start(progress.actualStart),
+                  ...("remaining" in progress ? { remaining: minutes(progress.remaining, calendar) } : { expectedFinish: finish(progress.expectedFinish) }),
+                }
               : progress.status === "complete"
                 ? { status: "complete", actualStart: start(progress.actualStart), actualFinish: finish(progress.actualFinish) }
                 : progress,

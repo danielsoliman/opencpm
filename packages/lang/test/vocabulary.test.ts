@@ -21,6 +21,10 @@ test("constraint kinds are exactly the seven", () => {
   );
 });
 
+test("a started activity is given a remaining duration or an expected finish", () => {
+  assert.deepEqual([...keywords.PROGRESS_WORDS], ["started", "remaining", "expected-finish", "complete"]);
+});
+
 test("no keyword says task", () => {
   const every = Object.values(keywords).flatMap((list) => [...list]);
   assert.ok(every.length > 0);

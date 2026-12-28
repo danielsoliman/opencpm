@@ -131,7 +131,12 @@ function writeChecked(schedule: Schedule): SourceFile[] {
       const dates = activity.kind === "milestone" ? spellMoment(actuals.finish, activity.edge, periods) : `${start(actuals.start)} ${finish(actuals.finish)}`;
       progressLine = `progress complete ${dates}`;
     } else if (actuals.status === "in-progress") {
-      progressLine = `progress started ${start(actuals.start)}${actuals.remaining === undefined ? "" : ` remaining ${formatWorkTime(actuals.remaining, hours)}`}`;
+      const { remaining, expectedFinish } = actuals;
+      progressLine = [
+        `progress started ${start(actuals.start)}`,
+        ...(remaining === undefined ? [] : [`remaining ${formatWorkTime(remaining, hours)}`]),
+        ...(expectedFinish === undefined ? [] : [`expected-finish ${finish(expectedFinish)}`]),
+      ].join(" ");
     }
 
     return block(`${activity.id} ${quote(activity.name)} ${type}`, [

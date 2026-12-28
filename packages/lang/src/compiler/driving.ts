@@ -3,7 +3,7 @@ import { RELATIONSHIP_TYPES } from "../schema/keywords.ts";
 import { forwardBounds, forwardSnap } from "./forward.ts";
 import type { Dates, Graph, Shape } from "./graph.ts";
 
-const KIND_ORDER: Record<Driver["kind"], number> = { relationship: 0, constraint: 1, "data-date": 2 };
+const KIND_ORDER: Record<Driver["kind"], number> = { relationship: 0, constraint: 1, "expected-finish": 2, "data-date": 3 };
 
 function compareDrivers(a: Driver, b: Driver): number {
   if (a.kind === "relationship" && b.kind === "relationship") {

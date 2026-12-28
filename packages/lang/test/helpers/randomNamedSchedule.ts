@@ -8,7 +8,7 @@ import { readSchedule, readShape } from "../../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../../src/schema/schedule.ts";
 import { localDateTimeFromMinutes, minutesFromEpoch, type LocalDateTime } from "../../src/schema/time.ts";
 import { writeProject } from "../../src/writer/writeProject.ts";
-import { CALENDARS, MOST_ACTIVITIES, randomSchedule } from "./randomSchedule.ts";
+import { CALENDARS, MOST_ACTIVITIES, randomScheduleWithExpectedFinishes } from "./randomSchedule.ts";
 
 type ActivityInput = ScheduleInput["activities"][number];
 type WbsInput = NonNullable<ScheduleInput["wbs"]>[number];
@@ -131,22 +131,28 @@ const later = (moment: LocalDateTime, minutes: number) => localDateTimeFromMinut
 
 type Activity = Schedule["activities"][number];
 
+function withOddProgress(progress: Extract<Activity, { kind: "activity" }>["progress"], minutes: number) {
+  if (progress.status !== "in-progress") return progress;
+  const { status, remaining, expectedFinish } = progress;
+  const actualStart = later(progress.actualStart, minutes);
+  return expectedFinish === undefined ? { status, actualStart, remaining: remaining + minutes } : { status, actualStart, expectedFinish: later(expectedFinish, minutes) };
+}
+
 function withOddMinutes(activity: Activity, minutes: number): ActivityInput {
   const { constraint } = activity;
   const moved = { ...activity, ...(constraint && "at" in constraint && { constraint: { ...constraint, at: later(constraint.at, minutes) } }) };
   if (moved.kind !== "activity") return moved;
-  const { progress } = moved;
   return {
     ...moved,
     duration: moved.duration + minutes,
     predecessors: moved.predecessors.map((predecessor) => ({ ...predecessor, lag: predecessor.lag - minutes })),
-    progress: progress.status === "in-progress" ? { ...progress, actualStart: later(progress.actualStart, minutes), remaining: progress.remaining + minutes } : progress,
+    progress: withOddProgress(moved.progress, minutes),
   };
 }
 
 export const randomNamedSchedule: fc.Arbitrary<Schedule> = fc
   .record({
-    schedule: randomSchedule,
+    schedule: randomScheduleWithExpectedFinishes,
     project: projectDetails,
     options: optionDetails,
     calendars: fc.uniqueArray(calendar, { minLength: CALENDARS.length, maxLength: CALENDARS.length, selector: ({ id }) => id }),

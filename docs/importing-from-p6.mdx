@@ -25,6 +25,8 @@ This file came in whole. When an export holds data OpenCPM doesn't read, such as
 
 Primavera Cloud allows longer names than P6 Professional. The import cuts a project or WBS name to 100 characters and an activity name to 120, so the schedule fits both, and prints each full name under "Changed on the way in".
 
+An Expected Finish on an activity in progress comes in as `expected-finish`, in place of its remaining duration. OpenCPM works the remaining duration out from the date, as P6 does at F9. If "Use expected finish dates" was off in P6, the remaining durations come in instead, and a red warning at the top lists the dates that were left out. An Expected Finish on an activity that hasn't started, or on a milestone, doesn't come in yet. OpenCPM's dates haven't been checked against P6 for an activity that has both an Expected Finish and resources.
+
 ## 3. Check it
 
 ```bash
@@ -340,3 +342,5 @@ project.cpm:1 C1002 P6 Professional ignores the lag calendar and uses Predecesso
 ```
 
 P6 Professional keeps its own Schedule Options and ignores the ones in an imported file. Import `clinic.xml` with **File > Import**, choosing **Primavera PM - (XML)**. Then open **Tools > Schedule > Options** and set the two settings the lines name before you press F9.
+
+If the schedule has expected finishes, make sure "Use expected finish dates" is on there too. Each of those activities goes out with its Expected Finish and no remaining duration, and P6 works that out at F9. This was tested in Primavera Cloud. It hasn't been tested in P6 Professional, so check those activities' remaining durations after the first F9.

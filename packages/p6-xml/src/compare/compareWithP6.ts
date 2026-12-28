@@ -94,7 +94,7 @@ export function compareWithP6(read: {
       .filter(({ id }) => !leftOut.has(id))
       .map((activity) => ({ ...activity, predecessors: activity.predecessors.filter(({ id }) => !leftOut.has(id)) })),
   };
-  const { schedule: asP6HadIt, held, conflicts } = undoConflicts(calculable, treatments);
+  const { schedule: asP6HadIt, held, conflicts } = undoConflicts(calculable, treatments, records);
   const compared = new Map(
     [...treatments].flatMap(([id, treatment]) =>
       {

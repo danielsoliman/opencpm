@@ -1,0 +1,258 @@
+---
+title: "Update a schedule with field dates"
+description: "Enter the finish dates the field gives you, move the data date, and clear the red warning when one passes."
+---
+
+In an update meeting, the field rarely gives you a remaining duration. They give you a date: "We'll be done Thursday." In P6 you'd enter it as the Expected Finish, and F9 works out the remaining duration. This page does the same in OpenCPM, over two weekly updates of the clinic from the [Quickstart](/quickstart).
+
+## Where you start
+
+Before the first update, these two files look like this. The calendar and the activity code don't change.
+
+`project.cpm`
+
+```cpm
+project "Clinic Addition"
+    id CLINIC
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence progress-override
+```
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+    codes Trade=CON
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+    codes Trade=PLM
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+    codes Trade=CON
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+## 1. Enter the dates
+
+On Monday, January 11, the excavation is complete. The footings started January 6, and the foreman says they'll finish Thursday, January 14. The plumbers haven't started, and they say they'll finish Tuesday, January 19.
+
+Move the data date:
+
+`project.cpm`
+
+```cpm
+project "Clinic Addition"
+    id CLINIC
+    start 2027-01-04
+    data-date 2027-01-11
+    calendar 5day
+    out-of-sequence progress-override
+```
+
+Then write what the field told you:
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+    progress complete 2027-01-04
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+    progress complete 2027-01-04 2027-01-08
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+    progress started 2027-01-06 expected-finish 2027-01-14
+    codes Trade=CON
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+    expected-finish 2027-01-19
+    codes Trade=PLM
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+    codes Trade=CON
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+- **In progress:** the footings get `expected-finish` on the `progress` line, where the remaining duration would go. An activity has one or the other.
+- **Not started:** the plumbing gets `expected-finish` on a line of its own. A milestone takes one the same way.
+- **No time on the date** means the end of that day's work.
+
+Leave the planned durations as they are, and check it:
+
+```bash
+npx opencpm check clinic
+```
+
+```text Output
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:24 C0606 M1090 has no successors
+Finish: 2027-01-22 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  A1030  2027-01-11 07:00  2027-01-19 16:00  0d
+  A1040  2027-01-20 07:00  2027-01-22 16:00  0d
+  M1090  2027-01-22 16:00  2027-01-22 16:00  0d
+Expected finishes:
+  ID     Expected          Finish            Planned  Remaining  At Completion  Total Float
+  A1020  2027-01-14 16:00  2027-01-14 16:00  6d       4d         7d             2d
+  A1030  2027-01-19 16:00  2027-01-19 16:00  6d       6d         6d             0d
+```
+
+The last table lists every expected finish. The footings have 4 days remaining, the work time from the data date to January 14. The plumbing was planned at 5 days, and its date makes it 6, because January 18 is a holiday. That moves the project finish from January 20 to January 22.
+
+If logic holds an activity past its date, `check` says so with C0706 and shows the later finish. Take that back to the field: either the date or the logic is wrong.
+
+## 2. Move the data date
+
+A week later, the update is on Tuesday, January 19. The plumbers started January 12 and now say January 21. Nobody asked about the footings.
+
+`project.cpm`
+
+```cpm
+project "Clinic Addition"
+    id CLINIC
+    start 2027-01-04
+    data-date 2027-01-19
+    calendar 5day
+    out-of-sequence progress-override
+```
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+    progress complete 2027-01-04
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+    progress complete 2027-01-04 2027-01-08
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+    progress started 2027-01-06 expected-finish 2027-01-14
+    codes Trade=CON
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+    progress started 2027-01-12 expected-finish 2027-01-21
+    codes Trade=PLM
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+    codes Trade=CON
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+```bash
+npx opencpm check clinic
+```
+
+```text Output
+WARNING: 1 activity isn't complete, and its Expected Finish isn't after the data date, 2027-01-19 00:00
+  A1020  Form and Pour Footings  2027-01-14 16:00  foundations.cpm:10
+An activity here has 0 days remaining, so unfinished work looks finished. Get a new date from the field, or mark it complete.
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:24 C0606 M1090 has no successors
+Finish: 2027-01-26 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  A1030  2027-01-19 07:00  2027-01-21 16:00  0d
+  A1040  2027-01-22 07:00  2027-01-26 16:00  0d
+  M1090  2027-01-26 16:00  2027-01-26 16:00  0d
+Expected finishes:
+  ID     Expected          Finish            Planned  Remaining  At Completion  Total Float
+  A1020  2027-01-14 16:00  2027-01-19 07:00  6d       0d         8d             3d
+  A1030  2027-01-21 16:00  2027-01-21 16:00  5d       3d         7d             0d
+```
+
+The warning at the top is red in your terminal. The footings aren't complete, and their date, January 14, has passed. There's no work time left before it, so they have 0 days remaining, and the slab is scheduled as if the footings were poured. The January 26 finish can't be trusted. P6 gives the same dates at F9.
+
+## 3. Get a new date
+
+Call the foreman. If the footings are finished, replace the line with `progress complete` and the two actual dates. If they aren't, get a new date. Don't guess one. Here, they say Friday, January 22:
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+    progress complete 2027-01-04
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+    progress complete 2027-01-04 2027-01-08
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+    progress started 2027-01-06 expected-finish 2027-01-22
+    codes Trade=CON
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+    progress started 2027-01-12 expected-finish 2027-01-21
+    codes Trade=PLM
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+    codes Trade=CON
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+```bash
+npx opencpm check clinic
+```
+
+```text Output
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:24 C0606 M1090 has no successors
+Finish: 2027-01-27 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  A1020  2027-01-19 07:00  2027-01-22 16:00  0d
+  A1040  2027-01-25 07:00  2027-01-27 16:00  0d
+  M1090  2027-01-27 16:00  2027-01-27 16:00  0d
+Expected finishes:
+  ID     Expected          Finish            Planned  Remaining  At Completion  Total Float
+  A1030  2027-01-21 16:00  2027-01-21 16:00  5d       3d         7d             1d
+  A1020  2027-01-22 16:00  2027-01-22 16:00  6d       4d         12d            0d
+```
+
+The warning is gone. The footings have 4 days remaining and are on the critical path, and the project finish is January 27, a day later than the schedule said with the old date in it.
+
+## Next
+
+- [Language](/language#expected-finish): every rule for an expected finish.
+- [Importing from P6](/importing-from-p6): Expected Finish dates come in from P6 and go back.
+- [Diagnostics](/diagnostics): C0705 and C0706, with every other code.

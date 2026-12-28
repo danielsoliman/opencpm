@@ -1,14 +1,17 @@
 import { calculateWith, describeValue, localDateTimeSchema, requireSchedule, type ActivityId, type LocalDateTime, type Schedule } from "@opencpm/lang";
 import type { RecordedLimitation, StoredDates } from "../read.ts";
-import { pinOf, searchDifferences, type P6Difference } from "./differences.ts";
+import { undoConflicts, type P6Conflict } from "./conflicts.ts";
+import { searchDifferences, type P6Difference } from "./differences.ts";
 import { isRecordedLimitation, stopCode, treatmentOf, type NotComparedReason, type P6Record, type Treatment } from "./treatment.ts";
 
+export type { P6Conflict } from "./conflicts.ts";
 export type { P6Difference } from "./differences.ts";
 export type { NotComparedReason } from "./treatment.ts";
 
-/** One activity's result from `compareWithP6`, by `result`. `matches`: every date P6 stored is OpenCPM's, to the minute. `not-compared`: `reason` says why. `unexplained`: the dates differ, nothing explains it, and the difference starts here; `throwsOff` names the activities it may have thrown off. `thrown-off`: the dates differ, and an unexplained activity ahead of it in the logic, or behind it for late dates, may be why. */
+/** One activity's result from `compareWithP6`, by `result`. `matches`: every date P6 stored is OpenCPM's, to the minute. `stale`: P6's dates aren't possible with what the file says now, and `conflicts` says what doesn't fit; most likely someone changed the file and didn't press F9. `not-compared`: `reason` says why. `unexplained`: the dates differ, nothing explains it, and the difference starts here; `throwsOff` names the activities it may have thrown off. `thrown-off`: the dates differ, and an unexplained activity ahead of it in the logic, or behind it for late dates, may be why. */
 export type P6Comparison =
   | { id: ActivityId; result: "matches" }
+  | { id: ActivityId; result: "stale"; conflicts: P6Conflict[] }
   | { id: ActivityId; result: "not-compared"; reason: NotComparedReason }
   | { id: ActivityId; result: "unexplained"; differences: P6Difference[]; throwsOff: ActivityId[] }
   | { id: ActivityId; result: "thrown-off"; differences: P6Difference[] };
@@ -80,14 +83,18 @@ export function compareWithP6(read: {
       .filter(({ id }) => !leftOut.has(id))
       .map((activity) => ({ ...activity, predecessors: activity.predecessors.filter(({ id }) => !leftOut.has(id)) })),
   };
-  const held = new Map([...treatments].flatMap(([id, treatment]) => (treatment.kind === "held" ? [[id, pinOf(treatment.dates)] as const] : [])));
+  const { schedule: asP6HadIt, held, conflicts } = undoConflicts(calculable, treatments);
   const compared = new Map(
-    [...treatments].flatMap(([id, treatment]) => (treatment.kind === "compared" ? [[id, { dates: treatment.dates, stored: records.get(id)!.stored }] as const] : [])),
+    [...treatments].flatMap(([id, treatment]) =>
+      treatment.kind === "compared" && !conflicts.has(id) ? [[id, { dates: treatment.dates, stored: records.get(id)!.stored }] as const] : [],
+    ),
   );
-  const searched = searchDifferences(calculable, held, compared);
+  const searched = searchDifferences(asP6HadIt, held, compared);
 
   const comparisonOf = (id: ActivityId, treatment: Treatment): P6Comparison => {
     if (treatment.kind === "complete") return notCompared(id, { kind: "complete" });
+    const found = conflicts.get(id);
+    if (found) return { id, result: "stale", conflicts: found };
     if (searched.kind === "stopped") return notCompared(id, { kind: "not-calculated", code: searched.code });
     if (treatment.kind !== "compared") return notCompared(id, treatment.reason);
     const unexplained = searched.unexplained.get(id);

@@ -11,8 +11,10 @@ import {
 } from "@opencpm/lang";
 import { LIMITATION_ISSUES, type CpmIssue, type RecordedLimitation, type StoredDates } from "../read.ts";
 
-export type CodeTreatments = Record<ActivityLimitation, "no-dates" | "held"> & Record<Exclude<LimitationCode, ActivityLimitation>, "no-effect-on-dates" | "stops-everything">;
-export type ImportTreatments = Record<RecordedLimitation, "held">;
+export type Hold = "held" | "held-with-unknown-duration" | "held-unless-duration-changed";
+
+export type CodeTreatments = Record<ActivityLimitation, "no-dates" | Hold> & Record<Exclude<LimitationCode, ActivityLimitation>, "no-effect-on-dates" | "stops-everything">;
+export type ImportTreatments = Record<RecordedLimitation, Hold>;
 
 const CODE_TREATMENTS = {
   C0910: "no-dates",
@@ -23,9 +25,9 @@ const CODE_TREATMENTS = {
 } as const satisfies CodeTreatments;
 
 const IMPORT_TREATMENTS = {
-  "resource-dependent": "held",
-  "expected-finish": "held",
-  "suspend-resume": "held",
+  "resource-dependent": "held-with-unknown-duration",
+  "expected-finish": "held-unless-duration-changed",
+  "suspend-resume": "held-with-unknown-duration",
 } as const satisfies ImportTreatments;
 
 const IMPORT_LIMITATIONS = Object.keys(IMPORT_TREATMENTS) as RecordedLimitation[];
@@ -46,7 +48,7 @@ export type Treatment =
   | { kind: "complete" }
   | { kind: "left-out"; reason: NotComparedReason }
   | { kind: "no-dates"; reason: NotComparedReason }
-  | { kind: "held"; reason: NotComparedReason; dates: P6Dates }
+  | { kind: "held"; reason: NotComparedReason; dates: P6Dates; holds: readonly Hold[] }
   | { kind: "compared"; dates: P6Dates };
 
 function pairOf(start: LocalDateTime | undefined, finish: LocalDateTime | undefined): Dates | undefined {
@@ -63,11 +65,11 @@ function p6DatesOf(activity: Activity, { earlyStart, earlyFinish, lateStart, lat
 
 export function treatmentOf(activity: Activity, { limitations, stored }: P6Record): Treatment {
   if (activity.progress.status === "complete") return { kind: "complete" };
-  const causes = [
-    ...activityLimitations(activity).map((code) => ({ treatment: CODE_TREATMENTS[code], reason: { kind: "not-calculated", code } as const })),
+  const causes: { treatment: "no-dates" | Hold; reason: NotComparedReason }[] = [
+    ...activityLimitations(activity).map((code) => ({ treatment: CODE_TREATMENTS[code], reason: { kind: "not-calculated" as const, code } })),
     ...IMPORT_LIMITATIONS.filter((limitation) => limitations.includes(limitation)).map((limitation) => ({
       treatment: IMPORT_TREATMENTS[limitation],
-      reason: { kind: "import-limitation", limitation, issue: LIMITATION_ISSUES[limitation] } as const,
+      reason: { kind: "import-limitation" as const, limitation, issue: LIMITATION_ISSUES[limitation] },
     })),
   ];
   const withoutDates = causes.find(({ treatment }) => treatment === "no-dates");
@@ -75,7 +77,8 @@ export function treatmentOf(activity: Activity, { limitations, stored }: P6Recor
   const [cause] = causes;
   const dates = p6DatesOf(activity, stored);
   if (!dates) return { kind: "left-out", reason: cause?.reason ?? { kind: "no-p6-dates" } };
-  return cause ? { kind: "held", reason: cause.reason, dates } : { kind: "compared", dates };
+  if (!cause) return { kind: "compared", dates };
+  return { kind: "held", reason: cause.reason, dates, holds: causes.flatMap(({ treatment }) => (treatment === "no-dates" ? [] : [treatment])) };
 }
 
 const stopsEverything = (diagnostic: Diagnostic) =>

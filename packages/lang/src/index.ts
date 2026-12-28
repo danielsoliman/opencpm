@@ -46,11 +46,15 @@ export type { ActivityResult, Calculated, Driver, WbsRollup } from "./schema/cal
 export { parseProject } from "./parser/parseProject.ts";
 export type { SourceFile } from "./parser/lines.ts";
 export { writeProject } from "./writer/writeProject.ts";
+export { backwardLimits } from "./compiler/backward.ts";
 export { calculate, calculateWith } from "./compiler/calculate.ts";
 export { momentFrom } from "./compiler/calendar.ts";
+export type { Moment } from "./compiler/calendar.ts";
+export { forwardBounds } from "./compiler/forward.ts";
 export { buildGraph } from "./compiler/graph.ts";
-export type { Dates, Graph, Pin, Pins } from "./compiler/graph.ts";
+export type { Dates, Graph, Link, Pin, Pins } from "./compiler/graph.ts";
 export { activityLimitations } from "./compiler/notCalculated.ts";
 export type { ActivityLimitation } from "./compiler/notCalculated.ts";
-export { counts } from "./compiler/relationships.ts";
+export { backwardBound, counts, forwardBound } from "./compiler/relationships.ts";
+export type { Bound } from "./compiler/relationships.ts";
 export { VERSION } from "./version.ts";

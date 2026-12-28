@@ -6,7 +6,7 @@ import { compareWithP6, type NotComparedReason } from "../src/compare/compareWit
 import type { CodeTreatments, ImportTreatments } from "../src/compare/treatment.ts";
 import { LIMITATION_ISSUES, type RecordedLimitation, type StoredDates } from "../src/read.ts";
 import { readFixture } from "./fixtures.ts";
-import { edited, madeUp, p6Dates, resultOf, resultsOf, withRecord, type P6Records } from "./p6Dates.ts";
+import { edited, frozen, madeUp, p6Dates, resultOf, resultsOf, withRecord, type P6Records } from "./p6Dates.ts";
 
 const compared = (schedule: Schedule, records: P6Records = p6Dates(schedule)) => compareWithP6({ schedule, activities: records });
 const reasonFor = (id: string, schedule: Schedule, records?: P6Records): NotComparedReason => resultOf(compared(schedule, records), id, "not-compared").reason;
@@ -171,13 +171,7 @@ test("a stored date that's present but undefined counts as missing", () => {
   assert.deepEqual(reasonFor("C", schedule, withRecord(p6Dates(schedule), "C", { stored: { ...p6Dates(schedule).get("C")!.stored, ...{ lateStart: undefined } } as StoredDates })), { kind: "no-p6-dates" });
 });
 
-function frozen<T>(value: T): T {
-  if (typeof value !== "object" || value === null) return value;
-  for (const inner of value instanceof Map ? value.values() : Object.values(value)) frozen(inner);
-  return Object.freeze(value);
-}
-
-test("criterion 14: the read isn't changed, on a P6 schedule with something of everything", () => {
+test("criterion 14: the read isn't changed, on a P6 schedule with activities of all five results", () => {
   const { schedule, activities } = readFixture("p11");
   const read = structuredClone({ schedule, activities: new Map(activities) });
   const before = structuredClone(read);

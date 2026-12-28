@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import type { Activity, Schedule } from "@opencpm/lang";
+import { activityIdSchema, durationMinutesSchema, lagMinutesSchema, localDateTimeSchema, type Activity, type DatedConstraintKind, type Predecessor, type Schedule } from "@opencpm/lang";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import type { P6Comparison } from "../src/compare/compareWithP6.ts";
 import type { RecordedLimitation, StoredDates } from "../src/read.ts";
@@ -10,7 +10,8 @@ export type P6Records = ReadonlyMap<string, { limitations: RecordedLimitation[];
 const EARLY = ["earlyStart", "earlyFinish"] as const;
 const LATE = ["lateStart", "lateFinish"] as const;
 
-const withoutAsLateAsPossible = ({ constraint, ...activity }: Activity): Activity => (constraint === undefined || constraint.kind === "as-late-as-possible" ? activity : { ...activity, constraint });
+const withoutAsLateAsPossible = ({ constraint, ...activity }: Activity): Activity =>
+  constraint === undefined || constraint.kind === "as-late-as-possible" ? activity : { ...activity, constraint };
 
 /** What P6 would have stored for a schedule, with OpenCPM's calculation standing in for P6's. An As Late As Possible activity, whose early dates OpenCPM doesn't show, takes the ones the schedule gives without that constraint. */
 export function p6Dates(schedule: Schedule): P6Records {
@@ -57,6 +58,34 @@ export function edited(schedule: Schedule, id: string, edit: (activity: Activity
   return { ...schedule, activities: schedule.activities.map((activity) => (activity.id === id ? edit(activity) : activity)) };
 }
 
+const minutes = (days: number) => days * 480;
+
+export const withDuration = (schedule: Schedule, id: string, days: number): Schedule =>
+  edited(schedule, id, (activity) => {
+    assert.equal(activity.kind, "activity");
+    return { ...activity, duration: durationMinutesSchema.parse(minutes(days)) };
+  });
+
+export const withRemaining = (schedule: Schedule, id: string, days: number): Schedule =>
+  edited(schedule, id, (activity) => {
+    assert.ok(activity.kind === "activity" && activity.progress.status === "in-progress");
+    return { ...activity, progress: { ...activity.progress, remaining: durationMinutesSchema.parse(minutes(days)) } };
+  });
+
+export const withPredecessor = (schedule: Schedule, id: string, predecessor: string, type: Predecessor["type"], lagDays = 0): Schedule =>
+  edited(schedule, id, (activity) => ({
+    ...activity,
+    predecessors: [
+      ...activity.predecessors.filter((link) => link.id !== predecessor || link.type !== type),
+      { id: activityIdSchema.parse(predecessor), type, lag: lagMinutesSchema.parse(minutes(lagDays)) },
+    ],
+  }));
+
+export const withConstraint = (schedule: Schedule, id: string, kind: DatedConstraintKind, at: string): Schedule =>
+  edited(schedule, id, (activity) => ({ ...activity, constraint: { kind, at: localDateTimeSchema.parse(at) } }));
+
+export const withDataDate = (schedule: Schedule, at: string): Schedule => ({ ...schedule, project: { ...schedule.project, dataDate: localDateTimeSchema.parse(at) } });
+
 export const withoutConstraint = (schedule: Schedule, ...ids: string[]): Schedule =>
   ids.reduce((without, id) => edited(without, id, ({ constraint: _constraint, ...activity }) => activity), schedule);
 
@@ -69,4 +98,10 @@ export function resultOf<Result extends P6Comparison["result"]>(comparisons: rea
   const found = comparisons.find((comparison) => comparison.id === id);
   assert.equal(found?.result, result, id);
   return found as Extract<P6Comparison, { result: Result }>;
+}
+
+export function frozen<T>(value: T): T {
+  if (typeof value !== "object" || value === null) return value;
+  for (const inner of value instanceof Map ? value.values() : Object.values(value)) frozen(inner);
+  return Object.freeze(value);
 }

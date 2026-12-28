@@ -1,8 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
-import { lagMinutesSchema, localDateTimeSchema, type Schedule } from "@opencpm/lang";
+import { localDateTimeSchema, type Schedule } from "@opencpm/lang";
 import { compareWithP6 } from "../src/compare/compareWithP6.ts";
-import { edited, madeUp, p6Dates, resultOf, resultsOf, withoutConstraint, withRecord, type P6Records } from "./p6Dates.ts";
+import { edited, madeUp, p6Dates, resultOf, resultsOf, withoutConstraint, withPredecessor, withRecord, type P6Records } from "./p6Dates.ts";
 
 const FINISH_BY = "2027-02-26";
 
@@ -159,8 +159,7 @@ describe("what the search follows", () => {
     const deleted = compared(edited(schedule, "B", (activity) => ({ ...activity, predecessors: [] })), records);
     assert.deepEqual(resultsOf(deleted), { A: "unexplained", B: "unexplained", C: "thrown-off" });
     assert.deepEqual(resultOf(deleted, "B", "unexplained").throwsOff, ["C"]);
-    const oneDay = lagMinutesSchema.parse(480);
-    const shorter = compared(edited(schedule, "B", (activity) => ({ ...activity, predecessors: activity.predecessors.map((link) => ({ ...link, lag: oneDay })) })), records);
+    const shorter = compared(withPredecessor(schedule, "B", "A", "FS", 1), records);
     assert.deepEqual(resultOf(shorter, "B", "unexplained").throwsOff, ["C"]);
     assert.deepEqual(resultOf(shorter, "A", "unexplained").throwsOff, []);
   });

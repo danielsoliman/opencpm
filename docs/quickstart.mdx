@@ -3,7 +3,7 @@ title: "Quickstart"
 description: "Install OpenCPM, write a small schedule and calculate it."
 ---
 
-This page builds the foundations of a clinic addition, six activities on a 5-day calendar, and calculates it.
+This page builds the foundations of a clinic addition, six activities on a 5-day calendar, calculates it, and updates it after a week of work.
 
 ## 1. Install
 
@@ -114,6 +114,78 @@ npx opencpm schedule clinic
 ```
 
 `schedule` prints the full result for every activity: early and late dates, total and free float, whether it's critical, and what drives it. It's written as JSON, a text format other programs read, so a viewer, a report or your own code can pick it up. It's long; the [schedule page](/commands/schedule) shows it in full.
+
+## 5. Update it
+
+A week later, the excavation is done but took a day longer than planned, and the footings are under way. Move the data date to Monday, January 11, and record the progress.
+
+Replace `project.cpm` with this. Only the data date changes:
+
+`project.cpm`
+
+```cpm
+project "Clinic Addition"
+    id CLINIC
+    start 2027-01-04
+    data-date 2027-01-11
+    calendar 5day
+    out-of-sequence progress-override
+```
+
+Replace `foundations.cpm` with this. Three activities get a `progress` line:
+
+`foundations.cpm`
+
+```cpm
+M1000 "Notice to Proceed" milestone start
+    progress complete 2027-01-04
+
+wbs FDN "Foundations"
+
+A1010 "Excavate Footings" 4d
+    preds M1000 FS
+    progress complete 2027-01-04 2027-01-08
+
+A1020 "Form and Pour Footings" 6d
+    preds A1010 SS+2d
+    progress started 2027-01-06 remaining 4d
+    codes Trade=CON
+
+A1030 "Underground Plumbing" 5d
+    preds A1010 FS
+    codes Trade=PLM
+
+A1040 "Pour Slab on Grade" 3d
+    preds A1020 FS, A1030 FS
+    codes Trade=CON
+
+M1090 "Foundations Complete" milestone finish
+    preds A1040 FS
+```
+
+- **Complete:** `progress complete`, then the actual start and actual finish. A milestone has one date.
+- **In progress:** `progress started`, then the actual start and the remaining duration.
+- **Not started:** no `progress` line.
+
+The planned durations stay as they were. Check it again:
+
+```bash
+npx opencpm check clinic
+```
+
+```text Output
+foundations.cpm:1 C0605 M1000 has no predecessors
+foundations.cpm:23 C0606 M1090 has no successors
+Finish: 2027-01-21 16:00
+Activities: 6
+Critical path:
+  ID     Start             Finish            Total Float
+  A1030  2027-01-11 07:00  2027-01-15 16:00  0d
+  A1040  2027-01-19 07:00  2027-01-21 16:00  0d
+  M1090  2027-01-21 16:00  2027-01-21 16:00  0d
+```
+
+The finish moved from January 20 to January 21, the day lost on the excavation. Completed activities drop off the critical path, and the footings still have one day of float. [Progress](/language#progress) in the language reference covers every activity type.
 
 ## Next
 

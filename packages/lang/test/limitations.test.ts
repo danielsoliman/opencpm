@@ -44,6 +44,25 @@ describe("AC 63: As Late As Possible", () => {
   });
 });
 
+describe("a level of effort that is also As Late As Possible", () => {
+  const both = (progress = "") => calculated(`A "Work" 5d\n\nL "Supervision" level-of-effort\n    preds A SS\n    constraint as-late-as-possible${progress}\n`);
+  const limitationsOn = (c: Calculated) => c.diagnostics.filter((d) => d.severity === "limitation").map((d) => `${d.code} ${d.message}`);
+
+  test("reports C0910 and C0911, and gets no dates", () => {
+    assert.deepEqual(limitationsOn(both()), [
+      "C0910 L is a level of effort; it gets no dates yet",
+      "C0911 L is As Late As Possible; it shows late dates only",
+    ]);
+    assert.deepEqual(resultOf(both(), "L"), { id: "L", result: "not-calculated" });
+  });
+
+  test("reports neither once it's complete", () => {
+    const c = both("\n    progress complete 2027-02-15 2027-02-16");
+    assert.deepEqual(limitationsOn(c), []);
+    assert.equal(resultOf(c, "L")?.result, "complete");
+  });
+});
+
 describe("AC 64: schedule-wide limitations", () => {
   const ACTIVITIES = `wbs SITE "Site"\n\nD "Done" 2d\n    progress complete 2027-02-15 2027-02-16\n\nA "Next" 2d\n    preds D FS\n`;
   const projectWith = (outOfSequence: string, extra = "") =>

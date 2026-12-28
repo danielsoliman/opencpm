@@ -12,6 +12,7 @@ import { drivenBy } from "./driving.ts";
 import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
 import { buildGraph, type Pins } from "./graph.ts";
+import { activityLimitations, type ActivityLimitation } from "./notCalculated.ts";
 import { OUT_OF_SEQUENCE_RULES } from "./relationships.ts";
 import { rollups } from "./rollups.ts";
 import { VERSION } from "../version.ts";
@@ -62,15 +63,18 @@ const NOT_CALCULATED_MESSAGES: Record<NotCalculated["limitation"], string> = {
 
 const notCalculated = Object.values(OUT_OF_SEQUENCE_RULES).filter((rule): rule is NotCalculated => rule.kind === "not-calculated");
 
+const ACTIVITY_LIMITATION_MESSAGES: Record<ActivityLimitation, (id: ActivityId) => string> = {
+  C0910: (id) => `${id} is a level of effort; it gets no dates yet`,
+  C0911: (id) => `${id} is As Late As Possible; it shows late dates only`,
+};
+
 function limitations(schedule: Schedule): Diagnostic[] {
   const { options, source } = schedule.project;
   const found: Diagnostic[] = [];
   schedule.activities.forEach((activity, i) => {
-    if (activity.progress.status === "complete") return;
     const where = whereOf(activity.source, `activities[${i}]`);
-    if (activity.kind === "level-of-effort") found.push({ code: "C0910", severity: "limitation", where, message: `${activity.id} is a level of effort; it gets no dates yet` });
-    if (activity.constraint?.kind === "as-late-as-possible") {
-      found.push({ code: "C0911", severity: "limitation", where, message: `${activity.id} is As Late As Possible; it shows late dates only` });
+    for (const code of activityLimitations(activity)) {
+      found.push({ code, severity: "limitation", where, message: ACTIVITY_LIMITATION_MESSAGES[code](activity.id) });
     }
   });
   if (options.critical.kind === "longest-path") {
@@ -144,8 +148,9 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
     if (complete) return complete;
     const e = early[i];
     const l = late[i];
-    if (activity.kind === "level-of-effort" || !e || !l || finish === undefined) return { id, result: "not-calculated" };
-    if (activity.constraint?.kind === "as-late-as-possible") return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish) };
+    const limitedBy = activityLimitations(activity);
+    if (limitedBy.includes("C0910") || !e || !l || finish === undefined) return { id, result: "not-calculated" };
+    if (limitedBy.includes("C0911")) return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish) };
     const totalFloatMinutes = totalFloat(node.calendar, e, l, floatKind);
     const isOnPath = isCritical(totalFloatMinutes, critical);
     if (isOnPath) onPath.push({ id, early: e });

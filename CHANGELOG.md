@@ -38,6 +38,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 - Each activity's result shows its Planned, Remaining, Actual and At Completion durations in work hours, and its duration % complete. A level of effort has none yet. No date, float value or critical flag changes.
 - The import keeps the Remaining and At Completion durations P6 stored, as `durations` beside each activity's `stored` dates, and `compareWithP6` compares them. An activity whose dates all match and whose durations don't is now `unexplained`, with an empty `throwsOff`.
+- An activity or milestone can hold P6's Expected Finish, `expected-finish` in the text, and its remaining duration is worked out from the date. An activity in progress has `remaining` or `expectedFinish`, so check which before reading `remaining`.
+- `importP6Xml` brings Expected Finish dates in, and `exportP6Xml` writes them back. Dates the import leaves out are in `expectedFinishesLeftOut`, which replaces `useExpectedFinishDates`: the option was off in P6 when their `reason` is `option-off`.
 - A `P6Difference` is now a date or a duration. Check `date` before reading `workMinutes`: a duration has neither, and its `p6` and `opencpm` are work minutes.
 
 ## 0.7.1

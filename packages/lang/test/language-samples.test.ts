@@ -57,7 +57,7 @@ test("LANGUAGE.md's code uses no retired spelling", () => {
   assert.deepEqual(offenders, []);
 });
 
-test("LANGUAGE.md's sample with an expected finish finishes on it, with no warning about the date", () => {
+test("LANGUAGE.md's samples with an expected finish finish on it, with no warning about the date", () => {
   const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
   assert.ok(schedule);
   const { activities, diagnostics } = calculate(schedule);
@@ -65,6 +65,14 @@ test("LANGUAGE.md's sample with an expected finish finishes on it, with no warni
   assert.ok(drain?.result === "scheduled");
   assert.equal(drain.earlyFinish, "2027-03-05T16:00");
   assert.equal(drain.durations.remainingHours, 40);
+  const backfill = activities.find(({ id }) => id === "A2060");
+  assert.ok(backfill?.result === "scheduled");
+  assert.equal(backfill.earlyFinish, "2027-03-16T16:00");
+  assert.equal(backfill.durations.remainingHours, 7 * 8);
+  assert.match(language, /The backfill above is 7 days, not 5\./);
+  const complete = activities.find(({ id }) => id === "M2070");
+  assert.ok(complete?.result === "scheduled");
+  assert.equal(complete.earlyFinish, "2027-03-19T16:00");
   assert.deepEqual(
     diagnostics.filter(({ code }) => code === "C0705" || code === "C0706"),
     [],

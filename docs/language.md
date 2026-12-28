@@ -162,6 +162,7 @@ Property lines, each at most once per activity, in this order:
 - `constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, and `as-late-as-possible` with no date.
 - `calendar <id>` when the activity doesn't use the project's calendar.
 - `progress`, once the activity has started: its actual dates, and its remaining duration or expected finish. See Progress, below.
+- `expected-finish <date>`, on an activity that hasn't started or a milestone that isn't complete. See Expected finish, below.
 - `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`. Each code and value must be declared in a code file: an undeclared code gives C0511, an undeclared value C0512.
 
 Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, percent complete, and comments.
@@ -201,18 +202,29 @@ The permit and the erosion control are complete, the pond is in progress with 9 
 
 ### Expected finish
 
-When the field gives you a finish date instead of a remaining duration, write `expected-finish <date>` in place of `remaining`. It's P6's Expected Finish.
+When the field gives you a finish date instead of a duration, write `expected-finish <date>`. It's P6's Expected Finish. On an activity in progress, it goes on the `progress` line in place of `remaining`. On an activity that hasn't started, or a milestone, it's a line of its own.
 
 ```cpm
 A2050 "Install Storm Drain" 10d
     preds A2020 FS
     progress started 2027-02-22 expected-finish 2027-03-05
+
+A2060 "Backfill Storm Drain" 5d
+    preds A2050 FS
+    expected-finish 2027-03-16
+
+M2070 "Storm Drain Complete" milestone finish
+    preds A2060 FS
+    expected-finish 2027-03-19
 ```
 
 - OpenCPM works out the remaining duration: the work time from the activity's early start to the date, on its calendar. When the data date moves, the remaining duration changes and the date stays.
+- On an activity that hasn't started, the date sets the duration, and the one on the first line isn't used while the date is there. The backfill above is 7 days, not 5. Leave the first line as it is.
+- A milestone moves to its date when its logic would let it happen earlier. A date earlier than its logic doesn't move it.
+- A `finish-on` or `finish-on-or-after` constraint doesn't move the early dates of an activity or milestone that has an expected finish.
 - A date on a weekend or a holiday finishes the activity on the workday before.
-- Write `remaining` or `expected-finish`, never both. An activity that's `as-late-as-possible` can't have an expected finish, because P6 ignores it there: write its remaining duration. A level of effort can't have one either.
-- When the activity finishes, replace the line with `progress complete <start> <finish>`.
+- Write `remaining` or `expected-finish`, never both. An activity or milestone that's `as-late-as-possible` can't have an expected finish, because P6 ignores it there. A level of effort can't have one either.
+- When the activity starts, move its date onto the `progress` line. When it finishes, replace the date with `progress complete <start> <finish>`, or `progress complete <date>` on a milestone. A date left on its own line once the activity has started is an error, C0704.
 - C0706 is a warning that logic holds the activity past its date. Tell the user which activity, and don't change the logic or the date to clear it.
 - C0705 is a red warning, printed above everything else: the date isn't after the data date, and the activity isn't complete. It has 0 days remaining, so unfinished work looks finished. A check that shows C0705 isn't finished, even though it exits 0. Ask the scheduler for a new date, or whether the activity is complete. Never make up a date, and never write in a remaining duration of 0.
 

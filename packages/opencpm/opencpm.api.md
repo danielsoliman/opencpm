@@ -732,6 +732,7 @@ export type P6Activity = {
     objectId: P6ObjectId;
     limitations: RecordedLimitation[];
     stored: StoredDates;
+    durations: StoredDurations;
 };
 
 // @public
@@ -1133,6 +1134,12 @@ export type StoredDates = {
     earlyFinish?: LocalDateTime;
     lateStart?: LocalDateTime;
     lateFinish?: LocalDateTime;
+};
+
+// @public
+export type StoredDurations = {
+    remaining?: number;
+    atCompletion?: number;
 };
 
 // @public

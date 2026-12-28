@@ -43,6 +43,14 @@ describe("a value the import doesn't need is ignored, however broken", () => {
   ignores("RemainingDuration on an activity that's Not Started", activityWith("RemainingDuration"), { broken: "five" });
   ignores("RemainingDuration on an activity that's Completed", activityWith("RemainingDuration", COMPLETED), { broken: "five" });
 
+  for (const [what, fields] of [
+    ["an activity that's Not Started", {}],
+    ["an activity that's In Progress", IN_PROGRESS],
+    ["an activity that's Completed", COMPLETED],
+  ] as const) {
+    for (const broken of ["five", "-8"]) ignores(`AtCompletionDuration "${broken}" on ${what}`, activityWith("AtCompletionDuration", fields), { broken });
+  }
+
   for (const [what, fields, unused] of [
     ["an activity that's Not Started", {}, ["ActualStartDate", "ActualFinishDate"]],
     ["an activity that's In Progress", IN_PROGRESS, ["ActualFinishDate"]],

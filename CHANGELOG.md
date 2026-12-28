@@ -8,6 +8,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 - `ActivityResult.durations`
 - `Durations`
+- `StoredDurations`
+- `P6Activity.durations`
 
 ### Notes
 

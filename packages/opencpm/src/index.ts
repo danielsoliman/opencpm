@@ -43,6 +43,7 @@ export type {
   RecordedLimitation,
   ShortenedName,
   StoredDates,
+  StoredDurations,
   WarningDiagnostic,
 } from "@opencpm/p6-xml";
 export { readProjectFolder } from "./readProjectFolder.ts";

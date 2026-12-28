@@ -142,6 +142,12 @@ describe("criterion 6: a relationship P6's dates don't allow", () => {
     });
   }
 
+  test("an early finish that doesn't span the activity's duration tests its successors as P6 stored it", () => {
+    const schedule = madeUp(`R "r" 2d\n\nF "f" 1d\n    preds R FS\n\nZ "z" 40d\n`);
+    const records = withStored(p6Dates(schedule), "R", { earlyFinish: "2027-01-20T17:00" });
+    assert.deepEqual(conflictsOf(compared(schedule, records), "F"), [relationship("R", "FS")]);
+  });
+
   test("the early finish of an activity with an expected finish does test its successors", () => {
     const schedule = madeUp(`R "r" 2d\n    expected-finish 2027-01-20\n\nF "f" 1d\n    preds R FS\n\nZ "z" 40d\n`);
     const records = p6Dates(schedule);

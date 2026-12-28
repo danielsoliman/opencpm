@@ -246,6 +246,16 @@ describe("AC 20, step 3: the date was changed without F9", () => {
   });
 });
 
+test("a suspended or Resource Dependent activity whose date was changed keeps its own reason", () => {
+  const schedule = madeUp(STARTED);
+  for (const limitation of ["suspend-resume", "resource-dependent"] as const) {
+    const records = withRecord(p6Dates(schedule), "X", { limitations: [limitation] });
+    const comparisons = compared(withExpectedFinish(schedule, "X", "2027-01-13T17:00"), records);
+    assert.deepEqual(resultsOf(comparisons), { P: "matches", X: "not-compared", N: "matches", Z: "matches" });
+    assert.equal(resultOf(comparisons, "X", "not-compared").reason.kind, "import-limitation");
+  }
+});
+
 describe("AC 20, step 4: otherwise it's compared like any other", () => {
   test("in progress, not started and a milestone match, dates and durations", () => {
     for (const text of [STARTED, NOT_STARTED, MILESTONE, STARTED.replace("2027-01-15", "2027-01-08"), NOT_STARTED.replace("2027-01-15", "2027-01-11")]) {

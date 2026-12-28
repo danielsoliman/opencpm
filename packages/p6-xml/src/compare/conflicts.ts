@@ -84,12 +84,11 @@ function finishLogicPastExpectedFinish(graph: Graph, index: number, treatment: T
 }
 
 function movedExpectedFinish(graph: Graph, index: number, treatment: Treatment): MovedExpectedFinish | undefined {
-  const { activity, calendar, role } = graph.nodes[index]!;
+  const { activity, calendar } = graph.nodes[index]!;
   const date = expectedFinishOf(activity);
-  if (date === undefined || treatment.kind !== "compared" || role.kind !== "scheduled") return undefined;
+  if (date === undefined || treatment.kind !== "compared") return undefined;
   const { start, finish } = treatment.dates.early;
-  const workToTheDate = calendar.workBetween(start, momentFrom(date));
-  const fits = activity.kind === "milestone" ? workToTheDate <= 0 : calendar.workBetween(start, finish) === Math.max(0, workToTheDate);
+  const fits = calendar.workBetween(start, finish) === Math.max(0, calendar.workBetween(start, momentFrom(date)));
   return fits ? undefined : { kind: "expected-finish", expectedFinish: date };
 }
 
@@ -103,7 +102,7 @@ function withP6Dates(graph: Graph, index: number, treatment: Treatment, changed:
   if (!hasP6Dates(treatment)) return undefined;
   const { dates } = treatment;
   const { early } = dates;
-  const tested = treatment.kind === "compared" && (changed !== undefined || !isPastExpectedFinish);
+  const tested = treatment.kind === "compared" && !isPastExpectedFinish;
   if (holdsOf(treatment).includes("held-with-unknown-duration")) return { dates, earlyFinish: "unsure", tested };
   const { calendar } = graph.nodes[index]!;
   const p6Minutes = lateSpan(graph, index, dates);
@@ -182,10 +181,10 @@ const inReportedOrder = (a: Predecessor, b: Predecessor) => (a.id === b.id ? REL
 export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<ActivityId, Treatment>, records: ReadonlyMap<ActivityId, P6Record>): WithoutConflicts {
   const fileGraph = buildGraph(schedule, new Map());
   const treatmentAt = (index: number) => treatments.get(schedule.activities[index]!.id)!;
-  const finishLogicPast: ReadonlySet<Predecessor>[] = new Array(schedule.activities.length);
-  const changes: (ChangedWork | undefined)[] = new Array(schedule.activities.length);
-  const p6: (WithP6Dates | undefined)[] = new Array(schedule.activities.length);
-  const p6Early: (Dates | undefined)[] = new Array(schedule.activities.length);
+  const finishLogicPast: ReadonlySet<Predecessor>[] = [];
+  const changes: (ChangedWork | undefined)[] = [];
+  const p6: (WithP6Dates | undefined)[] = [];
+  const p6Early: (Dates | undefined)[] = [];
   const isPast = (index: number) => finishLogicPast[index]!.size > 0;
   for (const index of fileGraph.order) {
     const treatment = treatmentAt(index);
@@ -229,6 +228,6 @@ export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<Activi
       }),
     };
   });
-  const pastExpectedFinish = new Set(schedule.activities.flatMap(({ id }, index) => (isPast(index) && changes[index] === undefined ? [id] : [])));
+  const pastExpectedFinish = new Set(schedule.activities.filter((_, index) => isPast(index)).map(({ id }) => id));
   return { schedule: { ...asP6HadIt, activities }, held, conflicts, pastExpectedFinish };
 }

@@ -624,6 +624,20 @@ export type DurationMinutes = z.infer<typeof durationMinutesSchema>;
 // @public
 const durationMinutesSchema: z.core.$ZodBranded<z.ZodNumber, "DurationMinutes", "out">;
 
+// Warning: (ae-forgotten-export) The symbol "durationsSchema" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type Durations = z.output<typeof durationsSchema>;
+
+// @public
+const durationsSchema: z.ZodObject<{
+    plannedHours: z.ZodNumber;
+    remainingHours: z.ZodNumber;
+    actualHours: z.ZodNumber;
+    atCompletionHours: z.ZodNumber;
+    durationPercentComplete: z.ZodNumber;
+}, z.core.$strict>;
+
 // @public
 export function exportP6Xml(schedule: Schedule): ExportResult;
 

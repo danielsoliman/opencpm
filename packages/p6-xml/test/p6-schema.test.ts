@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readSchedule, type Schedule } from "@opencpm/lang";
 import { clinicSchedule } from "./fixtures.ts";
-import { DAY_OFF_WITHOUT_WORK_TIME_CPM_164, exportP6Xml, P6_SCHEMA, schemaProblems, unexpected } from "./p6Schema.ts";
+import { exportP6Xml, P6_SCHEMA, schemaProblems } from "./p6Schema.ts";
 
 const skip = P6_SCHEMA.kind === "absent" && P6_SCHEMA.reason;
 
@@ -22,7 +22,7 @@ function problemsWith(change: (xml: string) => string): string[] {
 }
 
 const refusedFor = (message: string, change: (xml: string) => string) => {
-  const problems = unexpected(problemsWith(change));
+  const problems = problemsWith(change);
   assert.ok(problems.some((problem) => problem.includes(message)), `${message}\nnot in:\n${problems.join("\n")}`);
 };
 
@@ -41,16 +41,10 @@ test("P6's schema takes an Expected Finish and its option only where the export 
   const { xml } = exportP6Xml(shapeOf({ ...clinicSchedule(), activities: [started, ...others].map((activity) => ({ ...activity, predecessors: [] })) }));
   assert.ok(P6_SCHEMA.kind === "found");
   const { path } = P6_SCHEMA;
-  const problemsIn = (changed: string) => unexpected(schemaProblems(path, [changed]));
+  const problemsIn = (changed: string) => schemaProblems(path, [changed]);
   assert.deepEqual(problemsIn(xml), []);
   assert.ok(problemsIn(xml.replace(/(<ExpectedFinishDate>[^<]*<\/ExpectedFinishDate>)\s*(<Id>[^<]*<\/Id>)/, "$2$1")).length > 0);
   assert.ok(problemsIn(xml.replace(/(<UseExpectedFinishDates>1<\/UseExpectedFinishDates>)\s*(<WBSCodeSeparator>[^<]*<\/WBSCodeSeparator>)/, "$2$1")).length > 0);
-});
-
-test("a day off without a WorkTime is still the one problem let through; when CPM-164 is settled, drop DAY_OFF_WITHOUT_WORK_TIME_CPM_164", { skip }, () => {
-  const problems = problemsWith((xml) => xml);
-  assert.ok(problems.length > 0, "no export needs the exception any more");
-  assert.ok(problems.every((problem) => problem.endsWith(DAY_OFF_WITHOUT_WORK_TIME_CPM_164)), problems.join("\n"));
 });
 
 test("every test exports through p6Schema.ts, so every export is checked", () => {

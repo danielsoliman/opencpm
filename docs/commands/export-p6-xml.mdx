@@ -23,11 +23,11 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
 
 **Output** is what the command prints to standard output: the result, to read on screen or save in a file. **Messages** is what it prints to standard error: warnings and errors, kept apart so they never end up in a saved file.
 
-<Accordion title="Output, 269 lines">
+<Accordion title="Output, 271 lines">
 
 ```text Output
 <?xml version="1.0" encoding="UTF-8"?>
-<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects">
+<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ProjectList>
     <Project ObjectId="1">
       <Id>CLINIC</Id>
@@ -113,9 +113,11 @@ The `> clinic.xml` at the end saves the output in `clinic.xml`, the file the imp
         </StandardWorkHours>
         <StandardWorkHours>
           <DayOfWeek>Saturday</DayOfWeek>
+          <WorkTime xsi:nil="true"/>
         </StandardWorkHours>
         <StandardWorkHours>
           <DayOfWeek>Sunday</DayOfWeek>
+          <WorkTime xsi:nil="true"/>
         </StandardWorkHours>
       </StandardWorkWeek>
       <HolidayOrExceptions>

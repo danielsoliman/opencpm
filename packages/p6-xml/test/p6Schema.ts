@@ -11,8 +11,6 @@ const EXPORT_NAMESPACE = 'xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/AP
 const SCHEMA_NAMESPACE = 'xmlns="http://xmlns.oracle.com/Primavera/P6/V16.1/API/BusinessObjects"';
 const XMLLINT_EXIT = { valid: 0, invalid: 3 };
 
-export const DAY_OFF_WITHOUT_WORK_TIME_CPM_164 = "Element 'StandardWorkHours': Missing child element(s). Expected is ( WorkTime ).";
-
 type P6Schema = { kind: "found"; path: string } | { kind: "absent"; reason: string };
 
 function findP6Schema(): P6Schema {
@@ -48,8 +46,6 @@ export function schemaProblems(schemaPath: string, exports: readonly string[]): 
   }
 }
 
-export const unexpected = (problems: readonly string[]) => problems.filter((problem) => !problem.endsWith(DAY_OFF_WITHOUT_WORK_TIME_CPM_164));
-
 const exported = new Set<string>();
 
 export function exportP6Xml(schedule: Schedule): ExportResult {
@@ -60,6 +56,6 @@ export function exportP6Xml(schedule: Schedule): ExportResult {
 
 after(() => {
   if (P6_SCHEMA.kind === "absent") return;
-  const problems = unexpected(schemaProblems(P6_SCHEMA.path, [...exported]));
+  const problems = schemaProblems(P6_SCHEMA.path, [...exported]);
   if (problems.length > 0) throw new Error(`P6's XML schema refuses this file's exports, numbered in the order they were made:\n${problems.slice(0, 20).join("\n")}`);
 });

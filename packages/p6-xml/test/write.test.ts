@@ -185,8 +185,9 @@ describe("calendars", () => {
     assert.ok(calendar?.includes("<StandardWorkHours><DayOfWeek>Saturday</DayOfWeek><WorkTime><Start>18:00:00</Start><Finish>23:59:00</Finish></WorkTime></StandardWorkHours>"));
   });
 
-  test("a day off has only its weekday", () => {
-    assert.ok(calendar?.includes("<StandardWorkHours><DayOfWeek>Sunday</DayOfWeek></StandardWorkHours>"));
+  test("a day off has a WorkTime marked nil, as P6 Professional writes it: Primavera Cloud reads an empty one as an hour of work", () => {
+    assert.match(xml, /^<APIBusinessObjects [^>]*xmlns:xsi="http:\/\/www\.w3\.org\/2001\/XMLSchema-instance"/m);
+    assert.match(xml, /<StandardWorkHours>\s*<DayOfWeek>Sunday<\/DayOfWeek>\s*<WorkTime xsi:nil="true"\/>\s*<\/StandardWorkHours>/);
   });
 
   test("a holiday has an empty WorkTime, a work exception one WorkTime per period, in date order", () => {

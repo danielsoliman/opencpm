@@ -7,6 +7,10 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Notes
+
+- `exportP6Xml` and `opencpm export p6-xml` write a weekly day off with `<WorkTime xsi:nil="true"/>`, as P6 Professional does, so an exported file passes P6's XML schema. The work time was left out before. Days off, dates and float don't change.
+
 ## 0.8.0
 
 ### Added

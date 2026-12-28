@@ -68,7 +68,6 @@ describe("tests skipped in CI because a private file is missing", () => {
   const REAL_TESTS = [
     "no file holds a word from the forbidden list",
     "P6's schema refuses an export with a required element missing, out of order or misspelled, in xmllint's words",
-    "a day off without a WorkTime is still the one problem let through",
   ];
   const checkout = join(dir, "checkout");
   const p6Xml = join(checkout, "packages/p6-xml");
@@ -86,7 +85,7 @@ describe("tests skipped in CI because a private file is missing", () => {
   test("a fork's pull request passes", () => {
     const { status, stdout } = runRealTests(FORK);
     assert.equal(status, 0, stdout);
-    assert.match(stdout, /^ℹ skipped 3$/m);
+    assert.match(stdout, new RegExp(`^ℹ skipped ${REAL_TESTS.length}$`, "m"));
   });
 
   for (const [name, run] of Object.entries(NOT_FORKS))

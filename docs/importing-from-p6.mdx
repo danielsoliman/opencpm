@@ -61,7 +61,7 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
 
 ```text Output
 <?xml version="1.0" encoding="UTF-8"?>
-<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects">
+<APIBusinessObjects xmlns="http://xmlns.oracle.com/Primavera/P6/V18.8.1/API/BusinessObjects" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
   <ProjectList>
     <Project ObjectId="1">
       <Id>CLINIC</Id>
@@ -147,9 +147,11 @@ The `> clinic.xml` at the end saves the XML in `clinic.xml` instead of printing 
         </StandardWorkHours>
         <StandardWorkHours>
           <DayOfWeek>Saturday</DayOfWeek>
+          <WorkTime xsi:nil="true"/>
         </StandardWorkHours>
         <StandardWorkHours>
           <DayOfWeek>Sunday</DayOfWeek>
+          <WorkTime xsi:nil="true"/>
         </StandardWorkHours>
       </StandardWorkWeek>
       <HolidayOrExceptions>

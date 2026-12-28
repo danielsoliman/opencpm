@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
+import { RELATIONSHIP_TYPES, calculatedSchema, expectedFinishOf } from "@opencpm/lang";
 import { compareWithP6, type P6Comparison } from "../src/compare/compareWithP6.ts";
 import type { P6Read, StoredDates } from "../src/read.ts";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
@@ -33,6 +33,7 @@ function reasonIn({ reason }: Extract<P6Comparison, { result: "not-compared" }>)
   switch (reason.kind) {
     case "complete":
     case "no-p6-dates":
+    case "logic-past-expected-finish":
       return reason.kind;
     case "not-calculated":
       return reason.code;
@@ -92,15 +93,24 @@ describe("compareWithP6 on every P6 schedule", () => {
     ]);
   });
 
+  test("CPM-25: all 58 open activities with an expected finish match, 57 of them in the exports that are tallied", () => {
+    const withExpectedFinish = P6_SCHEDULES.flatMap(([name, read]) => {
+      const ids = new Set(read().schedule.activities.filter((activity) => expectedFinishOf(activity) !== undefined).map(({ id }) => id));
+      return compareWithP6(read()).filter(({ id }) => ids.has(id)).map(({ result }) => ({ name, result }));
+    });
+    assert.deepEqual(tally(withExpectedFinish.map(({ result }) => result)), { matches: 58 });
+    assert.equal(withExpectedFinish.filter(({ name }) => TALLIED.some((tallied) => tallied === name)).length, 57);
+  });
+
   test(`criterion 22: only ${LEFT_OUT}, the export left out of the tally, has an unexplained activity`, () => {
     const withUnexplained = P6_SCHEDULES.filter(([, read]) => withResult(compareWithP6(read()), "unexplained").length > 0).map(([name]) => name);
     assert.deepEqual(withUnexplained, [LEFT_OUT]);
   });
 
-  test("criterion 21: 12 of the 13 real exports are tallied, with 40,600 matched dates", () => {
+  test("criterion 21: 12 of the 13 real exports are tallied, with 40,828 matched dates", () => {
     assert.deepEqual([REAL_EXPORTS.length, TALLIED.length], [13, 12]);
-    assert.deepEqual(MATCHED_DATES, { earlyStart: 10_141, earlyFinish: 10_159, lateStart: 10_141, lateFinish: 10_159 });
-    assert.equal(TOTAL_MATCHED, 40_600);
+    assert.deepEqual(MATCHED_DATES, { earlyStart: 10_198, earlyFinish: 10_216, lateStart: 10_198, lateFinish: 10_216 });
+    assert.equal(TOTAL_MATCHED, 40_828);
   });
 });
 

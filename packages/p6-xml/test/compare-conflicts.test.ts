@@ -142,10 +142,17 @@ describe("criterion 6: a relationship P6's dates don't allow", () => {
     });
   }
 
-  test("the early finish of an expected finish activity does test its successors", () => {
+  test("an early finish that doesn't span the activity's duration tests its successors as P6 stored it", () => {
     const schedule = madeUp(`R "r" 2d\n\nF "f" 1d\n    preds R FS\n\nZ "z" 40d\n`);
-    const records = withRecord(p6Dates(schedule), "R", { limitations: ["expected-finish"] });
-    assert.deepEqual(conflictsOf(compared(schedule, withStored(records, "R", { earlyFinish: "2027-01-20T17:00" })), "F"), [relationship("R", "FS")]);
+    const records = withStored(p6Dates(schedule), "R", { earlyFinish: "2027-01-20T17:00" });
+    assert.deepEqual(conflictsOf(compared(schedule, records), "F"), [relationship("R", "FS")]);
+  });
+
+  test("the early finish of an activity with an expected finish does test its successors", () => {
+    const schedule = madeUp(`R "r" 2d\n    expected-finish 2027-01-20\n\nF "f" 1d\n    preds R FS\n\nZ "z" 40d\n`);
+    const records = p6Dates(schedule);
+    assert.equal(records.get("R")?.stored.earlyFinish, "2027-01-20T17:00");
+    assert.deepEqual(conflictsOf(compared(schedule, withStored(records, "F", { earlyStart: "2027-01-20T08:00", earlyFinish: "2027-01-20T17:00" })), "F"), [relationship("R", "FS")]);
   });
 });
 
@@ -290,8 +297,9 @@ describe("criterion 10: when more than one result fits, the first one listed win
   const LATER_REASONS = [
     ["level of effort, over As Late As Possible", `L "l" level-of-effort\n    constraint as-late-as-possible\n`, [], { kind: "not-calculated", code: "C0910" }],
     ["As Late As Possible, over Resource Dependent", `L "l" 1d\n    constraint as-late-as-possible\n`, ["resource-dependent"], { kind: "not-calculated", code: "C0911" }],
-    ["Resource Dependent, over Expected Finish", `L "l" 1d\n`, ["expected-finish", "resource-dependent"], { kind: "import-limitation", limitation: "resource-dependent", issue: "CPM-26" }],
-    ["Expected Finish, over suspend and resume", `L "l" 1d\n`, ["suspend-resume", "expected-finish"], { kind: "import-limitation", limitation: "expected-finish", issue: "CPM-25" }],
+    ["Resource Dependent, over suspend and resume", `L "l" 1d\n`, ["suspend-resume", "resource-dependent"], { kind: "import-limitation", limitation: "resource-dependent", issue: "CPM-26" }],
+    ["suspend and resume, over logic past the expected finish", `L "l" 1d\n    preds A FF\n    expected-finish 2027-01-12\n`, ["suspend-resume"], { kind: "import-limitation", limitation: "suspend-resume", issue: "CPM-27" }],
+    ["logic past the expected finish", `L "l" 1d\n    preds A FF\n    expected-finish 2027-01-12\n`, [], { kind: "logic-past-expected-finish" }],
   ] as const;
   for (const [name, activity, limitations, reason] of LATER_REASONS) {
     test(name, () => {
@@ -311,28 +319,21 @@ describe("criterion 10: when more than one result fits, the first one listed win
     assert.deepEqual(reasonOf(compared(schedule, withRecord(p6Dates(schedule), "B", { stored: { earlyStart: localDateTimeSchema.parse("2027-02-01T08:00") } })), "B"), { kind: "no-p6-dates" });
   });
 
-  test("stale, over As Late As Possible and over Expected Finish", () => {
+  test("stale, over As Late As Possible", () => {
     const schedule = madeUp(ONE.replace('A "a" 5d\n', 'A "a" 5d\n    constraint as-late-as-possible\n'));
     const records = p6Dates(schedule);
     assert.equal(resultOf(compared(withDuration(schedule, "A", 10), records), "A", "stale").conflicts.length, 1);
-    assert.equal(resultOf(compared(withDuration(schedule, "B", 10), limited(records, "B", "expected-finish")), "B", "stale").conflicts.length, 1);
   });
 });
 
 describe("an activity that is both stale and held", () => {
   const schedule = madeUp(`A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nH "h" 5d\n    preds A FS\n\nC "c" 1d\n    preds H FS\n`, { finishBy: "2027-02-26" });
   const edits = withoutConstraint(withDuration(schedule, "H", 10), "A");
-  const withLimitations = (...limitations: RecordedLimitation[]) => compared(edits, withRecord(p6Dates(schedule), "H", { limitations }));
 
-  test("one held only for Expected Finish is calculated with P6's duration, so the search looks through it", () => {
-    const comparisons = withLimitations("expected-finish");
-    assert.deepEqual(resultsOf(comparisons), { A: "unexplained", C: "thrown-off", H: "stale" });
-    assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, ["C"]);
-  });
-
-  test("one held for Expected Finish and more stays held, and what follows it matches", () => {
-    assert.deepEqual(resultsOf(withLimitations("expected-finish", "suspend-resume")), { A: "unexplained", C: "matches", H: "not-compared" });
-    const alsoLate = compared(edited(edits, "H", (activity) => ({ ...activity, constraint: { kind: "as-late-as-possible" } })), withRecord(p6Dates(schedule), "H", { limitations: ["expected-finish"] }));
+  test("it stays held, and what follows it matches", () => {
+    const suspended = compared(edits, withRecord(p6Dates(schedule), "H", { limitations: ["suspend-resume"] }));
+    assert.deepEqual(resultsOf(suspended), { A: "unexplained", C: "matches", H: "not-compared" });
+    const alsoLate = compared(edited(edits, "H", (activity) => ({ ...activity, constraint: { kind: "as-late-as-possible" } })), p6Dates(schedule));
     assert.deepEqual(resultsOf(alsoLate), { A: "unexplained", C: "matches", H: "stale" });
   });
 });

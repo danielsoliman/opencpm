@@ -12,7 +12,7 @@ const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one 
 const CHANGES = {
   "resource-dependent": (n) => (n === 1 ? "1 Resource Dependent activity is now Task Dependent" : `${n} Resource Dependent activities are now Task Dependent`),
   "suspend-resume": (n) => (n === 1 ? "1 activity lost its suspend and resume dates" : `${n} activities lost their suspend and resume dates`),
-} as const satisfies Record<Exclude<RecordedLimitation, "expected-finish">, (n: number) => string>;
+} as const satisfies Record<RecordedLimitation, (n: number) => string>;
 
 const CHANGE_ORDER = ["resource-dependent", "suspend-resume"] as const satisfies readonly (keyof typeof CHANGES)[];
 

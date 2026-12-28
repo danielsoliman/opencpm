@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { localDateTimeSchema, readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
 import { compareWithP6 } from "../src/compare/compareWithP6.ts";
 import type { P6Path } from "../src/place.ts";
@@ -160,8 +160,22 @@ function withWrongDurations(count: number): Comparable {
   return { schedule, activities: wrong, unexplained: [...wrong.keys()] };
 }
 
+const startedToOneDate = (count: number): Comparable => {
+  const { activities, ...rest } = generated(count);
+  const progress = { status: "in-progress" as const, actualStart: localDateTimeSchema.parse("2026-12-28T07:00"), expectedFinish: localDateTimeSchema.parse("2027-03-05T16:00") };
+  const schedule: Schedule = {
+    ...rest,
+    activities: activities.map((activity) => {
+      assert.ok(activity.kind === "activity");
+      return { ...activity, progress, predecessors: activity.predecessors.map((link) => ({ ...link, type: "FF" })) };
+    }),
+  };
+  return { schedule, activities: p6Dates(schedule), unexplained: [] };
+};
+
 const COMPARED: Record<string, { comparable: (count: number) => Comparable; maxRatio: number }> = {
   "untouched activities": { comparable: untouched, maxRatio: MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST },
+  "activities in progress with an expected finish": { comparable: startedToOneDate, maxRatio: MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST },
   "activities whose durations all differ": { comparable: withWrongDurations, maxRatio: MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST },
   "activities behind one unexplained one": { comparable: (count) => withCauses(count, 1), maxRatio: MAX_TIME_RATIO },
   "activities in a chain with 20 causes in a row": { comparable: (count) => withCauses(count, 20), maxRatio: MAX_TIME_RATIO },

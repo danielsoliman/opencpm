@@ -1,141 +1,134 @@
 {
   "p01": {
     "results": {
-      "matches": 959,
-      "not-compared": 291
+      "matches": 968,
+      "not-compared": 282
     },
     "notCompared": {
       "complete": 159,
       "C0910": 5,
-      "resource-dependent": 118,
-      "expected-finish": 9
+      "resource-dependent": 118
     },
     "matchedDates": {
-      "earlyStart": 959,
-      "earlyFinish": 959,
-      "lateStart": 959,
-      "lateFinish": 959
+      "earlyStart": 968,
+      "earlyFinish": 968,
+      "lateStart": 968,
+      "lateFinish": 968
     },
     "stale": [],
     "unexplained": []
   },
   "p02": {
     "results": {
-      "matches": 957,
-      "not-compared": 293
+      "matches": 967,
+      "not-compared": 283
     },
     "notCompared": {
       "complete": 160,
       "C0910": 5,
-      "resource-dependent": 118,
-      "expected-finish": 10
+      "resource-dependent": 118
     },
     "matchedDates": {
-      "earlyStart": 957,
-      "earlyFinish": 957,
-      "lateStart": 957,
-      "lateFinish": 957
+      "earlyStart": 967,
+      "earlyFinish": 967,
+      "lateStart": 967,
+      "lateFinish": 967
     },
     "stale": [],
     "unexplained": []
   },
   "p03": {
     "results": {
-      "matches": 941,
-      "not-compared": 309
+      "matches": 954,
+      "not-compared": 296
     },
     "notCompared": {
       "complete": 178,
       "C0910": 5,
-      "resource-dependent": 113,
-      "expected-finish": 13
+      "resource-dependent": 113
     },
     "matchedDates": {
-      "earlyStart": 941,
-      "earlyFinish": 941,
-      "lateStart": 941,
-      "lateFinish": 941
+      "earlyStart": 954,
+      "earlyFinish": 954,
+      "lateStart": 954,
+      "lateFinish": 954
     },
     "stale": [],
     "unexplained": []
   },
   "p04": {
     "results": {
-      "matches": 585,
-      "not-compared": 277
+      "matches": 591,
+      "not-compared": 271
     },
     "notCompared": {
       "complete": 257,
       "C0910": 9,
-      "C0911": 5,
-      "expected-finish": 6
+      "C0911": 5
     },
     "matchedDates": {
-      "earlyStart": 585,
-      "earlyFinish": 585,
-      "lateStart": 585,
-      "lateFinish": 585
+      "earlyStart": 591,
+      "earlyFinish": 591,
+      "lateStart": 591,
+      "lateFinish": 591
     },
     "stale": [],
     "unexplained": []
   },
   "p05": {
     "results": {
-      "matches": 584,
-      "not-compared": 310
+      "matches": 588,
+      "not-compared": 306
     },
     "notCompared": {
       "complete": 292,
       "C0910": 9,
-      "C0911": 5,
-      "expected-finish": 4
+      "C0911": 5
     },
     "matchedDates": {
-      "earlyStart": 584,
-      "earlyFinish": 584,
-      "lateStart": 584,
-      "lateFinish": 584
+      "earlyStart": 588,
+      "earlyFinish": 588,
+      "lateStart": 588,
+      "lateFinish": 588
     },
     "stale": [],
     "unexplained": []
   },
   "p06": {
     "results": {
-      "matches": 554,
-      "not-compared": 345
+      "matches": 560,
+      "not-compared": 339
     },
     "notCompared": {
       "complete": 325,
       "C0910": 9,
-      "C0911": 5,
-      "expected-finish": 6
+      "C0911": 5
     },
     "matchedDates": {
-      "earlyStart": 539,
-      "earlyFinish": 546,
-      "lateStart": 539,
-      "lateFinish": 546
+      "earlyStart": 545,
+      "earlyFinish": 552,
+      "lateStart": 545,
+      "lateFinish": 552
     },
     "stale": [],
     "unexplained": []
   },
   "p07": {
     "results": {
-      "matches": 544,
-      "not-compared": 428
+      "matches": 552,
+      "not-compared": 420
     },
     "notCompared": {
       "complete": 406,
       "C0910": 12,
       "C0911": 1,
-      "expected-finish": 8,
       "suspend-resume": 1
     },
     "matchedDates": {
-      "earlyStart": 529,
-      "earlyFinish": 536,
-      "lateStart": 529,
-      "lateFinish": 536
+      "earlyStart": 537,
+      "earlyFinish": 544,
+      "lateStart": 537,
+      "lateFinish": 544
     },
     "stale": [],
     "unexplained": []
@@ -232,21 +225,20 @@
   },
   "p10": {
     "results": {
-      "matches": 587,
+      "matches": 588,
       "stale": 3,
-      "not-compared": 224
+      "not-compared": 223
     },
     "notCompared": {
       "complete": 215,
       "C0910": 4,
-      "C0911": 4,
-      "expected-finish": 1
+      "C0911": 4
     },
     "matchedDates": {
-      "earlyStart": 587,
-      "earlyFinish": 587,
-      "lateStart": 587,
-      "lateFinish": 587
+      "earlyStart": 588,
+      "earlyFinish": 588,
+      "lateStart": 588,
+      "lateFinish": 588
     },
     "stale": [
       {
@@ -284,9 +276,9 @@
   },
   "p11": {
     "results": {
-      "matches": 560,
+      "matches": 561,
       "stale": 2,
-      "not-compared": 252,
+      "not-compared": 251,
       "unexplained": 1,
       "thrown-off": 8
     },
@@ -294,14 +286,13 @@
       "complete": 240,
       "C0910": 5,
       "C0911": 5,
-      "expected-finish": 1,
       "no-p6-dates": 1
     },
     "matchedDates": {
-      "earlyStart": 558,
-      "earlyFinish": 561,
-      "lateStart": 549,
-      "lateFinish": 552
+      "earlyStart": 559,
+      "earlyFinish": 562,
+      "lateStart": 550,
+      "lateFinish": 553
     },
     "stale": [
       {

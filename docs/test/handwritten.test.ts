@@ -270,7 +270,7 @@ describe("Update a schedule with field dates", () => {
     assert.equal(scheduledIn(CLINIC).finish, "2027-01-20T16:00");
     assert.equal(finish, "2027-01-22T16:00");
     assert.ok(updating.includes("The footings have 4 days remaining, the work time from the data date to January 14."));
-    assert.ok(updating.includes("The plumbing was planned at 5 days, and its date makes it 6, because January 18 is a holiday."));
+    assert.ok(updating.includes("The plumbing was planned at 5 days, and its date makes it 6: seven weekdays from January 11 to January 19, less the holiday on January 18."));
     assert.ok(updating.includes("from January 20 to January 22"));
   });
 

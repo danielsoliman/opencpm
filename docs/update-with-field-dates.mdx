@@ -121,7 +121,7 @@ Expected finishes:
   A1030  2027-01-19 16:00  2027-01-19 16:00  6d       6d         6d             0d
 ```
 
-The last table lists every expected finish. The footings have 4 days remaining, the work time from the data date to January 14. The plumbing was planned at 5 days, and its date makes it 6, because January 18 is a holiday. That moves the project finish from January 20 to January 22.
+The last table lists every expected finish. The footings have 4 days remaining, the work time from the data date to January 14. The plumbing was planned at 5 days, and its date makes it 6: seven weekdays from January 11 to January 19, less the holiday on January 18. That moves the project finish from January 20 to January 22.
 
 If logic holds an activity past its date, `check` says so with C0706 and shows the later finish. Take that back to the field: either the date or the logic is wrong.
 

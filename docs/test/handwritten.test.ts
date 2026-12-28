@@ -394,6 +394,12 @@ describe("Checking against P6", () => {
     assert.ok(listed.includes("A1030 unexplained: earlyStart is 2027-01-08T07:00 in P6, 2027-01-04T07:00 in OpenCPM"), listed.join("\n"));
   });
 
+  test("the script lists an activity whose At Completion differs, in hours", () => {
+    const [, , unexplained, , , ...listed] = checkDatesAfter(/(?=<Id>A1020<\/Id>)/, "<AtCompletionDuration>56.0</AtCompletionDuration>");
+    assert.equal(unexplained, "unexplained   1");
+    assert.deepEqual(listed, ["A1020 unexplained: atCompletion is 56h in P6, 48h in OpenCPM"]);
+  });
+
   test("says how many real exports the tests run, that one is left out of the count, and why", () => {
     assert.ok(checking.includes(`runs against ${REAL_EXPORTS.length} real P6 exports`));
     assert.equal(REAL_EXPORTS.length - TALLIED.length, 1);

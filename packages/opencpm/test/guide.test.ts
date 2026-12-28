@@ -99,5 +99,13 @@ if (!imported.read) process.exit(1);
       assert.ok(lines.includes("A1030: earlyStart is 2027-01-08T07:00 in P6, 2027-01-04T07:00 in OpenCPM"));
       assert.ok(lines.includes("A1030: may have thrown off 2 more"));
     });
+
+    test("shows both durations where only At Completion differs", () => {
+      assert.deepEqual(afterEdit(/(?=<Id>A1020<\/Id>)/, "<AtCompletionDuration>56.0</AtCompletionDuration>"), [
+        "5 of 6 activities match",
+        "A1020: atCompletion is 56h in P6, 48h in OpenCPM",
+        "A1020: may have thrown off 0 more",
+      ]);
+    });
   });
 });

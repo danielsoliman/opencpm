@@ -22,6 +22,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 ### Notes
 
 - Each activity's result shows its Planned, Remaining, Actual and At Completion durations in work hours, and its duration % complete. A level of effort has none yet. No date, float value or critical flag changes.
+- The import keeps the Remaining and At Completion durations P6 stored, as `durations` beside each activity's `stored` dates, and `compareWithP6` compares them. An activity whose dates all match and whose durations don't is now `unexplained`, with an empty `throwsOff`.
+- A `P6Difference` is now a date or a duration. Check `date` before reading `workMinutes`: a duration has neither, and its `p6` and `opencpm` are work minutes.
 
 ## 0.7.1
 

@@ -21,6 +21,7 @@ import {
   shownFiles,
   shownScripts,
   typeCheckAsTypeScript,
+  updatedFiles,
 } from "./samples.ts";
 
 const CLINIC = readProjectFolder(join(REPO, "examples/clinic"));
@@ -34,9 +35,9 @@ for (const path of HANDWRITTEN) {
     const commands = commandsOf(page);
     const scripts = shownScripts(page);
 
-    test("every cpm block is labeled with a clinic file and equals it", () => {
+    test("every cpm block is labeled with a clinic file, and equals it the first time the page shows it", () => {
       const files = shownFiles(page);
-      assert.equal(files.length, cpmBlockCount(page));
+      assert.equal(files.length + updatedFiles(page).length, cpmBlockCount(page));
       for (const file of files) assert.deepEqual(file, CLINIC.find((clinicFile) => clinicFile.path === file.path), file.path);
     });
 
@@ -201,12 +202,39 @@ describe("the Quickstart", () => {
     assert.ok(quickstart.includes(NODE_RANGE_IN_WORDS));
   });
 
-  test("checks the clinic with its output, then schedules it and links the schedule page", () => {
-    assert.deepEqual(linesOf(quickstart), ["npx opencpm check clinic", "npx opencpm schedule clinic"]);
+  test("checks the clinic with its output, schedules it and links the schedule page, then checks the update", () => {
+    assert.deepEqual(linesOf(quickstart), ["npx opencpm check clinic", "npx opencpm schedule clinic", "npx opencpm check clinic"]);
     const [check, schedule] = commandsOf(quickstart);
     assert.notEqual(check?.shown.output, undefined);
     assert.deepEqual(schedule?.shown, {});
     assert.ok(linksTo(quickstart, "/commands/schedule"));
+  });
+
+  test("the update changes only the data date and progress, and moves the finish as the page says", () => {
+    const updates = updatedFiles(quickstart);
+    assert.deepEqual(updates.map(({ path }) => path), ["project.cpm", "foundations.cpm"]);
+    const updated = CLINIC.map((file) => updates.find(({ path }) => path === file.path) ?? file);
+    const beforeUpdate = updated.map(({ path, source }) => ({
+      path,
+      source: source.replace("data-date 2027-01-11", "data-date 2027-01-04").replace(/^ {4}progress .*\n/gm, ""),
+    }));
+    assert.deepEqual(beforeUpdate, CLINIC);
+
+    const datesOf = (files: typeof CLINIC) => {
+      const { schedule } = parseProject(files);
+      assert.ok(schedule);
+      const dates = calculate(schedule);
+      assert.ok(dates.calculated);
+      return dates;
+    };
+    assert.equal(datesOf(CLINIC).project.finish, "2027-01-20T16:00");
+    const after = datesOf(updated);
+    assert.equal(after.project.finish, "2027-01-21T16:00");
+    assert.ok(quickstart.includes("The finish moved from January 20 to January 21"));
+    const footings = after.activities.find(({ id }) => id === "A1020");
+    assert.ok(footings?.result === "scheduled");
+    assert.equal(footings.totalFloatHours, 8);
+    assert.ok(quickstart.includes("the footings still have one day of float"));
   });
 });
 

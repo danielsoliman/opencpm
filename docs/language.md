@@ -161,7 +161,33 @@ Property lines, each at most once per activity, in this order:
 - `preds A1050 FS, A1040 SS+2d, A1030 FF-4h`: the predecessors. The type (`FS`, `SS`, `FF`, `SF`) is always written; a lag follows it with its sign and no spaces.
 - `constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, and `as-late-as-possible` with no date.
 - `calendar <id>` when the activity doesn't use the project's calendar.
-- `progress`, by type:
+- `progress`, once the activity has started: its actual dates and remaining duration. See Progress, below.
+- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`. Each code and value must be declared in a code file: an undeclared code gives C0511, an undeclared value C0512.
+
+Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, percent complete, and comments.
+
+### Progress
+
+A `progress` line records what has happened by the data date. An activity that hasn't started has none.
+
+```cpm
+M2010 "Building Permit Issued" milestone finish
+    preds M1000 FS
+    progress complete 2027-01-08
+
+A2020 "Install Erosion Control" 5d
+    preds M2010 FS
+    progress complete 2027-01-11 2027-01-15
+
+A2030 "Excavate Detention Pond" 20d
+    preds A2020 FS
+    progress started 2027-02-08 remaining 9d
+
+A2040 "Install Pond Outlet" 3d
+    preds A2030 FS
+```
+
+The permit and the erosion control are complete, the pond is in progress with 9 days left, and the outlet hasn't started.
 
 | Type | In progress | Complete |
 |---|---|---|
@@ -169,9 +195,9 @@ Property lines, each at most once per activity, in this order:
 | Milestone | not allowed | `progress complete <date>` |
 | Level of effort | `progress started <date>` | `progress complete <start> <finish>` |
 
-- `codes Phase=Site Area="North Lot"`: activity codes as type=value, quoting anything that isn't letters, digits, `_` and `-`. Each code and value must be declared in a code file: an undeclared code gives C0511, an undeclared value C0512.
-
-Not in OpenCPM yet, and an error if written: activity notes, secondary constraints, the two mandatory constraint kinds, and comments.
+- The dates are the actual start and the actual finish.
+- `remaining` is the remaining duration, the work left as of the data date. The duration on the activity's first line stays the planned duration: don't shorten it as work gets done.
+- To update a schedule, move `data-date` in the project file, then write progress up to that date. An actual date after the data date gives the warning C0703.
 
 ## Work time and dates
 

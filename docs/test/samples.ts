@@ -18,7 +18,7 @@ export type Handwritten = (typeof HANDWRITTEN)[number];
 
 export const readPage = (path: Handwritten) => readFileSync(join(DOCS, path), "utf8");
 
-type Block = { readonly lang: string; readonly title: string; readonly body: string };
+type Block = { readonly file: string | undefined; readonly lang: string; readonly title: string; readonly body: string };
 type Stream = keyof typeof STREAM_TITLES;
 
 export type ShownFile = { readonly path: string; readonly source: string };
@@ -26,10 +26,11 @@ export type Command = {
   readonly line: string;
   readonly program: Program;
   readonly args: readonly string[];
+  readonly saved: readonly ShownFile[];
   readonly shown: Partial<Record<Stream, string>>;
 };
 
-const FENCE = /^```(\S*)(?: (.*))?\n([\s\S]*?)^```$/gm;
+const FENCE = /^(?:`([^`\n]+\.cpm)`\n\n)?```(\S*)(?: (.*))?\n([\s\S]*?)^```$/gm;
 const PROGRAMS = [
   { program: "opencpm", typed: "npx opencpm " },
   { program: "node", typed: "node " },
@@ -38,16 +39,23 @@ const TSC = join(REPO, "node_modules/.bin/tsc");
 const SAVED_EXPORT = /^(npx opencpm export p6-xml \S+) > clinic\.xml$/;
 const NOTHING = "(nothing)\n";
 
-const blocksOf = (page: string): Block[] => [...page.matchAll(FENCE)].map(([, lang = "", title = "", body = ""]) => ({ lang, title, body }));
+const blocksOf = (page: string): Block[] => [...page.matchAll(FENCE)].map(([, file, lang = "", title = "", body = ""]) => ({ file, lang, title, body }));
 
 export const proseOf = (page: string) => page.replace(FENCE, "");
 
 export const cpmBlockCount = (page: string) => blocksOf(page).filter((block) => block.lang === "cpm").length;
 
+const fileIn = ({ file, lang, body }: Block): ShownFile[] => (lang === "cpm" && file !== undefined ? [{ path: file, source: body }] : []);
+
+const everyShowing = (page: string) => blocksOf(page).flatMap(fileIn);
+const isFirstShowing = (file: ShownFile, index: number, files: readonly ShownFile[]) => files.findIndex(({ path }) => path === file.path) === index;
+
 export const shownFiles = (page: string): ShownFile[] =>
-  [...page.matchAll(/^`([^`\n]+\.cpm)`\n\n```cpm\n([\s\S]*?)^```$/gm)]
-    .map(([, path = "", source = ""]) => ({ path, source }))
+  everyShowing(page)
+    .filter(isFirstShowing)
     .sort((a, b) => (a.path < b.path ? -1 : 1));
+
+export const updatedFiles = (page: string): ShownFile[] => everyShowing(page).filter((...showing) => !isFirstShowing(...showing));
 
 export const scriptBlockCount = (page: string) => blocksOf(page).filter((block) => block.lang === "js").length;
 
@@ -73,6 +81,7 @@ const streamOf = (title: string): Stream | undefined =>
 export function commandsOf(page: string): Command[] {
   const commands: Command[] = [];
   let expecting: readonly Stream[] = [];
+  let saved: ShownFile[] = [];
   for (const block of blocksOf(page)) {
     const stream = block.lang === "text" ? streamOf(block.title) : undefined;
     if (stream) {
@@ -83,10 +92,12 @@ export function commandsOf(page: string): Command[] {
       continue;
     }
     expecting = [];
+    saved.push(...fileIn(block));
     const line = block.body.trimEnd();
     const typed = block.lang === "bash" ? PROGRAMS.find((entry) => line.startsWith(entry.typed)) : undefined;
     if (!typed) continue;
-    commands.push({ line, program: typed.program, args: commandLine(line).slice(typed.typed.length).split(" "), shown: {} });
+    commands.push({ line, program: typed.program, args: commandLine(line).slice(typed.typed.length).split(" "), saved, shown: {} });
+    saved = [];
     expecting = ["output", "messages"];
   }
   return commands;
@@ -95,7 +106,10 @@ export function commandsOf(page: string): Command[] {
 export const runInOrder = (commands: readonly Command[], scripts: readonly ShownFile[]): Run[] =>
   withRunFolder((folder) => {
     for (const { path, source } of scripts) writeFileSync(join(folder, path), source);
-    return commands.map((command) => run(command.program, command.args, folder));
+    return commands.map(({ program, args, saved }) => {
+      for (const { path, source } of saved) writeFileSync(join(folder, "clinic", path), source);
+      return run(program, args, folder);
+    });
   });
 
 export const typeCheckAsTypeScript = (scripts: readonly ShownFile[]): Run =>

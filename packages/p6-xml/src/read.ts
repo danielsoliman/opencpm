@@ -91,7 +91,7 @@ export type StoredDates = {
   lateFinish?: LocalDateTime;
 };
 
-/** The Remaining and At Completion durations P6 stored on an activity, in work minutes. One P6 didn't write, or wrote as something other than a duration, is missing. */
+/** The Remaining and At Completion durations P6 stored on an activity, in work minutes, not rounded. One P6 didn't write, or wrote as something other than a duration, is missing. */
 export type StoredDurations = { remaining?: number; atCompletion?: number };
 
 /** What the import kept about one activity beyond the `Schedule`: its ObjectId, its recorded limitations, its stored dates and its stored durations. */
@@ -579,8 +579,9 @@ function storedDurations(activity: PlacedActivity): StoredDurations {
   const durations: StoredDurations = {};
   for (const [key, name] of STORED_DURATION_ELEMENTS) {
     const { text: hours } = fieldOf(activity, name);
-    const minutes = hours === undefined ? undefined : minutesFromHours(hours);
-    if (minutes !== undefined && Number.isFinite(minutes) && minutes >= 0) durations[key] = minutes;
+    if (hours === undefined) continue;
+    const minutes = Number(hours) * 60;
+    if (Number.isFinite(minutes) && minutes >= 0) durations[key] = minutes;
   }
   return durations;
 }

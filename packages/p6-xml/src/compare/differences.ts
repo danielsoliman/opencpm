@@ -85,10 +85,10 @@ function durationDifferences(graph: Graph, calculated: Calculated, compared: Com
     const differs = (opencpm: number, stored: number) => Math.abs(opencpm - stored) > HALF_A_MINUTE;
     const ours = { remaining: Math.round(result.durations.remainingHours * 60), atCompletion: Math.round(result.durations.atCompletionHours * 60) };
     const start = activity.progress.status === "not-started" ? p6.dates.early.start : momentFrom(activity.progress.actualStart);
-    const startToFinish = calendar.workBetween(start, p6.dates.early.finish);
+    const startToFinish = () => calendar.workBetween(start, p6.dates.early.finish);
     const differences: DurationDifference[] = [];
     if (remaining !== undefined && differs(ours.remaining, remaining)) differences.push({ duration: "remaining", p6: remaining, opencpm: ours.remaining });
-    if (atCompletion !== undefined && differs(ours.atCompletion, atCompletion) && differs(startToFinish, atCompletion)) {
+    if (atCompletion !== undefined && differs(ours.atCompletion, atCompletion) && differs(startToFinish(), atCompletion)) {
       differences.push({ duration: "atCompletion", p6: atCompletion, opencpm: ours.atCompletion });
     }
     if (differences.length > 0) found.set(index, differences);

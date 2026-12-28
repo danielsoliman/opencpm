@@ -203,7 +203,7 @@ An `unexplained` activity is a clue that OpenCPM has a bug or something in the f
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
 - **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.
 
-One kind of activity is called `stale` when it isn't: one that hasn't started, with a remaining duration that differs from its planned duration. The import reads only the planned one.
+One kind of activity is called `stale` when it isn't: one that hasn't started, with a remaining duration that differs from its planned duration. The calculation uses the planned one.
 
 If your app reads P6 files its own way, pass an object with a `schedule` and an `activities` Map that gives each Activity ID its `limitations` (an empty list if none) and its `stored` dates. Add its `durations`, an object with `remaining` and `atCompletion` in work minutes, to have those compared too. Anything else throws a `TypeError` that names the problem.
 

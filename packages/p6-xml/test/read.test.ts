@@ -576,6 +576,7 @@ describe("recorded per activity", () => {
     const started = { Status: "In Progress", ActualStartDate: "2027-02-26T08:00:00" };
     assert.deepEqual(durationsOf({ ...started, RemainingDuration: "12.5", AtCompletionDuration: "20.0" }), { remaining: 750, atCompletion: 1200 });
     assert.deepEqual(durationsOf({ RemainingDuration: "8.0", AtCompletionDuration: undefined }), { remaining: 480 });
+    assert.deepEqual(durationsOf({ ...started, RemainingDuration: "8.125", AtCompletionDuration: "8.125" }), { remaining: 487.5, atCompletion: 487.5 }, "not rounded");
     for (const broken of [undefined, "", "banana", "-8.0", "Infinity"]) {
       assert.deepEqual(durationsOf({ RemainingDuration: broken, AtCompletionDuration: "0.0" }), { atCompletion: 0 }, broken);
       assert.deepEqual(durationsOf({ RemainingDuration: "8.0", AtCompletionDuration: broken }), { remaining: 480 }, broken);

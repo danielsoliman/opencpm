@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { localDateTimeSchema, type Schedule } from "@opencpm/lang";
 import { compareWithP6 } from "../src/compare/compareWithP6.ts";
 import type { StoredDurations } from "../src/read.ts";
+import { activity, p6, read, wbs } from "./p6File.ts";
 import { edited, madeUp, p6Dates, resultOf, resultsOf, withConstraint, withRecord, withRemaining, type P6Records } from "./p6Dates.ts";
 
 const compared = (schedule: Schedule, records: P6Records) => compareWithP6({ schedule, activities: records });
@@ -55,6 +56,15 @@ describe("AC 21: the P6 check compares Remaining and At Completion", () => {
       const { differences } = resultOf(compared(update(), changed(records, "A", { remaining: 1440 + off, atCompletion: 2880 + off })), "A", "unexplained");
       assert.deepEqual(differences.map(({ duration }) => duration), ["remaining", "atCompletion"]);
     }
+  });
+
+  test("half a minute off in a P6 file is still a match", () => {
+    const at = (atCompletion: string) => {
+      const dates = { EarlyStartDate: "2027-03-01T08:00:00", EarlyFinishDate: "2027-03-02T08:07:00", LateStartDate: "2027-03-01T08:00:00", LateFinishDate: "2027-03-02T08:07:00" };
+      const a1 = activity("A1", { PlannedDuration: "8.1167", RemainingDuration: "8.1167", AtCompletionDuration: atCompletion, ...dates });
+      return compareWithP6(read(p6({ inside: wbs("100", "SITE", "Sitework") + a1 }))).map(({ result }) => result);
+    };
+    assert.deepEqual([at("8.125"), at("8.1083"), at("8.1333")], [["matches"], ["unexplained"], ["unexplained"]]);
   });
 
   test("At Completion also matches the work time from start to finish, which P6 Professional stores", () => {

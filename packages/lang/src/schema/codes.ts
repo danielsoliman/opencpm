@@ -61,6 +61,7 @@ export const diagnosticCodes = {
   C0701: { summary: "Progress doesn't fit the type" },
   C0702: { summary: "Actual finish before actual start" },
   C0703: { summary: "Actual date after the data date", severity: "warning" },
+  C0704: { summary: "Expected finish where there can't be one" },
   C0801: { summary: "Data doesn't match the input schema" },
   C0802: { summary: "P6 file can't be imported" },
   C0803: { summary: "Calculated dates outside the years 0000 to 9999" },

@@ -23,7 +23,7 @@ export const CRITICAL_KINDS = ["float-at-most", "longest-path"] as const;
 export const YES_NO = ["yes", "no"] as const;
 
 export const PROGRESS_STATUSES = ["not-started", "in-progress", "complete"] as const;
-export const PROGRESS_WORDS = ["started", "remaining", "complete"] as const;
+export const PROGRESS_WORDS = ["started", "remaining", "expected-finish", "complete"] as const;
 
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const EXCEPTION_KINDS = ["holiday", "work"] as const;

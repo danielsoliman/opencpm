@@ -242,6 +242,8 @@ describe("relationships", () => {
 describe("progress", () => {
   const allowed: [string, string][] = [
     ['A1 "x" 5d', "progress started 2027-02-08 remaining 2d"],
+    ['A1 "x" 5d', "progress started 2027-02-08 expected-finish 2027-02-12"],
+    ['A1 "x" 5d', "progress started 2027-02-08 07:30 expected-finish 2027-02-12 09:00"],
     ['A1 "x" 5d', "progress complete 2027-02-08 2027-02-12 15:00"],
     ['M1 "x" milestone start', "progress complete 2027-02-08"],
     ['M1 "x" milestone finish', "progress complete 2027-02-08 16:00"],
@@ -264,6 +266,10 @@ describe("progress", () => {
     ['A1 "x" 5d', "progress done 2027-02-08"],
     ['A1 "x" 5d', "progress"],
     ['A1 "x" 5d', "progress complete 2027-02-08 remaining 2d"],
+    ['A1 "x" 5d', "progress complete 2027-02-08 2027-02-10 expected-finish 2027-02-12"],
+    ['A1 "x" 5d', "progress started expected-finish 2027-02-12"],
+    ['A1 "x" 5d', "progress started 2027-02-08 expected-finish 2027-02-12 2027-02-15"],
+    ['M1 "x" milestone finish', "progress complete 2027-02-08 expected-finish 2027-02-12"],
     ['A1 "x" 5d', "progress started 2027-02-08 2d"],
     ['M1 "x" milestone start', "progress started 2027-02-08 remaining bad"],
     ['L1 "x" level-of-effort', "progress started 2027-02-08 remaining bad"],
@@ -278,6 +284,40 @@ describe("progress", () => {
       actualStart: { date: "2027-02-08", clock: "07:30" },
       remaining: { days: 2, hours: 0, minutes: 0 },
     });
+  });
+
+  test("an expected finish takes the remaining duration's place", () => {
+    assert.deepEqual(one('A1 "x" 5d', "progress started 2027-02-08 07:30 expected-finish 2027-02-12 09:00").activities[0]?.progress, {
+      status: "in-progress",
+      actualStart: { date: "2027-02-08", clock: "07:30" },
+      expectedFinish: { date: "2027-02-12", clock: "09:00" },
+    });
+  });
+
+  test("an expected finish needs a date", () => {
+    assert.deepEqual(one('A1 "x" 5d', "progress started 2027-02-08 expected-finish").codes, ["C0201"]);
+    assert.deepEqual(one('A1 "x" 5d', "progress started 2027-02-08 expected-finish 2d").codes, ["C0201"]);
+  });
+
+  const saying = (header: string, line: string) => one(header, line).diagnostics.map(({ code, message, where }) => ({ code, message, where }));
+  const where = { file: "a.cpm", line: 2 };
+
+  test("a remaining duration and an expected finish together, in either order", () => {
+    const expected = [{ code: "C0701", message: "A2100 has a remaining duration and an expected finish. Keep one.", where }];
+    assert.deepEqual(saying('A2100 "x" 5d', "progress started 2027-02-22 remaining 3d expected-finish 2027-03-12"), expected);
+    assert.deepEqual(saying('A2100 "x" 5d', "progress started 2027-02-22 expected-finish 2027-03-12 remaining 3d"), expected);
+  });
+
+  test("a started activity with neither shows every way to write it", () => {
+    const message =
+      "Progress on an activity is written progress started <date> remaining <work time>, progress started <date> expected-finish <date>, or progress complete <start> <finish>";
+    assert.deepEqual(saying('A2100 "x" 5d', "progress started 2027-02-22"), [{ code: "C0701", message, where }]);
+  });
+
+  test("a level of effort's progress line can't have an expected finish", () => {
+    const expected = [{ code: "C0704", message: "A level of effort can't have an expected finish", where }];
+    assert.deepEqual(saying('L1 "x" level-of-effort', "progress started 2027-02-22 expected-finish 2027-03-12"), expected);
+    assert.deepEqual(saying('L1 "x" level-of-effort', "progress complete 2027-02-22 2027-03-10 expected-finish 2027-03-12"), expected);
   });
 });
 

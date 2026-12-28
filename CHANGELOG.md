@@ -13,6 +13,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `P6Difference.duration`
 - `compareWithP6(0:read).activities<1>.durations`
 - `Activity.progress.expectedFinish`
+- `diagnosticCodes.C0704`
+- `Diagnostic.code` value `"C0704"`
 
 ### Changed
 

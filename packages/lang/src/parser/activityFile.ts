@@ -30,12 +30,13 @@ import {
 import { checkLength, isBareWord, readActivityId, readCalendarId, readChoice, readMoment, readWorkTime, written, type TextMoment } from "./values.ts";
 
 type NotStarted = { status: "not-started" };
+type WorkLeft = { remaining: WorkTimeParts } | { expectedFinish: TextMoment };
 type Complete = { status: "complete"; actualStart: TextMoment; actualFinish: TextMoment };
 
 type Header = { kind: "activity"; duration: WorkTimeParts } | { kind: "milestone"; edge: "start" | "finish" } | { kind: "level-of-effort" };
 
 export type ParsedKind =
-  | { kind: "activity"; duration: WorkTimeParts; progress: NotStarted | { status: "in-progress"; actualStart: TextMoment; remaining: WorkTimeParts } | Complete }
+  | { kind: "activity"; duration: WorkTimeParts; progress: NotStarted | ({ status: "in-progress"; actualStart: TextMoment } & WorkLeft) | Complete }
   | { kind: "milestone"; edge: "start" | "finish"; progress: NotStarted | { status: "complete"; at: TextMoment } }
   | { kind: "level-of-effort"; progress: NotStarted | { status: "in-progress"; actualStart: TextMoment } | Complete };
 
@@ -72,7 +73,7 @@ const RETIRED: Readonly<Record<string, RetiredProperty>> = {
 };
 
 const PROGRESS_FORMS: Record<Header["kind"], string> = {
-  activity: "progress started <date> remaining <work time>, or progress complete <start> <finish>",
+  activity: "progress started <date> remaining <work time>, progress started <date> expected-finish <date>, or progress complete <start> <finish>",
   milestone: "progress complete <date>",
   "level-of-effort": "progress started <date>, or progress complete <start> <finish>",
 };
@@ -192,37 +193,54 @@ function readDates(words: readonly Word[], fail: Fail): TextMoment[] | undefined
 
 const DATE_OR_TIME = /^(?:\d{4}-\d{2}-\d{2}|\d+:\d+)$/;
 
-function readProgressWords(line: Line, kind: Header["kind"], fail: Fail, wrong: () => undefined, hours: number | undefined) {
+const LEVEL_OF_EFFORT_HAS_NO_EXPECTED_FINISH = "A level of effort can't have an expected finish";
+
+type ProgressWords = { status: "started" | "complete"; dates: TextMoment[]; left?: WorkLeft };
+
+function readExpectedFinish(words: readonly Word[], at: number, fail: Fail): WorkLeft | undefined {
+  const read = readMoment(words, at, fail);
+  return read && expectEnd(words, read.next, fail, "C0701") ? { expectedFinish: read.moment } : undefined;
+}
+
+function readRemaining(words: readonly Word[], at: number, fail: Fail, hours: number | undefined): WorkLeft | undefined {
+  const remaining = readWorkTime(written(words[at]), fail, hours);
+  return remaining !== undefined && expectEnd(words, at + 1, fail, "C0701") ? { remaining } : undefined;
+}
+
+function readProgressWords(line: Line, id: string, kind: Header["kind"], fail: Fail, wrong: () => undefined, hours: number | undefined): ProgressWords | undefined {
   const { words } = line;
   const status = written(words[1]);
   if (status !== "started" && status !== "complete") return wrong();
   if (status === "started" && kind === "milestone") return wrong();
-  const remainingAt = words.findIndex((word, i) => i > 1 && bareText(word) === "remaining");
-  if ((remainingAt !== -1) !== (status === "started" && kind === "activity")) return wrong();
-  const dateWords = remainingAt === -1 ? words.slice(2) : words.slice(2, remainingAt);
+  const find = (keyword: string) => words.findIndex((word, i) => i > 1 && bareText(word) === keyword);
+  const remainingAt = find("remaining");
+  const expectedFinishAt = find("expected-finish");
+  if (expectedFinishAt !== -1 && kind === "level-of-effort") return fail("C0704", LEVEL_OF_EFFORT_HAS_NO_EXPECTED_FINISH);
+  const leftAt = Math.max(remainingAt, expectedFinishAt);
+  if ((leftAt !== -1) !== (status === "started" && kind === "activity")) return wrong();
+  if (remainingAt !== -1 && expectedFinishAt !== -1) return fail("C0701", `${id} has a remaining duration and an expected finish. Keep one.`);
+  const dateWords = leftAt === -1 ? words.slice(2) : words.slice(2, leftAt);
   if (!dateWords.every((word) => DATE_OR_TIME.test(written(word) ?? ""))) return wrong();
   const dates = readDates(dateWords, fail);
   if (dates === undefined) return undefined;
-  if (remainingAt === -1) return { status, dates };
-  const remaining = readWorkTime(written(words[remainingAt + 1]), fail, hours);
-  if (remaining === undefined || !expectEnd(words, remainingAt + 2, fail, "C0701")) return undefined;
-  return { status, dates, remaining };
+  if (leftAt === -1) return { status, dates };
+  const left = leftAt === remainingAt ? readRemaining(words, leftAt + 1, fail, hours) : readExpectedFinish(words, leftAt + 1, fail);
+  return left && { status, dates, left };
 }
 
-function withProgress(header: Header, line: Line | undefined, report: Report, hours: number | undefined): ParsedKind | undefined {
+function withProgress(header: Header, id: string, line: Line | undefined, report: Report, hours: number | undefined): ParsedKind | undefined {
   if (line === undefined) return { ...header, progress: { status: "not-started" } };
   const fail = failAt(report, line);
   const wrong = () => fail("C0701", `Progress on ${header.kind === "milestone" ? "a milestone" : `an ${header.kind}`} is written ${PROGRESS_FORMS[header.kind]}`);
-  const read = readProgressWords(line, header.kind, fail, wrong, hours);
+  const read = readProgressWords(line, id, header.kind, fail, wrong, hours);
   if (read === undefined) return undefined;
-  const remaining = "remaining" in read ? read.remaining : undefined;
   const [first, second, ...more] = read.dates;
   const one = first !== undefined && second === undefined ? first : undefined;
   const two = first !== undefined && second !== undefined && more.length === 0 ? { actualStart: first, actualFinish: second } : undefined;
 
   switch (header.kind) {
     case "activity":
-      if (read.status === "started" && one && remaining) return { ...header, progress: { status: "in-progress", actualStart: one, remaining } };
+      if (read.status === "started" && one && read.left) return { ...header, progress: { status: "in-progress", actualStart: one, ...read.left } };
       if (read.status === "complete" && two) return { ...header, progress: { status: "complete", ...two } };
       return wrong();
     case "milestone":
@@ -262,7 +280,7 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
   const predecessors = read("preds", readPredecessors);
   const constraint = read("constraint", readConstraint);
   const codes = read("codes", readCodes);
-  const typed = kind === undefined ? undefined : withProgress(kind, lines.get("progress"), report, hours);
+  const typed = kind === undefined ? undefined : withProgress(kind, id ?? "This activity", lines.get("progress"), report, hours);
 
   if (broken || id === undefined || name === undefined || typed === undefined) return undefined;
   return {

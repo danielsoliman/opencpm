@@ -21,7 +21,7 @@ test("the code table is the spec's", () => {
     ...range("C04", 1, 8),
     ...range("C05", 1, 16),
     ...range("C06", 1, 7),
-    ...range("C07", 1, 3),
+    ...range("C07", 1, 4),
     ...range("C08", 1, 3),
     ...range("C09", 1, 4),
     "C0910",

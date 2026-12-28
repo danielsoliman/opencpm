@@ -185,14 +185,16 @@ for (const activity of activities) {
 | `unexplained` | The dates differ, nothing explains it, and the difference starts here. | `differences`, and `throwsOff`: the IDs of the activities it may have thrown off |
 | `thrown-off` | The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it. | `differences` |
 
-Durations are in work minutes, and so is each difference's `workMinutes`, which is positive when OpenCPM's date is later.
+Durations are in work minutes. So is each difference's `workMinutes`: the work time from P6's date to OpenCPM's on the activity's calendar, positive when OpenCPM's is later. It's 0 when there's no work time between them, such as 17:00 and 08:00 the next workday. A `thrown-off` activity can be on no `throwsOff` list, such as when only the project finish moved its late dates.
 
-A `stale` activity most likely means someone changed the file and didn't press F9. It could also be a bug in OpenCPM, so show the user what doesn't fit. An `unexplained` one is a clue that OpenCPM has a bug or something in the file isn't right. Either way, have the user press F9 in P6, export the file again and compare again. If the result is the same, open a GitHub issue.
+A `stale` activity most likely means someone changed the file and didn't press F9. It could also be a bug in OpenCPM, so show the user what doesn't fit. The comparison sets each conflict aside, using P6's duration in place of a changed one, so that one edit doesn't make the activities around it differ. They can be `matches` while `calculate` gives them other dates.
+
+An `unexplained` activity is a clue that OpenCPM has a bug or something in the file isn't right. For either one, have the user press F9 in P6, export the file again and compare again. If the result is the same, open a GitHub issue.
 
 `compareWithP6` doesn't promise to catch every file edited without F9. The early and late dates come from the last F9. Everything else, actual dates included, is what the file says now. An edit that moves no compared date can leave no sign, and some edits don't show up as `stale`:
 
 - **An edit that loosens the schedule**, such as a deleted relationship, a shorter lag, a removed constraint or an earlier data date. P6's dates are still possible, so it shows up as `unexplained`.
-- **A changed calendar**, such as an added holiday. An activity whose late dates span the changed day is `stale`, with a duration conflict. One whose late dates don't can be `unexplained`.
+- **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity is `stale`, with a duration conflict. Others can be `unexplained`.
 - **Actual dates entered without F9.** The activity itself is complete or in progress, and the ones after it can be `unexplained`.
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
 - **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.

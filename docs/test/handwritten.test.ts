@@ -315,7 +315,7 @@ describe("Importing from P6", () => {
 describe("Checking against P6", () => {
   const checking = readPage("checking-against-p6.mdx");
 
-  test("imports the reader's own export, checks it, schedules it and compares every date, never naming the clinic", () => {
+  test("imports the reader's own export, checks it, schedules it and compares the dates, never naming the clinic", () => {
     assert.deepEqual(linesOf(checking), [
       "npx opencpm import p6-xml my-schedule.xml my-schedule",
       "npx opencpm check my-schedule",
@@ -346,7 +346,8 @@ describe("Checking against P6", () => {
     });
 
   test("the script lists an activity whose duration changed without F9, as the page shows it", () => {
-    const [, , , , , ...listed] = checkDatesAfter(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0");
+    const [matches, stale, , , , ...listed] = checkDatesAfter(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0");
+    assert.deepEqual([matches, stale], ["matches       5", "stale         1"]);
     assert.equal(listed.length, 1);
     assert.ok(checking.includes(`\`${listed[0]}\``), listed[0]);
   });

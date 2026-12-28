@@ -25,17 +25,12 @@ const imports = globSync(["packages/*/{test,testkit}/**/*.ts", "docs/test/**/*.t
   .flatMap(importsOf);
 
 const calculatesWithoutHelper = imports.filter(({ name, fromHelper }) => /^calculate(With\w*)?$/.test(name) && !fromHelper);
-const isInTestkit = ({ file }) => file.split("/")[2] === "testkit";
 
 const filesOf = (found) => [...new Set(found.map(({ file }) => file))].sort();
 
-test("every test that calculates gets calculate from the helper that checks the calculation's rules", () => {
+test("every test or testkit that calculates gets calculate from the helper that checks the calculation's rules", () => {
   assert.ok(imports.some(({ name, fromHelper }) => name === "calculate" && fromHelper));
-  assert.deepEqual(filesOf(calculatesWithoutHelper.filter((found) => !isInTestkit(found))), []);
-});
-
-test("no testkit calculates", () => {
-  assert.deepEqual(filesOf(calculatesWithoutHelper.filter(isInTestkit)), []);
+  assert.deepEqual(filesOf(calculatesWithoutHelper), []);
 });
 
 test("only the tests that time the calculation, or check the rules themselves, calculate without the helper's check", () => {

@@ -21,7 +21,7 @@ npx opencpm import p6-xml my-schedule.xml my-schedule
 
 The last word names a new folder for the `.cpm` files.
 
-Read what the import prints. A "Changed on the way in" line names activities OpenCPM can't hold as P6 does yet, such as a Resource Dependent activity or an expected finish date. Those activities can differ from P6, and the import tells you which ones before you compare anything.
+Read what the import prints. A "Changed on the way in" line counts what OpenCPM can't hold as P6 does yet, such as Resource Dependent activities or expected finish dates. Those activities can differ from P6.
 
 ## 3. Schedule it
 
@@ -39,9 +39,9 @@ npx opencpm schedule my-schedule
 
 The [schedule page](/commands/schedule) shows what it prints.
 
-## 4. Compare every date
+## 4. Compare the dates
 
-A P6 XML file still holds the dates P6 calculated at its last F9. This script calculates the schedule and compares every early and late date in the file with OpenCPM's. Save it as `check-dates.mjs` in your work folder:
+A P6 XML file still holds the dates P6 calculated at its last F9. This script calculates the schedule and compares the early and late dates in the file with OpenCPM's. Save it as `check-dates.mjs` in your work folder:
 
 ```js check-dates.mjs
 import { readFileSync } from "node:fs";
@@ -103,10 +103,10 @@ This output is from a small schedule where every date matches. Under the counts,
 Every activity gets one of five results:
 
 - **matches.** Every date P6 stored is OpenCPM's date, to the minute.
-- **stale.** P6's dates aren't possible with what the file says now. The script names what doesn't fit: a duration, a relationship, a constraint or the data date. Most likely someone changed it and didn't press F9.
+- **stale.** P6's dates aren't possible with what the file says now. The script names what doesn't fit: a duration, a relationship, a constraint or the data date. Most likely someone changed it and didn't press F9. The script sets that change aside for the activities around it, so they can match here while step 3 gives them other dates.
 - **unexplained.** The dates differ, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule without F9, such as a deleted relationship or a shorter lag, shows up here too.
-- **thrown-off.** The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it. Look at the unexplained one first.
-- **not-compared.** The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet: a level of effort, an As Late As Possible activity, or one on the "Changed on the way in" list from step 2 as Resource Dependent, with an expected finish date, or suspended. In a schedule set to Actual Dates, that's every activity. [Limitations](/limitations) lists what isn't calculated yet.
+- **thrown-off.** The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it, or it moved the project finish. Look at the unexplained one first.
+- **not-compared.** The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet: a level of effort, an As Late As Possible activity, or one that's Resource Dependent, suspended, or has an expected finish date in P6. In a schedule set to Actual Dates, or to compute SS lag from the actual start, that's every activity. [Limitations](/limitations) lists what isn't calculated yet.
 
 For a stale or unexplained activity, press F9 in P6, export again and run the script again. If it's still there, open a GitHub issue with the Activity ID, P6's date and OpenCPM's date.
 

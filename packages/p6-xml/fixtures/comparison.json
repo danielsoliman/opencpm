@@ -1,0 +1,479 @@
+{
+  "p01": {
+    "results": {
+      "matches": 959,
+      "not-compared": 291
+    },
+    "notCompared": {
+      "complete": 159,
+      "C0910": 5,
+      "resource-dependent": 118,
+      "expected-finish": 9
+    },
+    "matchedDates": {
+      "earlyStart": 959,
+      "earlyFinish": 959,
+      "lateStart": 959,
+      "lateFinish": 959
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p02": {
+    "results": {
+      "matches": 957,
+      "not-compared": 293
+    },
+    "notCompared": {
+      "complete": 160,
+      "C0910": 5,
+      "resource-dependent": 118,
+      "expected-finish": 10
+    },
+    "matchedDates": {
+      "earlyStart": 957,
+      "earlyFinish": 957,
+      "lateStart": 957,
+      "lateFinish": 957
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p03": {
+    "results": {
+      "matches": 941,
+      "not-compared": 309
+    },
+    "notCompared": {
+      "complete": 178,
+      "C0910": 5,
+      "resource-dependent": 113,
+      "expected-finish": 13
+    },
+    "matchedDates": {
+      "earlyStart": 941,
+      "earlyFinish": 941,
+      "lateStart": 941,
+      "lateFinish": 941
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p04": {
+    "results": {
+      "matches": 585,
+      "not-compared": 277
+    },
+    "notCompared": {
+      "complete": 257,
+      "C0910": 9,
+      "C0911": 5,
+      "expected-finish": 6
+    },
+    "matchedDates": {
+      "earlyStart": 585,
+      "earlyFinish": 585,
+      "lateStart": 585,
+      "lateFinish": 585
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p05": {
+    "results": {
+      "matches": 584,
+      "not-compared": 310
+    },
+    "notCompared": {
+      "complete": 292,
+      "C0910": 9,
+      "C0911": 5,
+      "expected-finish": 4
+    },
+    "matchedDates": {
+      "earlyStart": 584,
+      "earlyFinish": 584,
+      "lateStart": 584,
+      "lateFinish": 584
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p06": {
+    "results": {
+      "matches": 554,
+      "not-compared": 345
+    },
+    "notCompared": {
+      "complete": 325,
+      "C0910": 9,
+      "C0911": 5,
+      "expected-finish": 6
+    },
+    "matchedDates": {
+      "earlyStart": 539,
+      "earlyFinish": 546,
+      "lateStart": 539,
+      "lateFinish": 546
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p07": {
+    "results": {
+      "matches": 544,
+      "not-compared": 428
+    },
+    "notCompared": {
+      "complete": 406,
+      "C0910": 12,
+      "C0911": 1,
+      "expected-finish": 8,
+      "suspend-resume": 1
+    },
+    "matchedDates": {
+      "earlyStart": 529,
+      "earlyFinish": 536,
+      "lateStart": 529,
+      "lateFinish": 536
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p08": {
+    "results": {
+      "matches": 514,
+      "stale": 5,
+      "not-compared": 191
+    },
+    "notCompared": {
+      "complete": 185,
+      "C0911": 5,
+      "no-p6-dates": 1
+    },
+    "matchedDates": {
+      "earlyStart": 509,
+      "earlyFinish": 513,
+      "lateStart": 509,
+      "lateFinish": 513
+    },
+    "stale": [
+      {
+        "id": "P1-PC-NWE",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 11520,
+            "p6Minutes": 12000
+          }
+        ]
+      },
+      {
+        "id": "P1-PC-TN",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 8160,
+            "p6Minutes": 8640
+          }
+        ]
+      },
+      {
+        "id": "P1-PC-TS",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 5760,
+            "p6Minutes": 6240
+          }
+        ]
+      },
+      {
+        "id": "TM10-270",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 2400,
+            "p6Minutes": 2880
+          }
+        ]
+      },
+      {
+        "id": "TS10-180",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 7200,
+            "p6Minutes": 7680
+          }
+        ]
+      }
+    ],
+    "unexplained": []
+  },
+  "p09": {
+    "results": {
+      "matches": 585,
+      "not-compared": 210
+    },
+    "notCompared": {
+      "complete": 201,
+      "C0911": 4,
+      "no-p6-dates": 5
+    },
+    "matchedDates": {
+      "earlyStart": 585,
+      "earlyFinish": 585,
+      "lateStart": 585,
+      "lateFinish": 585
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p10": {
+    "results": {
+      "matches": 587,
+      "stale": 3,
+      "not-compared": 224
+    },
+    "notCompared": {
+      "complete": 215,
+      "C0910": 4,
+      "C0911": 4,
+      "expected-finish": 1
+    },
+    "matchedDates": {
+      "earlyStart": 587,
+      "earlyFinish": 587,
+      "lateStart": 587,
+      "lateFinish": 587
+    },
+    "stale": [
+      {
+        "id": "A17559",
+        "conflicts": [
+          {
+            "kind": "relationship",
+            "predecessor": "A17549",
+            "type": "FS"
+          }
+        ]
+      },
+      {
+        "id": "A17569",
+        "conflicts": [
+          {
+            "kind": "relationship",
+            "predecessor": "A17559",
+            "type": "FS"
+          }
+        ]
+      },
+      {
+        "id": "A17729",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 20160,
+            "p6Minutes": 9120
+          }
+        ]
+      }
+    ],
+    "unexplained": []
+  },
+  "p11": {
+    "results": {
+      "matches": 560,
+      "stale": 2,
+      "not-compared": 252,
+      "unexplained": 1,
+      "thrown-off": 8
+    },
+    "notCompared": {
+      "complete": 240,
+      "C0910": 5,
+      "C0911": 5,
+      "expected-finish": 1,
+      "no-p6-dates": 1
+    },
+    "matchedDates": {
+      "earlyStart": 558,
+      "earlyFinish": 561,
+      "lateStart": 549,
+      "lateFinish": 552
+    },
+    "stale": [
+      {
+        "id": "A16629",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 1440,
+            "p6Minutes": 2400
+          }
+        ]
+      },
+      {
+        "id": "A16679",
+        "conflicts": [
+          {
+            "kind": "duration",
+            "scheduleMinutes": 960,
+            "p6Minutes": 2400
+          }
+        ]
+      }
+    ],
+    "unexplained": [
+      {
+        "id": "PH13-190",
+        "differences": [
+          {
+            "date": "lateStart",
+            "p6": "2026-09-02T08:00",
+            "opencpm": "2026-12-11T08:00",
+            "workMinutes": 33120
+          },
+          {
+            "date": "lateFinish",
+            "p6": "2026-09-09T16:00",
+            "opencpm": "2026-12-17T16:00",
+            "workMinutes": 33120
+          }
+        ],
+        "throwsOff": [
+          "PH13-100",
+          "PH13-120",
+          "PH13-130",
+          "PH13-140",
+          "PH13-150",
+          "PH13-160",
+          "PH13-170",
+          "PH13-180"
+        ]
+      }
+    ]
+  },
+  "p12": {
+    "results": {
+      "matches": 1803,
+      "not-compared": 359
+    },
+    "notCompared": {
+      "complete": 359
+    },
+    "matchedDates": {
+      "earlyStart": 1803,
+      "earlyFinish": 1803,
+      "lateStart": 1803,
+      "lateFinish": 1803
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p13": {
+    "results": {
+      "matches": 1563,
+      "not-compared": 1448
+    },
+    "notCompared": {
+      "complete": 1448
+    },
+    "matchedDates": {
+      "earlyStart": 1563,
+      "earlyFinish": 1563,
+      "lateStart": 1563,
+      "lateFinish": 1563
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p14": {
+    "results": {
+      "matches": 35
+    },
+    "notCompared": {},
+    "matchedDates": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p15": {
+    "results": {
+      "matches": 35
+    },
+    "notCompared": {},
+    "matchedDates": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p16": {
+    "results": {
+      "matches": 35
+    },
+    "notCompared": {},
+    "matchedDates": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p17": {
+    "results": {
+      "matches": 35
+    },
+    "notCompared": {},
+    "matchedDates": {
+      "earlyStart": 35,
+      "earlyFinish": 35,
+      "lateStart": 35,
+      "lateFinish": 35
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "p18": {
+    "results": {
+      "matches": 34,
+      "not-compared": 1
+    },
+    "notCompared": {
+      "complete": 1
+    },
+    "matchedDates": {
+      "earlyStart": 34,
+      "earlyFinish": 34,
+      "lateStart": 34,
+      "lateFinish": 34
+    },
+    "stale": [],
+    "unexplained": []
+  },
+  "clinic-from-p6": {
+    "results": {
+      "matches": 6
+    },
+    "notCompared": {},
+    "matchedDates": {
+      "earlyStart": 6,
+      "earlyFinish": 6,
+      "lateStart": 6,
+      "lateFinish": 6
+    },
+    "stale": [],
+    "unexplained": []
+  }
+}

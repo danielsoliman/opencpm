@@ -2,6 +2,8 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { RELATIONSHIP_TYPES, calculatedSchema } from "@opencpm/lang";
+import { compareWithP6, type P6Comparison } from "../src/compare/compareWithP6.ts";
+import type { P6Read, StoredDates } from "../src/read.ts";
 import { checkAgainstP6, droppedByHandFrom, summary } from "../testkit/check.ts";
 import { FIXTURES, P6_SCHEDULES, fixtureXml, readFixture } from "./fixtures.ts";
 
@@ -10,7 +12,57 @@ const fixtureFile = (name: string) => readFileSync(new URL(`../fixtures/${name}`
 const COUNTS: unknown = JSON.parse(fixtureFile("counts.json"));
 const DROPPED = droppedByHandFrom(JSON.parse(fixtureFile("dropped.json")));
 
-const committedCounts = (name: string) => (typeof COUNTS === "object" && COUNTS !== null ? Object.entries(COUNTS).find(([key]) => key === name)?.[1] : undefined);
+const COMPARISON: unknown = JSON.parse(fixtureFile("comparison.json"));
+
+const committedFor = (name: string, committed: unknown) => (typeof committed === "object" && committed !== null ? Object.entries(committed).find(([key]) => key === name)?.[1] : undefined);
+
+const DATES = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const satisfies readonly (keyof StoredDates)[];
+
+const storedDatesOf = (read: P6Read, id: string) => DATES.filter((date) => read.activities.get(id)?.stored[date] !== undefined);
+
+function matchedDates(read: P6Read, comparison: P6Comparison): (typeof DATES)[number][] {
+  switch (comparison.result) {
+    case "matches":
+      return storedDatesOf(read, comparison.id);
+    case "unexplained":
+    case "thrown-off":
+      return storedDatesOf(read, comparison.id).filter((date) => !comparison.differences.some((difference) => difference.date === date));
+    case "stale":
+    case "not-compared":
+      return [];
+  }
+}
+
+function reasonIn({ reason }: Extract<P6Comparison, { result: "not-compared" }>): string {
+  switch (reason.kind) {
+    case "complete":
+    case "no-p6-dates":
+      return reason.kind;
+    case "not-calculated":
+      return reason.code;
+    case "import-limitation":
+      return reason.limitation;
+  }
+}
+
+function tally(names: readonly string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const name of names) counts[name] = (counts[name] ?? 0) + 1;
+  return counts;
+}
+
+const withResult = <Result extends P6Comparison["result"]>(comparisons: readonly P6Comparison[], result: Result) =>
+  comparisons.filter((comparison): comparison is Extract<P6Comparison, { result: Result }> => comparison.result === result);
+
+function tallyOf(read: P6Read, comparisons: readonly P6Comparison[]) {
+  return {
+    results: tally(comparisons.map(({ result }) => result)),
+    notCompared: tally(withResult(comparisons, "not-compared").map(reasonIn)),
+    matchedDates: tally(comparisons.flatMap((comparison) => matchedDates(read, comparison))),
+    stale: withResult(comparisons, "stale").map(({ id, conflicts }) => ({ id, conflicts })),
+    unexplained: withResult(comparisons, "unexplained").map(({ id, differences, throwsOff }) => ({ id, differences, throwsOff })),
+  };
+}
 
 describe("AC 68 and AC 35: the P6 check", () => {
   for (const [name, read] of P6_SCHEDULES) {
@@ -18,7 +70,7 @@ describe("AC 68 and AC 35: the P6 check", () => {
       const result = checkAgainstP6(read(), DROPPED.get(name) ?? []);
       t.diagnostic(summary(name, result));
       assert.deepEqual(result.differences, []);
-      assert.deepEqual(result.counts, committedCounts(name));
+      assert.deepEqual(result.counts, committedFor(name, COUNTS));
       assert.ok(calculatedSchema.safeParse(result.calculated).success, "AC 35: the calculated JSON matches calculatedSchema");
     });
   }
@@ -30,6 +82,56 @@ describe("AC 68 and AC 35: the P6 check", () => {
   test("a dropped.json entry without a reason is refused", () => {
     assert.throws(() => droppedByHandFrom({ p01: [{ predecessor: "A", successor: "B", type: "FS" }] }), /reason/);
     assert.throws(() => droppedByHandFrom({ p01: [{ predecessor: "A", successor: "B", type: "XX", reason: "why" }] }), /relationship type/);
+  });
+});
+
+describe("compareWithP6 on every P6 schedule", () => {
+  for (const [name, read] of P6_SCHEDULES) {
+    test(`criterion 1: ${name} gives the committed results, reasons, matched dates, stale activities and unexplained ones`, () => {
+      assert.deepEqual(tallyOf(read(), compareWithP6(read())), committedFor(name, COMPARISON));
+    });
+  }
+
+  test("every schedule in comparison.json exists", () => {
+    assert.deepEqual(Object.keys(COMPARISON as object).sort(), P6_SCHEDULES.map(([name]) => name).sort());
+  });
+
+  const P11_LATE_DATES_FROM_ONE_RELATIONSHIP = ["PH13-100", "PH13-120", "PH13-130", "PH13-140", "PH13-150", "PH13-160", "PH13-170", "PH13-180", "PH13-190"].flatMap((id) => [
+    `${id} lateFinish`,
+    `${id} lateStart`,
+  ]);
+
+  for (const [name, read] of P6_SCHEDULES) {
+    test(`criterion 2: in ${name}, it matches the same dates as the old check${name === "p11" ? ", except the 18 late dates the old check gets by leaving out a relationship by hand" : ""}`, () => {
+      const old = checkAgainstP6(read(), DROPPED.get(name) ?? []);
+      const oldDifferences = new Set(old.differences.map(({ id, field }) => `${id} ${field}`));
+      const matchedByOld = read()
+        .schedule.activities.filter(({ id, progress }) => progress.status !== "complete" && !old.pins.has(id))
+        .flatMap(({ id }) => storedDatesOf(read(), id).map((date) => `${id} ${date}`))
+        .filter((date) => !oldDifferences.has(date));
+      const matchedByNew = new Set(compareWithP6(read()).flatMap((comparison) => matchedDates(read(), comparison).map((date) => `${comparison.id} ${date}`)));
+      assert.ok(matchedByNew.size > 0);
+      assert.deepEqual([...matchedByNew].filter((date) => !matchedByOld.includes(date)), []);
+      assert.deepEqual(matchedByOld.filter((date) => !matchedByNew.has(date)).sort(), name === "p11" ? P11_LATE_DATES_FROM_ONE_RELATIONSHIP : []);
+    });
+  }
+
+  test("criterion 3: p10's two added relationships are named on their successors", () => {
+    const stale = new Map(withResult(compareWithP6(readFixture("p10")), "stale").map(({ id, conflicts }) => [String(id), conflicts]));
+    assert.deepEqual(stale.get("A17559"), [{ kind: "relationship", predecessor: "A17549", type: "FS" }]);
+    assert.deepEqual(stale.get("A17569"), [{ kind: "relationship", predecessor: "A17559", type: "FS" }]);
+  });
+
+  test("criterion 4: p11's one unexplained activity throws off the eight before it", () => {
+    const unexplained = withResult(compareWithP6(readFixture("p11")), "unexplained");
+    assert.deepEqual(unexplained.map(({ id, throwsOff }) => ({ id, throwsOff })), [
+      { id: "PH13-190", throwsOff: ["PH13-100", "PH13-120", "PH13-130", "PH13-140", "PH13-150", "PH13-160", "PH13-170", "PH13-180"] },
+    ]);
+  });
+
+  test("criterion 22: only p11 has an unexplained activity", () => {
+    const withUnexplained = P6_SCHEDULES.filter(([, read]) => withResult(compareWithP6(read()), "unexplained").length > 0).map(([name]) => name);
+    assert.deepEqual(withUnexplained, ["p11"]);
   });
 });
 

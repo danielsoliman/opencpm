@@ -2,9 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
+import { compareWithP6 } from "../src/compare/compareWithP6.ts";
 import type { P6Path } from "../src/place.ts";
 import { importP6Xml, type P6ObjectId } from "../src/read.ts";
 import { readWbs, type P6Wbs } from "../src/wbs.ts";
+import { p6Dates, withConstraint, withoutConstraint, type P6Records } from "./p6Dates.ts";
 import { activity, element, p6, relationship, scheduleOf, wbs } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
@@ -49,9 +51,9 @@ function generated(count: number): Schedule {
   return schedule;
 }
 
-function assertScales(what: string, small: () => void, big: () => void) {
+function assertScales(what: string, small: () => void, big: () => void, maxRatio = MAX_TIME_RATIO) {
   const { smallMs, bigMs, ratio } = timeRatio(small, big, cpuMs);
-  assert.ok(ratio <= MAX_TIME_RATIO, `2,000 ${what} took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+  assert.ok(ratio <= maxRatio, `2,000 ${what} took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 }
 
 test(`exporting 20,000 activities takes at most ${MAX_TIME_RATIO} times as long as 2,000, and writes all 20,000`, () => {
@@ -118,5 +120,48 @@ for (const [what, file] of Object.entries(REFUSED)) {
     const big = file(20000);
     assertScales(what, () => importP6Xml(small), () => importP6Xml(big));
     assert.equal(importP6Xml(big).diagnostics.length, 20000);
+  });
+}
+
+const MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST = 18;
+
+type Comparable = { schedule: Schedule; activities: P6Records; unexplained: string[] };
+
+const untouched = (count: number): Comparable => {
+  const schedule = generated(count);
+  return { schedule, activities: p6Dates(schedule), unexplained: [] };
+};
+
+function withCauses(count: number, causes: number): Comparable {
+  const unexplained = Array.from({ length: causes }, (_, n) => `A${(n * count) / causes}`);
+  const schedule = generated(count);
+  const starts = p6Dates(schedule);
+  const daysLate = (id: string, n: number) => {
+    const at = new Date(`${starts.get(id)!.stored.earlyStart}Z`);
+    at.setUTCDate(at.getUTCDate() + 28 * (n + 1));
+    return at.toISOString().slice(0, 16);
+  };
+  const held = unexplained.reduce((constrained, id, n) => withConstraint(constrained, id, "start-on-or-after", daysLate(id, n)), schedule);
+  return { schedule: withoutConstraint(held, ...unexplained), activities: p6Dates(held), unexplained };
+}
+
+const COMPARED: Record<string, { comparable: (count: number) => Comparable; maxRatio: number }> = {
+  "untouched activities": { comparable: untouched, maxRatio: MAX_RATIO_WITHOUT_READING_A_WHOLE_LIST },
+  "activities behind one unexplained one": { comparable: (count) => withCauses(count, 1), maxRatio: MAX_TIME_RATIO },
+  "activities in a chain with 20 causes in a row": { comparable: (count) => withCauses(count, 20), maxRatio: MAX_TIME_RATIO },
+};
+
+for (const [what, { comparable, maxRatio }] of Object.entries(COMPARED)) {
+  test(`comparing 20,000 ${what} takes at most ${maxRatio} times as long as 2,000, and finds exactly the unexplained ones`, () => {
+    const small = comparable(2000);
+    const big = comparable(20000);
+    for (const { schedule, activities, unexplained } of [small, big]) {
+      const comparisons = compareWithP6({ schedule, activities });
+      assert.equal(comparisons.length, schedule.activities.length);
+      assert.deepEqual(comparisons.flatMap(({ id, result }) => (result === "unexplained" ? [String(id)] : [])).sort(), [...unexplained].sort());
+      const others = unexplained.length === 0 ? "matches" : "thrown-off";
+      assert.equal(comparisons.filter(({ result }) => result === others).length, schedule.activities.length - unexplained.length);
+    }
+    assertScales(what, () => compareWithP6(small), () => compareWithP6(big), maxRatio);
   });
 }

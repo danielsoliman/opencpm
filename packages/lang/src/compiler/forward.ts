@@ -26,12 +26,13 @@ function logicBounds(graph: Graph, index: number, early: readonly (Dates | undef
 export function forwardBounds(graph: Graph, index: number, shape: Shape, early: readonly (Dates | undefined)[]): DrivingBound[] {
   const node = graph.nodes[index]!;
   const bounds = logicBounds(graph, index, early);
-  const constraint = node.activity.constraint;
+  const { constraint, progress } = node.activity;
+  if (progress.status !== "not-started") return bounds;
   const driver: Driver = { kind: "constraint" };
   switch (constraint?.kind) {
     case "start-on":
     case "start-on-or-after":
-      if (node.activity.progress.status === "not-started") bounds.push({ side: "start", at: momentFrom(constraint.at), driver });
+      bounds.push({ side: "start", at: momentFrom(constraint.at), driver });
       break;
     case "finish-on":
     case "finish-on-or-after": {

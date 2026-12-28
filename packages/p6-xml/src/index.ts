@@ -5,3 +5,5 @@ export type { ExportResult, WarningDiagnostic } from "./write.ts";
 export type { NotRead } from "./fields.ts";
 export { summarizeNotRead } from "./notReadIssues.ts";
 export type { NotReadGroup, NotReadSummary } from "./notReadIssues.ts";
+export { compareWithP6 } from "./compare/compareWithP6.ts";
+export type { NotComparedReason, P6Comparison, P6Difference } from "./compare/compareWithP6.ts";

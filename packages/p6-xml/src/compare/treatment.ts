@@ -1,0 +1,84 @@
+import {
+  activityLimitations,
+  momentFrom,
+  type Activity,
+  type ActivityLimitation,
+  type Calculated,
+  type Dates,
+  type Diagnostic,
+  type LimitationCode,
+  type LocalDateTime,
+} from "@opencpm/lang";
+import { LIMITATION_ISSUES, type CpmIssue, type RecordedLimitation, type StoredDates } from "../read.ts";
+
+export type CodeTreatments = Record<ActivityLimitation, "no-dates" | "held"> & Record<Exclude<LimitationCode, ActivityLimitation>, "no-effect-on-dates" | "stops-everything">;
+export type ImportTreatments = Record<RecordedLimitation, "held">;
+
+const CODE_TREATMENTS = {
+  C0910: "no-dates",
+  C0911: "held",
+  C0913: "no-effect-on-dates",
+  C0915: "stops-everything",
+  C0916: "stops-everything",
+} as const satisfies CodeTreatments;
+
+const IMPORT_TREATMENTS = {
+  "resource-dependent": "held",
+  "expected-finish": "held",
+  "suspend-resume": "held",
+} as const satisfies ImportTreatments;
+
+const IMPORT_LIMITATIONS = Object.keys(IMPORT_TREATMENTS) as RecordedLimitation[];
+
+export const isRecordedLimitation = (value: unknown): value is RecordedLimitation => IMPORT_LIMITATIONS.some((limitation) => limitation === value);
+
+/** Why an activity's dates weren't compared, by `kind`: it's `complete`, P6 stored no dates for it or only some (`no-p6-dates`), OpenCPM doesn't calculate it yet (`not-calculated`, with the `code` that says why), or the import left out something its dates depend on (`import-limitation`). */
+export type NotComparedReason =
+  | { kind: "complete" }
+  | { kind: "no-p6-dates" }
+  | { kind: "not-calculated"; code: Diagnostic["code"] }
+  | { kind: "import-limitation"; limitation: RecordedLimitation; issue: CpmIssue };
+
+export type P6Record = { limitations: readonly RecordedLimitation[]; stored: StoredDates };
+export type P6Dates = { early: Dates; late: Dates };
+
+export type Treatment =
+  | { kind: "complete" }
+  | { kind: "left-out"; reason: NotComparedReason }
+  | { kind: "no-dates"; reason: NotComparedReason }
+  | { kind: "held"; reason: NotComparedReason; dates: P6Dates }
+  | { kind: "compared"; dates: P6Dates };
+
+function pairOf(start: LocalDateTime | undefined, finish: LocalDateTime | undefined): Dates | undefined {
+  if (start === undefined || finish === undefined || finish < start) return undefined;
+  return { start: momentFrom(start), finish: momentFrom(finish) };
+}
+
+function p6DatesOf(activity: Activity, { earlyStart, earlyFinish, lateStart, lateFinish }: StoredDates): P6Dates | undefined {
+  const oneDateIsEnough = activity.kind === "milestone";
+  const early = oneDateIsEnough ? pairOf(earlyStart ?? earlyFinish, earlyFinish ?? earlyStart) : pairOf(earlyStart, earlyFinish);
+  const late = oneDateIsEnough ? pairOf(lateStart ?? lateFinish, lateFinish ?? lateStart) : pairOf(lateStart, lateFinish);
+  return early && late && { early, late };
+}
+
+export function treatmentOf(activity: Activity, { limitations, stored }: P6Record): Treatment {
+  if (activity.progress.status === "complete") return { kind: "complete" };
+  const causes = [
+    ...activityLimitations(activity).map((code) => ({ treatment: CODE_TREATMENTS[code], reason: { kind: "not-calculated", code } as const })),
+    ...IMPORT_LIMITATIONS.filter((limitation) => limitations.includes(limitation)).map((limitation) => ({
+      treatment: IMPORT_TREATMENTS[limitation],
+      reason: { kind: "import-limitation", limitation, issue: LIMITATION_ISSUES[limitation] } as const,
+    })),
+  ];
+  const withoutDates = causes.find(({ treatment }) => treatment === "no-dates");
+  if (withoutDates) return { kind: "no-dates", reason: withoutDates.reason };
+  const [cause] = causes;
+  const dates = p6DatesOf(activity, stored);
+  if (!dates) return { kind: "left-out", reason: cause?.reason ?? { kind: "no-p6-dates" } };
+  return cause ? { kind: "held", reason: cause.reason, dates } : { kind: "compared", dates };
+}
+
+const stopsEverything = (diagnostic: Diagnostic) =>
+  diagnostic.severity === undefined || (diagnostic.severity === "limitation" && CODE_TREATMENTS[diagnostic.code] === "stops-everything");
+
+export const stopCode = ({ calculated, diagnostics }: Calculated): Diagnostic["code"] | undefined => (calculated ? undefined : diagnostics.find(stopsEverything)?.code);

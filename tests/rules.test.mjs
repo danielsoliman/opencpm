@@ -68,6 +68,7 @@ const RULES = [
     files: /^packages\/p6-xml\/src\/.*\.ts$/,
     pattern: /\bthrow\b(?!\s+new\s+P6FileError\b)/g,
     allowed: [
+      "packages/p6-xml/src/compare/compareWithP6.ts: throw new TypeError(`compareWithP6 needs the read importP6Xml returns: ${wrong}`);",
       "packages/p6-xml/src/notReadIssues.ts: if (Object.prototype.toString.call(report) !== \"[object Object]\") throw new TypeError(`${needs}, not ${describeValue(report)}`);",
       "packages/p6-xml/src/notReadIssues.ts: if (bad) throw new TypeError(`${needs}, not ${describeValue(bad[1])} for ${bad[0]}`);",
       "packages/p6-xml/src/read.ts: if (typeof xml !== \"string\") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);",

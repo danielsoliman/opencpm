@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { REAL_EXPORTS, TALLIED, TOTAL_MATCHED } from "../../p6-xml/testkit/matchedDates.ts";
 import { readProjectFolder } from "../src/readProjectFolder.ts";
 
 const ROOT = join(import.meta.dirname, "../../..");
@@ -44,4 +45,9 @@ test("the example folder's calculated.json, which README links to, is what openc
     stdout,
     `${committed} is out of date: run pnpm docs:generate`,
   );
+});
+
+test("README's match claim is the tally of the P6 exports in the tests", () => {
+  assert.ok(README.includes(`The tests load ${REAL_EXPORTS.length} real P6 exports`));
+  assert.ok(README.includes(`All ${TOTAL_MATCHED.toLocaleString("en-US")} compared dates in ${TALLIED.length} of them match P6 to the minute. The ${REAL_EXPORTS.length}th is left out`));
 });

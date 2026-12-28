@@ -6,7 +6,8 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { NODE_RANGE_IN_WORDS } from "opencpm/node-range";
 import { calculate } from "../../packages/lang/test/helpers/calculate.ts";
-import p6Counts from "../../packages/p6-xml/fixtures/counts.json" with { type: "json" };
+import comparison from "../../packages/p6-xml/fixtures/comparison.json" with { type: "json" };
+import { MATCHED_DATES, TOTAL_MATCHED } from "../../packages/p6-xml/testkit/matchedDates.ts";
 import { PACKAGE_MANIFEST, REPO } from "../gen/pages.ts";
 import { run, withRunFolder } from "../gen/run.ts";
 import {
@@ -159,19 +160,13 @@ describe("the landing page", () => {
     }
   });
 
-  test("the P6 comparison counts the real exports and excludes the sample clinic and the out-of-sequence test schedule", () => {
-    const { "clinic-from-p6": clinic, p14, p15, p16, p17, p18, ...exports } = p6Counts;
-    for (const testSchedule of [p14, p15, p16, p17]) assert.deepEqual(Object.values(testSchedule.compared), [35, 35, 35, 35]);
-    assert.deepEqual(Object.values(p18.compared), [34, 34, 34, 34]);
-    const matched = (field: keyof typeof clinic.compared) =>
-      Object.values(exports).reduce((sum, { compared }) => sum + compared[field], 0).toLocaleString("en-US");
-    const total = Object.values(exports).flatMap(({ compared }) => Object.values(compared)).reduce((sum, count) => sum + count, 0);
-    assert.ok(landing.includes(`<b>${total.toLocaleString("en-US")}</b>`));
+  test("the P6 comparison shows the tally of the real exports, in all and by column", () => {
+    const shown = (count: number) => `<b>${count.toLocaleString("en-US")}</b>`;
+    assert.ok(landing.includes(shown(TOTAL_MATCHED)));
     assert.ok(landing.includes("Every one matches to the minute."));
-    for (const [column, field] of [["Early start", "earlyStart"], ["Early finish", "earlyFinish"], ["Late start", "lateStart"], ["Late finish", "lateFinish"]] as const) {
-      assert.ok(landing.includes(`<span>${column}</span><b>${matched(field)}</b>`), column);
+    for (const [column, date] of [["Early start", "earlyStart"], ["Early finish", "earlyFinish"], ["Late start", "lateStart"], ["Late finish", "lateFinish"]] as const) {
+      assert.ok(landing.includes(`<span>${column}</span>${shown(MATCHED_DATES[date])}`), column);
     }
-    assert.ok(Object.keys(exports).length > 0);
     assert.ok(linksTo(landing, "/checking-against-p6"));
   });
 
@@ -263,9 +258,9 @@ describe("Why your AI needs OpenCPM", () => {
     const withStatus = (status: string) => activities.filter((activity) => activity.progress.status === status).length;
     assert.equal(project.dataDate, "2026-06-17T00:00");
     assert.ok(why.includes(`${activities.length} activities, ${withStatus("complete")} complete and ${withStatus("in-progress")} in progress, with a data date of June 17, 2026`));
-    const { compared } = p6Counts.p09;
-    assert.ok(Object.values(compared).every((count) => count === compared.earlyStart));
-    assert.ok(why.includes(`scored the answers against ${(4 * compared.earlyStart).toLocaleString("en-US")} of them`));
+    const { matchedDates } = comparison.p09;
+    assert.ok(Object.values(matchedDates).every((count) => count === matchedDates.earlyStart));
+    assert.ok(why.includes(`scored the answers against ${(4 * matchedDates.earlyStart).toLocaleString("en-US")} of them`));
     const calculated = calculate(read.schedule);
     const p6Dated = activities.filter(
       (activity) => activity.progress.status !== "complete" && activity.constraint?.kind !== "as-late-as-possible" && read.activities.get(activity.id)?.stored.earlyStart !== undefined,
@@ -276,7 +271,7 @@ describe("Why your AI needs OpenCPM", () => {
       assert.ok(result?.result === "scheduled" && stored, activity.id);
       return (["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const).filter((field) => result[field] === stored[field]);
     });
-    assert.equal(matched.length, 4 * compared.earlyStart);
+    assert.equal(matched.length, 4 * matchedDates.earlyStart);
     assert.ok(why.includes(`OpenCPM matched all ${matched.length.toLocaleString("en-US")} of P6's dates.`));
   });
 

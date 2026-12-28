@@ -19,7 +19,7 @@ npx opencpm import p6-xml <file.xml> <new-folder>
 npx opencpm export p6-xml <folder>
 ```
 
-`check` prints the diagnostics, the finish, the activity count and the critical path. `schedule` prints the calculated JSON, as P6's F9 would calculate it. `import p6-xml` turns a P6 XML file into `.cpm` files in a new or empty folder, and lists what it didn't bring in. `export p6-xml` prints the schedule as P6 XML for P6 to import and calculate.
+`check` prints the diagnostics, the finish, the activity count, the critical path, and a list of the expected finishes when there are any. `schedule` prints the calculated JSON, as P6's F9 would calculate it. `import p6-xml` turns a P6 XML file into `.cpm` files in a new or empty folder, and lists what it didn't bring in. `export p6-xml` prints the schedule as P6 XML for P6 to import and calculate.
 
 ## 2. Read a folder and calculate it
 

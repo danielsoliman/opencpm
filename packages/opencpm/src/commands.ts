@@ -49,7 +49,7 @@ export const COMMANDS = [
   command({
     name: "check",
     arguments: [{ name: "folder", kind: "existing-folder" }],
-    summary: "check the schedule: diagnostics, finish, activity count and critical path",
+    summary: "check the schedule: diagnostics, finish, activity count, critical path and expected finishes",
     run: (arg) => calculateFolder("check", arg("folder")),
   }),
   command({

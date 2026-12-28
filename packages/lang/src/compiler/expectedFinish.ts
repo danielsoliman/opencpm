@@ -10,20 +10,19 @@ export type ExpectedFinish = { activity: Activity; index: number; expectedFinish
 
 const spoken = (at: LocalDateTime) => at.replace("T", " ");
 
-function expectedFinishes({ activities }: Schedule): ExpectedFinish[] {
-  return activities.flatMap((activity, index) => {
-    const expectedFinish = expectedFinishOf(activity);
-    return expectedFinish === undefined ? [] : [{ activity, index, expectedFinish }];
-  });
-}
-
 const byDateThenId = (a: ExpectedFinish, b: ExpectedFinish) =>
   a.expectedFinish === b.expectedFinish ? (a.activity.id < b.activity.id ? -1 : 1) : a.expectedFinish < b.expectedFinish ? -1 : 1;
 
+export function expectedFinishes({ activities }: Schedule): ExpectedFinish[] {
+  const found = activities.flatMap((activity, index) => {
+    const expectedFinish = expectedFinishOf(activity);
+    return expectedFinish === undefined ? [] : [{ activity, index, expectedFinish }];
+  });
+  return found.sort(byDateThenId);
+}
+
 export const passedExpectedFinishes = (schedule: Schedule): ExpectedFinish[] =>
-  expectedFinishes(schedule)
-    .filter(({ expectedFinish }) => expectedFinish <= schedule.project.dataDate)
-    .sort(byDateThenId);
+  expectedFinishes(schedule).filter(({ expectedFinish }) => expectedFinish <= schedule.project.dataDate);
 
 export const passedExpectedFinishWarnings = (schedule: Schedule): Diagnostic[] =>
   passedExpectedFinishes(schedule).map(({ activity, index, expectedFinish }) => ({

@@ -389,6 +389,11 @@ describe("Checking against P6", () => {
     assert.ok(constraint.includes("A1030 stale: constraint start-on-or-after"), constraint.join("\n"));
   });
 
+  test("the script names an expected finish entered without F9", () => {
+    const listed = checkDatesAfter(/(?=<Id>A1020<\/Id>)/, "<ExpectedFinishDate>2027-01-20T16:00:00</ExpectedFinishDate>");
+    assert.ok(listed.includes("A1020 stale: expected finish 2027-01-20T16:00"), listed.join("\n"));
+  });
+
   test("the script lists the dates of the activity a deleted relationship moved, as unexplained", () => {
     const listed = checkDatesAfter(/<Relationship>(?:(?!<\/Relationship>)[\s\S])*<SuccessorActivityObjectId>2837329<[\s\S]*?<\/Relationship>/, "");
     assert.ok(listed.includes("A1030 unexplained: earlyStart is 2027-01-08T07:00 in P6, 2027-01-04T07:00 in OpenCPM"), listed.join("\n"));

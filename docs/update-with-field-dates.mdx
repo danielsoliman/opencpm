@@ -251,7 +251,7 @@ The warning is gone. The footings have 4 days remaining and are on the critical 
 
 ## Expected Finish
 
-An Expected Finish is the date the field says an activity will finish. You enter the date, and OpenCPM works out the remaining duration: the work time from the activity's early start to that date. The date stays put when the data date or the logic moves, and the remaining duration changes to fit it. On a milestone, a date later than its logic moves it there, and an earlier one does nothing.
+An Expected Finish is the date the field says an activity will finish. You enter the date, and OpenCPM works out the remaining duration: the work time from the activity's early start to that date, before any FF or SF moves it later. The date stays put when the data date or the logic moves, and the remaining duration changes to fit it. On a milestone, a date later than its logic moves it there, and an earlier one does nothing.
 
 ### What to watch for
 
@@ -261,7 +261,7 @@ An Expected Finish is the date the field says an activity will finish. You enter
 
 | Setting | What happens to the activity |
 | -- | -- |
-| Retained Logic | Its remaining work waits for the predecessor, so it gets shorter and still finishes on its date. If it can't start until after the date, it has 0 days remaining. |
+| Retained Logic | Its remaining work waits for the predecessor. If that delays its start, it gets shorter and still finishes on its date. If it can't start until after the date, it has 0 days remaining. |
 | Progress Override | It ignores the predecessor and keeps its days. |
 
 **An FF or SF can hold it past its date.** The activity isn't shortened. It finishes late, and you get C0706, or the red warning if the date isn't after the data date.

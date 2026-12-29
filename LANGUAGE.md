@@ -211,12 +211,12 @@ M2060 "Storm Drain Complete" milestone finish
     expected-finish 2027-03-09
 ```
 
-- OpenCPM works out the remaining duration: the work time from the activity's early start to the date, on its calendar. When the data date moves, the remaining duration changes and the date stays.
+- OpenCPM works out the remaining duration: the work time from the activity's early start to the date, on its calendar, before any FF or SF moves it later. When the data date moves, the remaining duration changes and the date stays.
 - Use it for the date the field expects to finish, never for a date the project has to meet, such as an owner's or a permit's. An expected finish changes the duration to fit the date, so it can't show that the work won't fit. A `finish-on-or-before` constraint leaves the duration alone and shows a miss as negative float.
 - A milestone moves to its date when its logic would let it happen earlier. A date earlier than its logic doesn't move it.
 - A date on a weekend or a holiday finishes the activity on the workday before.
 - Write `remaining` or `expected-finish`, never both. An activity or milestone that's `as-late-as-possible` can't have an expected finish, because P6 ignores it there. A level of effort can't have one either.
-- When an activity in progress has an FS predecessor that isn't complete, `out-of-sequence` decides what a slip does. Under `retained-logic` its remaining work waits for the predecessor, so it gets shorter and still finishes on its date. Under `progress-override` it ignores the predecessor and keeps its days.
+- When an activity in progress has an FS predecessor that isn't complete, `out-of-sequence` decides what a slip does. Under `retained-logic` its remaining work waits for the predecessor. If that delays its start, it gets shorter and still finishes on its date, or has 0 days remaining if it can't start until after the date. Under `progress-override` it ignores the predecessor and keeps its days.
 - An FF or SF doesn't shorten an activity: when one needs a later finish, the activity finishes late.
 - A `finish-on` or `finish-on-or-after` constraint doesn't move the early dates of an activity or milestone that has an expected finish, but `finish-on` still limits its late finish. A `start-on` or `start-on-or-after` constraint still moves a milestone, and holds the start of an activity that hasn't started.
 - When the activity finishes, replace the date with `progress complete <start> <finish>`, or `progress complete <date>` on a milestone.

@@ -44,8 +44,8 @@ One warning needs an answer from the user: C0705, an activity that isn't complet
 
 Show the user C0706 and C0707 too:
 
-- **C0706:** logic or a start constraint holds an activity past its expected finish. If it can't start until after the date, it also has 0 days remaining, and the dates after it are too early.
-- **C0707:** an activity that hasn't started has an expected finish. If a predecessor slips, it gets shorter instead of finishing later, so the activities after it don't show the delay. Recommend a duration instead.
+- **C0706:** logic or a start constraint holds an activity past its expected finish. If its start is held until after the date, it also has 0 days remaining, and the dates after it are too early. If an FF or SF holds its finish, it keeps its remaining duration and finishes late.
+- **C0707:** an activity that hasn't started has an expected finish. If a predecessor delays its start, it gets shorter instead of finishing later, so its FS successors don't show the delay. Recommend a duration instead.
 
 ## 3. Print the critical path with total float
 

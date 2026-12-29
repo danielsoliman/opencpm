@@ -321,7 +321,7 @@ describe("criterion 12: the warnings", () => {
       calculatedWith(activities, options)
         .diagnostics.filter(({ code }) => code === "C0707")
         .map(({ severity, message }) => `${severity} ${message}`);
-    const setsItsDuration = (date: string) => [`warning A hasn't started, so its expected finish, ${date}, sets its duration: if a predecessor slips, it gets shorter instead of finishing later`];
+    const setsItsDuration = (date: string) => [`warning A hasn't started, so its expected finish, ${date}, sets its duration: if a predecessor delays its start, it gets shorter instead of finishing later`];
 
     test("is given whether or not it finishes on its date, beside C0705 and C0706", () => {
       assert.deepEqual(notStarted(toCome("2027-03-19")), setsItsDuration("2027-03-19 16:00"));

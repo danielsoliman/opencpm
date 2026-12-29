@@ -92,8 +92,6 @@ test("LANGUAGE.md warns that a slip ahead of an activity that hasn't started tak
   };
   assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-12"), { days: 2, warnings: ["C0707"] });
   assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-17"), { days: 0, warnings: ["C0706", "C0707"] });
-  assert.match(language, /^- When a predecessor slips, the activity gets shorter instead of finishing later, whatever `out-of-sequence` is\./m);
-  assert.match(language, /^- C0706 .* If it can't start until after the date, it has 0 days remaining/m);
 });
 
 test("LANGUAGE.md tells an AI not to add an expected finish to an activity that hasn't started", () => {

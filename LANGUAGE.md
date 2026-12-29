@@ -221,7 +221,7 @@ M2060 "Storm Drain Complete" milestone finish
 - A `finish-on` or `finish-on-or-after` constraint doesn't move the early dates of an activity or milestone that has an expected finish, but `finish-on` still limits its late finish. A `start-on` or `start-on-or-after` constraint still moves a milestone, and holds the start of an activity that hasn't started.
 - When the activity finishes, replace the date with `progress complete <start> <finish>`, or `progress complete <date>` on a milestone.
 - To go back to a duration, replace the date on the `progress` line with `remaining` and the remaining duration `opencpm check` lists, unless it's 0.
-- C0706 is a warning that logic or a start constraint holds the activity past its date. If it can't start until after the date, it has 0 days remaining, so work that hasn't been done takes no time. Tell the user which activity and how many days it has left, and ask whether the date or the logic is wrong. Don't change either one to clear the warning.
+- C0706 is a warning that logic or a start constraint holds the activity past its date. If an FS, an SS or a start constraint holds its start until after the date, it has 0 days remaining, so work that hasn't been done takes no time. If an FF or SF holds its finish, it keeps its remaining duration and finishes late. Tell the user which activity and how many days it has left, and ask whether the date or the logic is wrong. Don't change either one to clear the warning.
 - C0705 is a red warning, printed above everything else: the date isn't after the data date, and the activity isn't complete. It has 0 days remaining, so unfinished work looks finished. A check that shows C0705 isn't finished, even though it exits 0. Ask the scheduler for a new date, or whether the activity is complete. Never make up a date, and never write in a remaining duration of 0.
 
 An activity that hasn't started can have an expected finish too, because P6 files do. Don't add one unless the user asks for it. If the field gives you a finish date for work that hasn't started, ask when it will start and how long it will take, then update its duration or its logic. It goes on a line of its own:
@@ -233,7 +233,7 @@ A2070 "Backfill Storm Drain" 5d
 ```
 
 - The date sets the duration, and the one on the first line isn't used while the date is there. The backfill above is 7 days, not 5. The results show 7 as its planned duration too.
-- When a predecessor slips, the activity gets shorter instead of finishing later, whatever `out-of-sequence` is. The activities after it don't show the delay until it can't start before its date.
+- When a predecessor delays its start, the activity gets shorter instead of finishing later, whatever `out-of-sequence` is. Its FS successors don't show the delay until it can't start before its date.
 - C0707 warns about each one. Tell the user, and recommend a duration instead. Don't delete the date to clear the warning unless they agree. Deleting the line brings back the duration on the first line.
 - When the activity starts, move its date onto the `progress` line. A date left on its own line is then an error, C0704.
 

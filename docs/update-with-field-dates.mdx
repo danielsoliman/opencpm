@@ -121,7 +121,7 @@ Expected finishes:
 
 The last table lists every expected finish. The footings have 4 days remaining, the work time from the data date to January 14. The plumbing takes its 6 days, from January 11 to January 19 with the holiday on January 18 off. That moves the project finish from January 20 to January 22.
 
-If logic or a start constraint holds an activity past its date, `check` says so with C0706 and shows the later finish. Take that back to the field: either the date or the logic is wrong.
+If logic or a start constraint holds an activity past a date that's still ahead, `check` says so with C0706 and shows the later finish. Take that back to the field: either the date or the logic is wrong.
 
 ## 2. Move the data date
 
@@ -264,7 +264,7 @@ An Expected Finish is the date the field says an activity will finish. You enter
 | Retained Logic | Its remaining work waits for the predecessor, so it gets shorter and still finishes on its date. If it can't start until after the date, it has 0 days remaining. |
 | Progress Override | It ignores the predecessor and keeps its days. |
 
-**An FF or SF can hold it past its date.** The activity isn't shortened. It finishes late, and you get C0706.
+**An FF or SF can hold it past its date.** The activity isn't shortened. It finishes late, and you get C0706, or the red warning if the date isn't after the data date.
 
 **Going back to a duration.** Replace the date with `remaining` and the number in the Remaining column, unless it's 0.
 
@@ -272,7 +272,7 @@ An Expected Finish is the date the field says an activity will finish. You enter
 
 Use an Expected Finish on work in progress. For work that hasn't started, update the duration or the logic instead.
 
-An Expected Finish there sets the activity's duration, under Retained Logic and Progress Override alike. If a predecessor slips, the activity gets shorter instead of finishing later, and the activities after it don't show the delay. Say the plumbing had an Expected Finish of January 19 in the first update. That's 6 days. If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days.
+An Expected Finish there sets the activity's duration, under Retained Logic and Progress Override alike. If a predecessor delays its start, the activity gets shorter instead of finishing later, and its FS successors don't show the delay. Say the plumbing had an Expected Finish of January 19 in the first update. That's 6 days. If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days.
 
 A schedule from P6 can have one of these, so OpenCPM reads it and calculates it as P6 does. `check` warns about each one with C0707. To clear it, delete the activity's `expected-finish` line, and the duration on its first line counts again.
 
@@ -282,7 +282,8 @@ If the same schedule goes back to P6, expect these. We tested them in Primavera 
 
 - **It doesn't warn you about a passed date.** The activity gets 0 days remaining, and Primavera Cloud shows it 100% complete and still In Progress.
 - **It can overwrite the planned duration.** If the project links planned and at completion durations for activities that haven't started, F9 replaces the planned duration with the one the date gives. P6 no longer has the original. OpenCPM leaves it on the activity's first line.
-- **The first F9 can ignore an FF or SF.** Under Retained Logic, an activity with too much remaining duration to finish by its date first finishes on the date, even when an FF or SF needs it later. Press F9 again, and the FF or SF holds. OpenCPM gives the second answer the first time. Under Progress Override, Primavera Cloud can keep the longer remaining duration and finish later than OpenCPM, however many times you press F9.
+- **The first F9 can ignore an FF or SF.** Under Retained Logic, an activity with too much remaining duration to finish by its date first finishes on the date, even when an FF or SF needs it later. Press F9 again, and the FF or SF holds. OpenCPM gives the second answer the first time.
+- **It can keep another remaining duration when an FF or SF holds the finish past the date.** OpenCPM always uses the days from the early start to the date. If the activity had fewer days left than that, Primavera Cloud keeps the fewer, so it starts later and finishes the same day. If it had more, Progress Override keeps them, so it finishes later than in OpenCPM.
 - **It ignores the date on an As Late As Possible activity or a level of effort.** OpenCPM doesn't let you write one there.
 
 ## Next

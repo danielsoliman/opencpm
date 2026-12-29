@@ -8,13 +8,16 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 - `ConstraintLeftOut`
 - `diagnosticCodes.C0517`
+- `diagnosticCodes.C0707`
 - `P6Read.constraintsLeftOut`
 - `Diagnostic.code` value `"C0517"`
+- `Diagnostic.code` value `"C0707"`
 
 ### Notes
 
 - A constraint on a level of effort is now an error, because its dates come from its relationships. `parseProject` and `opencpm check` give C0517, and `readSchedule` gives C0801. A schedule that has one doesn't load until the constraint is removed.
 - `importP6Xml` and `opencpm import p6-xml` leave out a constraint on a level of effort and list it, in `constraintsLeftOut` and under "Changed on the way in". A secondary or mandatory constraint on a level of effort no longer stops the import.
+- `calculate` and `opencpm check` give a new warning, C0707, on each activity that hasn't started and has an Expected Finish. The date sets its duration, so when an FS or SS predecessor delays its start, it gets shorter instead of finishing later. No date changes.
 
 ## 0.8.1
 

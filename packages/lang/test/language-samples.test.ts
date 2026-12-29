@@ -65,18 +65,43 @@ test("LANGUAGE.md's samples with an expected finish finish on it, with no warnin
   assert.ok(drain?.result === "scheduled");
   assert.equal(drain.earlyFinish, "2027-03-05T16:00");
   assert.equal(drain.durations.remainingHours, 40);
-  const backfill = activities.find(({ id }) => id === "A2060");
+  const backfill = activities.find(({ id }) => id === "A2070");
   assert.ok(backfill?.result === "scheduled");
   assert.equal(backfill.earlyFinish, "2027-03-16T16:00");
   assert.equal(backfill.durations.remainingHours, 7 * 8);
   assert.match(language, /The backfill above is 7 days, not 5\./);
-  const complete = activities.find(({ id }) => id === "M2070");
+  const complete = activities.find(({ id }) => id === "M2060");
   assert.ok(complete?.result === "scheduled");
-  assert.equal(complete.earlyFinish, "2027-03-19T16:00");
+  assert.equal(complete.earlyFinish, "2027-03-09T16:00");
   assert.deepEqual(
     diagnostics.filter(({ code }) => code === "C0705" || code === "C0706"),
     [],
   );
+});
+
+test("LANGUAGE.md warns that a slip ahead of an activity that hasn't started takes its days, down to 0", () => {
+  const backfillWhenTheDrainFinishes = (date: string) => {
+    const slipped = samples.map((text) => text.replace("expected-finish 2027-03-05", `expected-finish ${date}`));
+    const { schedule } = parse(Object.fromEntries(slipped.map((text, i) => [`language-${i + 1}.cpm`, text])));
+    assert.ok(schedule);
+    const { activities, diagnostics } = calculate(schedule);
+    const backfill = activities.find(({ id }) => id === "A2070");
+    assert.ok(backfill?.result === "scheduled");
+    const warnings = diagnostics.filter(({ code, message }) => message.startsWith("A2070 ") && code.startsWith("C07")).map(({ code }) => code);
+    return { days: backfill.durations.remainingHours / 8, warnings };
+  };
+  assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-12"), { days: 2, warnings: ["C0707"] });
+  assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-17"), { days: 0, warnings: ["C0706", "C0707"] });
+});
+
+test("LANGUAGE.md tells an AI not to add an expected finish to an activity that hasn't started", () => {
+  for (const sentence of [
+    "Don't add one unless the user asks for it.",
+    "ask when it will start and how long it will take",
+    "Don't delete the date to clear the warning unless they agree.",
+  ]) {
+    assert.ok(language.includes(sentence), sentence);
+  }
 });
 
 test("LANGUAGE.md tells an AI what to do about C0705: the schedule isn't done, ask, and make up nothing", () => {

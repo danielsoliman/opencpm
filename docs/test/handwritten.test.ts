@@ -249,7 +249,7 @@ describe("Update a schedule with field dates", () => {
     const activity = (id: string) => {
       const result = dates.activities.find((entry) => entry.id === id);
       assert.ok(result?.result === "scheduled");
-      return { finish: result.earlyFinish, daysLeft: result.durations.remainingHours / 8, critical: result.critical };
+      return { start: result.earlyStart, finish: result.earlyFinish, daysLeft: result.durations.remainingHours / 8, critical: result.critical };
     };
     return { finish: dates.project.finish, activity, codes: dates.diagnostics.map(({ code }) => code) };
   }
@@ -267,10 +267,11 @@ describe("Update a schedule with field dates", () => {
   test("the first update gives the days remaining and the finish the page names", () => {
     const { finish, activity } = scheduledIn(withFiles(firstProject, firstDates));
     assert.deepEqual([activity("A1020").daysLeft, activity("A1030").daysLeft], [4, 6]);
+    assert.deepEqual([activity("A1030").start, activity("A1030").finish], ["2027-01-11T07:00", "2027-01-19T16:00"]);
     assert.equal(scheduledIn(CLINIC).finish, "2027-01-20T16:00");
     assert.equal(finish, "2027-01-22T16:00");
     assert.ok(updating.includes("The footings have 4 days remaining, the work time from the data date to January 14."));
-    assert.ok(updating.includes("The plumbing was planned at 5 days, and its date makes it 6: seven weekdays from January 11 to January 19, less the holiday on January 18."));
+    assert.ok(updating.includes("The plumbing takes its 6 days, from January 11 to January 19 with the holiday on January 18 off."));
     assert.ok(updating.includes("from January 20 to January 22"));
   });
 
@@ -281,13 +282,32 @@ describe("Update a schedule with field dates", () => {
     assert.ok(!cleared.codes.includes("C0705"));
     assert.equal(passed.activity("A1020").daysLeft, 0);
     assert.deepEqual([passed.finish, cleared.finish], ["2027-01-26T16:00", "2027-01-27T16:00"]);
-    assert.deepEqual(cleared.activity("A1020"), { finish: "2027-01-22T16:00", daysLeft: 4, critical: true });
+    assert.deepEqual(cleared.activity("A1020"), { start: "2027-01-19T07:00", finish: "2027-01-22T16:00", daysLeft: 4, critical: true });
     assert.ok(updating.includes("The January 26 finish can't be trusted."));
     assert.ok(updating.includes("the project finish is January 27, a day later"));
   });
 
+  test("an expected finish on the plumbing before it starts loses the days the excavation slips, with C0707", () => {
+    assert.ok(firstDates);
+    const { path, source } = firstDates;
+    const complete = "progress complete 2027-01-04 2027-01-08";
+    const plumbing = `A1030 "Underground Plumbing" 6d\n    preds A1010 FS\n`;
+    assert.ok(source.includes(complete) && source.includes(plumbing));
+    const dated = source.replace(plumbing, `${plumbing}    expected-finish 2027-01-19\n`);
+    const plumbingWhen = (excavation: string) => {
+      const { activity, codes } = scheduledIn(withFiles(firstProject, { path, source: dated.replace(complete, excavation) }));
+      const { start, daysLeft } = activity("A1030");
+      return { start, daysLeft, codes: codes.filter((code) => code.startsWith("C07")) };
+    };
+    assert.deepEqual(plumbingWhen(complete), { start: "2027-01-11T07:00", daysLeft: 6, codes: ["C0707"] });
+    assert.deepEqual(plumbingWhen("progress started 2027-01-04 remaining 3d"), { start: "2027-01-14T07:00", daysLeft: 3, codes: ["C0707"] });
+    assert.deepEqual(plumbingWhen("progress started 2027-01-04 remaining 8d"), { start: "2027-01-22T07:00", daysLeft: 0, codes: ["C0706", "C0707"] });
+    assert.ok(updating.includes("If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days."));
+  });
+
   test("the Quickstart links it, and it links the language reference and the import page", () => {
     assert.ok(linksTo(readPage("quickstart.mdx"), "/update-with-field-dates"));
+    for (const anchor of ["#expected-finish", "#activities-that-havent-started", "#what-p6-does-at-f9"]) assert.ok(linksTo(readPage("importing-from-p6.mdx"), `/update-with-field-dates${anchor}`), anchor);
     for (const path of ["/language#expected-finish", "/importing-from-p6", "/diagnostics"]) assert.ok(linksTo(updating, path), path);
   });
 });

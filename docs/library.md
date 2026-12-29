@@ -45,6 +45,11 @@ console.log(dates.calculated ? `Finish: ${dates.project.finish}` : "Not calculat
 
 One warning needs an answer from the user: C0705, an activity that isn't complete and whose expected finish isn't after the data date. It has 0 days remaining, so unfinished work looks finished. Ask for a new date, or whether the activity is complete. Never make one up.
 
+Show the user C0706 and C0707 too:
+
+- **C0706:** logic or a start constraint holds an activity past its expected finish. If its start is held until after the date, it also has 0 days remaining, and the dates after it can be too early. If an FF or SF holds its finish, it keeps its remaining duration and finishes late.
+- **C0707:** an activity that hasn't started has an expected finish. If an FS or SS predecessor delays its start, it gets shorter instead of finishing later, and its FS successors don't show the delay until it has 0 days left. Recommend a duration instead.
+
 ## 3. Print the critical path with total float
 
 Durations and lags are counted in work minutes, and float in work hours. `formatWorkTime` spells a count of minutes the way `.cpm` writes it, such as `2d4h` or `-1d`, a day being the calendar's `hoursPerDay`.
@@ -69,7 +74,7 @@ for (const id of dates.criticalPath ?? []) {
 }
 ```
 
-`criticalPath` is there when the project's critical setting is a float threshold, which is the default (`critical float-at-most 0d`). Each activity's result also carries `critical`, its free float, its drivers and its `durations`: Planned, Remaining, Actual and At Completion in work hours, and `durationPercentComplete`. At Completion is Actual plus Remaining. A level of effort has no durations yet.
+`criticalPath` is there when the project's critical setting is a float threshold, which is the default (`critical float-at-most 0d`). Each activity's result also carries `critical`, its free float, its drivers and its `durations`: Planned, Remaining, Actual and At Completion in work hours, and `durationPercentComplete`. At Completion is Actual plus Remaining. A level of effort has no durations yet. For the work left on an activity, read `durations.remainingHours`: in the `Schedule`, an activity in progress has `remaining` or `expectedFinish`, never both.
 
 ## 4. Check a schedule built as data
 
@@ -203,6 +208,7 @@ An `unexplained` activity is a clue that OpenCPM has a bug or something in the f
 `compareWithP6` doesn't promise to catch every file edited without F9. The early and late dates and the At Completion duration come from the last F9. Everything else, actual dates included, is what the file says now. An edit that moves no compared date or duration can leave no sign, and some edits don't show up as `stale`:
 
 - **An edit that loosens the schedule**, such as a deleted relationship, a shorter lag, a removed constraint, an earlier data date, or an earlier expected finish on a milestone. P6's dates are still possible, so it shows up as `unexplained`.
+- **An expected finish moved to where an FF or SF already held the activity.** P6's finish still fits, so the activity is `unexplained`. If the FF or SF holds it past the new date, it's `not-compared`.
 - **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity can be `stale`, with a duration conflict. Others can be `unexplained`.
 - **Actual dates entered without F9.** The activity itself is `unexplained` when it's in progress and its At Completion no longer fits, and the ones after it can be `unexplained` too.
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.

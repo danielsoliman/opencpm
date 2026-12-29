@@ -21,7 +21,7 @@ test("the code table is the spec's", () => {
     ...range("C04", 1, 8),
     ...range("C05", 1, 17),
     ...range("C06", 1, 7),
-    ...range("C07", 1, 6),
+    ...range("C07", 1, 7),
     ...range("C08", 1, 3),
     ...range("C09", 1, 4),
     "C0910",
@@ -35,8 +35,8 @@ test("the code table is the spec's", () => {
   ]);
 });
 
-test("criterion 25: the warnings are exactly C0303, C0508, C0605, C0606, C0703, C0705, C0706, C1002, C1003 and C1004", () => {
-  assert.deepEqual(WARNING_CODES, ["C0303", "C0508", "C0605", "C0606", "C0703", "C0705", "C0706", "C1002", "C1003", "C1004"]);
+test("criterion 25: the warnings are exactly C0303, C0508, C0605, C0606, C0703, C0705, C0706, C0707, C1002, C1003 and C1004", () => {
+  assert.deepEqual(WARNING_CODES, ["C0303", "C0508", "C0605", "C0606", "C0703", "C0705", "C0706", "C0707", "C1002", "C1003", "C1004"]);
 });
 
 test("AC 5: the limitations are exactly C0910, C0911, C0913, C0915 and C0916", () => {

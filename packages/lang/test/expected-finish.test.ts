@@ -200,6 +200,26 @@ describe("logic holds it past the date", () => {
   }
 });
 
+describe("when an FS predecessor slips from Tue Mar 9 to Tue Mar 16, with an expected finish of Fri Mar 19", () => {
+  const slipping = (days: number, activity: string) => `P "Slips" ${days}d\n    constraint start-on 2027-03-08\n\n${activity}`;
+  const daysLeft = (activity: string, outOfSequence: (typeof OUT_OF_SEQUENCE)[number]) =>
+    [2, 7].map((days) => {
+      const { remainingDays, earlyFinish } = resultsOf(slipping(days, activity), { outOfSequence })("A");
+      assert.equal(earlyFinish, "2027-03-19T16:00");
+      return remainingDays;
+    });
+  const FS = "    preds P FS\n";
+
+  test("one that hasn't started gets shorter under either setting", () => {
+    for (const outOfSequence of OUT_OF_SEQUENCE) assert.deepEqual(daysLeft(toCome("2027-03-19", FS), outOfSequence), [8, 3]);
+  });
+
+  test("one in progress gets shorter under Retained Logic, and keeps its days under Progress Override", () => {
+    assert.deepEqual(daysLeft(started("2027-03-19", FS), "retained-logic"), [8, 3]);
+    assert.deepEqual(daysLeft(started("2027-03-19", FS), "progress-override"), [10, 10]);
+  });
+});
+
 describe("criterion 12: the warnings", () => {
   const isPassed = (date: string) => [`warning C0705 A isn't complete, and its expected finish, ${date}, isn't after the data date`];
   const isHeld = (date: string, finish: string) => [`warning C0706 A can't finish by its expected finish, ${date}: logic or a start constraint holds it to ${finish}`];
@@ -294,6 +314,27 @@ describe("criterion 12: the warnings", () => {
         ["C0706", { path: "activities[1]" }],
       ],
     );
+  });
+
+  describe("C0707, an activity that hasn't started", () => {
+    const notStarted = (activities: string, options?: Options) =>
+      calculatedWith(activities, options)
+        .diagnostics.filter(({ code }) => code === "C0707")
+        .map(({ severity, message }) => `${severity} ${message}`);
+    const setsItsDuration = (date: string) => [`warning A hasn't started, so its expected finish, ${date}, sets its duration: if an FS or SS predecessor delays its start, it gets shorter instead of finishing later`];
+
+    test("is given whether or not it finishes on its date, beside C0705 and C0706", () => {
+      assert.deepEqual(notStarted(toCome("2027-03-19")), setsItsDuration("2027-03-19 16:00"));
+      assert.deepEqual(notStarted(toCome("2027-03-05")), setsItsDuration("2027-03-05 16:00"));
+      assert.deepEqual(notStarted(HOLDER + toCome("2027-03-12", "    preds P FS\n")), setsItsDuration("2027-03-12 16:00"));
+    });
+
+    test("isn't given to one in progress, a milestone, or one with no expected finish", () => {
+      assert.deepEqual(notStarted(started("2027-03-19")), []);
+      assert.deepEqual(notStarted(milestone("start", "2027-03-19")), []);
+      assert.deepEqual(notStarted(milestone("finish", "2027-03-19")), []);
+      assert.deepEqual(notStarted(`A "No date" 10d\n`), []);
+    });
   });
 
   test("C0705 is given even when out-of-sequence actual-dates stops the calculation", () => {

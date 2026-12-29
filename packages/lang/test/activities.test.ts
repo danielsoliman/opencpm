@@ -314,6 +314,11 @@ describe("progress", () => {
     assert.deepEqual(saying('A2100 "x" 5d', "progress started 2027-02-22"), [{ code: "C0701", message, where }]);
   });
 
+  test("a started level of effort with a remaining duration shows every way to write it", () => {
+    const message = "Progress on a level-of-effort is written progress started <date>, or progress complete <start> <finish>";
+    assert.deepEqual(saying('L1 "x" level-of-effort', "progress started 2027-02-22 remaining 3d"), [{ code: "C0701", message, where }]);
+  });
+
   test("an as-late-as-possible activity can't have an expected finish, in either order of its lines", () => {
     const [progress, constraint] = ["progress started 2027-02-22 expected-finish 2027-03-12", "constraint as-late-as-possible"];
     const problem = (line: number) => [{ code: "C0704", message: "A1 is as late as possible, so it can't have an expected finish: P6 ignores it. Write its remaining duration.", where: { ...where, line } }];

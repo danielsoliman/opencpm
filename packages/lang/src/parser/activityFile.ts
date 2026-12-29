@@ -231,7 +231,7 @@ function readProgressWords(line: Line, id: string, kind: Header["kind"], fail: F
 function withProgress(header: Header, id: string, line: Line | undefined, report: Report, hours: number | undefined): ParsedKind | undefined {
   if (line === undefined) return { ...header, progress: { status: "not-started" } };
   const fail = failAt(report, line);
-  const wrong = () => fail("C0701", `Progress on ${header.kind === "milestone" ? "a milestone" : `an ${header.kind}`} is written ${PROGRESS_FORMS[header.kind]}`);
+  const wrong = () => fail("C0701", `Progress on ${header.kind === "activity" ? "an" : "a"} ${header.kind} is written ${PROGRESS_FORMS[header.kind]}`);
   const read = readProgressWords(line, id, header.kind, fail, wrong, hours);
   if (read === undefined) return undefined;
   const [first, second, ...more] = read.dates;

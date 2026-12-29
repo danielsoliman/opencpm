@@ -5,6 +5,7 @@ import {
   localDateTimeFromMinutes,
   momentFrom,
   type ActivityId,
+  type ActivityResult,
   type Calculated,
   type Diagnostic,
   type Graph,
@@ -32,19 +33,22 @@ type DurationDifference = Extract<P6Difference, { date?: never }>;
 
 export type ComparedActivities = ReadonlyMap<ActivityId, { dates: P6Dates; stored: StoredDates; durations: StoredDurations }>;
 
+type Unexplained = { differences: P6Difference[]; throwsOff: ActivityId[] };
+
 export type Searched =
   | { kind: "stopped"; code: Diagnostic["code"] }
   | {
       kind: "searched";
-      unexplained: ReadonlyMap<ActivityId, { differences: P6Difference[]; throwsOff: ActivityId[] }>;
+      unexplained: ReadonlyMap<ActivityId, Unexplained>;
       thrownOff: ReadonlyMap<ActivityId, P6Difference[]>;
+      complete: ReadonlySet<ActivityId>;
     };
 
 export const DATES = { early: ["earlyStart", "earlyFinish"], late: ["lateStart", "lateFinish"] } as const satisfies Record<string, readonly DateDifference["date"][]>;
 const PASSES = ["early", "late"] as const;
 type Pass = (typeof PASSES)[number];
 
-const differsIn = (pass: Pass, differences: readonly DateDifference[] = []) => differences.some(({ date }) => DATES[pass].some((name) => name === date));
+const differsIn = (pass: Pass, differences: readonly P6Difference[] = []) => differences.some(({ date }) => DATES[pass].some((name) => name === date));
 
 export function pinOf({ early, late }: P6Dates): Pin {
   return {
@@ -55,13 +59,15 @@ export function pinOf({ early, late }: P6Dates): Pin {
   };
 }
 
+const resultsById = (calculated: Calculated): ReadonlyMap<ActivityId, ActivityResult> => new Map(calculated.activities.map((result) => [result.id, result]));
+
 function differencesNow(graph: Graph, calculated: Calculated, compared: ComparedActivities, pins: Pins): Map<number, DateDifference[]> {
-  const results = new Map(calculated.activities.map((result) => [result.id, result]));
+  const results = resultsById(calculated);
   const found = new Map<number, DateDifference[]>();
   graph.nodes.forEach(({ activity: { id }, calendar }, index) => {
     const stored = compared.get(id)?.stored;
     const result = results.get(id);
-    if (!stored || pins.has(id) || result?.result !== "scheduled") return;
+    if (!stored || pins.has(id) || !result || !("earlyStart" in result)) return;
     const differences = PASSES.flatMap((pass) => DATES[pass]).flatMap((date): DateDifference[] => {
       const p6 = stored[date];
       const opencpm = result[date];
@@ -75,12 +81,12 @@ function differencesNow(graph: Graph, calculated: Calculated, compared: Compared
 const HALF_A_MINUTE = 0.5;
 
 function durationDifferences(graph: Graph, calculated: Calculated, compared: ComparedActivities): Map<number, DurationDifference[]> {
-  const results = new Map(calculated.activities.map((result) => [result.id, result]));
+  const results = resultsById(calculated);
   const found = new Map<number, DurationDifference[]>();
   graph.nodes.forEach(({ activity, calendar }, index) => {
     const p6 = compared.get(activity.id);
     const result = results.get(activity.id);
-    if (!p6 || activity.kind !== "activity" || result?.result !== "scheduled") return;
+    if (!p6 || activity.kind === "milestone" || !result || !("durations" in result)) return;
     const { remaining, atCompletion } = p6.durations;
     const differs = (opencpm: number, stored: number) => Math.abs(opencpm - stored) > HALF_A_MINUTE;
     const ours = { remaining: Math.round(result.durations.remainingHours * 60), atCompletion: Math.round(result.durations.atCompletionHours * 60) };
@@ -111,7 +117,32 @@ function startsOfDifferences(graph: Graph, pass: Pass, differs: (index: number) 
   });
 }
 
-export function searchDifferences(schedule: Schedule, held: Pins, compared: ComparedActivities): Searched {
+type JudgedLast = { unexplained: ReadonlyMap<number, P6Difference[]>; thrownOff: ReadonlyMap<number, P6Difference[]>; complete: ReadonlySet<ActivityId> };
+
+function judgeLast(graph: Graph, first: Calculated, last: Calculated, comparedLast: ComparedActivities): JudgedLast {
+  const differencesIn = (calculated: Calculated) => {
+    const dates = differencesNow(graph, calculated, comparedLast, new Map());
+    const durations = durationDifferences(graph, calculated, comparedLast);
+    return (index: number): P6Difference[] => [...(dates.get(index) ?? []), ...(durations.get(index) ?? [])];
+  };
+  const [differencesAtFirst, differencesAtLast] = [differencesIn(first), differencesIn(last)];
+  const results = resultsById(last);
+  const unexplained = new Map<number, P6Difference[]>();
+  const thrownOff = new Map<number, P6Difference[]>();
+  const complete = new Set<ActivityId>();
+  graph.nodes.forEach(({ activity: { id } }, index) => {
+    if (!comparedLast.has(id)) return;
+    const [atFirst, atLast] = [differencesAtFirst(index), differencesAtLast(index)];
+    if ("actualFinish" in results.get(id)!) complete.add(id);
+    else if (atLast.length > 0) unexplained.set(index, atLast);
+    else if (atFirst.length > 0) thrownOff.set(index, atFirst);
+  });
+  return { unexplained, thrownOff, complete };
+}
+
+export type InP6 = { pins: Pins; comparedLast: ComparedActivities };
+
+export function searchDifferences(schedule: Schedule, held: Pins, compared: ComparedActivities, inP6: InP6): Searched {
   const graph = buildGraph(schedule, held);
   const idAt = (index: number) => graph.nodes[index]!.activity.id;
   const looksThrough = (index: number) => {
@@ -123,12 +154,11 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
   const firstDifferences = new Map<number, DateDifference[]>();
   const everDiffered: Record<Pass, Set<number>> = { early: new Set(), late: new Set() };
   const unexplained = new Map<number, DateDifference[]>();
-  let durations: ReadonlyMap<number, DurationDifference[]> | undefined;
-  for (;;) {
-    const calculated = calculateWith(schedule, { pins });
+  const first = calculateWith(schedule, { pins: held });
+  const durations = durationDifferences(graph, first, compared);
+  for (let calculated = first; ; calculated = calculateWith(schedule, { pins })) {
     const code = stopCode(calculated);
     if (code !== undefined) return { kind: "stopped", code };
-    durations ??= durationDifferences(graph, calculated, compared);
     const found = differencesNow(graph, calculated, compared, pins);
     if (found.size === 0) break;
     for (const [index, differences] of found) {
@@ -154,16 +184,35 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
         }
       }
     }
-    return [...thrownOff].sort();
+    return [...thrownOff];
   }
 
-  const withDurations = (index: number, differences: readonly DateDifference[]): P6Difference[] => [...differences, ...(durations?.get(index) ?? [])];
-  const onlyInDurations = [...(durations?.keys() ?? [])].filter((index) => !firstDifferences.has(index));
+  const withDurations = (index: number, differences: readonly DateDifference[]): P6Difference[] => [...differences, ...(durations.get(index) ?? [])];
+  const onlyInDurations = [...durations.keys()].filter((index) => !firstDifferences.has(index));
   const starts = new Map([...unexplained, ...onlyInDurations.map((index): [number, DateDifference[]] => [index, []])]);
+
+  const last = calculateWith(schedule, { pins: inP6.pins });
+  const lastCode = stopCode(last);
+  if (lastCode !== undefined) return { kind: "stopped", code: lastCode };
+  const judged = judgeLast(graph, first, last, inP6.comparedLast);
+
+  function throwsOffLast(start: number, differences: readonly DateDifference[]): ActivityId[] {
+    const { predecessors, successors } = graph.nodes[start]!;
+    const linked = new Set([...predecessors.map((link) => link.predecessor), ...successors.map((link) => link.successor)]);
+    return [...linked].filter((index) => PASSES.some((pass) => differsIn(pass, differences) && differsIn(pass, judged.thrownOff.get(index)))).map(idAt);
+  }
+
+  const startsHere = [...starts].map(([index, differences]): [ActivityId, Unexplained] => [
+    idAt(index),
+    { differences: withDurations(index, differences), throwsOff: [...throwsOff(index, differences), ...throwsOffLast(index, differences)].sort() },
+  ]);
+  const unexplainedLast = [...judged.unexplained].map(([index, differences]): [ActivityId, Unexplained] => [idAt(index), { differences, throwsOff: [] }]);
+  const thrownOff = [...firstDifferences].filter(([index]) => !starts.has(index)).map(([index, differences]) => [index, withDurations(index, differences)] as const);
 
   return {
     kind: "searched",
-    unexplained: new Map([...starts].map(([index, differences]) => [idAt(index), { differences: withDurations(index, differences), throwsOff: throwsOff(index, differences) }])),
-    thrownOff: new Map([...firstDifferences].filter(([index]) => !starts.has(index)).map(([index, differences]) => [idAt(index), withDurations(index, differences)])),
+    unexplained: new Map([...startsHere, ...unexplainedLast]),
+    thrownOff: new Map([...thrownOff, ...judged.thrownOff].map(([index, differences]) => [idAt(index), differences])),
+    complete: judged.complete,
   };
 }

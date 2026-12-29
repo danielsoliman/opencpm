@@ -1,134 +1,127 @@
 {
   "p01": {
     "results": {
-      "matches": 968,
-      "not-compared": 282
+      "matches": 973,
+      "not-compared": 277
     },
     "notCompared": {
       "complete": 159,
-      "C0910": 5,
       "resource-dependent": 118
     },
     "matchedDates": {
-      "earlyStart": 968,
-      "earlyFinish": 968,
-      "lateStart": 968,
-      "lateFinish": 968
+      "earlyStart": 973,
+      "earlyFinish": 973,
+      "lateStart": 973,
+      "lateFinish": 973
     },
     "stale": [],
     "unexplained": []
   },
   "p02": {
     "results": {
-      "matches": 967,
-      "not-compared": 283
+      "matches": 972,
+      "not-compared": 278
     },
     "notCompared": {
       "complete": 160,
-      "C0910": 5,
       "resource-dependent": 118
     },
     "matchedDates": {
-      "earlyStart": 967,
-      "earlyFinish": 967,
-      "lateStart": 967,
-      "lateFinish": 967
+      "earlyStart": 972,
+      "earlyFinish": 972,
+      "lateStart": 972,
+      "lateFinish": 972
     },
     "stale": [],
     "unexplained": []
   },
   "p03": {
     "results": {
-      "matches": 954,
-      "not-compared": 296
+      "matches": 959,
+      "not-compared": 291
     },
     "notCompared": {
       "complete": 178,
-      "C0910": 5,
       "resource-dependent": 113
     },
     "matchedDates": {
-      "earlyStart": 954,
-      "earlyFinish": 954,
-      "lateStart": 954,
-      "lateFinish": 954
+      "earlyStart": 959,
+      "earlyFinish": 959,
+      "lateStart": 959,
+      "lateFinish": 959
     },
     "stale": [],
     "unexplained": []
   },
   "p04": {
     "results": {
-      "matches": 591,
-      "not-compared": 271
+      "matches": 600,
+      "not-compared": 262
     },
     "notCompared": {
       "complete": 257,
-      "C0910": 9,
       "C0911": 5
     },
     "matchedDates": {
-      "earlyStart": 591,
-      "earlyFinish": 591,
-      "lateStart": 591,
-      "lateFinish": 591
+      "earlyStart": 600,
+      "earlyFinish": 600,
+      "lateStart": 600,
+      "lateFinish": 600
     },
     "stale": [],
     "unexplained": []
   },
   "p05": {
     "results": {
-      "matches": 588,
-      "not-compared": 306
+      "matches": 597,
+      "not-compared": 297
     },
     "notCompared": {
       "complete": 292,
-      "C0910": 9,
       "C0911": 5
     },
     "matchedDates": {
-      "earlyStart": 588,
-      "earlyFinish": 588,
-      "lateStart": 588,
-      "lateFinish": 588
+      "earlyStart": 597,
+      "earlyFinish": 597,
+      "lateStart": 597,
+      "lateFinish": 597
     },
     "stale": [],
     "unexplained": []
   },
   "p06": {
     "results": {
-      "matches": 560,
-      "not-compared": 339
+      "matches": 569,
+      "not-compared": 330
     },
     "notCompared": {
       "complete": 325,
-      "C0910": 9,
       "C0911": 5
     },
     "matchedDates": {
-      "earlyStart": 545,
-      "earlyFinish": 552,
-      "lateStart": 545,
-      "lateFinish": 552
+      "earlyStart": 554,
+      "earlyFinish": 561,
+      "lateStart": 554,
+      "lateFinish": 561
     },
     "stale": [],
     "unexplained": []
   },
   "p07": {
     "results": {
-      "matches": 552,
-      "not-compared": 420
+      "matches": 564,
+      "not-compared": 408
     },
     "notCompared": {
       "complete": 406,
-      "C0910": 12,
       "C0911": 1,
       "suspend-resume": 1
     },
     "matchedDates": {
-      "earlyStart": 537,
-      "earlyFinish": 544,
-      "lateStart": 537,
-      "lateFinish": 544
+      "earlyStart": 549,
+      "earlyFinish": 556,
+      "lateStart": 549,
+      "lateFinish": 556
     },
     "stale": [],
     "unexplained": []
@@ -225,20 +218,19 @@
   },
   "p10": {
     "results": {
-      "matches": 588,
+      "matches": 592,
       "stale": 3,
-      "not-compared": 223
+      "not-compared": 219
     },
     "notCompared": {
       "complete": 215,
-      "C0910": 4,
       "C0911": 4
     },
     "matchedDates": {
-      "earlyStart": 588,
-      "earlyFinish": 588,
-      "lateStart": 588,
-      "lateFinish": 588
+      "earlyStart": 592,
+      "earlyFinish": 592,
+      "lateStart": 592,
+      "lateFinish": 592
     },
     "stale": [
       {
@@ -276,23 +268,22 @@
   },
   "p11": {
     "results": {
-      "matches": 561,
+      "matches": 566,
       "stale": 2,
-      "not-compared": 251,
+      "not-compared": 246,
       "unexplained": 1,
       "thrown-off": 8
     },
     "notCompared": {
       "complete": 240,
-      "C0910": 5,
       "C0911": 5,
       "no-p6-dates": 1
     },
     "matchedDates": {
-      "earlyStart": 559,
-      "earlyFinish": 562,
-      "lateStart": 550,
-      "lateFinish": 553
+      "earlyStart": 564,
+      "earlyFinish": 567,
+      "lateStart": 555,
+      "lateFinish": 558
     },
     "stale": [
       {

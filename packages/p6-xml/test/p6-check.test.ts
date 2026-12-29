@@ -7,6 +7,7 @@ import type { P6Read, StoredDates } from "../src/read.ts";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import { LEFT_OUT, MATCHED_DATES, REAL_EXPORTS, TALLIED, TOTAL_MATCHED } from "../testkit/matchedDates.ts";
 import { P6_SCHEDULES, fixtureXml, readFixture } from "./fixtures.ts";
+import { withStored, type P6Records } from "./p6Dates.ts";
 
 const COMPARISON: unknown = JSON.parse(readFileSync(new URL("../fixtures/comparison.json", import.meta.url), "utf8"));
 
@@ -33,6 +34,7 @@ function reasonIn({ reason }: Extract<P6Comparison, { result: "not-compared" }>)
   switch (reason.kind) {
     case "complete":
     case "no-p6-dates":
+    case "linked-level-of-effort":
     case "logic-past-expected-finish":
       return reason.kind;
     case "not-calculated":
@@ -93,6 +95,34 @@ describe("compareWithP6 on every P6 schedule", () => {
     ]);
   });
 
+  describe("AC 18: levels of effort in the real exports", () => {
+    const levelsOfEffortIn = (read: P6Read) => new Set<string>(read.schedule.activities.filter(({ kind }) => kind === "level-of-effort").map(({ id }) => id));
+
+    test("all 63 open ones match, 58 of them in the exports that are tallied", () => {
+      const open = REAL_EXPORTS.flatMap((name) => {
+        const read = readFixture(name);
+        const ids = levelsOfEffortIn(read);
+        const complete = (comparison: P6Comparison) => comparison.result === "not-compared" && comparison.reason.kind === "complete";
+        return compareWithP6(read).filter((comparison) => ids.has(comparison.id) && !complete(comparison)).map(({ result }) => ({ name, result }));
+      });
+      assert.deepEqual(tally(open.map(({ result }) => result)), { matches: 63 });
+      assert.equal(open.filter(({ name }) => name !== LEFT_OUT).length, 58);
+    });
+
+    test("with P6's dates on every one of them wrong, no other activity's result changes", () => {
+      for (const name of REAL_EXPORTS) {
+        const read = readFixture(name);
+        const ids = levelsOfEffortIn(read);
+        const FIRST_AND_LAST = { earlyStart: "1999-01-04T08:00", earlyFinish: "2099-01-02T17:00", lateStart: "1999-01-04T08:00", lateFinish: "2099-01-02T17:00" };
+        const wrong = [...ids].reduce((records, id) => withStored(records, id, FIRST_AND_LAST), new Map([...read.activities].map(([id, { limitations, stored, durations }]) => [String(id), { limitations: [...limitations], stored, durations }])) as P6Records);
+        const others = (comparisons: readonly P6Comparison[]) => comparisons.filter(({ id }) => !ids.has(id));
+        const comparisons = compareWithP6({ schedule: read.schedule, activities: wrong });
+        assert.deepEqual(others(comparisons), others(compareWithP6(read)), name);
+        assert.ok(withResult(comparisons, "unexplained").every(({ id, throwsOff }) => !ids.has(id) || throwsOff.length === 0));
+      }
+    });
+  });
+
   test("CPM-25: all 58 open activities with an expected finish match, 57 of them in the exports that are tallied", () => {
     const withExpectedFinish = P6_SCHEDULES.flatMap(([name, read]) => {
       const ids = new Set(read().schedule.activities.filter((activity) => expectedFinishOf(activity) !== undefined).map(({ id }) => id));
@@ -107,10 +137,10 @@ describe("compareWithP6 on every P6 schedule", () => {
     assert.deepEqual(withUnexplained, [LEFT_OUT]);
   });
 
-  test("criterion 21: 12 of the 13 real exports are tallied, with 40,828 matched dates", () => {
+  test("criterion 21: 12 of the 13 real exports are tallied, with 41,060 matched dates", () => {
     assert.deepEqual([REAL_EXPORTS.length, TALLIED.length], [13, 12]);
-    assert.deepEqual(MATCHED_DATES, { earlyStart: 10_198, earlyFinish: 10_216, lateStart: 10_198, lateFinish: 10_216 });
-    assert.equal(TOTAL_MATCHED, 40_828);
+    assert.deepEqual(MATCHED_DATES, { earlyStart: 10_256, earlyFinish: 10_274, lateStart: 10_256, lateFinish: 10_274 });
+    assert.equal(TOTAL_MATCHED, 41_060);
   });
 });
 

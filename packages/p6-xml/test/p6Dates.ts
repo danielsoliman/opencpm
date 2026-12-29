@@ -17,7 +17,7 @@ const withoutAsLateAsPossible = (activity: Activity): Activity => (activity.cons
 const storedDurations = (durations: Pick<Durations, "remainingHours" | "atCompletionHours"> | undefined): StoredDurations =>
   durations === undefined ? {} : { remaining: Math.round(durations.remainingHours * 60), atCompletion: Math.round(durations.atCompletionHours * 60) };
 
-/** What P6 would have stored for a schedule, with OpenCPM's calculation standing in for P6's. An As Late As Possible activity, whose early dates OpenCPM doesn't show, takes the ones the schedule gives without that constraint. */
+/** What P6 would have stored for a schedule, with OpenCPM's calculation standing in for P6's. An As Late As Possible activity, whose early dates OpenCPM doesn't show, takes the ones the schedule gives without that constraint, and so does a level of effort, which may need them. */
 export function p6Dates(schedule: Schedule): P6Records {
   const resultsById = (of: Schedule) => {
     const { calculated, activities, diagnostics } = calculate(of);
@@ -27,12 +27,12 @@ export function p6Dates(schedule: Schedule): P6Records {
   const late = resultsById(schedule);
   const early = resultsById({ ...schedule, activities: schedule.activities.map(withoutAsLateAsPossible) });
   return new Map(
-    schedule.activities.map(({ id }) => {
+    schedule.activities.map(({ id, kind }) => {
       const stored: StoredDates = {};
       const earlyResult = early.get(id);
-      const lateResult = late.get(id);
-      if (earlyResult?.result === "scheduled") for (const date of EARLY) stored[date] = earlyResult[date];
-      if (lateResult?.result === "scheduled" || lateResult?.result === "late-only") for (const date of LATE) stored[date] = lateResult[date];
+      const lateResult = kind === "level-of-effort" ? earlyResult : late.get(id);
+      if (earlyResult && "earlyStart" in earlyResult) for (const date of EARLY) stored[date] = earlyResult[date];
+      if (lateResult && "lateStart" in lateResult) for (const date of LATE) stored[date] = lateResult[date];
       return [id, { limitations: [], stored, durations: earlyResult && "durations" in earlyResult ? storedDurations(earlyResult.durations) : {} }];
     }),
   );
@@ -99,6 +99,15 @@ export const withDataDate = (schedule: Schedule, at: string): Schedule => ({ ...
 
 export const withoutConstraint = (schedule: Schedule, ...ids: string[]): Schedule =>
   ids.reduce((without, id) => edited(without, id, unconstrained), schedule);
+
+export const withStored = (records: P6Records, id: string, dates: Record<string, string>): P6Records =>
+  withRecord(records, id, { stored: { ...records.get(id)!.stored, ...Object.fromEntries(Object.entries(dates).map(([name, at]) => [name, localDateTimeSchema.parse(at)])) } });
+
+export function withoutLinksBetweenLevelsOfEffort(schedule: Schedule): Schedule {
+  const ids = new Set(schedule.activities.filter(({ kind }) => kind === "level-of-effort").map(({ id }) => id));
+  const unlinked = (activity: Activity): Activity => (ids.has(activity.id) ? { ...activity, predecessors: activity.predecessors.filter(({ id }) => !ids.has(id)) } : activity);
+  return { ...schedule, activities: schedule.activities.map(unlinked) };
+}
 
 export const withRecord = (records: P6Records, id: string, change: { limitations?: RecordedLimitation[]; stored?: StoredDates; durations?: StoredDurations }): P6Records =>
   new Map([...records, [id, { limitations: [], stored: {}, durations: {}, ...records.get(id), ...change }]]);

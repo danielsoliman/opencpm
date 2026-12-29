@@ -400,7 +400,6 @@ const calculatedSchema: z.ZodObject<{
         message: z.ZodString;
         suggestion: z.ZodOptional<z.ZodString>;
         code: z.ZodEnum<{
-            C0910: "C0910";
             C0911: "C0911";
             C0912: "C0912";
             C0913: "C0913";
@@ -665,12 +664,6 @@ export const diagnosticCodes: {
         readonly issue: "CPM-31";
         readonly whatYouSee: "The schedule doesn't load until the line is removed.";
     };
-    readonly C0910: {
-        readonly summary: "Checking level of effort dates against P6";
-        readonly severity: "limitation";
-        readonly issue: "CPM-20";
-        readonly whatYouSee: "`compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated.";
-    };
     readonly C0911: {
         readonly summary: "As Late As Possible early dates";
         readonly severity: "limitation";
@@ -821,7 +814,6 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
     message: z.ZodString;
     suggestion: z.ZodOptional<z.ZodString>;
     code: z.ZodEnum<{
-        C0910: "C0910";
         C0911: "C0911";
         C0912: "C0912";
         C0913: "C0913";
@@ -945,6 +937,11 @@ export type LagMinutes = z.infer<typeof lagMinutesSchema>;
 // @public
 const lagMinutesSchema: z.core.$ZodBranded<z.ZodNumber, "LagMinutes", "out">;
 
+// @public
+export type LinkedLevelOfEffort = {
+    kind: "linked-level-of-effort";
+};
+
 // Warning: (ae-forgotten-export) The symbol "localDateSchema" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -973,7 +970,7 @@ export type NotComparedReason = {
     kind: "import-limitation";
     limitation: RecordedLimitation;
     issue: CpmIssue;
-} | {
+} | LinkedLevelOfEffort | {
     kind: "logic-past-expected-finish";
 };
 

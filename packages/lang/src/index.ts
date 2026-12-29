@@ -56,6 +56,8 @@ export type { ExpectedFinish } from "./compiler/expectedFinish.ts";
 export { forwardBounds } from "./compiler/forward.ts";
 export { buildGraph, shapeFrom } from "./compiler/graph.ts";
 export type { Dates, Graph, Link, Pin, Pins } from "./compiler/graph.ts";
+export { isLevelOfEffortActivity, linkedLevelsOfEffort } from "./compiler/levelOfEffort.ts";
+export type { LinkedLevelOfEffort } from "./compiler/levelOfEffort.ts";
 export { activityLimitations } from "./compiler/notCalculated.ts";
 export type { ActivityLimitation } from "./compiler/notCalculated.ts";
 export { backwardBound, counts, forwardBound } from "./compiler/relationships.ts";

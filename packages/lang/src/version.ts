@@ -1,2 +1,2 @@
 /** The version of this `opencpm`, `major.minor.patch`. The calculated JSON records it as `opencpm`. */
-export const VERSION: string = "0.8.1";
+export const VERSION: string = "0.9.0";

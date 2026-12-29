@@ -8,7 +8,7 @@
 
 OpenCPM is an open-source CPM (critical path method) scheduling engine for AI agents and apps. It calculates early and late dates, float and the critical path, with dates that match Primavera P6 to the minute, and it reads and writes P6 XML.
 
-You write activities, logic and calendars in plain text files, and the compiler does the CPM math, the way P6 does when you press F9. The docs are at [opencpm.dev](https://opencpm.dev).
+You write activities, logic and calendars in plain text files, and the compiler does the CPM math, the way P6 does when you schedule a project. The docs are at [opencpm.dev](https://opencpm.dev).
 
 - **Agents can write it.** [`LANGUAGE.md`](LANGUAGE.md) teaches the syntax to an AI agent, and `opencpm check` hands each problem back by file and line.
 - **It runs anywhere.** `npm install opencpm` gives you a typed library and the `opencpm` command. The library is one file, `opencpm.mjs`, that runs in Node or a browser page with no server and no P6 login, so it can be the engine inside your own app.
@@ -137,7 +137,7 @@ The text holds only what a scheduler decides: activities, durations, logic, cale
 
 ## Checked against P6
 
-The tests load 13 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 41,060 compared dates in 12 of them match P6 to the minute. The 13th is left out because its logic appears to have changed after P6's last F9. Activities OpenCPM doesn't schedule yet, such as resource dependent ones, are held to P6's dates and left out of that count. So are eight whose stored dates no longer fit the file. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
+The tests load 13 real P6 exports, anonymized, and compare OpenCPM's early and late dates with the ones P6 stored. All 41,060 compared dates in 12 of them match P6 to the minute. The 13th is left out because its logic appears to have changed after P6 last scheduled it. Activities OpenCPM doesn't schedule yet, such as resource dependent ones, are held to P6's dates and left out of that count. So are eight whose stored dates no longer fit the file. [`docs/limitations.md`](docs/limitations.md) lists the language features not in OpenCPM yet and the P6 XML data the reader drops.
 
 ## Status
 

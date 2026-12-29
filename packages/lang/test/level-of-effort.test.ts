@@ -447,7 +447,7 @@ describe("AC 16: the warnings on a level of effort", () => {
     assert.deepEqual(warningsOn(c), [NO_START, NO_FINISH]);
   });
 
-  const linked = (to: string) => `C0609 is linked to ${to}, another level of effort: P6 can change their dates from one F9 to the next`;
+  const linked = (to: string) => `C0609 is linked to ${to}, another level of effort: P6 can change their dates each time it schedules the project`;
   const pair = (first: string, second: string) => calculated(`${WORK}\nL "Crane" level-of-effort\n    preds A SS, A FF\n${first}\nM "Hoist" level-of-effort\n    preds L SS, L FF, A SS\n${second}`);
   const OVER = "    progress complete 2027-02-15 2027-02-16\n";
   test("C0609: one for each relationship, on the successor's line", () => {

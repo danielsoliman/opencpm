@@ -17,7 +17,7 @@ Every page of this site, as Markdown:
 - [Calculate the critical path in JavaScript](https://opencpm.dev/critical-path-in-javascript.md): Calculate a CPM (critical path method) schedule in JavaScript or TypeScript with the opencpm package: early and late dates, total float and the critical path.
 - [Writing OpenCPM schedules](https://opencpm.dev/language.md): The language reference for .cpm files: the project, calendars, WBS, activities, relationships, constraints and progress.
 - [opencpm check](https://opencpm.dev/commands/check.md): Check the schedule: diagnostics, finish, activity count, critical path and expected finishes.
-- [opencpm schedule](https://opencpm.dev/commands/schedule.md): OpenCPM's F9: the calculated JSON to standard output, diagnostics to standard error.
+- [opencpm schedule](https://opencpm.dev/commands/schedule.md): Calculate the schedule: the JSON to standard output, diagnostics to standard error.
 - [opencpm import p6-xml](https://opencpm.dev/commands/import-p6-xml.md): Turn a P6 XML file into .cpm files in a new or empty folder, and list what didn't come in.
 - [opencpm export p6-xml](https://opencpm.dev/commands/export-p6-xml.md): The schedule as a P6 XML file to standard output, for P6 to import and calculate.
 - [opencpm --version](https://opencpm.dev/commands/version.md): The version of this file.
@@ -289,7 +289,7 @@ It starts when the storm drain starts and finishes when the backfill finishes. T
 - It needs no `progress` line: the work it's linked to decides whether it has started or is complete.
 - Its relationships beat a typed start. `progress started <date>` counts only when no relationship sets its start, and C0708 warns when the date isn't used. `progress complete` does keep its typed dates.
 - It never drives another activity, never moves the project finish and is never critical. So an activity linked only to a level of effort still needs logic of its own, and no warning says so.
-- Don't link one to another level of effort. P6 can change their dates from one F9 to the next, and C0609 warns about it. Link each one to the work.
+- Don't link one to another level of effort. P6 can change their dates each time it schedules the project, and C0609 warns about it. Link each one to the work.
 - One that needs the early dates of `as-late-as-possible` work gets no dates yet (C0912).
 
 ## Work time and dates

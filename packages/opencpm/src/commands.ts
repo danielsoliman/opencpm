@@ -55,7 +55,7 @@ export const COMMANDS = [
   command({
     name: "schedule",
     arguments: [{ name: "folder", kind: "existing-folder" }],
-    summary: "OpenCPM's F9: the calculated JSON to standard output, diagnostics to standard error",
+    summary: "calculate the schedule: the JSON to standard output, diagnostics to standard error",
     run: (arg) => calculateFolder("schedule", arg("folder")),
   }),
   command({

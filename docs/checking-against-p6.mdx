@@ -3,11 +3,11 @@ title: "Checking against P6"
 description: "Run your own P6 schedule through OpenCPM and compare its dates and durations with the ones P6 calculated."
 ---
 
-OpenCPM gives you the dates P6 gives you on F9, to the minute. You don't have to take that on faith. This page runs one of your own P6 schedules through OpenCPM and lines its dates up against P6's. Pick a schedule you know well. Every command runs in your work folder, the one you installed OpenCPM in; the [Quickstart](/quickstart) covers the install.
+OpenCPM gives you the dates P6 gives you when it schedules the project, to the minute. You don't have to take that on faith. This page runs one of your own P6 schedules through OpenCPM and lines its dates up against P6's. Pick a schedule you know well. Every command runs in your work folder, the one you installed OpenCPM in; the [Quickstart](/quickstart) covers the install.
 
 ## 1. Schedule in P6, then export
 
-Open your project in P6 Professional and press F9. P6 keeps the dates from the last time it scheduled, so logic added since then isn't in them yet.
+Open your project in P6 Professional and schedule it with **Tools > Schedule**. P6 keeps the dates from the last time it scheduled, so logic added since then isn't in them yet.
 
 In **Edit > User Preferences > Dates**, set **Time** to **24 hour** so P6 shows the time of day. In the Activities view, show the **Early Start**, **Early Finish**, **Late Start** and **Late Finish** columns.
 
@@ -41,7 +41,7 @@ The [schedule page](/commands/schedule) shows what it prints.
 
 ## 4. Compare the dates
 
-A P6 XML file still holds the dates P6 calculated at its last F9, and each activity's Remaining and At Completion durations. This script calculates the schedule and compares the early and late dates and those two durations with OpenCPM's. Save it as `check-dates.mjs` in your work folder:
+A P6 XML file still holds the dates P6 calculated the last time it scheduled the project, and each activity's Remaining and At Completion durations. This script calculates the schedule and compares the early and late dates and those two durations with OpenCPM's. Save it as `check-dates.mjs` in your work folder:
 
 ```js check-dates.mjs
 import { readFileSync } from "node:fs";
@@ -110,18 +110,18 @@ This output is from a small schedule where everything matches. Under the counts,
 Every activity gets one of five results:
 
 - **matches.** Every date and duration P6 stored is OpenCPM's, to the minute. P6 Professional counts At Completion from start to finish, and Primavera Cloud adds Actual and Remaining. Either one matches.
-- **stale.** P6's dates aren't possible with what the file says now. The script names what doesn't fit: a duration, an expected finish, a relationship, a constraint or the data date. Most likely someone changed it and didn't press F9. The script sets that change aside for the activities around it, so they can match here while step 3 gives them other dates.
-- **unexplained.** A date or a duration differs, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule without F9, such as a deleted relationship or a shorter lag, shows up here too. So can the early dates of a schedule leveled in P6, because OpenCPM doesn't level. When only At Completion differs, look for an actual start changed without F9.
+- **stale.** P6's dates aren't possible with what the file says now. The script names what doesn't fit: a duration, an expected finish, a relationship, a constraint or the data date. Most likely someone changed it and didn't schedule the project again. The script sets that change aside for the activities around it, so they can match here while step 3 gives them other dates.
+- **unexplained.** A date or a duration differs, nothing explains it, and the difference starts here. It's a clue that OpenCPM has a bug or something in the file isn't right. A change that loosens the schedule, made without scheduling the project again, such as a deleted relationship or a shorter lag, shows up here too. So can the early dates of a schedule leveled in P6, because OpenCPM doesn't level. When only At Completion differs, look for an actual start changed without scheduling again.
 - **thrown-off.** A date or a duration differs, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it, or it moved the project finish. Look at the unexplained one first.
-- **not-compared.** The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet: an As Late As Possible activity, or one that's Resource Dependent or suspended. A level of effort linked to another level of effort isn't compared either, because P6 can change its dates from one F9 to the next. An activity is also not compared when an FF or SF needs it to finish later than its Expected Finish. There, Primavera Cloud's dates can change from one F9 to the next, and OpenCPM always gives the same ones. In a schedule set to Actual Dates, or to compute SS lag from the actual start, that's every activity. [Limitations](/limitations) lists what isn't calculated yet.
+- **not-compared.** The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet: an As Late As Possible activity, or one that's Resource Dependent or suspended. A level of effort linked to another level of effort isn't compared either, because P6 can change its dates each time it schedules the project. An activity is also not compared when an FF or SF needs it to finish later than its Expected Finish. There, Primavera Cloud's dates can change each time it schedules the project, and OpenCPM always gives the same ones. In a schedule set to Actual Dates, or to compute SS lag from the actual start, that's every activity. [Limitations](/limitations) lists what isn't calculated yet.
 
-A level of effort is checked with every other open activity on P6's dates, so a new duration or constraint on work it's linked to doesn't make it differ. When it's unexplained, look for a relationship on it that changed without F9, or an actual date on work it's linked to.
+A level of effort is checked with every other open activity on P6's dates, so a new duration or constraint on work it's linked to doesn't make it differ. When it's unexplained, look for a relationship on it that changed without scheduling again, or an actual date on work it's linked to.
 
 If your file comes from Primavera Cloud, one late start on a level of effort can differ with nothing wrong. It takes Retained Logic and an SS lag from completed work, where the lag runs past the data date. Primavera Cloud counts that lag from the actual start. P6 Professional counts it from the completed work's late start, and so does OpenCPM.
 
-For a stale or unexplained activity, press F9 in P6, export again and run the script again. If it's still there, open a GitHub issue with the Activity ID, P6's value and OpenCPM's.
+For a stale or unexplained activity, schedule the project in P6, export again and run the script again. If it's still there, open a GitHub issue with the Activity ID, P6's value and OpenCPM's.
 
-The script doesn't catch every file edited without F9. A change that moves no date or duration can leave no sign. The [library guide](/library) lists the changes that don't show up as stale, and the one kind of activity that's called stale when it isn't.
+The script doesn't catch every file edited without scheduling again. A change that moves no date or duration can leave no sign. The [library guide](/library) lists the changes that don't show up as stale, and the one kind of activity that's called stale when it isn't.
 
 ## How OpenCPM is tested
 
@@ -129,4 +129,4 @@ Every change to OpenCPM runs against 13 real P6 exports. The test compares the e
 
 Stale and not-compared activities are left out of the comparison. The tests hold how many there are in each export, so one more fails the test until someone reviews it.
 
-One export is left out of the count of matching dates, because its logic appears to have changed after P6's last F9. P6 stored one activity's dates as if it were an open end, but in the file it has a successor. That activity comes back unexplained, and it throws off the late dates of eight others. The export still runs in the tests, and an unexplained activity in any other export fails them.
+One export is left out of the count of matching dates, because its logic appears to have changed after P6 last scheduled it. P6 stored one activity's dates as if it were an open end, but in the file it has a successor. That activity comes back unexplained, and it throws off the late dates of eight others. The export still runs in the tests, and an unexplained activity in any other export fails them.

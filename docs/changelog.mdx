@@ -48,7 +48,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `calculate` and `opencpm schedule` now give a level of effort its dates, as P6 does. They come from the activities it's linked to: from the earliest start the relationships to its start give, to the latest finish the relationships to its finish give. Its result is `level-of-effort`, with a `status`, early and late dates, total float, Remaining, Actual and At Completion durations, and what sets each end. An open one was `not-calculated` before.
 - A complete level of effort's result was `complete`, with no `durations`. It's now `level-of-effort` with the status `complete`, and it has durations. Every `complete` result has `durations` too.
 - No other activity's dates, float or critical flag change, and neither does the project finish. A WBS node's dates now count the levels of effort in it.
-- Three new warnings on a level of effort. C0608: it has no relationship to its start or its finish. C0609: it's linked to another level of effort, where P6 can change the dates from one F9 to the next. C0708: its typed start isn't the one used, because its relationships decide. C0605 and C0606 aren't given on a level of effort any more.
+- Three new warnings on a level of effort. C0608: it has no relationship to its start or its finish. C0609: it's linked to another level of effort, where P6 can change the dates each time it schedules the project. C0708: its typed start isn't the one used, because its relationships decide. C0605 and C0606 aren't given on a level of effort any more.
 - A level of effort that needs the early dates of an As Late As Possible activity gets no dates yet, with C0912. Neither does an open one linked to it.
 - `compareWithP6` now compares an open level of effort like any activity: its four dates, Remaining and At Completion. It was `not-compared` before, with C0910, a code that's gone. A level of effort is judged with every other open activity on P6's dates, so it can be `unexplained` or `thrown-off`, never `stale`, and it never throws off another activity. One linked to another level of effort is `not-compared`, with the reason `linked-level-of-effort`.
 
@@ -101,7 +101,7 @@ No change to the public API.
 - The import keeps the Remaining and At Completion durations P6 stored, as `durations` beside each activity's `stored` dates, and `compareWithP6` compares them. An activity whose dates all match and whose durations don't is now `unexplained`, with an empty `throwsOff`.
 - An activity or milestone can hold P6's Expected Finish, `expected-finish` in the text, and its remaining duration is worked out from the date. An activity in progress has `remaining` or `expectedFinish`, so check which before reading `remaining`.
 - `importP6Xml` brings Expected Finish dates in, and `exportP6Xml` writes them back. Dates the import leaves out are in `expectedFinishesLeftOut`, which replaces `useExpectedFinishDates`: the option was off in P6 when their `reason` is `option-off`.
-- `compareWithP6` now compares activities and milestones with an Expected Finish. A date changed without F9 is a new kind of conflict, `expected-finish`. When an FF or SF needs an activity to finish later than its Expected Finish, it's `not-compared`, with the new reason `logic-past-expected-finish`, because Primavera Cloud's dates can change from one F9 to the next.
+- `compareWithP6` now compares activities and milestones with an Expected Finish. A date changed without scheduling again is a new kind of conflict, `expected-finish`. When an FF or SF needs an activity to finish later than its Expected Finish, it's `not-compared`, with the new reason `logic-past-expected-finish`, because Primavera Cloud's dates can change each time it schedules the project.
 - `opencpm check` ends with a list of the expected finishes, when there are any: each date, the finish, the durations and the total float.
 - A `P6Difference` is now a date or a duration. Check `date` before reading `workMinutes`: a duration has neither, and its `p6` and `opencpm` are work minutes.
 
@@ -126,7 +126,7 @@ No change to the public API.
 
 ### Notes
 
-- `compareWithP6` compares OpenCPM's early and late dates with the ones stored in a P6 XML file, and gives each activity one result. Section 6 of the guide says what each result means, and which edits made without F9 don't show up as `stale`.
+- `compareWithP6` compares OpenCPM's early and late dates with the ones stored in a P6 XML file, and gives each activity one result. Section 6 of the guide says what each result means, and which edits made without scheduling again don't show up as `stale`.
 
 ## 0.6.0
 

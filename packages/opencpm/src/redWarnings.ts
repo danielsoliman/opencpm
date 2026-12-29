@@ -37,6 +37,6 @@ export function expectedFinishesNotUsedBlock({ schedule, expectedFinishesLeftOut
   return [
     `WARNING: P6 wasn't using Expected Finish dates, so ${rows.length} ${rows.length === 1 ? "was" : "were"} left out`,
     ...columns(rows),
-    'The remaining durations came in instead. To bring in the dates: turn on "Use expected finish dates" in P6, press F9, export, and import again.',
+    'The remaining durations came in instead. To bring in the dates: turn on "Use expected finish dates" in P6, schedule the project, export, and import again.',
   ];
 }

@@ -5,7 +5,7 @@ description: "Every code OpenCPM reports about a schedule: the errors, warnings 
 
 Every message OpenCPM gives about a schedule carries one of these codes.
 
-- An **error** stops the schedule, as a logic loop stops F9 in P6: nothing is calculated until it's fixed.
+- An **error** stops the schedule, as a logic loop does in P6: nothing is calculated until it's fixed.
 - A **warning**, such as an activity with no predecessors, is reported, and the schedule still calculates.
 - A **limitation** is reported, and the schedule loads, but part of the calculation is left out until OpenCPM supports it.
 

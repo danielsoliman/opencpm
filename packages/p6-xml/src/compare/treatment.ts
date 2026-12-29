@@ -35,7 +35,7 @@ const IMPORT_LIMITATIONS = Object.keys(IMPORT_TREATMENTS) as RecordedLimitation[
 
 export const isRecordedLimitation = (value: unknown): value is RecordedLimitation => IMPORT_LIMITATIONS.some((limitation) => limitation === value);
 
-/** Why an activity's dates weren't compared, by `kind`: it's `complete`, P6 stored no dates for it or only some (`no-p6-dates`), OpenCPM doesn't calculate it yet (`not-calculated`, with the `code` that says why), the import left out something its dates depend on (`import-limitation`), it's a level of effort linked to another one (`LinkedLevelOfEffort`), or an FF or SF predecessor needs it to finish later than its Expected Finish, where P6's dates depend on how many times it scheduled the project (`logic-past-expected-finish`). */
+/** Why an activity's dates weren't compared, by `kind`: it's `complete`, P6 stored no dates for it or only some (`no-p6-dates`), OpenCPM doesn't calculate it yet (`not-calculated`, with the `code` that says why), the import left out something its dates depend on (`import-limitation`), it's a level of effort linked to another one (`LinkedLevelOfEffort`), or an FF or SF predecessor needs it to finish later than its Expected Finish, where Primavera Cloud's dates can change each time it schedules the project (`logic-past-expected-finish`). */
 export type NotComparedReason =
   | { kind: "complete" }
   | { kind: "no-p6-dates" }

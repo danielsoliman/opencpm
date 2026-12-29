@@ -279,7 +279,7 @@ export function levelsOfEffort(graph: Graph, { early, late, finish }: Passes, no
   return { results, pastLastMinute, beforeFirstMinute };
 }
 
-/** Why `compareWithP6` leaves a level of effort out when it has a relationship to another level of effort: P6 can change their dates from one F9 to the next. */
+/** Why `compareWithP6` leaves a level of effort out when it has a relationship to another level of effort: P6 can change their dates each time it schedules the project. */
 export type LinkedLevelOfEffort = { kind: "linked-level-of-effort" };
 
 export function linkedLevelsOfEffort({ activities }: Schedule): ReadonlyMap<ActivityId, LinkedLevelOfEffort> {

@@ -274,7 +274,7 @@ Use an Expected Finish on work in progress. For work that hasn't started, update
 
 An Expected Finish there sets the activity's duration, under Retained Logic and Progress Override alike. If an FS or SS predecessor delays its start, the activity gets shorter instead of finishing later, and its FS successors don't show the delay until it has 0 days left. Say the plumbing had an Expected Finish of January 19 in the first update. That's 6 days. If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days.
 
-A schedule from P6 can have one of these, so OpenCPM reads it and calculates it as P6 does. `check` warns about each one with C0707. To clear it, delete the activity's `expected-finish` line, and the duration on its first line counts again.
+A schedule from P6 can have one of these, so OpenCPM reads it and calculates it as P6 does. To go back to a duration, delete the activity's `expected-finish` line, and the duration on its first line counts again.
 
 ### What P6 does at F9
 
@@ -290,4 +290,4 @@ If the same schedule goes back to P6, expect these. We tested them in Primavera 
 
 - [Language](/language#expected-finish): every rule for an expected finish.
 - [Importing from P6](/importing-from-p6): Expected Finish dates come in from P6 and go back.
-- [Diagnostics](/diagnostics): C0705, C0706 and C0707, with every other code.
+- [Diagnostics](/diagnostics): C0705 and C0706, with every other code.

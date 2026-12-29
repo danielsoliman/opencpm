@@ -383,7 +383,6 @@ const calculatedSchema: z.ZodObject<{
             C0703: "C0703";
             C0705: "C0705";
             C0706: "C0706";
-            C0707: "C0707";
             C0708: "C0708";
             C1002: "C1002";
             C1003: "C1003";
@@ -633,10 +632,6 @@ export const diagnosticCodes: {
         readonly summary: "Can't finish by the expected finish";
         readonly severity: "warning";
     };
-    readonly C0707: {
-        readonly summary: "Expected finish on an activity that hasn't started";
-        readonly severity: "warning";
-    };
     readonly C0708: {
         readonly summary: "Level of effort typed as started on a date that isn't used";
         readonly severity: "warning";
@@ -809,7 +804,6 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0703: "C0703";
         C0705: "C0705";
         C0706: "C0706";
-        C0707: "C0707";
         C0708: "C0708";
         C1002: "C1002";
         C1003: "C1003";

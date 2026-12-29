@@ -90,15 +90,15 @@ test("LANGUAGE.md warns that a slip ahead of an activity that hasn't started tak
     const warnings = diagnostics.filter(({ code, message }) => message.startsWith("A2070 ") && code.startsWith("C07")).map(({ code }) => code);
     return { days: backfill.durations.remainingHours / 8, warnings };
   };
-  assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-12"), { days: 2, warnings: ["C0707"] });
-  assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-17"), { days: 0, warnings: ["C0706", "C0707"] });
+  assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-12"), { days: 2, warnings: [] });
+  assert.deepEqual(backfillWhenTheDrainFinishes("2027-03-17"), { days: 0, warnings: ["C0706"] });
 });
 
 test("LANGUAGE.md tells an AI not to add an expected finish to an activity that hasn't started", () => {
   for (const sentence of [
     "Don't add one unless the user asks for it.",
     "ask when it will start and how long it will take",
-    "Don't delete the date to clear the warning unless they agree.",
+    "If a schedule already has one, don't delete it unless the user agrees.",
   ]) {
     assert.ok(language.includes(sentence), sentence);
   }

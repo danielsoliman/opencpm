@@ -307,7 +307,7 @@ describe("Update a schedule with field dates", () => {
 
   test("the Quickstart links it, and it links the language reference and the import page", () => {
     assert.ok(linksTo(readPage("quickstart.mdx"), "/update-with-field-dates"));
-    for (const anchor of ["#expected-finish", "#activities-that-havent-started", "#what-p6-does-at-f9"]) assert.ok(linksTo(readPage("importing-from-p6.mdx"), `/update-with-field-dates${anchor}`), anchor);
+    for (const anchor of ["#expected-finish", "#activities-that-havent-started", "#what-p6-does-with-the-date"]) assert.ok(linksTo(readPage("importing-from-p6.mdx"), `/update-with-field-dates${anchor}`), anchor);
     for (const path of ["/language#expected-finish", "/importing-from-p6", "/diagnostics"]) assert.ok(linksTo(updating, path), path);
   });
 });
@@ -447,7 +447,7 @@ describe("Checking against P6", () => {
       return stdout.trimEnd().split("\n");
     });
 
-  test("the script lists an activity whose duration changed without F9, as the page shows it", () => {
+  test("the script lists an activity whose duration changed without scheduling again, as the page shows it", () => {
     const [matches, stale, , , , ...listed] = checkDatesAfter(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0");
     assert.deepEqual([matches, stale], ["matches       5", "stale         1"]);
     assert.equal(listed.length, 1);
@@ -463,7 +463,7 @@ describe("Checking against P6", () => {
     assert.ok(constraint.includes("A1030 stale: constraint start-on-or-after"), constraint.join("\n"));
   });
 
-  test("the script names an expected finish entered without F9", () => {
+  test("the script names an expected finish entered without scheduling again", () => {
     const listed = checkDatesAfter(/(?=<Id>A1020<\/Id>)/, "<ExpectedFinishDate>2027-01-20T16:00:00</ExpectedFinishDate>");
     assert.ok(listed.includes("A1020 stale: expected finish 2027-01-20T16:00"), listed.join("\n"));
   });
@@ -482,7 +482,7 @@ describe("Checking against P6", () => {
   test("says how many real exports the tests run, that one is left out of the count, and why", () => {
     assert.ok(checking.includes(`runs against ${REAL_EXPORTS.length} real P6 exports`));
     assert.equal(REAL_EXPORTS.length - TALLIED.length, 1);
-    assert.ok(checking.includes("One export is left out of the count of matching dates, because its logic appears to have changed after P6's last F9."));
+    assert.ok(checking.includes("One export is left out of the count of matching dates, because its logic appears to have changed after P6 last scheduled it."));
     const [unexplained, ...others] = comparison[LEFT_OUT].unexplained;
     assert.deepEqual(others, []);
     assert.equal(unexplained?.throwsOff.length, 8);

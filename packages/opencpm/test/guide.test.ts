@@ -99,7 +99,7 @@ if (!imported.read) process.exit(1);
       return runFromClinic(script(), changed).stdout.trimEnd().split("\n");
     };
 
-    test("shows the footings' duration changed since the last F9, and nothing else", () => {
+    test("shows the footings' duration changed since P6 last scheduled it, and nothing else", () => {
       assert.deepEqual(afterEdit(/(<Id>A1020<\/Id>[\s\S]*?<PlannedDuration>)48\.0/, "$180.0"), [
         "5 of 6 activities match",
         "A1020: P6's dates don't fit { kind: 'duration', scheduleMinutes: 4800, p6Minutes: 2880 }",

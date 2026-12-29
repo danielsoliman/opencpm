@@ -3,7 +3,7 @@ title: "Update a schedule with field dates"
 description: "Enter the finish dates the field gives you, move the data date, and clear the red warning when one passes."
 ---
 
-In an update meeting, the field rarely gives you a remaining duration. They give you a date: "We'll be done Thursday." In P6 you'd enter it as the Expected Finish, and F9 works out the remaining duration. This page does the same in OpenCPM, over two weekly updates of the clinic from the [Quickstart](/quickstart). The rules, and what P6 does differently, are under [Expected Finish](#expected-finish).
+In an update meeting, the field rarely gives you a remaining duration. They give you a date: "We'll be done Thursday." In P6 you'd enter it as the Expected Finish, and P6 works out the remaining duration when it schedules the project. This page does the same in OpenCPM, over two weekly updates of the clinic from the [Quickstart](/quickstart). The rules, and what P6 does differently, are under [Expected Finish](#expected-finish).
 
 ## Where you start
 
@@ -191,7 +191,7 @@ Expected finishes:
   A1030  2027-01-21 16:00  2027-01-21 16:00  6d       3d         7d             0d
 ```
 
-The warning at the top is red in your terminal. The footings aren't complete, and their date, January 14, has passed. There's no work time left before it, so they have 0 days remaining, and the slab is scheduled as if the footings were poured. The January 26 finish can't be trusted. P6 gives the same dates at F9.
+The warning at the top is red in your terminal. The footings aren't complete, and their date, January 14, has passed. There's no work time left before it, so they have 0 days remaining, and the slab is scheduled as if the footings were poured. The January 26 finish can't be trusted. P6 gives the same dates when it schedules the project.
 
 ## 3. Get a new date
 
@@ -276,13 +276,13 @@ An Expected Finish there sets the activity's duration, under Retained Logic and 
 
 A schedule from P6 can have one of these, so OpenCPM reads it and calculates it as P6 does. To go back to a duration, delete the activity's `expected-finish` line, and the duration on its first line counts again.
 
-### What P6 does at F9
+### What P6 does with the date
 
 If the same schedule goes back to P6, expect these. We tested them in Primavera Cloud, not in P6 Professional.
 
-- **It doesn't warn you about a passed date.** The activity gets 0 days remaining, and Primavera Cloud shows it 100% complete and still In Progress.
-- **It can overwrite the planned duration.** If the project links planned and at completion durations for activities that haven't started, F9 replaces the planned duration with the one the date gives. P6 no longer has the original. OpenCPM leaves it on the activity's first line.
-- **The first F9 can ignore an FF or SF.** Under Retained Logic, an activity with too much remaining duration to finish by its date first finishes on the date, even when an FF or SF needs it later. Press F9 again, and the FF or SF holds. OpenCPM gives the second answer the first time.
+- **It doesn't warn you about a passed date.** The activity gets 0 days remaining, and Primavera Cloud shows it 100% complete and still In Progress. OpenCPM calculates the same 0 days, but it puts a red warning at the top that names the activity.
+- **It can overwrite the planned duration.** If the project links planned and at completion durations for activities that haven't started, scheduling the project replaces the planned duration with the one the date gives. P6 no longer has the original. OpenCPM leaves it on the activity's first line.
+- **The first calculation can ignore an FF or SF.** Under Retained Logic, an activity with too much remaining duration to finish by its date first finishes on the date, even when an FF or SF needs it later. Schedule the project again, and the FF or SF holds. OpenCPM gives the second answer the first time.
 - **It can keep another remaining duration when an FF or SF holds the finish past the date.** OpenCPM works out the days left to the date first, and then lets the FF or SF move the activity later without changing them. If the activity had fewer days left than that, Primavera Cloud keeps the fewer, so it starts later and finishes the same day. If it had more, Progress Override keeps them, so it finishes later than in OpenCPM.
 - **It ignores the date on an As Late As Possible activity or a level of effort.** OpenCPM doesn't let you write one there.
 

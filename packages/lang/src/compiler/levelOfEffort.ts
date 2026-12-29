@@ -298,7 +298,7 @@ export function linkedLevelsOfEffortWarnings({ nodes }: Graph): Diagnostic[] {
       code: "C0609",
       severity: "warning",
       where: whereOf(source, `activities[${index}]`),
-      message: `${id} is linked to ${activity.id}, another level of effort: P6 can change their dates from one F9 to the next`,
+      message: `${id} is linked to ${activity.id}, another level of effort: P6 can change their dates each time it schedules the project`,
     }));
   });
 }

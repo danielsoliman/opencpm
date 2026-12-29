@@ -195,7 +195,7 @@ describe("opencpm import p6-xml", () => {
     return stdout.replaceAll(folder, "<folder>").split("\n");
   };
   const optionOff = el("UseExpectedFinishDates", "0");
-  const TURN_IT_ON = 'The remaining durations came in instead. To bring in the dates: turn on "Use expected finish dates" in P6, press F9, export, and import again.';
+  const TURN_IT_ON = 'The remaining durations came in instead. To bring in the dates: turn on "Use expected finish dates" in P6, schedule the project, export, and import again.';
 
   test("with P6's option off, the import lists the expected finishes it left out, first", () => {
     const pipe = activity(2100, started("2027-03-12T16:00:00", "Install Underground Utilities"));

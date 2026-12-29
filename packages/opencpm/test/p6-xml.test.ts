@@ -229,6 +229,19 @@ describe("opencpm import p6-xml", () => {
     ]);
   });
 
+  test("a constraint left out because it's on a level of effort gets its own line, with its date when it has one", () => {
+    const crane = activity(1000, { Type: "Level of Effort", PrimaryConstraintType: "Start On or After", PrimaryConstraintDate: "2027-01-11T07:00:00", SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-06-30T16:00:00" });
+    const supervision = activity(900, { Type: "Level of Effort", PrimaryConstraintType: "As Late As Possible" });
+    assert.deepEqual(importReport("constraints-left-out", p6({ activities: crane + supervision })), [
+      "Wrote 3 .cpm files to <folder>",
+      "Changed on the way in:",
+      "  The constraint on A1000, Start On or After 2027-01-11 07:00, left out: it's a level of effort",
+      "  The constraint on A1000, Finish On or Before 2027-06-30 16:00, left out: it's a level of effort",
+      "  The constraint on A900, As Late As Possible, left out: it's a level of effort",
+      "",
+    ]);
+  });
+
   test("Resource calendars are counted last under the changes, the heading printed when theirs is the only line", () => {
     const two = p6({ top: resourceCalendar("61", "Crew 1") + resourceCalendar("62", "Crew 2"), activities: activity(1) });
     const folder = join(scratch, "resource-two");

@@ -139,6 +139,7 @@ function withOddProgress(progress: Extract<Activity, { kind: "activity" }>["prog
 }
 
 function withOddMinutes(activity: Activity, minutes: number): ActivityInput {
+  if (activity.kind === "level-of-effort") return activity;
   const { constraint } = activity;
   const moved = { ...activity, ...(constraint && "at" in constraint && { constraint: { ...constraint, at: later(constraint.at, minutes) } }) };
   if (moved.kind !== "activity") return moved;

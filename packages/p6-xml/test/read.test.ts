@@ -400,6 +400,60 @@ describe("activity types and constraints", () => {
   });
 });
 
+describe("a constraint on a level of effort", () => {
+  const site = wbs("100", "SITE", "Sitework");
+  const levelOfEffort = (id: string, fields: Fields) => activity(id, { Type: "Level of Effort", ...fields });
+  const SECONDARY = { SecondaryConstraintType: "Finish On or Before", SecondaryConstraintDate: "2027-06-30T16:00:00" };
+  const MANDATORY = { PrimaryConstraintType: "Mandatory Start", PrimaryConstraintDate: "2027-04-05T08:00:00" };
+  const LATE = { PrimaryConstraintType: "As Late As Possible" };
+  const COMPLETE = { Status: "Completed", ActualStartDate: "2027-01-11T08:00:00", ActualFinishDate: "2027-01-15T16:00:00" };
+
+  test("AC 2: a primary, a secondary or a mandatory one is left out and listed, by Activity ID and primary before secondary", () => {
+    const { schedule, constraintsLeftOut } = read(
+      p6({
+        inside:
+          site +
+          levelOfEffort("L4", { ...COMPLETE, ...MANDATORY }) +
+          levelOfEffort("L3", LATE) +
+          levelOfEffort("L2", SECONDARY) +
+          levelOfEffort("L1", { ...MANDATORY, ...SECONDARY }) +
+          levelOfEffort("L0", {}) +
+          activity("A1", { PrimaryConstraintType: "Start On", PrimaryConstraintDate: "2027-04-05T08:00:00" }),
+      }),
+    );
+    assert.deepEqual(constraintsLeftOut, [
+      { id: "L1", constraint: "Mandatory Start", date: "2027-04-05T08:00" },
+      { id: "L1", constraint: "Finish On or Before", date: "2027-06-30T16:00" },
+      { id: "L2", constraint: "Finish On or Before", date: "2027-06-30T16:00" },
+      { id: "L3", constraint: "As Late As Possible" },
+      { id: "L4", constraint: "Mandatory Start", date: "2027-04-05T08:00" },
+    ]);
+    const constrained = schedule.activities.filter((a) => "constraint" in a).map((a) => a.id);
+    assert.deepEqual(constrained, ["A1"]);
+    roundTrips(schedule);
+  });
+
+  test("AC 2: the same secondary and mandatory ones on ordinary work still stop the import, and only there", () => {
+    const inside = site + levelOfEffort("L1", { ...MANDATORY, ...SECONDARY }) + activity("A1", { ...MANDATORY, ...SECONDARY });
+    assert.deepEqual(
+      importP6Xml(p6({ inside })).diagnostics.map(({ code, where }) => [code, where]),
+      [
+        ["C0901", { path: "Project.Activity[1].SecondaryConstraintType" }],
+        ["C0902", { path: "Project.Activity[1].PrimaryConstraintType" }],
+      ],
+    );
+  });
+
+  for (const which of ["Primary", "Secondary"] as const) {
+    test(`a ${which} Constraint Date that isn't a date stops the import`, () => {
+      const problems = (date: string) =>
+        importP6Xml(p6({ inside: site + levelOfEffort("L1", { [`${which}ConstraintType`]: "Start On", [`${which}ConstraintDate`]: date }) })).diagnostics.map(({ code, message }) => `${code} ${message}`);
+      assert.deepEqual(problems("banana"), [`C0802 Activity L1: ${which} Constraint Date "banana" isn't a date as P6 writes it`]);
+      assert.deepEqual(problems("2027-02-30T08:00:00"), [`C0801 Activity L1: ${which} Constraint Date "2027-02-30T08:00:00" isn't a real date`]);
+    });
+  }
+});
+
 describe("progress", () => {
   test("in progress and complete, by type", () => {
     const schedule = scheduleOf(

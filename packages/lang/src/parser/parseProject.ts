@@ -71,13 +71,13 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
     });
     const constraint = (c: ParsedConstraint) =>
       c.kind === "as-late-as-possible" ? c : { kind: c.kind, at: c.kind.startsWith("start") ? start(c.at) : finish(c.at) };
+    const constrained = (c: ParsedConstraint | undefined) => (c === undefined ? {} : { constraint: constraint(c) });
 
     const common = {
       id: activity.id,
       name: activity.name,
       wbs: activity.wbs,
       ...(activity.calendar !== undefined && { calendar: activity.calendar }),
-      ...(activity.constraint !== undefined && { constraint: constraint(activity.constraint) }),
       predecessors: activity.predecessors.map(({ id, type, lag }) => {
         const size = lag ? minutes(lag.time, calendarOf(activityById.get(id))) : 0;
         return { id, type, lag: lag?.negative && size > 0 ? -size : size };
@@ -91,6 +91,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
         const { progress } = activity;
         return {
           ...common,
+          ...constrained(activity.constraint),
           kind: "activity",
           duration: minutes(activity.duration, calendar),
           progress:
@@ -109,6 +110,7 @@ function resolve(project: ParsedProject, calendars: readonly ParsedCalendar[], a
         const { progress, edge } = activity;
         return {
           ...common,
+          ...constrained(activity.constraint),
           kind: "milestone",
           edge,
           progress: progress.status === "complete" ? { status: "complete", at: momentOf(progress.at, edge, periods, fail) } : toDate(progress, edge),

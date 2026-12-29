@@ -5,7 +5,7 @@ import { compareWithP6, type P6Comparison } from "../src/compare/compareWithP6.t
 import type { StoredDates, StoredDurations } from "../src/read.ts";
 import { loadCpm } from "./fixtures.ts";
 import ANSWERS from "./ff-past-expected-finish.json" with { type: "json" };
-import { edited, madeUp, p6Dates, resultOf, resultsOf, withDuration, withPredecessor, withRecord, type P6Records } from "./p6Dates.ts";
+import { edited, madeUp, p6Dates, resultOf, resultsOf, withConstraint, withDuration, withPredecessor, withRecord, type P6Records } from "./p6Dates.ts";
 
 const compared = (schedule: Schedule, records: P6Records) => compareWithP6({ schedule, activities: records });
 const conflictsOf = (comparisons: readonly P6Comparison[], id: string) => resultOf(comparisons, id, "stale").conflicts;
@@ -223,7 +223,7 @@ describe("AC 20, step 3: the date was changed without F9", () => {
   test("a constraint changed too is listed as the file has it", () => {
     const constrained = madeUp(NOT_STARTED.replace("    expected-finish", "    constraint finish-on 2027-02-12\n    expected-finish"));
     const constraint = { kind: "finish-on", at: at("2027-01-20T17:00") } as const;
-    const after = edited(withExpectedFinish(constrained, "X", "2027-01-13T17:00"), "X", (activity) => ({ ...activity, constraint }));
+    const after = withConstraint(withExpectedFinish(constrained, "X", "2027-01-13T17:00"), "X", constraint.kind, constraint.at);
     assert.deepEqual(conflictsOf(compared(after, p6Dates(constrained)), "X"), [moved("2027-01-13T17:00"), { kind: "constraint", constraint }]);
   });
 

@@ -54,6 +54,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0514 | error | Code defined twice |
 | C0515 | error | Value defined twice in one code |
 | C0516 | error | Siblings mix `sort-order` and no `sort-order` |
+| C0517 | error | Constraint on a level of effort |
 | C0601 | error | Unknown predecessor |
 | C0602 | error | Activity is its own predecessor |
 | C0603 | error | Same predecessor and type twice |

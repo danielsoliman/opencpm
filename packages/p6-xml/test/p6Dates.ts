@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { activityIdSchema, durationMinutesSchema, lagMinutesSchema, localDateTimeSchema, type Activity, type DatedConstraintKind, type Durations, type Predecessor, type Schedule } from "@opencpm/lang";
+import { activityIdSchema, durationMinutesSchema, lagMinutesSchema, localDateTimeSchema, type Activity, type Constraint, type DatedConstraintKind, type Durations, type Predecessor, type Schedule } from "@opencpm/lang";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
 import type { P6Comparison } from "../src/compare/compareWithP6.ts";
 import type { RecordedLimitation, StoredDates, StoredDurations } from "../src/read.ts";
@@ -10,8 +10,9 @@ export type P6Records = ReadonlyMap<string, { limitations: RecordedLimitation[];
 const EARLY = ["earlyStart", "earlyFinish"] as const;
 const LATE = ["lateStart", "lateFinish"] as const;
 
-const withoutAsLateAsPossible = ({ constraint, ...activity }: Activity): Activity =>
-  constraint === undefined || constraint.kind === "as-late-as-possible" ? activity : { ...activity, constraint };
+const unconstrained = ({ constraint: _constraint, ...activity }: Activity): Activity => activity;
+
+const withoutAsLateAsPossible = (activity: Activity): Activity => (activity.constraint?.kind === "as-late-as-possible" ? unconstrained(activity) : activity);
 
 const storedDurations = (durations: Durations | undefined): StoredDurations =>
   durations === undefined ? {} : { remaining: Math.round(durations.remainingHours * 60), atCompletion: Math.round(durations.atCompletionHours * 60) };
@@ -85,13 +86,19 @@ export const withPredecessor = (schedule: Schedule, id: string, predecessor: str
     ],
   }));
 
+export const constrained = (schedule: Schedule, id: string, constraint: Constraint): Schedule =>
+  edited(schedule, id, (activity) => {
+    assert.ok(activity.kind !== "level-of-effort", `${id} is a level of effort, so it can't have a constraint`);
+    return { ...activity, constraint };
+  });
+
 export const withConstraint = (schedule: Schedule, id: string, kind: DatedConstraintKind, at: string): Schedule =>
-  edited(schedule, id, (activity) => ({ ...activity, constraint: { kind, at: localDateTimeSchema.parse(at) } }));
+  constrained(schedule, id, { kind, at: localDateTimeSchema.parse(at) });
 
 export const withDataDate = (schedule: Schedule, at: string): Schedule => ({ ...schedule, project: { ...schedule.project, dataDate: localDateTimeSchema.parse(at) } });
 
 export const withoutConstraint = (schedule: Schedule, ...ids: string[]): Schedule =>
-  ids.reduce((without, id) => edited(without, id, ({ constraint: _constraint, ...activity }) => activity), schedule);
+  ids.reduce((without, id) => edited(without, id, unconstrained), schedule);
 
 export const withRecord = (records: P6Records, id: string, change: { limitations?: RecordedLimitation[]; stored?: StoredDates; durations?: StoredDurations }): P6Records =>
   new Map([...records, [id, { limitations: [], stored: {}, durations: {}, ...records.get(id), ...change }]]);

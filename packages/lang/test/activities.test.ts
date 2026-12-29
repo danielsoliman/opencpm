@@ -4,6 +4,7 @@ import type { ErrorDiagnostic } from "../src/schema/diagnostic.ts";
 import { parseActivityFile } from "../src/parser/activityFile.ts";
 import { readLines, reportInto } from "../src/parser/lines.ts";
 import { calculate } from "./helpers/calculate.ts";
+import { CONSTRAINT_KINDS } from "../src/schema/keywords.ts";
 import { calculatedSchema } from "../src/schema/calculated.ts";
 import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import { PROJECT, codesOf, calculatedOf, parse, scheduleOf, withBasics } from "./helpers/project.ts";
@@ -212,6 +213,25 @@ describe("constraints", () => {
     assert.deepEqual(diagnostics.map((d) => d.code), ["C0302"]);
     assert.match(diagnostics[0]!.message, /start-on-or-before/);
   });
+
+  const refused = {
+    code: "C0517",
+    message: "L1000 is a level of effort, so it can't have a constraint: its dates come from its relationships. Remove its constraint line.",
+  };
+  const written = [
+    ...CONSTRAINT_KINDS.map((kind) => (kind === "as-late-as-possible" ? kind : `${kind} 2027-03-05`)),
+    "mandatory-start 2027-03-05",
+    "mandatory-finish 2027-03-05",
+    "start-on-or-after",
+  ];
+  for (const constraint of written) {
+    test(`AC 1: ${constraint} on a level of effort gives C0517 alone, on its line, and no schedule`, () => {
+      const line = `constraint ${constraint}`;
+      const { schedule, diagnostics } = parse(withBasics({ "a.cpm": `A1 "Foundations" 10d\n\nL1000 "Tower crane" level-of-effort\n    preds A1 SS\n    ${line}\n` }));
+      assert.equal(schedule, undefined);
+      assert.deepEqual(diagnostics, [{ ...refused, where: { file: "a.cpm", line: 5 }, text: line }]);
+    });
+  }
 });
 
 describe("relationships", () => {

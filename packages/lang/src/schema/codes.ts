@@ -51,6 +51,7 @@ export const diagnosticCodes = {
   C0514: { summary: "Code defined twice" },
   C0515: { summary: "Value defined twice in one code" },
   C0516: { summary: "Siblings mix `sort-order` and no `sort-order`" },
+  C0517: { summary: "Constraint on a level of effort" },
   C0601: { summary: "Unknown predecessor" },
   C0602: { summary: "Activity is its own predecessor" },
   C0603: { summary: "Same predecessor and type twice" },

@@ -102,13 +102,17 @@ export type ShortenedName = { of: "project" | "wbs" | "activity"; id: string; fu
 /** An Expected Finish date the import left out, by Activity ID, and why. `option-off`: P6 wasn't using Expected Finish dates, so every date in the file is left out for this reason. `complete`: the activity or milestone is complete. `level-of-effort`: a level of effort can't have one. `as-late-as-possible`: P6 ignores the date on an As Late As Possible activity or milestone. */
 export type ExpectedFinishLeftOut = { id: string; date: LocalDateTime; reason: "option-off" | "complete" | "level-of-effort" | "as-late-as-possible" };
 
-/** A P6 XML file, imported: the `Schedule`, the names it cut to P6 Professional's limits, the names of the Resource calendars it left out, what it kept about each activity by Activity ID, the Expected Finish dates it left out by Activity ID, and `notRead`, the count of every element it didn't bring in. */
+/** A constraint the import left out because it's on a level of effort, by Activity ID: P6's own name for it, such as `Start On or After`, and its date when it has one. */
+export type ConstraintLeftOut = { id: string; constraint: string; date?: LocalDateTime };
+
+/** A P6 XML file, imported: the `Schedule`, the names it cut to P6 Professional's limits, the names of the Resource calendars it left out, what it kept about each activity by Activity ID, the Expected Finish dates it left out by Activity ID, the constraints on levels of effort it left out by Activity ID, primary before secondary, and `notRead`, the count of every element it didn't bring in. */
 export type P6Read = {
   schedule: Schedule;
   shortenedNames: readonly ShortenedName[];
   resourceCalendars: readonly string[];
   activities: ReadonlyMap<string, P6Activity>;
   expectedFinishesLeftOut: readonly ExpectedFinishLeftOut[];
+  constraintsLeftOut: readonly ConstraintLeftOut[];
   notRead: NotRead;
 };
 
@@ -488,6 +492,16 @@ function constraintOf(activity: PlacedActivity, item: Item, { diagnostics, outsi
   return { kind, at: realDate(outsideTheRules, item, dateIn(item, field) ?? stop(item, field, `its constraint, ${primary.text}, has no date`)) };
 }
 
+function constraintsOn(id: string, levelOfEffort: PlacedActivity, { outsideTheRules }: ActivityContext): ConstraintLeftOut[] {
+  const item = itemOfActivity(levelOfEffort);
+  return (["Primary", "Secondary"] as const).flatMap((which) => {
+    const constraint = fieldOf(levelOfEffort, `${which}ConstraintType`).text;
+    if (constraint === undefined) return [];
+    const date = dateIn(item, fieldOf(levelOfEffort, `${which}ConstraintDate`));
+    return [{ id, constraint, ...(date && { date: realDate(outsideTheRules, item, date) }) }];
+  });
+}
+
 function whyLeftOut({ kind, progress, constraint }: ActivityInput, usesExpectedFinishes: boolean): ExpectedFinishLeftOut["reason"] | undefined {
   if (!usesExpectedFinishes) return "option-off";
   if (kind === "level-of-effort") return kind;
@@ -495,7 +509,7 @@ function whyLeftOut({ kind, progress, constraint }: ActivityInput, usesExpectedF
   return constraint?.kind === "as-late-as-possible" ? constraint.kind : undefined;
 }
 
-type ReadActivity = { input: ActivityInput; record: P6Activity; leftOut: ExpectedFinishLeftOut[] };
+type ReadActivity = { input: ActivityInput; record: P6Activity; expectedFinishesLeftOut: ExpectedFinishLeftOut[]; constraintsLeftOut: ConstraintLeftOut[] };
 
 function readActivity(activity: PlacedActivity, context: ActivityContext): ReadActivity {
   const item = itemOfActivity(activity);
@@ -503,7 +517,12 @@ function readActivity(activity: PlacedActivity, context: ActivityContext): ReadA
   const date = written && realDate(context.outsideTheRules, item, written);
   const input = activityInput(activity, context.usesExpectedFinishes ? date : undefined, context);
   const reason = date && whyLeftOut(input, context.usesExpectedFinishes);
-  return { input, record: recordOf(activity), leftOut: reason ? [{ id: input.id, date, reason }] : [] };
+  return {
+    input,
+    record: recordOf(activity),
+    expectedFinishesLeftOut: reason ? [{ id: input.id, date, reason }] : [],
+    constraintsLeftOut: input.kind === "level-of-effort" ? constraintsOn(input.id, activity, context) : [],
+  };
 }
 
 function activityInput(activity: PlacedActivity, expectedFinishInTheFile: LocalDateTime | undefined, context: ActivityContext): ActivityInput {
@@ -523,14 +542,14 @@ function activityInput(activity: PlacedActivity, expectedFinishInTheFile: LocalD
   const actualStart = dateIn(item, startField);
   const actualFinish = dateIn(item, finishField);
   const used = (date: WrittenDate | undefined, field: Field) => realDate(outsideTheRules, item, date ?? stop(item, field, `it's ${statusText} and has no ${field.name}`));
-  const constraint = constraintOf(activity, item, context);
+  const constraint = typeText === ACTIVITY_TYPE["level-of-effort"] ? undefined : constraintOf(activity, item, context);
+  const constrained = constraint ? { constraint } : {};
   const expectedFinish = constraint?.kind === "as-late-as-possible" ? undefined : expectedFinishInTheFile;
   const common = {
     id,
     name: context.nameOf(textAsWritten(element, "Name") ?? "", "activity", id),
     wbs: context.wbsOf(item, fieldOf(activity, "WBSObjectId")),
     calendar: context.calendarIdOf(item, fieldOf(activity, "CalendarObjectId")),
-    ...(constraint ? { constraint } : {}),
     predecessors: context.predecessorsOf(neededObjectId(item, fieldOf(activity, "ObjectId"))),
     codes: listed("Project/Activity/Code", [element], place).map((code) => context.codeOf(item, code)),
   };
@@ -547,7 +566,7 @@ function activityInput(activity: PlacedActivity, expectedFinishInTheFile: LocalD
       const duration = minutesOf("PlannedDuration");
       const workLeft = () => (expectedFinish === undefined ? { remaining: minutesOf("RemainingDuration") } : { expectedFinish });
       const progress = status === "not-started" ? toCome() : status === "in-progress" ? { status, actualStart: used(actualStart, startField), ...workLeft() } : done();
-      return { ...common, kind: "activity", duration, progress };
+      return { ...common, ...constrained, kind: "activity", duration, progress };
     }
     case "milestone start":
     case "milestone finish": {
@@ -555,7 +574,7 @@ function activityInput(activity: PlacedActivity, expectedFinishInTheFile: LocalD
       const edge = type === "milestone start" ? "start" : "finish";
       const actual = () => (edge === "start" ? used(actualStart ?? actualFinish, startField) : used(actualFinish ?? actualStart, finishField));
       const progress = status === "not-started" ? toCome() : { status, at: actual() };
-      return { ...common, kind: "milestone", edge, progress };
+      return { ...common, ...constrained, kind: "milestone", edge, progress };
     }
     case "level-of-effort": {
       const progress = status === "not-started" ? { status } : status === "in-progress" ? { status, actualStart: used(actualStart, startField) } : done();
@@ -792,20 +811,22 @@ function importProject(xml: string): ImportResult {
   if (!schedule) return { diagnostics: shapeDiagnostics };
   const problems = [...clashingCodes(schedule.codes, codesInP6), ...wbs.clashes];
   if (problems.length > 0) return { diagnostics: sortDiagnostics(problems) };
+  const byActivityId = (a: { id: string }, b: { id: string }) => (a.id === b.id ? 0 : a.id < b.id ? -1 : 1);
   return {
     read: {
       schedule,
       shortenedNames,
       resourceCalendars: [...resourceCalendarNames.values()],
       activities: new Map(read.map((activity) => [activity.input.id, activity.record])),
-      expectedFinishesLeftOut: read.flatMap(({ leftOut }) => leftOut).sort((a, b) => (a.id < b.id ? -1 : 1)),
+      expectedFinishesLeftOut: read.flatMap(({ expectedFinishesLeftOut }) => expectedFinishesLeftOut).sort(byActivityId),
+      constraintsLeftOut: read.flatMap(({ constraintsLeftOut }) => constraintsLeftOut).sort(byActivityId),
       notRead: notRead(original),
     },
     diagnostics: [],
   };
 }
 
-/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. An Expected Finish comes in on an activity or milestone that isn't complete, and on an activity in progress it takes the place of the remaining duration, unless the activity is As Late As Possible or the file turns "Use expected finish dates" off; one left out is listed in `expectedFinishesLeftOut`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration or Expected Finish, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Each message names the item as P6 does, and `where.path` is its place in the P6 file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
+/** Imports one P6 project from P6 XML. Anything OpenCPM doesn't model is counted in `notRead`, never dropped silently; see `summarizeNotRead`. A project, WBS or activity name longer than P6 Professional holds is cut to its limit and listed in full in `shortenedNames`. An Expected Finish comes in on an activity or milestone that isn't complete, and on an activity in progress it takes the place of the remaining duration, unless the activity is As Late As Possible or the file turns "Use expected finish dates" off; one left out is listed in `expectedFinishesLeftOut`. A constraint on a level of effort, a secondary or mandatory one included, is left out and listed in `constraintsLeftOut`. Returns diagnostics, and no `read`, for a schedule OpenCPM can't hold, such as a mandatory constraint on any other activity, and for a Task Dependent or Resource Dependent activity with no planned duration, one in progress with no remaining duration or Expected Finish, or a relationship with no lag (C0801). Returns diagnostics too for an activity code dictionary OpenCPM refuses, such as two code types with one name (C0514), and for two WBS nodes side by side with one code (C0502). Returns C0802 for a file it can't import for any other reason: cut off, a tag that isn't closed or doesn't match, a number code for a character XML doesn't allow, not exactly one root element or one `<Project>`, a required element missing, a date or time not written as P6 writes one, a WBS Summary activity, the project or an activity on a Resource calendar, a code value whose code type isn't in the file, a code value under another value, an activity code whose value belongs to another code type, or a relationship to an activity that isn't in the file. Each message names the item as P6 does, and `where.path` is its place in the P6 file. Throws only when `xml` isn't text, or when OpenCPM has a bug. */
 export function importP6Xml(xml: string): ImportResult {
   if (typeof xml !== "string") throw new TypeError(`importP6Xml needs P6 XML text, not ${describeValue(xml)}`);
   try {

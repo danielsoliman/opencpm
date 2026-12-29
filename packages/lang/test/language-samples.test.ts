@@ -116,3 +116,42 @@ test("LANGUAGE.md tells an AI what to do about C0705: the schedule isn't done, a
   }
   assert.match(language.split("## When you finish writing")[1] ?? "", /C0705/);
 });
+
+test("LANGUAGE.md's sample level of effort runs from the storm drain's start to the backfill's finish", () => {
+  const { schedule } = parse(Object.fromEntries(samples.map((sample, i) => [`language-${i + 1}.cpm`, sample])));
+  assert.ok(schedule);
+  const { activities, diagnostics } = calculate(schedule);
+  const supervision = activities.find(({ id }) => id === "L2000");
+  assert.ok(supervision?.result === "level-of-effort" && supervision.status === "in-progress");
+  assert.equal(supervision.actualStart, "2027-02-22T07:00");
+  assert.equal(supervision.earlyFinish, "2027-03-16T16:00");
+  assert.deepEqual(supervision.startSetBy, [{ kind: "predecessor", activity: "A2050", type: "SS" }]);
+  assert.deepEqual(supervision.finishSetBy, [{ kind: "predecessor", activity: "A2070", type: "FF" }]);
+  assert.deepEqual(diagnostics.filter(({ message }) => /^L\d+ /.test(message)), []);
+});
+
+test("LANGUAGE.md tells an AI to give every level of effort a relationship to its start and one to its finish", () => {
+  assert.ok(language.includes("- Give every level of effort a relationship to its start and one to its finish."));
+  assert.match(language.split("## Writing a good schedule")[1] ?? "", /- Every level of effort needs a relationship to its start and one to its finish\./);
+});
+
+test("LANGUAGE.md's table says which end of a level of effort each relationship sets", () => {
+  const row = (start: string) => language.split("\n").find((line) => line.startsWith(`| ${start}`));
+  const table = { predecessor: row("On the level of effort's"), successor: row("On another activity's") };
+  const setBy = (side: "predecessor" | "successor", type: string) => {
+    const link = `preds ${side === "predecessor" ? "A1" : "L1"} ${type}`;
+    const { schedule } = parse({
+      ...Object.fromEntries(samples.slice(0, 2).map((sample, i) => [`language-${i + 1}.cpm`, sample])),
+      "work.cpm": `A1 "Work" 5d\n${side === "successor" ? `    ${link}\n` : ""}\nL1 "Supervision" level-of-effort\n${side === "predecessor" ? `    ${link}\n` : ""}`,
+    });
+    assert.ok(schedule);
+    const result = calculate(schedule).activities.find(({ id }) => id === "L1");
+    assert.ok(result?.result === "level-of-effort");
+    return result.startSetBy.some(({ kind }) => kind === side) ? "start" : "finish";
+  };
+  for (const side of ["predecessor", "successor"] as const) {
+    const types = { start: [] as string[], finish: [] as string[] };
+    for (const type of ["FS", "SS", "FF", "SF"]) types[setBy(side, type)].push(type);
+    assert.ok(table[side]?.endsWith(`| ${types.start.join(", ")} | ${types.finish.join(", ")} |`), `${side}: ${JSON.stringify(types)}`);
+  }
+});

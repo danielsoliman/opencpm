@@ -108,6 +108,7 @@ The [language reference](/language) covers everything a schedule can hold, const
 
 - **`dates.project.finish`** and **`dates.criticalPath`**, the Activity IDs in order.
 - **`dates.activities`**, one result per activity: the four dates, `totalFloatHours`, `freeFloatHours`, `critical`, `drivenBy`, what holds its early dates where they are: a relationship, a constraint or the data date, and `durations`: Planned, Remaining, Actual and At Completion in work hours, and duration % complete.
+- **A level of effort's result** is its own kind, `level-of-effort`. Its dates come from the activities it's linked to. It has a `status`, its dates, `totalFloatHours`, its Remaining, Actual and At Completion durations, and `startSetBy` and `finishSetBy`, the relationships that set each end. It has no free float and is never critical.
 - **`dates.diagnostics`**, the warnings and limitations. When a limitation stops the calculation, `dates.calculated` comes back `false` with the reason. An error, such as a logic loop, never gets that far: `readSchedule` reports it and returns no `schedule`.
 
 The [schedule page](/commands/schedule) shows the whole result as JSON.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -6,6 +7,7 @@ import { DIST } from "../scripts/bundle.ts";
 import { P6_EXPORT, criticalPathBlock, guideBlocks, runFromClinic, typeCheck, writeCheckConfig } from "./helpers/guide.ts";
 
 const GUIDE = readFileSync(join(DIST, "README.md"), "utf8");
+const CLINIC = join(import.meta.dirname, "../../../examples/clinic");
 const PUBLIC_RUNTIME_NAMES = ["parseProject", "readProjectFolder", "calculate", "writeProject", "readSchedule", "importP6Xml", "compareWithP6", "exportP6Xml", "summarizeNotRead", "formatWorkTime", "diagnosticCodes", "VERSION"];
 
 const folder = join(import.meta.dirname, "../../../.scratch/opencpm-guide");
@@ -63,6 +65,17 @@ if (!imported.read) process.exit(1);
       const { status, stderr } = runFromClinic(file, P6_EXPORT);
       assert.equal(status, 0, `${tag} ${file}\n${stderr}`);
     }
+  });
+
+  test("the level of effort script prints its dates and what sets its finish", () => {
+    const block = tsBlocks.find(({ code }) => code.includes("finishSetBy"));
+    assert.ok(block);
+    const project = join(folder, "level-of-effort");
+    cpSync(CLINIC, project, { recursive: true });
+    writeFileSync(join(project, "crane.cpm"), 'L1000 "Tower Crane" level-of-effort\n    preds A1010 SS, A1040 FF\n');
+    const { status, stdout } = spawnSync(process.execPath, [block.file], { cwd: project, encoding: "utf8" });
+    assert.equal(status, 0);
+    assert.equal(stdout, "L1000  2027-01-04T07:00  2027-01-20T16:00  finish set by A1040 FF\n");
   });
 
   describe("the script that compares a P6 file's dates", () => {

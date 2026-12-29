@@ -258,6 +258,12 @@ describe("levels of effort in the P6 check", () => {
     assert.deepEqual(resultOf(comparisons, "L", "unexplained").throwsOff, []);
   });
 
+  test("linked work's actual start changed without F9 makes it unexplained by its At Completion alone, held against the start OpenCPM uses", () => {
+    const work = (start: string) => madeUp(`W "w" 5d\n    progress started ${start} remaining 2d\n\nL "crane" level-of-effort\n    progress started 2027-01-07\n    preds W SS, W FF\n`);
+    const comparisons = compared(work("2027-01-08"), p6Dates(work("2027-01-07")));
+    assert.deepEqual(resultOf(comparisons, "L", "unexplained").differences.map(({ date, duration }) => date ?? duration), ["atCompletion"]);
+  });
+
   test("its own dates never move the data date the check works out", () => {
     const comparisons = compared(crane(), withStored(p6Dates(crane()), "L", { earlyStart: "2027-01-04T08:00" }));
     assert.deepEqual(resultsOf(comparisons), { ...ALL_MATCH, L: "unexplained" });
@@ -283,6 +289,13 @@ describe("levels of effort in the P6 check", () => {
       const comparisons = afterRemoving(schedule, "C");
       assert.deepEqual(resultsOf(comparisons), { A: "thrown-off", B: "thrown-off", C: "unexplained", L: "thrown-off" });
       assert.deepEqual(resultOf(comparisons, "C", "unexplained").throwsOff, ["A", "B", "L"]);
+    });
+
+    test("by At Completion alone, which follows from early dates", () => {
+      const schedule = madeUp(`A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nB "b" 5d\n\nL "crane" level-of-effort\n    preds A SS-4d, B FF\n`, { finishBy: FINISH_BY });
+      const comparisons = afterRemoving(schedule, "A");
+      assert.deepEqual(resultOf(comparisons, "L", "thrown-off").differences, [{ duration: "atCompletion", p6: 3360, opencpm: 4320 }]);
+      assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, ["L"]);
     });
 
     test("not on the list of one it isn't linked to", () => {

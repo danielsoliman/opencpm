@@ -234,7 +234,7 @@ An `unexplained` activity is a clue that OpenCPM has a bug or something in the f
 
 **A level of effort** is judged last, with the activities it's linked to on P6's dates, so a new duration or constraint on one of them doesn't make it differ. If it still differs, it's `unexplained`, never `stale`. If only an unexplained activity's dates made it differ, it's `thrown-off`. It never throws off another activity.
 
-A Primavera Cloud file can have one level of effort date that's `unexplained` with nothing wrong: a late start, in Retained Logic, on an SS lag from complete work that ends after the data date. Primavera Cloud counts that lag from the actual start. P6 Professional counts it from the complete work's late start, and so does OpenCPM.
+A Primavera Cloud file can have one level of effort date that's `unexplained` with nothing wrong: a late start, in Retained Logic, when it has an SS lag from complete work and the lag runs past the data date. Primavera Cloud counts that lag from the actual start. P6 Professional counts it from the complete work's late start, and so does OpenCPM.
 
 **A leveled schedule.** Leveling delays activities for resources, and OpenCPM doesn't level. Their early dates can be `unexplained`. Ask whether the schedule was leveled before calling it a bug.
 
@@ -245,7 +245,7 @@ A Primavera Cloud file can have one level of effort date that's `unexplained` wi
 - **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity can be `stale`, with a duration conflict. Others can be `unexplained`.
 - **Actual dates entered without F9.** The activity itself is `unexplained` when it's in progress and its At Completion no longer fits, and the ones after it can be `unexplained` too.
 - **A relationship added, changed or deleted on a level of effort.** Its dates come from its relationships, so the level of effort is `unexplained`.
-- **Work linked to a level of effort marked complete, or given another actual date, without F9.** The file doesn't hold the date P6 used, so the level of effort can be `unexplained`. If all the work that sets its dates is now complete, the level of effort is too, and it's `not-compared`.
+- **Work linked to a level of effort marked complete, or given another actual date, without F9.** The file doesn't hold the date P6 used, so the level of effort can be `unexplained`. If the new dates make the level of effort itself complete, it's `not-compared`.
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
 - **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.
 

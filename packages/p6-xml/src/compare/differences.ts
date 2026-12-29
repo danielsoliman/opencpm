@@ -90,7 +90,8 @@ function durationDifferences(graph: Graph, calculated: Calculated, compared: Com
     const { remaining, atCompletion } = p6.durations;
     const differs = (opencpm: number, stored: number) => Math.abs(opencpm - stored) > HALF_A_MINUTE;
     const ours = { remaining: Math.round(result.durations.remainingHours * 60), atCompletion: Math.round(result.durations.atCompletionHours * 60) };
-    const start = activity.progress.status === "not-started" ? p6.dates.early.start : momentFrom(activity.progress.actualStart);
+    const progress = "status" in result ? result : activity.progress;
+    const start = progress.status === "not-started" ? p6.dates.early.start : momentFrom(progress.actualStart);
     const startToFinish = () => calendar.workBetween(start, p6.dates.early.finish);
     const differences: DurationDifference[] = [];
     if (remaining !== undefined && differs(ours.remaining, remaining)) differences.push({ duration: "remaining", p6: remaining, opencpm: ours.remaining });
@@ -199,7 +200,8 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
   function throwsOffLast(start: number, differences: readonly DateDifference[]): ActivityId[] {
     const { predecessors, successors } = graph.nodes[start]!;
     const linked = new Set([...predecessors.map((link) => link.predecessor), ...successors.map((link) => link.successor)]);
-    return [...linked].filter((index) => PASSES.some((pass) => differsIn(pass, differences) && differsIn(pass, judged.thrownOff.get(index)))).map(idAt);
+    const followsFrom = (pass: Pass, thrownOff: readonly P6Difference[] = []) => differsIn(pass, thrownOff) || (pass === "early" && thrownOff.some(({ duration }) => duration));
+    return [...linked].filter((index) => PASSES.some((pass) => differsIn(pass, differences) && followsFrom(pass, judged.thrownOff.get(index)))).map(idAt);
   }
 
   const startsHere = [...starts].map(([index, differences]): [ActivityId, Unexplained] => [

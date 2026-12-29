@@ -232,7 +232,7 @@ A `stale` activity most likely means someone changed the file and didn't press F
 
 An `unexplained` activity is a clue that OpenCPM has a bug or something in the file isn't right. For either one, have the user press F9 in P6, export the file again and compare again. If the result is the same, open a GitHub issue.
 
-**A level of effort** is judged last, with the activities it's linked to on P6's dates, so a new duration or constraint on one of them doesn't make it differ. If it still differs, it's `unexplained`, never `stale`. If only an unexplained activity's dates made it differ, it's `thrown-off`. It never throws off another activity.
+**A level of effort** is judged last, with every other open activity on P6's dates, so a new duration or constraint on work it's linked to doesn't make it differ. If it still differs, it's `unexplained`, never `stale`. If only the dates of other work made it differ, it's `thrown-off`. It never throws off another activity.
 
 A Primavera Cloud file can have one level of effort date that's `unexplained` with nothing wrong: a late start, in Retained Logic, when it has an SS lag from complete work and the lag runs past the data date. Primavera Cloud counts that lag from the actual start. P6 Professional counts it from the complete work's late start, and so does OpenCPM.
 

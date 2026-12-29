@@ -325,13 +325,17 @@ describe("levels of effort in the P6 check", () => {
     });
   });
 
-  test("one that only P6's own dates push past the year 9999 stops the check with C0803, as any date out of range does", () => {
+  test("one that only P6's own dates push past the year 9999 stops the check with C0803, as any date out of range does, but not when it isn't compared", () => {
     const work = `A "a" 1d\n    constraint start-on-or-after 2127-01-13\n\nB "b" 1d\n`;
     const records = withRecord(p6Dates(madeUp(work)), "L", { stored: p6Dates(crane()).get("L")!.stored });
     const schedule = withoutConstraint(madeUp(`${work}\nL "crane" level-of-effort\n    preds A SS, A FF+2070000d\n`), "A");
     const comparisons = compared(withDuration(schedule, "A", 2), records);
     assert.deepEqual(resultsOf(comparisons), { A: "stale", B: "not-compared", L: "not-compared" });
     for (const id of ["B", "L"]) assert.deepEqual(resultOf(comparisons, id, "not-compared").reason, { kind: "not-calculated", code: "C0803" });
+
+    const notCompared = compared(withDuration(schedule, "A", 2), withRecord(records, "L", { stored: {} }));
+    const withoutIt = compared(withDuration(withoutConstraint(madeUp(work), "A"), "A", 2), records);
+    assert.deepEqual(notCompared.filter(({ id }) => id !== "L"), withoutIt);
   });
 
   test("work whose P6 finish, worked out from before its duration changed, falls past the year 9999 is still stale, and nothing throws", () => {

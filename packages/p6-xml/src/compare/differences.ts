@@ -193,7 +193,7 @@ export function searchDifferences(schedule: Schedule, held: Pins, compared: Comp
   const onlyInDurations = [...durations.keys()].filter((index) => !firstDifferences.has(index));
   const starts = new Map([...unexplained, ...onlyInDurations.map((index): [number, DateDifference[]] => [index, []])]);
 
-  const last = calculateWith(schedule, { pins: inP6.pins });
+  const last = inP6.comparedLast.size > 0 ? calculateWith(schedule, { pins: inP6.pins }) : first;
   const lastCode = stopCode(last);
   if (lastCode !== undefined) return { kind: "stopped", code: lastCode };
   const judged = judgeLast(graph, first, last, inP6.comparedLast);

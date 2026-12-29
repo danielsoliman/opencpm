@@ -48,7 +48,7 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - No other activity's dates, float or critical flag change, and neither does the project finish. A WBS node's dates now count the levels of effort in it.
 - Three new warnings on a level of effort. C0608: it has no relationship to its start or its finish. C0609: it's linked to another level of effort, where P6 can change the dates from one F9 to the next. C0708: its typed start isn't the one used, because its relationships decide. C0605 and C0606 aren't given on a level of effort any more.
 - A level of effort that needs the early dates of an As Late As Possible activity gets no dates yet, with C0912. Neither does an open one linked to it.
-- `compareWithP6` now compares an open level of effort like any activity: its four dates, Remaining and At Completion. It was `not-compared` before, with C0910, a code that's gone. A level of effort is judged with the work it's linked to on P6's dates, so it can be `unexplained` or `thrown-off`, never `stale`, and it never throws off another activity. One linked to another level of effort is `not-compared`, with the reason `linked-level-of-effort`.
+- `compareWithP6` now compares an open level of effort like any activity: its four dates, Remaining and At Completion. It was `not-compared` before, with C0910, a code that's gone. A level of effort is judged with every other open activity on P6's dates, so it can be `unexplained` or `thrown-off`, never `stale`, and it never throws off another activity. One linked to another level of effort is `not-compared`, with the reason `linked-level-of-effort`.
 
 ## 0.8.1
 

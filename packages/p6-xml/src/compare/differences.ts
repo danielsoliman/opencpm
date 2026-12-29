@@ -2,6 +2,7 @@ import {
   buildGraph,
   calculateWith,
   counts,
+  LAST_MINUTE,
   localDateTimeFromMinutes,
   momentFrom,
   type ActivityId,
@@ -53,7 +54,7 @@ const differsIn = (pass: Pass, differences: readonly P6Difference[] = []) => dif
 export function pinOf({ early, late }: P6Dates): Pin {
   return {
     earlyStart: localDateTimeFromMinutes(early.start),
-    earlyFinish: localDateTimeFromMinutes(early.finish),
+    earlyFinish: localDateTimeFromMinutes(Math.min(early.finish, LAST_MINUTE)),
     lateStart: localDateTimeFromMinutes(late.start),
     lateFinish: localDateTimeFromMinutes(late.finish),
   };

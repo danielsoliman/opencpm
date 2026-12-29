@@ -337,6 +337,11 @@ describe("levels of effort in the P6 check", () => {
   test("work whose P6 finish, worked out from before its duration changed, falls past the year 9999 is still stale, and nothing throws", () => {
     const records = withStored(p6Dates(crane()), "C", { earlyStart: "9999-12-31T08:00", earlyFinish: "9999-12-31T17:00", lateStart: "9999-12-30T08:00", lateFinish: "9999-12-31T17:00" });
     assert.equal(resultOf(compared(withDuration(crane(), "C", 5), records), "C", "stale").id, "C");
+
+    const pair = madeUp(`C "c" 2d\n\nD "d" 1d\n    preds C FF-2d\n`);
+    const halfADayEarly = { earlyStart: "9999-12-29T12:00", earlyFinish: "9999-12-30T12:00", lateStart: "9999-12-30T08:00", lateFinish: "9999-12-30T17:00" };
+    const pairRecords = withStored(withStored(p6Dates(pair), "C", records.get("C")!.stored), "D", halfADayEarly);
+    assert.deepEqual(resultOf(compared(withDuration(pair, "C", 5), pairRecords), "D", "stale").conflicts, [{ kind: "relationship", predecessor: "C", type: "FF" }]);
   });
 
   test("one whose linked work was all completed after the last F9 comes out complete, so it isn't compared", () => {

@@ -292,10 +292,14 @@ describe("levels of effort in the P6 check", () => {
     });
 
     test("by At Completion alone, which follows from early dates", () => {
-      const schedule = madeUp(`A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nB "b" 5d\n\nL "crane" level-of-effort\n    preds A SS-4d, B FF\n`, { finishBy: FINISH_BY });
-      const comparisons = afterRemoving(schedule, "A");
+      const schedule = madeUp(
+        `A "a" 1d\n    constraint start-on-or-after 2027-01-13\n\nB "b" 5d\n\nZ "z" 1d\n    constraint finish-on-or-before 2027-01-20\n\nL "crane" level-of-effort\n    preds A SS-4d, B FF, Z FF\n`,
+        { finishBy: FINISH_BY },
+      );
+      const comparisons = afterRemoving(schedule, "A", "Z");
       assert.deepEqual(resultOf(comparisons, "L", "thrown-off").differences, [{ duration: "atCompletion", p6: 3360, opencpm: 4320 }]);
       assert.deepEqual(resultOf(comparisons, "A", "unexplained").throwsOff, ["L"]);
+      assert.deepEqual(resultOf(comparisons, "Z", "unexplained").throwsOff, []);
     });
 
     test("not on the list of one it isn't linked to", () => {
@@ -328,6 +332,11 @@ describe("levels of effort in the P6 check", () => {
     const comparisons = compared(withDuration(schedule, "A", 2), records);
     assert.deepEqual(resultsOf(comparisons), { A: "stale", B: "not-compared", L: "not-compared" });
     for (const id of ["B", "L"]) assert.deepEqual(resultOf(comparisons, id, "not-compared").reason, { kind: "not-calculated", code: "C0803" });
+  });
+
+  test("work whose P6 finish, worked out from before its duration changed, falls past the year 9999 is still stale, and nothing throws", () => {
+    const records = withStored(p6Dates(crane()), "C", { earlyStart: "9999-12-31T08:00", earlyFinish: "9999-12-31T17:00", lateStart: "9999-12-30T08:00", lateFinish: "9999-12-31T17:00" });
+    assert.equal(resultOf(compared(withDuration(crane(), "C", 5), records), "C", "stale").id, "C");
   });
 
   test("one whose linked work was all completed after the last F9 comes out complete, so it isn't compared", () => {

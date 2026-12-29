@@ -2,7 +2,7 @@ export * from "./schema/keywords.ts";
 export { activityIdSchema, codeTypeSchema, codeValueSchema, projectIdSchema, wbsCodeSchema } from "./schema/ids.ts";
 export { HOURS_PER_DAY, hoursPerDaySchema, lengthInP6, MAX_LENGTH } from "./schema/limits.ts";
 export type { ActivityId, CalendarId, CodeType, CodeValue, ProjectId, WbsCode, WbsPath } from "./schema/ids.ts";
-export { localDateSchema, localDateTimeFromMinutes, localDateTimeSchema, periodEndSchema, periodStartSchema } from "./schema/time.ts";
+export { LAST_MINUTE, localDateSchema, localDateTimeFromMinutes, localDateTimeSchema, periodEndSchema, periodStartSchema } from "./schema/time.ts";
 export type { LocalDate, LocalDateTime } from "./schema/time.ts";
 export type { DurationMinutes, LagMinutes, WorkTimeParts } from "./schema/workTime.ts";
 export { durationMinutesSchema, formatWorkTime, lagMinutesSchema } from "./schema/workTime.ts";

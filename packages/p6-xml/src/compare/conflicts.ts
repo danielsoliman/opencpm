@@ -6,6 +6,7 @@ import {
   expectedFinishOf,
   forwardBound,
   forwardBounds,
+  LAST_MINUTE,
   localDateTimeFromMinutes,
   momentFrom,
   RELATIONSHIP_TYPES,
@@ -108,7 +109,7 @@ function withP6Dates(graph: Graph, index: number, treatment: Treatment, changed:
   const { calendar } = graph.nodes[index]!;
   const p6Minutes = lateSpan(graph, index, dates);
   if (changed === undefined || calendar.workBetween(early.start, early.finish) === p6Minutes) return { dates, earlyFinish: "stored", tested };
-  return { dates: { ...dates, early: { start: early.start, finish: calendar.walk(early.start, p6Minutes) } }, earlyFinish: "worked-out", tested };
+  return { dates: { ...dates, early: { start: early.start, finish: Math.min(calendar.walk(early.start, p6Minutes), LAST_MINUTE) as Moment } }, earlyFinish: "worked-out", tested };
 }
 
 function withP6Work(graph: Graph, index: number, treatment: Treatment, changed: ChangedWork | undefined): Activity {

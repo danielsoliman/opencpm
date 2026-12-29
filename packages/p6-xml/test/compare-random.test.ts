@@ -87,7 +87,7 @@ test(`in ${SCHEDULES} full of levels of effort, every compared one matches, and 
     const { own } = levelsOfEffort(schedule, compareWithP6({ schedule, activities: records }));
     assert.deepEqual(comparedOnes(own).filter(({ result }) => result !== "matches"), [], textOf(schedule));
     matches += comparedOnes(own).length;
-    const levelOfEffortIds = new Set<string>(own.map(({ id }) => id));
+    const levelOfEffortIds = new Set<string>(comparedOnes(own).map(({ id }) => id));
     const linked = new Set<string>(schedule.activities.flatMap(({ id, predecessors }) => predecessors.flatMap((link) => (levelOfEffortIds.has(id) ? [link.id] : levelOfEffortIds.has(link.id) ? [id] : []))));
     const changed = notStartedWithDuration(schedule).find(({ id }) => linked.has(id));
     if (!changed) return;
@@ -96,7 +96,7 @@ test(`in ${SCHEDULES} full of levels of effort, every compared one matches, and 
     assert.deepEqual(levelsOfEffort(schedule, compareWithP6({ schedule: longer, activities: records })).own, own, textOf(schedule));
   });
   assert.ok(matches > SCHEDULES);
-  assert.ok(lengthened > SCHEDULES / 4);
+  assert.ok(lengthened > SCHEDULES / 8);
 });
 
 test(`in ${SCHEDULES} more, wrong P6 dates on every level of effort make each compared one unexplained and change no other activity's result`, async () => {

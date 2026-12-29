@@ -98,7 +98,7 @@ for (const activity of calculate(schedule).activities) {
 }
 ```
 
-- **Its relationships decide the `status`**, not its `progress` line. Only `progress complete` keeps its typed dates. C0708 warns when a typed start isn't the one used.
+- **Its relationships decide the `status`**, so it can differ from its `progress` line. A typed start counts only when no relationship sets its start, and `progress complete` keeps its typed dates. C0708 warns when a typed start isn't the one used.
 - **`durations`** holds Remaining, Actual and At Completion. It has no Planned and no `durationPercentComplete`.
 - **`startSetBy` and `finishSetBy`** list every relationship that gives the date used, ties included, each with a `kind` of `predecessor` or `successor`. When no relationship sets the date, the one entry is `typed`, `data-date` (start only) or `own-start` (finish only: it finishes when it starts).
 - **It's never critical and has no free float**, so it isn't in `criticalPath`. It doesn't move the project finish either, but its dates do count in its WBS.

@@ -1,0 +1,7 @@
+project "Levels of effort, smallest float"
+    id LOE-SMALLEST-FLOAT
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence retained-logic
+    total-float smallest

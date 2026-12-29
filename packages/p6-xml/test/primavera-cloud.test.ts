@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type { Schedule } from "@opencpm/lang";
 import { calculate } from "../../lang/test/helpers/calculate.ts";
-import { answersFile, answersFrom, answersFromPrimaveraCloud, type Answer } from "../testkit/answers.ts";
+import { answersFile, answersFrom, answersFromPrimaveraCloud, type Answer, type ScheduledAnswer } from "../testkit/answers.ts";
 import { checkAgainstAnswers } from "../testkit/check.ts";
 import { ANSWERED_BY_PRIMAVERA_CLOUD, loadCpm } from "./fixtures.ts";
 
@@ -56,7 +56,8 @@ M "Done" milestone finish
   });
   const rows = [row("A"), row("M", { earlyStart: null, lateStart: null })];
   const answers = answersFromPrimaveraCloud(rows);
-  const changed = (change: Partial<Answer>) => checkAgainstAnswers(schedule, calculated, answers.map((answer) => (answer.id === "A" ? { ...answer, ...change } : answer)));
+  const changed = (change: Partial<ScheduledAnswer>) =>
+    checkAgainstAnswers(schedule, calculated, answers.map((answer) => (answer.id === "A" && !("result" in answer) ? { ...answer, ...change } : answer)));
 
   test("a finish milestone's blank start dates aren't compared, and everything else matches", () => {
     assert.deepEqual(changed({}), []);
@@ -89,6 +90,40 @@ M "Done" milestone finish
     ]);
     assert.deepEqual(differencesOnA(schedule, complete).map(({ field }) => field), ["actualStart", "actualFinish"]);
     assert.deepEqual(differencesOnA(done, answers).map(({ field }) => field), ["earlyStart", "earlyFinish", "lateStart", "lateFinish", "totalFloatHours", "freeFloatHours", "critical"]);
+  });
+
+  test("a complete start milestone's blank finish isn't compared, and a blank actual date on any other complete activity fails", () => {
+    const done = loadCpm({
+      ...FILES,
+      "project.cpm": FILES["project.cpm"].replace("data-date 2027-01-04", "data-date 2027-01-05"),
+      "activities.cpm": `A "Work" 1d\n    progress complete 2027-01-04 2027-01-04\n\nM "Begin" milestone start\n    progress complete 2027-01-04\n`,
+    });
+    const actualStart = "2027-01-04T08:00:00";
+    const began = row("M", { activityStatus: "COMPLETED", actualStart, actualFinish: null });
+    const given = (actualFinish: string | null) => answersFromPrimaveraCloud([row("A", { activityStatus: "COMPLETED", actualStart, actualFinish }), began]);
+    assert.deepEqual(checkAgainstAnswers(done, calculate(done), given("2027-01-04T16:00:00")), []);
+    assert.throws(() => checkAgainstAnswers(done, calculate(done), given(null)), /A has no actualFinish/);
+  });
+
+  test("each status of a level of effort is read with its own fields, without the free float and critical flag Primavera Cloud always sends as 0 and false", () => {
+    const actualStart = "2027-01-04T08:00:00";
+    const levelOfEffort = (activityStatus: string, own: Record<string, unknown> = {}) =>
+      row(`L-${activityStatus}`, { activityType: "LEVEL_OF_EFFORT", activityStatus, remainingDuration: 8, critical: false, actualStart: null, actualFinish: null, ...own });
+    const dates = { earlyStart: "2027-01-04T08:00", earlyFinish: "2027-01-04T16:00", lateStart: "2027-01-04T08:00", lateFinish: "2027-01-04T16:00", totalFloatHours: 0 };
+    const open = [levelOfEffort("NOT_STARTED"), levelOfEffort("IN_PROGRESS", { actualStart })];
+    const complete = levelOfEffort("COMPLETED", { actualStart, actualFinish: "2027-01-04T16:00:00", remainingDuration: 0, totalFloat: null });
+    const read = answersFromPrimaveraCloud([...open, complete]);
+    assert.deepEqual(read, [
+      { id: "L-NOT_STARTED", result: "level-of-effort", status: "not-started", ...dates, remainingHours: 8 },
+      { id: "L-IN_PROGRESS", result: "level-of-effort", status: "in-progress", actualStart: "2027-01-04T08:00", ...dates, remainingHours: 8 },
+      { id: "L-COMPLETED", result: "level-of-effort", status: "complete", actualStart: "2027-01-04T08:00", actualFinish: "2027-01-04T16:00", remainingHours: 0 },
+    ]);
+    assert.deepEqual(answersFrom(answersFile(read)), read);
+    assert.throws(() => answersFromPrimaveraCloud([levelOfEffort("IN_PROGRESS")]), /actualStart/);
+    assert.throws(() => answersFromPrimaveraCloud([levelOfEffort("NOT_STARTED", { totalFloat: null })]), /totalFloatHours/);
+    assert.throws(() => answersFromPrimaveraCloud([levelOfEffort("NOT_STARTED", { remainingDuration: null })]), /remainingHours/);
+    assert.throws(() => answersFromPrimaveraCloud([levelOfEffort("SUSPENDED")]), /L-SUSPENDED the status SUSPENDED/);
+    assert.throws(() => answersFrom(JSON.stringify(read.map((answer) => ({ ...answer, freeFloatHours: 0 })))), /freeFloatHours/);
   });
 
   test("the saved file keeps only the compared values, and one with anything else, such as a project ID, is refused", () => {

@@ -1,0 +1,7 @@
+project "Levels of effort, start float"
+    id LOE-START-FLOAT
+    start 2027-01-04
+    data-date 2027-01-04
+    calendar 5day
+    out-of-sequence retained-logic
+    total-float start

@@ -1,0 +1,27 @@
+wbs LINKED "LOEs Linked to LOEs" sort-order 40
+
+X110 "Over B" level-of-effort
+    preds WB SS, WB FF
+
+X120 "Over D, after X110" level-of-effort
+    preds X110 SS, X110 FF, WD SS, WD FF
+
+X210 "Over E" level-of-effort
+    preds WE SS, WE FF
+
+X220 "After X210 only" level-of-effort
+    preds X210 SS, X210 FF
+
+X230 "After X220 only" level-of-effort
+    preds X220 SS, X220 FF
+
+X310 "Before X320 only" level-of-effort
+
+X320 "Over D, after X310" level-of-effort
+    preds X310 SS, X310 FF, WD SS, WD FF
+
+X410 "Over C, in progress" level-of-effort
+    preds WC SS, WC FF
+
+X420 "Over D, after X410" level-of-effort
+    preds X410 SS, X410 FF, WD SS, WD FF

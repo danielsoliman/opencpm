@@ -1,15 +1,16 @@
-import type { Activity, ActivityId, ActivityResult, Calculated, LocalDateTime, Schedule } from "@opencpm/lang";
-import type { Answer, CompleteAnswer, ScheduledAnswer } from "./answers.ts";
+import type { Activity, ActivityId, ActivityResult, Calculated, Schedule } from "@opencpm/lang";
+import type { Answer, CompleteAnswer, LevelOfEffortAnswer, ScheduledAnswer } from "./answers.ts";
 
-type CheckedValues = Partial<Omit<ScheduledAnswer, "id"> & Omit<CompleteAnswer, "id" | "result">>;
+type CheckedValues = Partial<Omit<ScheduledAnswer, "id"> & Omit<CompleteAnswer, "id" | "result"> & Pick<LevelOfEffortAnswer, "status" | "remainingHours">>;
 type CheckedField = keyof CheckedValues;
-type CheckedValue = LocalDateTime | number | boolean;
-type Difference = { id: ActivityId; field: CheckedField; p6: CheckedValue; computed?: CheckedValue };
+type CheckedValue = NonNullable<CheckedValues[CheckedField]>;
+export type Difference = { id: ActivityId; field: CheckedField; p6: CheckedValue; computed?: CheckedValue };
 
 const FLOAT_TOLERANCE_HOURS = 1 / 120;
 
 const DATE_FIELDS = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const satisfies readonly CheckedField[];
-const ANSWER_FIELDS = [...DATE_FIELDS, "totalFloatHours", "freeFloatHours", "critical", "actualStart", "actualFinish"] as const satisfies readonly CheckedField[];
+const ACTUAL_DATE_FIELDS = ["actualStart", "actualFinish"] as const satisfies readonly CheckedField[];
+const ANSWER_FIELDS = [...DATE_FIELDS, "totalFloatHours", "freeFloatHours", "critical", "status", ...ACTUAL_DATE_FIELDS, "remainingHours"] as const satisfies readonly CheckedField[];
 
 function valuesIn(result: ActivityResult | undefined): CheckedValues {
   switch (result?.result) {
@@ -35,22 +36,29 @@ function differencesIn(id: ActivityId, p6Values: CheckedValues, ours: CheckedVal
   });
 }
 
-const datesPrimaveraCloudLeavesBlank = (activity: Activity): readonly (typeof DATE_FIELDS)[number][] =>
-  activity.kind !== "milestone" ? [] : activity.edge === "start" ? ["earlyFinish", "lateFinish"] : ["earlyStart", "lateStart"];
+type DateField = (typeof DATE_FIELDS | typeof ACTUAL_DATE_FIELDS)[number];
+
+const datesPrimaveraCloudLeavesBlank = (activity: Activity): readonly DateField[] =>
+  activity.kind !== "milestone" ? [] : activity.edge === "start" ? ["earlyFinish", "lateFinish", "actualFinish"] : ["earlyStart", "lateStart", "actualStart"];
+
+function missingDate(activity: Activity, answer: Answer): DateField | undefined {
+  const blank = datesPrimaveraCloudLeavesBlank(activity);
+  const given: Partial<Record<DateField, string>> = answer;
+  const needed = !("result" in answer) ? DATE_FIELDS : answer.result === "complete" ? ACTUAL_DATE_FIELDS : [];
+  return needed.find((field) => given[field] === undefined && !blank.includes(field));
+}
 
 export function checkAgainstAnswers(schedule: Schedule, calculated: Calculated, answers: readonly Answer[]): Difference[] {
   const byId = new Map(answers.map((answer) => [answer.id, answer]));
   const answered = schedule.activities.map((activity) => {
     const answer = byId.get(activity.id);
-    if (!answer) throw new Error(`Primavera Cloud has no answer for ${activity.id}`);
+    if (!answer) throw new Error(`P6 has no answer for ${activity.id}`);
     byId.delete(activity.id);
-    if ("result" in answer) return [activity.id, answer] as const;
-    const blank = datesPrimaveraCloudLeavesBlank(activity);
-    const missing = DATE_FIELDS.find((field) => answer[field] === undefined && !blank.includes(field));
-    if (missing) throw new Error(`Primavera Cloud's answer for ${activity.id} has no ${missing}`);
+    const missing = missingDate(activity, answer);
+    if (missing) throw new Error(`P6's answer for ${activity.id} has no ${missing}`);
     return [activity.id, answer] as const;
   });
-  if (byId.size > 0) throw new Error(`The schedule doesn't have ${[...byId.keys()].join(", ")}, which Primavera Cloud answered`);
+  if (byId.size > 0) throw new Error(`The schedule doesn't have ${[...byId.keys()].join(", ")}, which P6 answered`);
   const results = new Map(calculated.activities.map((result) => [result.id, result]));
   return answered.flatMap(([id, answer]) => differencesIn(id, answer, valuesIn(results.get(id))));
 }

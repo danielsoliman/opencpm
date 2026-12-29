@@ -50,8 +50,9 @@ function linkedDates(graph: Graph, index: number, dateOf: (end: LinkedEnd) => Mo
 
 function actualDateOf({ activity }: Node, end: Side): Moment | undefined {
   const actuals = actualsOf(activity);
-  if (actuals.status === "not-started" || (actuals.status === "in-progress" && end === "finish")) return undefined;
-  return momentFrom(actuals.status === "complete" ? actuals[end] : actuals.start);
+  if (actuals.status === "not-started") return undefined;
+  if (end === "start") return momentFrom(actuals.start);
+  return actuals.status === "complete" ? momentFrom(actuals.finish) : undefined;
 }
 
 function earlyDateOf(placed: Placed, end: Side): Moment {
@@ -60,15 +61,14 @@ function earlyDateOf(placed: Placed, end: Side): Moment {
 }
 
 function relationshipsSetting(graph: Graph, dates: readonly LinkedDate[], givesTheDateUsed: (at: Moment) => boolean) {
-  const inOrder = (a: LinkedDate, b: LinkedDate) => {
-    if (a.as !== b.as) return a.as === "predecessor" ? -1 : 1;
+  const byIdThenType = (a: LinkedDate, b: LinkedDate) => {
     const [idOfA, idOfB] = [graph.nodes[a.other]!.activity.id, graph.nodes[b.other]!.activity.id];
     if (idOfA !== idOfB) return idOfA < idOfB ? -1 : 1;
     return RELATIONSHIP_TYPES.indexOf(a.link.type) - RELATIONSHIP_TYPES.indexOf(b.link.type);
   };
-  return dates
-    .filter(({ at }) => givesTheDateUsed(at))
-    .sort(inOrder)
+  const setting = dates.filter(({ at }) => givesTheDateUsed(at));
+  return (["predecessor", "successor"] as const)
+    .flatMap((side) => setting.filter(({ as }) => as === side).sort(byIdThenType))
     .map(({ as, other, link }) => ({ kind: as, activity: graph.nodes[other]!.activity.id, type: link.type }));
 }
 
@@ -95,17 +95,16 @@ function place(graph: Graph, index: number, dates: Record<Side, LinkedDate[]>): 
     relationshipsSetting(graph, dates.start, (at) => (started ? at : calendar.nextStart(at)) === begins),
     typedStart === undefined ? { kind: "data-date" } : { kind: "typed" },
   );
-  const finishSetBy = (used: Moment, movedToWork: (at: Moment) => Moment) =>
-    orElse<FinishSetBy>(relationshipsSetting(graph, dates.finish, (at) => at === used || movedToWork(at) === used), { kind: "own-start" });
+  const finishSetBy = (givesTheDateUsed: (at: Moment) => boolean) => orElse<FinishSetBy>(relationshipsSetting(graph, dates.finish, givesTheDateUsed), { kind: "own-start" });
 
   const nothingSetsTheStart = dates.start.length === 0 && typedStart === undefined;
   if (finish !== undefined && finish < dataDate && (started || nothingSetsTheStart)) {
     const actualFinish = latest([finish, begins]);
-    return { status: "complete", actualStart: begins, actualFinish, startSetBy, finishSetBy: finishSetBy(actualFinish, (at) => at) };
+    return { status: "complete", actualStart: begins, actualFinish, startSetBy, finishSetBy: finishSetBy((at) => at === actualFinish) };
   }
   const earlyStart = started ? calendar.nextStart(dataDate) : begins;
   const early = { start: earlyStart, finish: finish === undefined ? earlyStart : latest([calendar.prevFinish(finish), earlyStart]) };
-  const setBy = { startSetBy, finishSetBy: finishSetBy(early.finish, calendar.prevFinish) };
+  const setBy = { startSetBy, finishSetBy: finishSetBy((at) => at === early.finish || calendar.prevFinish(at) === early.finish) };
   return started ? { status: "in-progress", actualStart: start, early, ...setBy } : { status: "not-started", early, ...setBy };
 }
 
@@ -148,19 +147,19 @@ function lagLeft(graph: Graph, link: Link, began: Moment): number {
   return Math.max(0, link.lag - Math.max(0, usedUp));
 }
 
-function latestThroughCompleteWork(graph: Graph, late: readonly (Dates | undefined)[], projectFinish: Moment): (Moment | undefined)[] {
-  const through: (Moment | undefined)[] = new Array(graph.nodes.length);
+function latestThroughCompleteWork(graph: Graph, late: readonly (Dates | undefined)[], projectFinish: Moment): ReadonlyMap<number, Moment> {
+  const through = new Map<number, Moment>();
   for (const index of [...graph.order].reverse()) {
     const node = graph.nodes[index]!;
-    if (isLevelOfEffort(node) || !isTypedComplete(node)) continue;
-    const allowed = node.successors.flatMap((link) => {
-      const successor = graph.nodes[link.successor]!;
-      if (isLevelOfEffort(successor)) return [];
-      const at = isTypedComplete(successor) ? through[link.successor] : late[link.successor]?.[SUCCESSOR_END[link.type]];
-      const began = actualDateOf(node, PREDECESSOR_END[link.type]);
-      return at === undefined || began === undefined ? [] : [lagCalendar(graph, link).walk(at, -lagLeft(graph, link, began))];
-    });
-    through[index] = earliest([projectFinish, ...allowed]);
+    const actuals = actualsOf(node.activity);
+    if (actuals.status !== "complete") continue;
+    const allowed = node.successors
+      .filter((link) => !isLevelOfEffort(graph.nodes[link.successor]!))
+      .map((link) => {
+        const at = through.get(link.successor) ?? late[link.successor]![SUCCESSOR_END[link.type]];
+        return lagCalendar(graph, link).walk(at, -lagLeft(graph, link, momentFrom(actuals[PREDECESSOR_END[link.type]])));
+      });
+    through.set(index, earliest([projectFinish, ...allowed]));
   }
   return through;
 }
@@ -217,49 +216,41 @@ export function levelsOfEffort(graph: Graph, { early, late, finish }: Passes, no
   const pastLastMinute: number[] = [];
   const beforeFirstMinute: number[] = [];
   const placed = new Map<number, Placed & SetBy>();
-  const stopped = new Set<number>();
 
   for (const index of inOrder) {
-    if (nodes[index]!.predecessors.some((link) => stopped.has(link.predecessor))) {
-      stopped.add(index);
-      continue;
-    }
-    const dates = linkedDates(graph, index, ({ as, other, otherEnd }) => {
+    const dates = linkedDates(graph, index, ({ other, otherEnd }) => {
       const linked = nodes[other]!;
-      if (!isLevelOfEffort(linked)) return actualDateOf(linked, otherEnd) ?? early[other]?.[otherEnd];
-      const linkedLevelOfEffort = as === "predecessor" ? placed.get(other) : undefined;
+      if (!isLevelOfEffort(linked)) return actualDateOf(linked, otherEnd) ?? early[other]![otherEnd];
+      const linkedLevelOfEffort = placed.get(other);
       return linkedLevelOfEffort && earlyDateOf(linkedLevelOfEffort, otherEnd);
     });
     const own = place(graph, index, dates);
     if (own.status !== "complete" && own.early.finish > LAST_MINUTE) pastLastMinute.push(index);
     else if (own.status !== "not-started" && own.actualStart < FIRST_MINUTE) beforeFirstMinute.push(index);
-    else {
-      placed.set(index, own);
-      continue;
-    }
-    stopped.add(index);
+    else placed.set(index, own);
   }
-  if (stopped.size > 0) return { results: new Map(), pastLastMinute, beforeFirstMinute };
+  if (placed.size < inOrder.length) return { results: new Map(), pastLastMinute, beforeFirstMinute };
 
   const projectFinish = finishBy === undefined ? (finish ?? graph.dataDate) : momentFrom(finishBy);
   const retainedLogic = options.outOfSequence === "retained-logic";
-  const throughCompleteWork = retainedLogic ? latestThroughCompleteWork(graph, late, projectFinish) : [];
+  const throughCompleteWork = retainedLogic ? latestThroughCompleteWork(graph, late, projectFinish) : new Map<number, Moment>();
   const ownLate = new Map<number, Dates>();
   const results = new Map<number, LevelOfEffortResult>();
+  const stopped = new Set<number>();
 
   function lateDateOfLevelOfEffort(other: number, end: Side): Moment | undefined {
-    const successor = placed.get(other);
-    if (successor?.status === "complete") return retainedLogic ? undefined : earlyDateOf(successor, end);
-    return successor?.status === "in-progress" && end === "start" ? successor.actualStart : ownLate.get(other)?.[end];
+    const successor = placed.get(other)!;
+    if (successor.status === "complete") return retainedLogic ? undefined : earlyDateOf(successor, end);
+    return successor.status === "in-progress" && end === "start" ? successor.actualStart : ownLate.get(other)![end];
   }
 
   const linkedLate: LinkedLate = ({ as, other, otherEnd }) => {
     const linked = nodes[other]!;
     if (isLevelOfEffort(linked)) return as === "successor" ? lateDateOfLevelOfEffort(other, otherEnd) : undefined;
     const actual = actualDateOf(linked, otherEnd);
-    if (actual === undefined) return late[other]?.[otherEnd];
+    if (actual === undefined) return late[other]![otherEnd];
     if (otherEnd === "finish" || !retainedLogic) return actual;
-    return isTypedComplete(linked) ? throughCompleteWork[other] : late[other]?.start;
+    return isTypedComplete(linked) ? throughCompleteWork.get(other) : late[other]!.start;
   };
 
   for (const index of inOrder.reverse()) {
@@ -314,7 +305,7 @@ function typedStartMessage({ activity }: Node, result: LevelOfEffortResult, hasS
 
 export function levelOfEffortWarnings(graph: Graph, results: LevelsOfEffort["results"]): Diagnostic[] {
   const { nodes } = graph;
-  const started = new Set(nodes.flatMap(({ activity }, index) => ((results.get(index) ?? activity.progress).status === "not-started" ? [] : [activity.id])));
+  const started = new Set(nodes.filter(({ activity }, index) => (results.get(index) ?? activity.progress).status !== "not-started").map(({ activity }) => activity.id));
   const givesAnEarlyDate = ({ as, other }: LinkedEnd) => as === "predecessor" || !isLevelOfEffort(nodes[other]!);
   return [...results].flatMap(([index, result]): Diagnostic[] => {
     const node = nodes[index]!;

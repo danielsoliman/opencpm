@@ -75,12 +75,26 @@ describe("AC 17: a level of effort outside the years 0000 to 9999 stops the calc
 
   test("an actual start before the year 0000", () => {
     assertStopped(calculated(`A "Work" 5d\n\nL "Crane" level-of-effort\n    preds A SS-2090000d, A FF\n`), [{ line: 3, message: beforeFirstByLags("L") }]);
+    assertStopped(calculated(`D "Done" 1d\n    progress complete 2027-02-15 2027-02-15\n\nL "Crane" level-of-effort\n    preds D SS-2090000d, D FF\n`), [{ line: 4, message: beforeFirstByLags("L") }]);
   });
 
-  test("a late start before the year 0000, named without the level of effort before it", () => {
-    const activities = `A "Work" 5d\n    preds L FF+30000d\n\nB "More" 5d\n\nK "Before it" level-of-effort\n    preds B SS\n\nL "Crane" level-of-effort\n    preds K FF, B SS\n`;
+  test("a late start before the year 0000, named without the two levels of effort before it", () => {
+    const activities = `A "Work" 5d\n    preds L FF+30000d\n\nB "More" 5d\n\nJ "First" level-of-effort\n    preds B SS\n\nK "Before it" level-of-effort\n    preds J FF, B SS\n\nL "Crane" level-of-effort\n    preds K FF, B SS\n`;
     assert.equal(calculated(activities).calculated, true);
-    assertStopped(calculated(activities, { "project.cpm": `${PROJECT}    finish-by 0100-06-01\n` }), [{ line: 9, message: beforeFirstByLags("L") }]);
+    assertStopped(calculated(activities, { "project.cpm": `${PROJECT}    finish-by 0100-06-01\n` }), [{ line: 12, message: beforeFirstByLags("L") }]);
+  });
+
+  test("the last minute of 9999 and the first minute of 0000 still calculate", () => {
+    const crane = (activities: string) => {
+      const c = calculated(`${activities}\nL "Crane" level-of-effort\n    preds A SS, A FF\n`, ROUND_THE_CLOCK);
+      const result = c.activities.find(({ id }) => id === "L");
+      assert.ok(result?.result === "level-of-effort" && result.status !== "complete");
+      return result;
+    };
+    assert.equal(crane(`A "Edge" 7h59m\n    constraint start-on-or-after 9999-12-31 16:00\n`).earlyFinish, "9999-12-31T23:59");
+    assert.equal(crane(`A "Edge" 8h\n    constraint finish-on-or-before 0000-01-01 08:00\n`).lateStart, "0000-01-01T00:00");
+    const started = crane(`A "Edge" 8h\n    progress started 0000-01-01 00:00 remaining 8h\n`);
+    assert.equal(started.status === "in-progress" && started.actualStart, "0000-01-01T00:00");
   });
 });
 

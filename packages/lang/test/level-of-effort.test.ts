@@ -1,7 +1,8 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { ActivityResult, Calculated } from "../src/schema/calculated.ts";
-import { PROJECT, calculatedOf, withBasics, type Files } from "./helpers/project.ts";
+import { calculate } from "./helpers/calculate.ts";
+import { PROJECT, calculatedOf, scheduleOf, withBasics, type Files } from "./helpers/project.ts";
 
 const RETAINED = PROJECT.replace("progress-override", "retained-logic");
 const FOUR_DAY = { "calendars/four.cpm": `calendar four "Mon-Thu"\n    hours-per-day 8\n    mon-thu 08:00-16:00\n` };
@@ -260,7 +261,7 @@ describe("late dates and float", () => {
 
   test("rule 1: that passes through other complete work, and ignores levels of effort", () => {
     const c = calculated(
-      `${DONE}\nE "Done next" 1d\n    preds D FS\n    progress complete 2027-02-26 2027-02-26\n\nB "Second" 10d\n    preds E FS\n\nZ "Long" 20d\n\nM "Other crane" level-of-effort\n    preds D FS\n    progress complete 2027-02-16 2027-02-17\n\nL "Supervision" level-of-effort\n    preds D SS, B FF\n`,
+      `${DONE}\nE "Done next" 1d\n    preds D FS\n    progress complete 2027-02-26 2027-02-26\n\nB "Second" 10d\n    preds E FS\n\nZ "Long" 20d\n\nM "Other crane" level-of-effort\n    preds D FS\n    progress complete 2027-02-16 2027-02-17\n\nC "Sooner" 15d\n    preds M FS\n\nL "Supervision" level-of-effort\n    preds D SS, B FF\n`,
       RETAINED,
     );
     assert.equal(late(c), "03-15 08:00 to 03-26 16:00");
@@ -456,6 +457,13 @@ describe("AC 16: the warnings on a level of effort", () => {
     assert.deepEqual(line, { file: "activities.cpm", line: 11 });
   });
 
+  test("C0609: in a schedule built as data, it's placed on the successor", () => {
+    const schedule = scheduleOf(withBasics({ "activities.cpm": `L "Crane" level-of-effort\n\nM "Hoist" level-of-effort\n    preds L SS\n` }));
+    const activities = schedule.activities.map(({ source: _, ...activity }) => activity);
+    const at = calculate({ ...schedule, activities }).diagnostics.filter(({ code }) => code === "C0609").map(({ where }) => where);
+    assert.deepEqual(at, [{ path: "activities[1]" }]);
+  });
+
   test("C0609: given while either is open, and not once both are typed complete", () => {
     assert.equal(warningsOn(pair(OVER, ""), "M").length, 2);
     assert.equal(warningsOn(pair("", OVER), "M").length, 2);
@@ -481,6 +489,10 @@ describe("AC 16: the warnings on a level of effort", () => {
     assert.deepEqual(warned(crane(`    preds A SS-2d, B FF\n${TYPED}`)), [typed("its relationships start it 2027-02-25 08:00, which is the date used")]);
   });
 
+  test("C0708: when one of the activities that set its start has started, it says the date used", () => {
+    assert.deepEqual(warned(crane(`    preds D FS+1d, A SS+1d, B FF\n${TYPED}`)), [typed("its relationships start it 2027-03-02 08:00, which is the date used")]);
+  });
+
   test("C0708: the linked level of effort's own calculated status decides whether it has started", () => {
     const c = calculated(`${WORK}\nM "Hoist" level-of-effort\n    preds A SS, B FF\n${TYPED}\nL "Crane" level-of-effort\n    preds M SS, B FF\n${TYPED}`);
     assert.deepEqual(warningsOn(c).filter((message) => message.startsWith("C0708")), [typed(NOT_BEGUN)]);
@@ -489,6 +501,7 @@ describe("AC 16: the warnings on a level of effort", () => {
   test("C0708: not on the same date, with no relationship to its start, with no progress line, or typed complete", () => {
     assert.deepEqual(warned(crane("    preds D SS, B FF\n    progress started 2027-02-15\n")), []);
     assert.deepEqual(warned(crane(`    preds B FF\n${TYPED}`)), []);
+    assert.deepEqual(warned(crane("    preds B FF\n    progress started 2027-03-03\n")).filter((message) => message.startsWith("C0708")), []);
     assert.deepEqual(warned(crane("    preds D SS, B FF\n")), []);
     assert.deepEqual(warned(crane("    preds D SS, B FF\n    progress complete 2027-02-22 2027-02-23\n")), []);
   });

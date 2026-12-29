@@ -85,6 +85,14 @@ describe("AC 10: a level of effort tied to As Late As Possible work", () => {
     assert.deepEqual(limitationsOn(c).sort(), [linked("L", "M"), needs("M", "X"), needs("N", "X")]);
   });
 
+  test("reached from two that were themselves reached together, it names the first by Activity ID, whatever order they're listed in", () => {
+    const reached = [`N "Second" level-of-effort\n    preds B SS`, `M "First" level-of-effort\n    preds B SS`];
+    for (const listed of [reached, [...reached].reverse()]) {
+      const c = calculated(`${LATE}\nB "Over late work" level-of-effort\n    preds X SS\n\n${listed.join("\n\n")}\n\nL "Both" level-of-effort\n    preds N SS, M FF\n`);
+      assert.deepEqual(limitationsOn(c).sort(), [needs("B", "X"), linked("L", "M"), linked("M", "B"), linked("N", "B")]);
+    }
+  });
+
   test("one typed complete keeps its dates, and what's beyond it is calculated", () => {
     const c = calculated(`${LATE}\nL "Over" level-of-effort\n    preds X SS\n    progress complete 2027-02-22 2027-02-24\n\nM "Late too" level-of-effort\n    preds X SS, L FF\n\nN "After" level-of-effort\n    preds L SS, Z FF\n`);
     assert.deepEqual(withoutDates(c), ["M"]);

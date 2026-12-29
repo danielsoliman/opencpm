@@ -10,7 +10,8 @@ import { localDateTimeFromMinutes, minutesFromEpoch } from "../src/schema/time.t
 import { sameCalculated } from "../testkit/index.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
 import { brokenRules } from "./helpers/calculationRules.ts";
-import { randomSchedule, randomScheduleWithExpectedFinishes, randomScheduleWithLoops, shuffled } from "./helpers/randomSchedule.ts";
+import { PROJECT, calculatedOf, withBasics } from "./helpers/project.ts";
+import { randomSchedule, randomScheduleWithExpectedFinishes, randomScheduleWithLevelsOfEffort, randomScheduleWithLoops, shuffled } from "./helpers/randomSchedule.ts";
 
 const SCHEDULES = { numRuns: 2000 };
 
@@ -22,6 +23,7 @@ const textOf = (schedule: Schedule) =>
 const RANDOM_LOGIC = [
   ["random logic", randomSchedule],
   ["random logic with expected finishes", randomScheduleWithExpectedFinishes],
+  ["random logic with many levels of effort", randomScheduleWithLevelsOfEffort],
 ] as const;
 
 for (const [logic, schedules] of RANDOM_LOGIC) {
@@ -66,6 +68,73 @@ test("the random expected finishes include, for each kind of activity, some that
   assert.ok(Object.values(seen).every((counts) => Object.values(counts).every((count) => count >= 10)), JSON.stringify(seen));
 });
 
+const inSample = (count: number) => fc.sample(randomScheduleWithLevelsOfEffort, { numRuns: count, seed: 223 });
+
+test("the random levels of effort include every status, everything that can set an end, and ones linked to each other, in both out-of-sequence settings", async () => {
+  const seen = new Map<string, number>();
+  const expected = ["progress-override", "retained-logic"].flatMap((setting) => [
+    ...["not-started", "in-progress", "complete", "not-calculated", "linked to another"].map((kind) => `${setting} ${kind}`),
+    ...["predecessor", "successor", "typed", "data-date"].map((kind) => `${setting} start set by ${kind}`),
+    ...["predecessor", "successor", "typed", "own-start"].map((kind) => `${setting} finish set by ${kind}`),
+  ]);
+  const count = (name: string) => seen.set(name, (seen.get(name) ?? 0) + 1);
+  for (const schedule of await inSample(500)) {
+    const setting = schedule.project.options.outOfSequence;
+    const results = new Map(calculate(schedule).activities.map((result) => [result.id, result]));
+    for (const { id, kind, predecessors } of schedule.activities) {
+      const result = results.get(id)!;
+      if (kind !== "level-of-effort") continue;
+      if (result.result !== "level-of-effort") {
+        count(`${setting} ${result.result}`);
+        continue;
+      }
+      count(`${setting} ${result.status}`);
+      if (predecessors.some((link) => results.get(link.id)!.result === "level-of-effort")) count(`${setting} linked to another`);
+      for (const setBy of new Set(result.startSetBy.map((entry) => entry.kind))) count(`${setting} start set by ${setBy}`);
+      for (const setBy of new Set(result.finishSetBy.map((entry) => entry.kind))) count(`${setting} finish set by ${setBy}`);
+    }
+  }
+  assert.deepEqual(expected.filter((name) => (seen.get(name) ?? 0) < 10), [], JSON.stringify([...seen]));
+});
+
+const withoutLevelsOfEffort = (schedule: Schedule) => onlyActivities(schedule, ({ kind }) => kind !== "level-of-effort");
+
+function becomesAnOpenEnd({ activities, project }: Schedule): boolean {
+  const levelsOfEffort = new Set<string>(activities.flatMap(({ id, kind }) => (kind === "level-of-effort" ? [id] : [])));
+  const linksFrom = (from: (id: string) => boolean) => new Set<string>(activities.filter(({ id }) => from(id)).flatMap(({ predecessors }) => predecessors.map(({ id }) => id)));
+  const beforeWork = linksFrom((id) => !levelsOfEffort.has(id));
+  const beforeLevelsOfEffort = linksFrom((id) => levelsOfEffort.has(id));
+  return project.options.openEndsCritical && activities.some(({ id, kind }) => kind !== "level-of-effort" && beforeLevelsOfEffort.has(id) && !beforeWork.has(id));
+}
+
+const ofOtherWork = ({ activities, project, criticalPath }: Calculated, schedule: Schedule) => {
+  const kinds = new Map(schedule.activities.map(({ id, kind }) => [id, kind]));
+  return { activities: activities.filter(({ id }) => kinds.get(id) !== "level-of-effort"), project, criticalPath };
+};
+
+test("AC 11: removing every level of effort changes no other activity's result, and neither the project finish nor the critical path", async () => {
+  await fc.assert(
+    fc.property(randomScheduleWithLevelsOfEffort, (schedule) => {
+      fc.pre(!becomesAnOpenEnd(schedule));
+      const without = withoutLevelsOfEffort(schedule);
+      assert.deepEqual(ofOtherWork(calculate(schedule), schedule), ofOtherWork(calculate(without), without), textOf(schedule));
+    }),
+    SCHEDULES,
+  );
+});
+
+test("AC 11: with open-ends-critical yes, an activity whose only successor is a level of effort isn't an open end, and becomes one without it", () => {
+  const open = (levelOfEffort: string) => {
+    const project = `${PROJECT}    open-ends-critical yes\n`;
+    const { activities } = calculatedOf(withBasics({ "project.cpm": project, "a.cpm": `A "Short" 5d\n\nZ "Long" 20d\n${levelOfEffort}` }));
+    const result = activities.find(({ id }) => id === "A");
+    assert.ok(result?.result === "scheduled");
+    return [result.lateFinish, result.critical];
+  };
+  assert.deepEqual(open(`\nL "Crane" level-of-effort\n    preds A SS, A FF\n`), ["2027-03-26T16:00", false]);
+  assert.deepEqual(open(""), ["2027-03-05T16:00", true]);
+});
+
 const DATE_FIELDS = ["earlyStart", "earlyFinish", "lateStart", "lateFinish"] as const;
 
 type Move = { activity: number; field: (typeof DATE_FIELDS)[number]; minutes: number };
@@ -73,9 +142,9 @@ type Move = { activity: number; field: (typeof DATE_FIELDS)[number]; minutes: nu
 const move: fc.Arbitrary<Move> = fc.record({ activity: fc.nat(), field: fc.constantFrom(...DATE_FIELDS), minutes: fc.constantFrom(-7 * 1440, -1440, -30, 30, 1440, 7 * 1440) });
 
 function withOneDateMoved(calculated: Calculated, { activity, field, minutes }: Move): Calculated {
-  const scheduled = calculated.activities.filter((result) => result.result === "scheduled");
-  fc.pre(scheduled.length > 0);
-  const chosen = scheduled[activity % scheduled.length]!;
+  const withDates = calculated.activities.filter((result) => "earlyStart" in result);
+  fc.pre(withDates.length > 0);
+  const chosen = withDates[activity % withDates.length]!;
   const moved = { ...chosen, [field]: localDateTimeFromMinutes(minutesFromEpoch(chosen[field]) + minutes) };
   return { ...calculated, activities: calculated.activities.map((result) => (result === chosen ? moved : result)) };
 }

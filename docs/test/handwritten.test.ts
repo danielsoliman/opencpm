@@ -287,7 +287,7 @@ describe("Update a schedule with field dates", () => {
     assert.ok(updating.includes("the project finish is January 27, a day later"));
   });
 
-  test("an expected finish on the plumbing before it starts loses the days the excavation slips, with C0707", () => {
+  test("an expected finish on the plumbing before it starts loses the days the excavation slips", () => {
     assert.ok(firstDates);
     const { path, source } = firstDates;
     const complete = "progress complete 2027-01-04 2027-01-08";
@@ -299,9 +299,9 @@ describe("Update a schedule with field dates", () => {
       const { start, daysLeft } = activity("A1030");
       return { start, daysLeft, codes: codes.filter((code) => code.startsWith("C07")) };
     };
-    assert.deepEqual(plumbingWhen(complete), { start: "2027-01-11T07:00", daysLeft: 6, codes: ["C0707"] });
-    assert.deepEqual(plumbingWhen("progress started 2027-01-04 remaining 3d"), { start: "2027-01-14T07:00", daysLeft: 3, codes: ["C0707"] });
-    assert.deepEqual(plumbingWhen("progress started 2027-01-04 remaining 8d"), { start: "2027-01-22T07:00", daysLeft: 0, codes: ["C0706", "C0707"] });
+    assert.deepEqual(plumbingWhen(complete), { start: "2027-01-11T07:00", daysLeft: 6, codes: [] });
+    assert.deepEqual(plumbingWhen("progress started 2027-01-04 remaining 3d"), { start: "2027-01-14T07:00", daysLeft: 3, codes: [] });
+    assert.deepEqual(plumbingWhen("progress started 2027-01-04 remaining 8d"), { start: "2027-01-22T07:00", daysLeft: 0, codes: ["C0706"] });
     assert.ok(updating.includes("If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days."));
   });
 

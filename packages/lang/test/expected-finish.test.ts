@@ -316,27 +316,6 @@ describe("criterion 12: the warnings", () => {
     );
   });
 
-  describe("C0707, an activity that hasn't started", () => {
-    const notStarted = (activities: string, options?: Options) =>
-      calculatedWith(activities, options)
-        .diagnostics.filter(({ code }) => code === "C0707")
-        .map(({ severity, message }) => `${severity} ${message}`);
-    const setsItsDuration = (date: string) => [`warning A hasn't started, so its expected finish, ${date}, sets its duration: if an FS or SS predecessor delays its start, it gets shorter instead of finishing later`];
-
-    test("is given whether or not it finishes on its date, beside C0705 and C0706", () => {
-      assert.deepEqual(notStarted(toCome("2027-03-19")), setsItsDuration("2027-03-19 16:00"));
-      assert.deepEqual(notStarted(toCome("2027-03-05")), setsItsDuration("2027-03-05 16:00"));
-      assert.deepEqual(notStarted(HOLDER + toCome("2027-03-12", "    preds P FS\n")), setsItsDuration("2027-03-12 16:00"));
-    });
-
-    test("isn't given to one in progress, a milestone, or one with no expected finish", () => {
-      assert.deepEqual(notStarted(started("2027-03-19")), []);
-      assert.deepEqual(notStarted(milestone("start", "2027-03-19")), []);
-      assert.deepEqual(notStarted(milestone("finish", "2027-03-19")), []);
-      assert.deepEqual(notStarted(`A "No date" 10d\n`), []);
-    });
-  });
-
   test("C0705 is given even when out-of-sequence actual-dates stops the calculation", () => {
     const project = PROJECT.replace("progress-override", "actual-dates");
     const { calculated, diagnostics } = calculatedOf(withBasics({ "project.cpm": project, "activities.cpm": started("2027-02-26") }));

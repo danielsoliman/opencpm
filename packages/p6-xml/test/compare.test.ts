@@ -251,6 +251,13 @@ describe("levels of effort in the P6 check", () => {
     }
   });
 
+  test("linked work completed on another date without F9 makes it unexplained, because the file doesn't hold the date P6 used", () => {
+    const work = (progress: string) => madeUp(`${CHAIN.replace('A "a" 1d', `A "a" 3d\n    progress ${progress}`)}\n${CRANE.replace("level-of-effort", "level-of-effort\n    progress started 2027-01-06")}`);
+    const comparisons = compared(work("complete 2027-01-07 2027-01-08"), p6Dates(work("started 2027-01-06 remaining 1d")));
+    assert.equal(resultOf(comparisons, "L", "unexplained").id, "L");
+    assert.deepEqual(resultOf(comparisons, "L", "unexplained").throwsOff, []);
+  });
+
   test("its own dates never move the data date the check works out", () => {
     const comparisons = compared(crane(), withStored(p6Dates(crane()), "L", { earlyStart: "2027-01-04T08:00" }));
     assert.deepEqual(resultsOf(comparisons), { ...ALL_MATCH, L: "unexplained" });

@@ -1,0 +1,7 @@
+project "LOE Test for P6 Professional"
+    id LOEPRO
+    start 2027-01-04
+    data-date 2027-01-18
+    calendar 5day
+    out-of-sequence retained-logic
+    lag-calendar predecessor

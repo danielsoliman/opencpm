@@ -71,7 +71,39 @@ for (const id of dates.criticalPath ?? []) {
 }
 ```
 
-`criticalPath` is there when the project's critical setting is a float threshold, which is the default (`critical float-at-most 0d`). Each activity's result also carries `critical`, its free float, its drivers and its `durations`: Planned, Remaining, Actual and At Completion in work hours, and `durationPercentComplete`. At Completion is Actual plus Remaining. A level of effort has no durations yet. For the work left on an activity, read `durations.remainingHours`: in the `Schedule`, an activity in progress has `remaining` or `expectedFinish`, never both.
+`criticalPath` is there when the project's critical setting is a float threshold, which is the default (`critical float-at-most 0d`). Each activity's result also carries `critical`, its free float, its drivers and its `durations`: Planned, Remaining, Actual and At Completion in work hours, and `durationPercentComplete`. At Completion is Actual plus Remaining. For the work left on an activity, read `durations.remainingHours`: in the `Schedule`, an activity in progress has `remaining` or `expectedFinish`, never both.
+
+### A level of effort's dates
+
+A level of effort gets its dates from the activities it's linked to, so it has its own kind of result, `level-of-effort`. Its `status` says which dates it has:
+
+| `status` | What comes with it |
+| -- | -- |
+| `not-started` | Early and late dates, and `totalFloatHours` |
+| `in-progress` | The same, plus `actualStart` |
+| `complete` | `actualStart` and `actualFinish` only |
+
+```ts run
+import { calculate, parseProject, readProjectFolder } from "opencpm";
+
+const { schedule } = parseProject(readProjectFolder("."));
+if (!schedule) process.exit(1);
+
+for (const activity of calculate(schedule).activities) {
+  if (activity.result !== "level-of-effort") continue;
+  const start = activity.status === "not-started" ? activity.earlyStart : activity.actualStart;
+  const finish = activity.status === "complete" ? activity.actualFinish : activity.earlyFinish;
+  const setBy = activity.finishSetBy.map((by) => ("activity" in by ? `${by.activity} ${by.type}` : by.kind));
+  console.log(`${activity.id}  ${start}  ${finish}  finish set by ${setBy.join(", ")}`);
+}
+```
+
+- **Its relationships decide the `status`**, so it can differ from its `progress` line. A typed start counts only when no relationship sets its start, and `progress complete` keeps its typed dates. C0708 warns when a typed start isn't the one used.
+- **`durations`** holds Remaining, Actual and At Completion. It has no Planned and no `durationPercentComplete`.
+- **`startSetBy` and `finishSetBy`** list every relationship that gives the date used, ties included, each with a `kind` of `predecessor` or `successor`. When no relationship sets the date, the one entry is `typed`, `data-date` (start only) or `own-start` (finish only: it finishes when it starts).
+- **It's never critical and has no free float**, so it isn't in `criticalPath`. It doesn't move the project finish either, but its dates do count in its WBS.
+- **Show the user C0608**: the level of effort has no relationship to its start or its finish, so that date isn't tied to any work.
+- **One that needs the early dates of an As Late As Possible activity is `not-calculated`**, with C0912. So is an open one linked to it.
 
 ## 4. Check a schedule built as data
 
@@ -188,7 +220,7 @@ for (const activity of activities) {
 | -- | -- | -- |
 | `matches` | Every date and duration P6 stored is OpenCPM's. | Nothing |
 | `stale` | P6's dates aren't possible with what the file says now. | `conflicts`: each duration, expected finish, relationship, constraint or data date they don't fit |
-| `not-compared` | The activity is complete, P6's dates for it are missing or incomplete, or OpenCPM doesn't calculate it yet. Or an FF or SF needs it to finish later than its Expected Finish, where Primavera Cloud's dates can change from one F9 to the next. | `reason`. When its `kind` is `not-calculated`, look up its `code` in `diagnosticCodes`. The Expected Finish case is `logic-past-expected-finish`. |
+| `not-compared` | The activity is complete, P6's dates for it are missing or incomplete, it's a level of effort, which isn't compared yet, or OpenCPM doesn't calculate it yet. Or an FF or SF needs it to finish later than its Expected Finish, where Primavera Cloud's dates can change from one F9 to the next. | `reason`. When its `kind` is `not-calculated`, look up its `code` in `diagnosticCodes`. The Expected Finish case is `logic-past-expected-finish`. |
 | `unexplained` | A date or a duration differs, nothing explains it, and the difference starts here. | `differences`, and `throwsOff`: the IDs of the activities it may have thrown off, none when only a duration differs |
 | `thrown-off` | The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it. | `differences` |
 

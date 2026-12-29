@@ -28,6 +28,8 @@ type ComputedField =
   | "atCompletionHours"
   | "durationPercentComplete"
   | "drivenBy"
+  | "startSetBy"
+  | "finishSetBy"
   | "criticalPath";
 
 type ComputedFieldsInSchedule = Extract<DeepKeys<Schedule>, ComputedField>;
@@ -49,7 +51,7 @@ function deepFreeze<T>(value: T): T {
 test("calculate given a deep-frozen Schedule succeeds and leaves it unchanged, and writeProject is the same before and after", () => {
   const schedule = scheduleOf(
     withBasics({
-      "activities.cpm": `M1 "Start" milestone start\n    progress complete 2027-02-01\n\nA "Pour" 2d\n    preds M1 FS\n    progress started 2027-02-24 remaining 1d\n\nB "Strip" 1d\n    preds A FS+1d\n    constraint finish-on-or-before 2027-03-12\n`,
+      "activities.cpm": `M1 "Start" milestone start\n    progress complete 2027-02-01\n\nA "Pour" 2d\n    preds M1 FS\n    progress started 2027-02-24 remaining 1d\n\nB "Strip" 1d\n    preds A FS+1d\n    constraint finish-on-or-before 2027-03-12\n\nL "Crane" level-of-effort\n    preds A SS, B FF\n    progress started 2027-02-22\n`,
     }),
   );
   const before = structuredClone(schedule);

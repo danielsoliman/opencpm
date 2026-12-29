@@ -1,0 +1,7 @@
+wbs NODE "WBS Rollup Test" sort-order 50
+
+WN "Short work" 5d
+    preds WB FS
+
+N010 "LOE over the long work" level-of-effort
+    preds LONG SS, LONG FF

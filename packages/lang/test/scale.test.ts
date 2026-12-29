@@ -8,7 +8,7 @@ import { readSchedule } from "../src/schema/readSchedule.ts";
 import { localDateTimeSchema } from "../src/schema/time.ts";
 import { calendarFor, cpuMs, MAX_TIME_RATIO, timeRatio } from "../testkit/index.ts";
 import { writeProject } from "../src/writer/writeProject.ts";
-import { generate } from "./helpers/generate.ts";
+import { generate, OVER_EVERYTHING } from "./helpers/generate.ts";
 import { scheduleOf, sourceFiles, withBasics } from "./helpers/project.ts";
 
 const WALK_BUDGET_MS = 2000;
@@ -162,3 +162,26 @@ test(`20,000 activities, every tenth started with an expected finish, calculate 
   assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
   assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
 });
+
+for (const outOfSequence of ["progress-override", "retained-logic"] as const) {
+  test(`20,000 activities, a tenth of them levels of effort in one linked chain, over a chain of complete work and with one over everything, calculate under ${outOfSequence} in under ${CALCULATE_BUDGET_MS / 1000} seconds, at most ${MAX_TIME_RATIO} times as long as 2,000`, () => {
+    const options = { outOfSequence, levelsOfEffort: true };
+    const files = generate(20000, options);
+    const big = scheduleOf(files);
+    const small = scheduleOf(generate(2000, options));
+    assert.ok(Object.keys(files).length > 200);
+    const levelsOfEffort = big.activities.filter(({ kind }) => kind === "level-of-effort");
+    assert.equal(levelsOfEffort.length, 2001);
+    assert.equal(levelsOfEffort.find(({ id }) => id === OVER_EVERYTHING)?.predecessors.length, 36_000);
+    assert.equal(big.activities.filter(({ progress }) => progress.status === "complete").length, 9000);
+    assert.equal(calculate(small).calculated, true);
+    assert.equal(calculateUnchecked(big).activities.filter(({ result }) => result === "level-of-effort").length, 2001);
+    const { smallMs, bigMs, ratio } = timeRatio(
+      () => calculateUnchecked(small),
+      () => calculateUnchecked(big),
+      cpuMs,
+    );
+    assert.ok(bigMs < CALCULATE_BUDGET_MS, `20,000 activities took ${bigMs.toFixed(0)} ms`);
+    assert.ok(ratio <= MAX_TIME_RATIO, `2,000 activities took ${smallMs.toFixed(0)} ms and 20,000 took ${bigMs.toFixed(0)} ms: ${ratio.toFixed(1)} times`);
+  });
+}

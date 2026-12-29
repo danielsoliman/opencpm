@@ -19,6 +19,7 @@ export type ImportTreatments = Record<RecordedLimitation, Hold>;
 const CODE_TREATMENTS = {
   C0910: "no-dates",
   C0911: "held",
+  C0912: "no-effect-on-dates",
   C0913: "no-effect-on-dates",
   C0915: "stops-everything",
   C0916: "stops-everything",

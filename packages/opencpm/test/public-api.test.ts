@@ -8,7 +8,7 @@ const FUNCTIONS = ["parseProject", "readProjectFolder", "calculate", "writeProje
 const VALUES = ["diagnosticCodes", "VERSION"];
 const TYPES = [
   ...["SourceFile", "Schedule", "ScheduleInput", "Project", "Activity", "Predecessor", "Constraint", "Calendar", "WbsNode"],
-  ...["Calculated", "ActivityResult", "Durations", "Driver", "WbsRollup"],
+  ...["Calculated", "ActivityResult", "Durations", "Driver", "StartSetBy", "FinishSetBy", "WbsRollup"],
   "Diagnostic",
   ...["ActivityId", "WbsCode", "CalendarId", "LocalDate", "LocalDateTime", "DurationMinutes", "LagMinutes"],
   ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "StoredDurations", "P6ObjectId", "RecordedLimitation", "ExpectedFinishLeftOut", "ConstraintLeftOut", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
@@ -34,8 +34,8 @@ test("the entry exports exactly the 10 public functions and 2 public values", ()
   assert.deepEqual(sorted(namesOf(false)), sorted([...FUNCTIONS, ...VALUES]));
 });
 
-test("the entry exports exactly the 42 public types", () => {
-  assert.equal(TYPES.length, 42);
+test("the entry exports exactly the 44 public types", () => {
+  assert.equal(TYPES.length, 44);
   assert.deepEqual(sorted(namesOf(true)), sorted(TYPES));
 });
 

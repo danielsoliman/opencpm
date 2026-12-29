@@ -5,6 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { displayOrder, parseProject, valuesInDisplayOrder, type Schedule, type WbsNode } from "@opencpm/lang";
 import type { NotRead } from "../src/fields.ts";
 import { importP6Xml, parseXml, type P6Read } from "../src/read.ts";
+import { answersFrom, type Answer } from "../testkit/answers.ts";
 
 const dir = fileURLToPath(new URL("../fixtures/", import.meta.url));
 
@@ -91,8 +92,16 @@ export const ANSWERED_BY_PRIMAVERA_CLOUD: readonly AnsweredSchedule[] = [
   answeredFolder("constraints-override", `${dir}constraints-override/`),
   answeredFolder("expected-retained", `${dir}expected-retained/`),
   answeredFolder("expected-override", `${dir}expected-override/`),
+  answeredFolder("loe-override", `${dir}loe-override/`),
+  answeredFolder("loe-start-float", `${dir}loe-start-float/`),
+  answeredFolder("loe-smallest-float", `${dir}loe-smallest-float/`),
+  answeredFolder("loe-work-complete", `${dir}loe-work-complete/`),
+  answeredFolder("loe-carried-lag", `${dir}loe-carried-lag/`),
   answeredFolder("medical-office", `${repo}examples/medical-office/`),
 ];
+
+export const p6ProfessionalSchedule = (): Schedule => folderSchedule(`${dir}loe-professional/`);
+export const p6ProfessionalAnswers = (): Answer[] => answersFrom(readFileSync(`${dir}loe-professional/professional.json`, "utf8"));
 
 export function languageSchedule(): Schedule {
   const language = readFileSync(`${repo}LANGUAGE.md`, "utf8");

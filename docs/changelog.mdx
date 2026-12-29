@@ -15,12 +15,43 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `P6Read.constraintsLeftOut`
 - `Diagnostic.code` value `"C0517"`
 - `Diagnostic.code` value `"C0707"`
+- `StartSetBy`
+- `FinishSetBy`
+- `ActivityResult.status`
+- `diagnosticCodes.C0912`
+- `ActivityResult.startSetBy`
+- `ActivityResult.finishSetBy`
+- `Diagnostic.code` value `"C0912"`
+- `ActivityResult.result` value `"level-of-effort"`
+- `diagnosticCodes.C0910.summary` value `"Checking level of effort dates against P6"`
+- `diagnosticCodes.C0910.whatYouSee` value ``"`compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated."``
+- `diagnosticCodes.C0608`
+- `diagnosticCodes.C0609`
+- `diagnosticCodes.C0708`
+- `Diagnostic.code` value `"C0608"`
+- `Diagnostic.code` value `"C0609"`
+- `Diagnostic.code` value `"C0708"`
+
+### Changed
+
+- `ActivityResult.durations`: `object | undefined` → `object`
+
+### Removed
+
+- `diagnosticCodes.C0910.summary` value `"Level of effort dates"`
+- `diagnosticCodes.C0910.whatYouSee` value ``"The activity gets no dates (`not-calculated`), and its relationships are ignored."``
 
 ### Notes
 
 - A constraint on a level of effort is now an error, because its dates come from its relationships. `parseProject` and `opencpm check` give C0517, and `readSchedule` gives C0801. A schedule that has one doesn't load until the constraint is removed.
 - `importP6Xml` and `opencpm import p6-xml` leave out a constraint on a level of effort and list it, in `constraintsLeftOut` and under "Changed on the way in". A secondary or mandatory constraint on a level of effort no longer stops the import.
 - `calculate` and `opencpm check` give a new warning, C0707, on each activity that hasn't started and has an Expected Finish. The date sets its duration, so when an FS or SS predecessor delays its start, it gets shorter instead of finishing later. No date changes.
+- `calculate` and `opencpm schedule` now give a level of effort its dates, as P6 does. They come from the activities it's linked to: from the earliest start the relationships to its start give, to the latest finish the relationships to its finish give. Its result is `level-of-effort`, with a `status`, early and late dates, total float, Remaining, Actual and At Completion durations, and what sets each end. An open one was `not-calculated` before.
+- A complete level of effort's result was `complete`, with no `durations`. It's now `level-of-effort` with the status `complete`, and it has durations. Every `complete` result has `durations` too.
+- No other activity's dates, float or critical flag change, and neither does the project finish. A WBS node's dates now count the levels of effort in it.
+- Three new warnings on a level of effort. C0608: it has no relationship to its start or its finish. C0609: it's linked to another level of effort, where P6 can change the dates from one F9 to the next. C0708: its typed start isn't the one used, because its relationships decide. C0605 and C0606 aren't given on a level of effort any more.
+- A level of effort that needs the early dates of an As Late As Possible activity gets no dates yet, with C0912. Neither does an open one linked to it.
+- `compareWithP6` still leaves every level of effort out, as `not-compared`.
 
 ## 0.8.1
 

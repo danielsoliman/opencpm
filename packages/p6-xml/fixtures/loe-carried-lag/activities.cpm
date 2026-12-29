@@ -1,0 +1,114 @@
+wbs W "Work"
+
+START "Start" milestone start
+    progress complete 2027-01-04
+
+A "Complete, lag partly used" 5d
+    preds START FS
+    progress complete 2027-01-11 2027-01-15
+
+B "After a 20 day lag" 5d
+    preds A FS+20d
+
+C "Complete, lag used up" 5d
+    preds START FS
+    progress complete 2027-01-04 2027-01-08
+
+D "After a 3 day lag" 5d
+    preds C FS+3d
+
+E "Complete, SS lag partly used" 10d
+    preds START FS
+    progress complete 2027-01-18 2027-01-29
+
+F "After an SS lag" 5d
+    preds E SS+15d
+
+G "Complete, out of sequence" 5d
+    preds B FS
+    progress complete 2027-01-18 2027-01-22
+
+H "After G" 5d
+    preds G FS+15d
+
+I "Complete before a complete" 5d
+    preds START FS
+    progress complete 2027-01-04 2027-01-08
+
+J "Complete after a lag" 5d
+    preds I FS+3d
+    progress complete 2027-01-14 2027-01-20
+
+K "After J" 5d
+    preds J FS+12d
+
+LONG "Long work" 60d
+    preds START FS
+    progress started 2027-01-04 remaining 60d
+
+END "End" milestone finish
+    preds B FS, D FS, F FS, H FS, K FS, TB FS, TD FS, TF FS, TH FS, LONG FS
+
+LA "On A" level-of-effort
+    preds A SS, LONG FF
+
+LC "On C" level-of-effort
+    preds C SS, LONG FF
+
+LE "On E" level-of-effort
+    preds E SS, LONG FF
+
+LG "On G" level-of-effort
+    preds G SS, LONG FF
+
+LI "On I" level-of-effort
+    preds I SS, LONG FF
+
+LJ "On J" level-of-effort
+    preds J SS, LONG FF
+
+LS "On START" level-of-effort
+    preds START SS, LONG FF
+
+TA "Complete, FS lead" 5d
+    preds START FS
+    progress complete 2027-01-11 2027-01-15
+
+TB "After a 3 day lead" 5d
+    preds TA FS-3d
+
+TC "Complete, FF lag" 5d
+    preds START FS
+    progress complete 2027-01-18 2027-01-22
+
+TD "FF lag partly used" 5d
+    preds TC FF+25d
+
+TE "Complete, SF lag" 5d
+    preds START FS
+    progress complete 2027-01-18 2027-01-22
+
+TF "SF lag partly used" 5d
+    preds TE SF+30d
+
+TG "Complete, SS lead" 5d
+    preds START FS
+    progress complete 2027-01-18 2027-01-22
+
+TH "SS lead" 5d
+    preds TG SS-4d
+
+TLA "On A" level-of-effort
+    preds TA SS, LONG FF
+
+TLA2 "FS on A" level-of-effort
+    preds TA FS+2d, LONG FF
+
+TLC "On C" level-of-effort
+    preds TC SS, LONG FF
+
+TLE "On E" level-of-effort
+    preds TE SS, LONG FF
+
+TLG "On G" level-of-effort
+    preds TG SS, LONG FF

@@ -37,7 +37,7 @@ export const reportEdits = {
   M3: (r) => once(r, 'readonly brand: "P6ObjectId";', 'readonly brand: "P6Id";'),
   M4: (r) => once(r, firstCodeList, firstCodeList.replace('        C0101: "C0101";', '        C0999: "C0999";\n        C0101: "C0101";')),
   M5: (r) => once(r, firstCodeList, firstCodeList.replace('\n        C0102: "C0102";', "")),
-  M6: (r) => once(r, "totalFloatHours: z.ZodNumber;", "totalFloatHours: z.ZodString;"),
+  M6: (r) => everywhere(r, "totalFloatHours: z.ZodNumber;", "totalFloatHours: z.ZodString;"),
   M7: (r) => once(r, '"resource-dependent" | "suspend-resume"', '"suspend-resume" | "resource-dependent"'),
   M8: (r) => withDeclaration(r, "export type A = ActivityResult;"),
   M9: (r) => withDeclaration(r, "export type Tree = {\n    name: string;\n    children: Tree[];\n};"),

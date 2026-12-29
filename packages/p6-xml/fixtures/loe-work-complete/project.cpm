@@ -1,0 +1,6 @@
+project "Levels of effort, all other work complete"
+    id LOE-WORK-COMPLETE
+    start 2027-01-04
+    data-date 2027-03-01
+    calendar 5day
+    out-of-sequence retained-logic

@@ -1,0 +1,185 @@
+wbs WORK "Ordinary work" sort-order 10
+
+START "Start" milestone start
+    progress complete 2027-01-04
+
+WA "Complete" 10d
+    preds START FS
+    progress complete 2027-01-04 2027-01-15
+
+WB "To come" 10d
+    preds WA FS
+
+WC "In progress" 10d
+    preds START FS, B070 FF+1d
+    progress started 2027-01-06 remaining 5d
+
+WD "Started out of sequence" 10d
+    preds WB FS
+    progress started 2027-01-11 remaining 5d
+
+WE "Later work" 10d
+    preds WB FS
+
+WF "Complete out of sequence" 3d
+    preds WB FS, B070 SS+1d
+    progress complete 2027-01-11 2027-01-13
+
+LONG "Long work" 40d
+    preds WA FS
+
+END "End" milestone finish
+    preds WC FS, WD FS, WE FS, LONG FS
+
+wbs AFTER "Levels of effort after the work" sort-order 20
+
+A010 "SS and FF" level-of-effort
+    preds WB SS, WE FF
+
+A020 "FS and SF" level-of-effort
+    preds WB FS, LONG SF
+
+A030 "SS and FF with lags" level-of-effort
+    preds WB SS+3d, WE FF+2d
+
+A040 "SS and FF with leads" level-of-effort
+    preds WE SS-3d, WE FF-2d
+
+A050 "FS with a lag, SF with a lag" level-of-effort
+    preds WB FS+2d, WE SF+8d
+
+A060 "FS with a lead, SF with a lead" level-of-effort
+    preds WB FS-4d, WE SF-1d
+
+A070 "Two starts, two finishes" level-of-effort
+    preds WB SS, WE SS, WB FF, WE FF
+
+A080 "Finish work ends before start work begins" level-of-effort
+    preds WE SS, WB FF-6d
+
+A090 "On a Mon-Thu calendar, with lags" level-of-effort
+    preds WB SS+1d, WE FF+2d
+    calendar 4day
+
+A100 "No finish relationship" level-of-effort
+    preds WB SS
+
+A110 "No start relationship" level-of-effort
+    preds WE FF
+
+A120 "No relationships" level-of-effort
+
+A130 "Runs past the last work" level-of-effort
+    preds WB SS, LONG FF+10d
+
+wbs BEFORE "Levels of effort before the work" sort-order 30
+
+B010 "SS and FF" level-of-effort
+
+X011 "Its start" 5d
+    preds WB FS, B010 SS
+
+X012 "Its finish" 5d
+    preds X011 FS, B010 FF
+
+B020 "SF and FS" level-of-effort
+
+X021 "Its start" 5d
+    preds WB FS, B020 SF
+
+X022 "Its finish" 5d
+    preds X021 FS+3d, B020 FS
+
+B030 "SS and FF with lags" level-of-effort
+
+X031 "Its start" 5d
+    preds WB FS, B030 SS+2d
+
+X032 "Its finish" 5d
+    preds X031 FS, B030 FF+3d
+
+B040 "SF and FS with leads" level-of-effort
+
+X041 "Its start" 5d
+    preds WB FS, B040 SF-2d
+
+X042 "Its finish" 5d
+    preds X041 FS, B040 FS-1d
+
+B050 "On a Mon-Thu calendar, with lags" level-of-effort
+    calendar 4day
+
+X051 "Its start" 5d
+    preds WB FS, B050 SS+2d
+
+X052 "Its finish" 5d
+    preds X051 FS, B050 FS+1d
+
+B060 "Work on both sides" level-of-effort
+    preds WB SS, WB FF
+
+X061 "Its finish" 5d
+    preds WE FS, B060 FF
+
+B070 "Before work complete and work in progress" level-of-effort
+
+wbs STATUS "Levels of effort over work with progress" sort-order 40
+
+P010 "Start work complete" level-of-effort
+    preds WA SS, WB FF
+
+P020 "All work complete" level-of-effort
+    preds WA SS, WA FF
+
+P030 "Typed complete on other dates" level-of-effort
+    preds WA SS, WB FF
+    progress complete 2027-01-05 2027-01-13
+
+P040 "Typed start, no start relationship" level-of-effort
+    preds WB FF
+    progress started 2027-01-05
+
+P050 "Typed start on another date" level-of-effort
+    preds WA SS, WB FF
+    progress started 2027-01-08
+
+P060 "Typed started, start work to come" level-of-effort
+    preds WE SS, WE FF
+    progress started 2027-01-06
+
+P070 "Typed start, finish work complete" level-of-effort
+    preds WA FF
+    progress started 2027-01-05
+
+P080 "Over work in progress, with lags" level-of-effort
+    preds WC SS+2d, WC FF+2d
+
+P090 "Lag from an actual start, used up" level-of-effort
+    preds WA SS+3d, WB FF
+
+P100 "Lag from an actual start, past the data date" level-of-effort
+    preds WA SS+15d, WB FF
+
+P110 "FS from complete work" level-of-effort
+    preds WA FS, WB FF
+
+P120 "Lag from an actual finish, past the data date" level-of-effort
+    preds WA SS, WA FF+5d
+
+P130 "Finish work complete, start work to come" level-of-effort
+    preds WB SS, WA FF
+
+P140 "One finish complete, one to come" level-of-effort
+    preds WA SS, WA FF, WC FF
+
+P150 "Over out of sequence work" level-of-effort
+    preds WD SS, WD FF
+
+P160 "From complete out of sequence work" level-of-effort
+    preds WF SS, WB FF
+
+P170 "To complete out of sequence work" level-of-effort
+    preds WB SS, WF FF, WB FF
+
+P180 "Late finish from complete work only" level-of-effort
+    preds LONG SS, WA FF+10d

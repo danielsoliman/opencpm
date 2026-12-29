@@ -90,10 +90,11 @@ const milestoneWhere = ({ toCome }: Unfinished) =>
 
 const levelOfEffort = fc.record({ calendar, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, started, complete) });
 
-const fieldsWhere = (unfinished: Unfinished) =>
-  fc.oneof({ weight: 7, arbitrary: activityWhere(unfinished) }, { weight: 3, arbitrary: milestoneWhere(unfinished) }, { weight: 1, arbitrary: levelOfEffort });
+const fieldsWhere = (unfinished: Unfinished, levelsOfEffort = 1) =>
+  fc.oneof({ weight: 7, arbitrary: activityWhere(unfinished) }, { weight: 3, arbitrary: milestoneWhere(unfinished) }, { weight: levelsOfEffort, arbitrary: levelOfEffort });
 
 const activityFields = fieldsWhere({ toCome: notStarted, started: withRemaining });
+const activityFieldsWithManyLevelsOfEffort = fieldsWhere({ toCome: notStarted, started: withRemaining }, 7);
 const activityFieldsWithExpectedFinishes = fieldsWhere({
   toCome: fc.oneof({ weight: 1, arbitrary: notStarted }, { weight: 1, arbitrary: notStartedWithExpectedFinish }),
   started: fc.oneof({ weight: 1, arbitrary: withRemaining }, { weight: 3, arbitrary: withExpectedFinish }),
@@ -145,6 +146,8 @@ const earlierActivity: PredecessorAt = (activity, activitiesBack) => (activities
 export const randomSchedule = scheduleWhere(earlierActivity);
 
 export const randomScheduleWithExpectedFinishes = scheduleWhere(earlierActivity, { fields: activityFieldsWithExpectedFinishes });
+
+export const randomScheduleWithLevelsOfEffort = scheduleWhere(earlierActivity, { fields: activityFieldsWithManyLevelsOfEffort });
 
 export const randomScheduleWithLoops = scheduleWhere((activity, activitiesBack, count) => {
   const predecessor = (activity + activitiesBack) % count;

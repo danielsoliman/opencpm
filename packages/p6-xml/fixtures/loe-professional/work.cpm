@@ -1,0 +1,38 @@
+wbs WORK "Ordinary Work" sort-order 10
+
+START "Start" milestone start
+    progress complete 2027-01-04
+
+WA "Work A, complete" 10d
+    preds START FS
+    progress complete 2027-01-04 2027-01-15
+
+WB "Work B" 10d
+    preds WA FS
+
+WC "Work C, in progress" 10d
+    preds START FS
+    progress started 2027-01-06 remaining 5d
+
+WD "Work D" 10d
+    preds WB FS
+
+WE "Work E" 5d
+    preds WC FS
+
+WF "Work F, started out of sequence" 10d
+    preds WB FS
+    progress started 2027-01-11 remaining 5d
+
+WG "Work G, as late as possible" 5d
+    preds WB FS
+    constraint as-late-as-possible
+
+WH "Work H, only predecessor is LOE L130" 5d
+    preds L130 FS
+
+LONG "Long work" 40d
+    preds WA FS
+
+END "End" milestone finish
+    preds WD FS, WE FS, WF FS, WG FS, WH FS, WN FS, LONG FS, L020 FF

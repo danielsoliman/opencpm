@@ -1,0 +1,39 @@
+wbs STATUS "LOEs With Progress" sort-order 30
+
+P010 "Start work done, no status entered" level-of-effort
+    preds WA SS, WB FF
+
+P020 "Entered start 01-08, start work began 01-04" level-of-effort
+    preds WA SS, WB FF
+    progress started 2027-01-08
+
+P030 "Entered started, start work not started" level-of-effort
+    preds WB SS, WD FF
+    progress started 2027-01-06
+
+P040 "Entered started, no start relationship" level-of-effort
+    preds WB FF
+    progress started 2027-01-05
+
+P050 "All work done, no status entered" level-of-effort
+    preds WA SS, WA FF
+
+P060 "Entered complete, work done on other dates" level-of-effort
+    preds WA SS, WA FF
+    progress complete 2027-01-05 2027-01-13
+
+P070 "Entered complete, finish work not done" level-of-effort
+    preds WA SS, WB FF
+    progress complete 2027-01-05 2027-01-13
+
+P080 "SS and FF+2d from work in progress" level-of-effort
+    preds WC SS, WC FF+2d
+
+P090 "SS+3d from completed work" level-of-effort
+    preds WA SS+3d, WB FF
+
+P100 "SS+15d from completed work, past data date" level-of-effort
+    preds WA SS+15d, WD FF
+
+P110 "Over out of sequence work" level-of-effort
+    preds WF SS, WF FF

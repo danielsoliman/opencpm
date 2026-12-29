@@ -1,0 +1,6 @@
+project "Levels of effort, lag left after complete work"
+    id LOE-CARRIED-LAG
+    start 2027-01-04
+    data-date 2027-02-01
+    calendar 5day
+    out-of-sequence retained-logic

@@ -1,0 +1,109 @@
+wbs W "Work"
+
+START "Start" milestone start
+
+WA "Work A" 10d
+    preds START FS
+
+WB "Work B" 10d
+    preds WA FS
+
+LONG "Long work" 40d
+    preds START FS
+
+END "End" milestone finish
+    preds WB FS, LONG FS
+
+L01 "Demo" level-of-effort
+    preds WA SS, WB FF
+
+L02 "Over critical work" level-of-effort
+    preds LONG SS, LONG FF
+
+L03 "No finish link" level-of-effort
+    preds WB SS
+
+L04 "No start link" level-of-effort
+    preds WB FF
+
+L05 "No links" level-of-effort
+
+L07 "Positive lags" level-of-effort
+    preds WA SS+2d, WB FF+3d
+
+L08 "Negative lags" level-of-effort
+    preds WB SS-2d, WB FF-3d
+
+L09 "FS predecessor" level-of-effort
+    preds WA FS, LONG FF
+
+L10 "SF predecessor" level-of-effort
+    preds WA SS, WB SF
+
+L11 "Six-day calendar" level-of-effort
+    preds WA SS, WB FF
+    calendar 6day
+
+L12 "Start after finish" level-of-effort
+    preds WB SS, WA FF
+
+L13 "Milestones" level-of-effort
+    preds START SS, END FF
+
+L14 "Different float each end" level-of-effort
+    preds WA SS, LONG FF
+
+L20 "Drives FS" level-of-effort
+    preds WA SS, WB FF
+
+X20 "After FS" 2d
+    preds START FS, L20 FS
+
+L21 "Drives SS" level-of-effort
+    preds WB SS, WB FF
+
+X21 "After SS" 2d
+    preds START FS, L21 SS
+
+L22 "Drives FF" level-of-effort
+    preds WA SS, WB FF
+
+X22 "After FF" 2d
+    preds START FS, L22 FF
+
+L23 "Later FS successor" level-of-effort
+    preds WA SS, WB FF
+
+X23 "Later" 2d
+    preds START FS, L23 FS
+    constraint start-on-or-after 2027-02-08
+
+L24 "Finish from FF successor" level-of-effort
+    preds WA SS
+
+X24 "Later FF" 2d
+    preds START FS, L24 FF
+    constraint start-on-or-after 2027-02-08
+
+L25 "Only predecessor" level-of-effort
+    preds WA SS, WB FF
+
+X25 "Only LOE before it" 2d
+    preds L25 FS
+
+L26 "Successors only" level-of-effort
+
+X26A "First" 10d
+    preds START FS, L26 SS
+    constraint start-on-or-after 2027-01-18
+
+X26B "Second" 5d
+    preds START FS, L26 FF
+    constraint start-on-or-after 2027-02-01
+
+L27 "Lag to FF successor" level-of-effort
+    preds WA SS
+
+X27 "FF with lag" 2d
+    preds START FS, L27 FF+2d
+    constraint start-on-or-after 2027-02-08

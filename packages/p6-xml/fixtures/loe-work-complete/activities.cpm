@@ -1,0 +1,25 @@
+wbs W "Work"
+
+A "Work A" 10d
+    progress complete 2027-01-04 2027-01-15
+
+B "Work B" 20d
+    preds A FS
+    progress complete 2027-01-18 2027-02-12
+
+L1 "No finish link" level-of-effort
+    preds A SS
+
+L2 "Finish past the data date" level-of-effort
+    preds A SS, B FF+20d
+
+L3 "Finish only" level-of-effort
+    preds B FF+20d
+
+L4 "No links" level-of-effort
+
+L5 "Both ends ahead" level-of-effort
+    preds A FS+40d, B FF+30d
+
+L6 "Typed start, no links" level-of-effort
+    progress started 2027-02-01

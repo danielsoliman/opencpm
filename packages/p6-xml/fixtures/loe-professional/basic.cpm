@@ -1,0 +1,43 @@
+wbs BASIC "LOEs Not Started" sort-order 20
+
+L010 "SS from B, FF from D" level-of-effort
+    preds WB SS, WD FF
+
+L020 "SS from B, FF to END" level-of-effort
+    preds WB SS
+
+L030 "SS+3d from B, FF-2d from D" level-of-effort
+    preds WB SS+3d, WD FF-2d
+
+L040 "No finish relationship" level-of-effort
+    preds WB SS
+
+L050 "No start relationship" level-of-effort
+    preds WD FF
+
+L060 "No relationships" level-of-effort
+
+L070 "FS from B, FF from D" level-of-effort
+    preds WB FS, WD FF
+
+L080 "SS from B, SF+2d from D" level-of-effort
+    preds WB SS, WD SF+2d
+
+L090 "Two starts, two finishes" level-of-effort
+    preds WB SS, WD SS, WB FF, WE FF
+
+L100 "Finish work ends before start work begins" level-of-effort
+    preds WD SS, WE FF
+
+L110 "Runs 10d past the last work" level-of-effort
+    preds WB SS, LONG FF+10d
+
+L120 "On a Mon-Thu calendar" level-of-effort
+    preds WB SS, WB FF
+    calendar 4day
+
+L130 "Only predecessor of H" level-of-effort
+    preds WD SS, WD FF
+
+L140 "Over as late as possible work" level-of-effort
+    preds WG SS, WG FF

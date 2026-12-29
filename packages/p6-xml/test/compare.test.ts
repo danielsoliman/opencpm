@@ -59,6 +59,21 @@ describe("criterion 8: why an activity wasn't compared", () => {
     for (const missing of [early, late]) assert.deepEqual(reasonFor("M", schedule, without(records, "M", ...missing)), { kind: "no-p6-dates" });
   });
 
+  test("an activity with no P6 dates, linked to a level of effort directly or through complete work, leaves the others matching", () => {
+    const crane = (links: string) => `L "crane" level-of-effort\n    preds ${links}\n`;
+    const ahead = `D "d" 1d\n    progress complete 2027-01-04 2027-01-04\n\n`;
+    for (const [activities, results] of [
+      [`${CHAIN}\nNEW "new" 2d\n    preds A FS\n\n${crane("NEW SS, NEW FF")}`, {}],
+      [`${ahead}${CHAIN}\nNEW "new" 2d\n    preds D FS\n\n${crane("D SS, C FF")}`, { D: "not-compared" }],
+      [`${CHAIN}\nNEW "new" 2d\n    progress started 2027-01-04 remaining 1d\n\n${crane("NEW SS, C FF")}`, {}],
+    ] as const) {
+      for (const outOfSequence of ["progress-override", "retained-logic"]) {
+        const schedule = madeUp(activities, { outOfSequence });
+        assert.deepEqual(resultsOf(compared(schedule, withRecord(p6Dates(schedule), "NEW", { stored: {} }))), { A: "matches", B: "matches", C: "matches", L: "not-compared", NEW: "not-compared", ...results });
+      }
+    }
+  });
+
   test("an activity with no P6 dates, added after an open end and long enough to finish last, leaves every other one matching", () => {
     for (const options of ["open-ends-critical yes", "open-ends-critical no"]) {
       const before = madeUp(`${CHAIN}\nD "d" 1d\n    preds A FS\n`, { options });
@@ -68,7 +83,7 @@ describe("criterion 8: why an activity wasn't compared", () => {
     }
   });
 
-  const LIMITED: Record<Exclude<LimitationCode, "C0913">, { schedule: () => Schedule; others: "matches" | "not-compared" }> = {
+  const LIMITED: Record<Exclude<LimitationCode, "C0912" | "C0913">, { schedule: () => Schedule; others: "matches" | "not-compared" }> = {
     C0910: { schedule: () => madeUp(`${CHAIN}\nL "l" level-of-effort\n    preds A SS, C FF\n`), others: "matches" },
     C0911: { schedule: () => madeUp(`${CHAIN}\nL "l" 1d\n    preds A FS\n    constraint as-late-as-possible\n\nN "n" 1d\n    preds L FS\n`), others: "matches" },
     C0915: { schedule: () => madeUp(`${CHAIN}\nL "l" 1d\n`, { outOfSequence: "actual-dates" }), others: "not-compared" },
@@ -83,6 +98,13 @@ describe("criterion 8: why an activity wasn't compared", () => {
       assert.deepEqual([...new Set(comparisons.filter(({ id }) => id !== "L").map(({ result }) => result))], [others]);
     });
   }
+
+  test("C0912, on a level of effort over As Late As Possible work, changes no reason and no other activity's result", () => {
+    const schedule = madeUp(`${CHAIN}\nLATE "late" 1d\n    preds A FS\n    constraint as-late-as-possible\n\nL "l" level-of-effort\n    preds LATE SS, C FF\n`);
+    const comparisons = compared(schedule);
+    assert.deepEqual(resultOf(comparisons, "L", "not-compared").reason, { kind: "not-calculated", code: "C0910" });
+    assert.deepEqual(resultsOf(comparisons), { A: "matches", B: "matches", C: "matches", L: "not-compared", LATE: "not-compared" });
+  });
 
   for (const [limitation, issue] of Object.entries(LIMITATION_ISSUES)) {
     test(`the import's limitation, ${limitation}`, () => {

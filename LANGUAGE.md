@@ -149,7 +149,7 @@ The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_`
 |---|---|---|
 | Activity | `A2000 "Name" 5d` | P6's Task Dependent. The duration is work time. |
 | Milestone | `M1000 "Name" milestone start` or `milestone finish` | Start or finish is required. No duration. |
-| Level of effort | `L0100 "Name" level-of-effort` | No duration and no constraint. |
+| Level of effort | `L0100 "Name" level-of-effort` | No duration and no constraint. See Level of effort, below. |
 
 A zero duration is not a milestone: write `milestone start` or `milestone finish`.
 
@@ -237,6 +237,30 @@ A2070 "Backfill Storm Drain" 5d
 - C0707 warns about each one. Tell the user, and recommend a duration instead. Don't delete the date to clear the warning unless they agree. Deleting the line brings back the duration on the first line.
 - When the activity starts, move its date onto the `progress` line. A date left on its own line is then an error, C0704.
 
+### Level of effort
+
+A level of effort runs alongside other work, such as a tower crane or supervision. Its dates come from the activities it's linked to, so it stretches when they move, with no edit to its own lines.
+
+```cpm
+L2000 "Storm Drain Supervision" level-of-effort
+    preds A2050 SS, A2070 FF
+```
+
+It starts when the storm drain starts and finishes when the backfill finishes. The type of each relationship says which end it sets:
+
+| Where the relationship is written | Sets its start | Sets its finish |
+|---|---|---|
+| On the level of effort's `preds` line | FS, SS | FF, SF |
+| On another activity's `preds` line, naming the level of effort | SS, SF | FS, FF |
+
+- Its start is the earliest date the relationships to its start give, and its finish is the latest date the relationships to its finish give, lags included.
+- Give every level of effort a relationship to its start and one to its finish. With none to its start, it starts on the data date and moves with it. With none to its finish, it finishes when it starts. C0608 warns about each.
+- It needs no `progress` line: the work it's linked to decides whether it has started or is complete.
+- Its relationships beat a typed start. `progress started <date>` counts only when no relationship sets its start, and C0708 warns when the date isn't used. `progress complete` does keep its typed dates.
+- It never drives another activity, never moves the project finish and is never critical. So an activity linked only to a level of effort still needs logic of its own, and no warning says so.
+- Don't link one to another level of effort. P6 can change their dates from one F9 to the next, and C0609 warns about it. Link each one to the work.
+- One that needs the early dates of `as-late-as-possible` work gets no dates yet (C0912).
+
 ## Work time and dates
 
 - Work time is whole days, hours and minutes, in that order: `5d`, `4h`, `30m`, `1d4h30m`, `0d`. Never a decimal: write `2d4h`, not `2.5d`.
@@ -249,6 +273,7 @@ A2070 "Backfill Storm Drain" 5d
 ## Writing a good schedule
 
 - Every activity needs a predecessor that drives its start (FS or SS) and a successor driven by its finish (FS or FF). Only the first and last milestones are exempt.
+- Every level of effort needs a relationship to its start and one to its finish. See Level of effort, above.
 - Prefer FS. Use SS or FF with a lag for real overlap. Avoid negative lags.
 - Use constraints only for real outside dates (a permit, an owner date, a delivery the user gave you), and tell the user where each date came from. Never use a constraint to force logic that should be a relationship.
 - Model long-lead items as chains: submit, review, fabricate and deliver, with the delivery driving the installation. Put the lead time in the fabrication duration, never in a lag.

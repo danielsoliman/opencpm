@@ -77,13 +77,13 @@ const calculatedSchema: z.ZodObject<{
         result: z.ZodLiteral<"complete">;
         actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
         actualFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
-        durations: z.ZodOptional<z.ZodObject<{
+        durations: z.ZodObject<{
             plannedHours: z.ZodNumber;
             remainingHours: z.ZodNumber;
             actualHours: z.ZodNumber;
             atCompletionHours: z.ZodNumber;
             durationPercentComplete: z.ZodNumber;
-        }, z.core.$strict>>;
+        }, z.core.$strict>;
     }, z.core.$strict>, z.ZodObject<{
         id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
         result: z.ZodLiteral<"late-only">;
@@ -96,7 +96,185 @@ const calculatedSchema: z.ZodObject<{
             atCompletionHours: z.ZodNumber;
             durationPercentComplete: z.ZodNumber;
         }, z.core.$strict>;
+    }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+        id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+        result: z.ZodLiteral<"level-of-effort">;
+        durations: z.ZodObject<{
+            remainingHours: z.ZodNumber;
+            actualHours: z.ZodNumber;
+            atCompletionHours: z.ZodNumber;
+        }, z.core.$strict>;
+        startSetBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"predecessor">;
+        }, z.core.$strict>, z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"successor">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"typed">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"data-date">;
+        }, z.core.$strict>], "kind">>;
+        finishSetBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"predecessor">;
+        }, z.core.$strict>, z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"successor">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"typed">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"own-start">;
+        }, z.core.$strict>], "kind">>;
+        earlyStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        earlyFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        lateStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        lateFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        totalFloatHours: z.ZodNumber;
+        status: z.ZodLiteral<"not-started">;
     }, z.core.$strict>, z.ZodObject<{
+        id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+        result: z.ZodLiteral<"level-of-effort">;
+        durations: z.ZodObject<{
+            remainingHours: z.ZodNumber;
+            actualHours: z.ZodNumber;
+            atCompletionHours: z.ZodNumber;
+        }, z.core.$strict>;
+        startSetBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"predecessor">;
+        }, z.core.$strict>, z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"successor">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"typed">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"data-date">;
+        }, z.core.$strict>], "kind">>;
+        finishSetBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"predecessor">;
+        }, z.core.$strict>, z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"successor">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"typed">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"own-start">;
+        }, z.core.$strict>], "kind">>;
+        earlyStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        earlyFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        lateStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        lateFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        totalFloatHours: z.ZodNumber;
+        status: z.ZodLiteral<"in-progress">;
+        actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+    }, z.core.$strict>, z.ZodObject<{
+        id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+        result: z.ZodLiteral<"level-of-effort">;
+        durations: z.ZodObject<{
+            remainingHours: z.ZodNumber;
+            actualHours: z.ZodNumber;
+            atCompletionHours: z.ZodNumber;
+        }, z.core.$strict>;
+        startSetBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"predecessor">;
+        }, z.core.$strict>, z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"successor">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"typed">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"data-date">;
+        }, z.core.$strict>], "kind">>;
+        finishSetBy: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"predecessor">;
+        }, z.core.$strict>, z.ZodObject<{
+            activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+            type: z.ZodEnum<{
+                FF: "FF";
+                FS: "FS";
+                SF: "SF";
+                SS: "SS";
+            }>;
+            kind: z.ZodLiteral<"successor">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"typed">;
+        }, z.core.$strict>, z.ZodObject<{
+            kind: z.ZodLiteral<"own-start">;
+        }, z.core.$strict>], "kind">>;
+        status: z.ZodLiteral<"complete">;
+        actualStart: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+        actualFinish: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
+    }, z.core.$strict>], "status">, z.ZodObject<{
         id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
         result: z.ZodLiteral<"not-calculated">;
     }, z.core.$strict>], "result">>;
@@ -200,10 +378,13 @@ const calculatedSchema: z.ZodObject<{
             C0508: "C0508";
             C0605: "C0605";
             C0606: "C0606";
+            C0608: "C0608";
+            C0609: "C0609";
             C0703: "C0703";
             C0705: "C0705";
             C0706: "C0706";
             C0707: "C0707";
+            C0708: "C0708";
             C1002: "C1002";
             C1003: "C1003";
             C1004: "C1004";
@@ -222,6 +403,7 @@ const calculatedSchema: z.ZodObject<{
         code: z.ZodEnum<{
             C0910: "C0910";
             C0911: "C0911";
+            C0912: "C0912";
             C0913: "C0913";
             C0915: "C0915";
             C0916: "C0916";
@@ -422,6 +604,14 @@ export const diagnosticCodes: {
     readonly C0607: {
         readonly summary: "Missing or bad relationship type";
     };
+    readonly C0608: {
+        readonly summary: "Level of effort with no relationship to its start or finish";
+        readonly severity: "warning";
+    };
+    readonly C0609: {
+        readonly summary: "Level of effort linked to a level of effort";
+        readonly severity: "warning";
+    };
     readonly C0701: {
         readonly summary: "Progress doesn't fit the type";
     };
@@ -445,6 +635,10 @@ export const diagnosticCodes: {
     };
     readonly C0707: {
         readonly summary: "Expected finish on an activity that hasn't started";
+        readonly severity: "warning";
+    };
+    readonly C0708: {
+        readonly summary: "Level of effort typed as started on a date that isn't used";
         readonly severity: "warning";
     };
     readonly C0801: {
@@ -477,16 +671,22 @@ export const diagnosticCodes: {
         readonly whatYouSee: "The schedule doesn't load until the line is removed.";
     };
     readonly C0910: {
-        readonly summary: "Level of effort dates";
+        readonly summary: "Checking level of effort dates against P6";
         readonly severity: "limitation";
         readonly issue: "CPM-20";
-        readonly whatYouSee: "The activity gets no dates (`not-calculated`), and its relationships are ignored.";
+        readonly whatYouSee: "`compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated.";
     };
     readonly C0911: {
         readonly summary: "As Late As Possible early dates";
         readonly severity: "limitation";
         readonly issue: "CPM-21";
         readonly whatYouSee: "The activity shows late dates only (`late-only`). Its early dates still drive its successors.";
+    };
+    readonly C0912: {
+        readonly summary: "Level of effort tied to As Late As Possible work";
+        readonly severity: "limitation";
+        readonly issue: "CPM-21";
+        readonly whatYouSee: "A level of effort that needs the early dates of an As Late As Possible activity gets no dates (`not-calculated`), and neither does an open one linked to it.";
     };
     readonly C0913: {
         readonly summary: "Longest Path critical activities";
@@ -604,10 +804,13 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0508: "C0508";
         C0605: "C0605";
         C0606: "C0606";
+        C0608: "C0608";
+        C0609: "C0609";
         C0703: "C0703";
         C0705: "C0705";
         C0706: "C0706";
         C0707: "C0707";
+        C0708: "C0708";
         C1002: "C1002";
         C1003: "C1003";
         C1004: "C1004";
@@ -626,6 +829,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
     code: z.ZodEnum<{
         C0910: "C0910";
         C0911: "C0911";
+        C0912: "C0912";
         C0913: "C0913";
         C0915: "C0915";
         C0916: "C0916";
@@ -693,6 +897,36 @@ export type ExportResult = {
     xml: string;
     diagnostics: WarningDiagnostic[];
 };
+
+// Warning: (ae-forgotten-export) The symbol "finishSetBySchema" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type FinishSetBy = z.output<typeof finishSetBySchema>;
+
+// @public
+const finishSetBySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+    type: z.ZodEnum<{
+        FF: "FF";
+        FS: "FS";
+        SF: "SF";
+        SS: "SS";
+    }>;
+    kind: z.ZodLiteral<"predecessor">;
+}, z.core.$strict>, z.ZodObject<{
+    activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+    type: z.ZodEnum<{
+        FF: "FF";
+        FS: "FS";
+        SF: "SF";
+        SS: "SS";
+    }>;
+    kind: z.ZodLiteral<"successor">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"typed">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"own-start">;
+}, z.core.$strict>], "kind">;
 
 // @public
 export function formatWorkTime(minutes: number, hoursPerDay: number): string;
@@ -1182,6 +1416,36 @@ const sourceFilesSchema: z.ZodArray<z.ZodObject<{
     path: z.ZodString;
     source: z.ZodString;
 }, z.core.$strip>>;
+
+// Warning: (ae-forgotten-export) The symbol "startSetBySchema" needs to be exported by the entry point index.d.ts
+//
+// @public
+export type StartSetBy = z.output<typeof startSetBySchema>;
+
+// @public
+const startSetBySchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+    activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+    type: z.ZodEnum<{
+        FF: "FF";
+        FS: "FS";
+        SF: "SF";
+        SS: "SS";
+    }>;
+    kind: z.ZodLiteral<"predecessor">;
+}, z.core.$strict>, z.ZodObject<{
+    activity: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
+    type: z.ZodEnum<{
+        FF: "FF";
+        FS: "FS";
+        SF: "SF";
+        SS: "SS";
+    }>;
+    kind: z.ZodLiteral<"successor">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"typed">;
+}, z.core.$strict>, z.ZodObject<{
+    kind: z.ZodLiteral<"data-date">;
+}, z.core.$strict>], "kind">;
 
 // @public
 export type StoredDates = {

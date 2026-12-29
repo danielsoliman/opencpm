@@ -203,6 +203,7 @@ const calculatedSchema: z.ZodObject<{
             C0703: "C0703";
             C0705: "C0705";
             C0706: "C0706";
+            C0707: "C0707";
             C1002: "C1002";
             C1003: "C1003";
             C1004: "C1004";
@@ -442,6 +443,10 @@ export const diagnosticCodes: {
         readonly summary: "Can't finish by the expected finish";
         readonly severity: "warning";
     };
+    readonly C0707: {
+        readonly summary: "Expected finish on an activity that hasn't started";
+        readonly severity: "warning";
+    };
     readonly C0801: {
         readonly summary: "Data doesn't match the input schema";
     };
@@ -602,6 +607,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0703: "C0703";
         C0705: "C0705";
         C0706: "C0706";
+        C0707: "C0707";
         C1002: "C1002";
         C1003: "C1003";
         C1004: "C1004";

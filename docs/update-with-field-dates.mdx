@@ -3,7 +3,7 @@ title: "Update a schedule with field dates"
 description: "Enter the finish dates the field gives you, move the data date, and clear the red warning when one passes."
 ---
 
-In an update meeting, the field rarely gives you a remaining duration. They give you a date: "We'll be done Thursday." In P6 you'd enter it as the Expected Finish, and F9 works out the remaining duration. This page does the same in OpenCPM, over two weekly updates of the clinic from the [Quickstart](/quickstart).
+In an update meeting, the field rarely gives you a remaining duration. They give you a date: "We'll be done Thursday." In P6 you'd enter it as the Expected Finish, and F9 works out the remaining duration. This page does the same in OpenCPM, over two weekly updates of the clinic from the [Quickstart](/quickstart). The rules, and what P6 does differently, are under [Expected Finish](#expected-finish).
 
 ## Where you start
 
@@ -48,7 +48,7 @@ M1090 "Foundations Complete" milestone finish
 
 ## 1. Enter the dates
 
-On Monday, January 11, the excavation is complete. The footings started January 6, and the foreman says they'll finish Thursday, January 14. The plumbers haven't started, and they say they'll finish Tuesday, January 19.
+On Monday, January 11, the excavation is complete. The footings started January 6, and the foreman says they'll finish Thursday, January 14. The plumbers haven't started. They say they'll start today and need 6 days, not 5.
 
 Move the data date:
 
@@ -82,9 +82,8 @@ A1020 "Form and Pour Footings" 6d
     progress started 2027-01-06 expected-finish 2027-01-14
     codes Trade=CON
 
-A1030 "Underground Plumbing" 5d
+A1030 "Underground Plumbing" 6d
     preds A1010 FS
-    expected-finish 2027-01-19
     codes Trade=PLM
 
 A1040 "Pour Slab on Grade" 3d
@@ -95,11 +94,11 @@ M1090 "Foundations Complete" milestone finish
     preds A1040 FS
 ```
 
-- **In progress:** the footings get `expected-finish` on the `progress` line, where the remaining duration would go. An activity has one or the other.
-- **Not started:** the plumbing gets `expected-finish` on a line of its own. A milestone takes one the same way.
+- **In progress:** the footings get `expected-finish` on the `progress` line, where the remaining duration would go. An activity has one or the other. Leave the planned duration as it is.
+- **Not started:** the plumbing gets a new duration on its first line, not an Expected Finish. [Activities that haven't started](#activities-that-havent-started) says why.
 - **No time on the date** means the end of that day's work.
 
-Leave the planned durations as they are, and check it:
+Then check it:
 
 ```bash
 npx opencpm check clinic
@@ -107,7 +106,7 @@ npx opencpm check clinic
 
 ```text Output
 foundations.cpm:1 C0605 M1000 has no predecessors
-foundations.cpm:24 C0606 M1090 has no successors
+foundations.cpm:23 C0606 M1090 has no successors
 Finish: 2027-01-22 16:00
 Activities: 6
 Critical path:
@@ -118,12 +117,11 @@ Critical path:
 Expected finishes:
   ID     Expected          Finish            Planned  Remaining  At Completion  Total Float
   A1020  2027-01-14 16:00  2027-01-14 16:00  6d       4d         7d             2d
-  A1030  2027-01-19 16:00  2027-01-19 16:00  6d       6d         6d             0d
 ```
 
-The last table lists every expected finish. The footings have 4 days remaining, the work time from the data date to January 14. The plumbing was planned at 5 days, and its date makes it 6: seven weekdays from January 11 to January 19, less the holiday on January 18. That moves the project finish from January 20 to January 22.
+The last table lists every expected finish. The footings have 4 days remaining, the work time from the data date to January 14. The plumbing takes its 6 days, from January 11 to January 19 with the holiday on January 18 off. That moves the project finish from January 20 to January 22.
 
-If logic holds an activity past its date, `check` says so with C0706 and shows the later finish. Take that back to the field: either the date or the logic is wrong.
+If logic or a start constraint holds an activity past its date, `check` says so with C0706 and shows the later finish. Take that back to the field: either the date or the logic is wrong.
 
 ## 2. Move the data date
 
@@ -157,7 +155,7 @@ A1020 "Form and Pour Footings" 6d
     progress started 2027-01-06 expected-finish 2027-01-14
     codes Trade=CON
 
-A1030 "Underground Plumbing" 5d
+A1030 "Underground Plumbing" 6d
     preds A1010 FS
     progress started 2027-01-12 expected-finish 2027-01-21
     codes Trade=PLM
@@ -190,7 +188,7 @@ Critical path:
 Expected finishes:
   ID     Expected          Finish            Planned  Remaining  At Completion  Total Float
   A1020  2027-01-14 16:00  2027-01-19 07:00  6d       0d         8d             3d
-  A1030  2027-01-21 16:00  2027-01-21 16:00  5d       3d         7d             0d
+  A1030  2027-01-21 16:00  2027-01-21 16:00  6d       3d         7d             0d
 ```
 
 The warning at the top is red in your terminal. The footings aren't complete, and their date, January 14, has passed. There's no work time left before it, so they have 0 days remaining, and the slab is scheduled as if the footings were poured. The January 26 finish can't be trusted. P6 gives the same dates at F9.
@@ -216,7 +214,7 @@ A1020 "Form and Pour Footings" 6d
     progress started 2027-01-06 expected-finish 2027-01-22
     codes Trade=CON
 
-A1030 "Underground Plumbing" 5d
+A1030 "Underground Plumbing" 6d
     preds A1010 FS
     progress started 2027-01-12 expected-finish 2027-01-21
     codes Trade=PLM
@@ -245,14 +243,50 @@ Critical path:
   M1090  2027-01-27 16:00  2027-01-27 16:00  0d
 Expected finishes:
   ID     Expected          Finish            Planned  Remaining  At Completion  Total Float
-  A1030  2027-01-21 16:00  2027-01-21 16:00  5d       3d         7d             1d
+  A1030  2027-01-21 16:00  2027-01-21 16:00  6d       3d         7d             1d
   A1020  2027-01-22 16:00  2027-01-22 16:00  6d       4d         12d            0d
 ```
 
 The warning is gone. The footings have 4 days remaining and are on the critical path, and the project finish is January 27, a day later than the schedule said with the old date in it.
 
+## Expected Finish
+
+An Expected Finish is the date the field says an activity will finish. You enter the date, and OpenCPM works out the remaining duration: the work time from the activity's early start to that date. The date stays put when the data date or the logic moves, and the remaining duration changes to fit it. On a milestone, a date later than its logic moves it there, and an earlier one does nothing.
+
+### What to watch for
+
+**It isn't a constraint.** Use it for the date the field expects to finish. For a date you have to meet, such as an owner's milestone, use a Finish On or Before constraint. An Expected Finish changes the remaining duration to fit the date, so it can't show that the work won't fit. The constraint leaves the duration alone and shows a miss as negative float.
+
+**Out-of-sequence progress can shorten it.** When an activity in progress has an FS predecessor that isn't complete, the project's setting decides what happens if that predecessor slips:
+
+| Setting | What happens to the activity |
+| -- | -- |
+| Retained Logic | Its remaining work waits for the predecessor, so it gets shorter and still finishes on its date. If it can't start until after the date, it has 0 days remaining. |
+| Progress Override | It ignores the predecessor and keeps its days. |
+
+**An FF or SF can hold it past its date.** The activity isn't shortened. It finishes late, and you get C0706.
+
+**Going back to a duration.** Replace the date with `remaining` and the number in the Remaining column, unless it's 0.
+
+### Activities that haven't started
+
+Use an Expected Finish on work in progress. For work that hasn't started, update the duration or the logic instead.
+
+An Expected Finish there sets the activity's duration, under Retained Logic and Progress Override alike. If a predecessor slips, the activity gets shorter instead of finishing later, and the activities after it don't show the delay. Say the plumbing had an Expected Finish of January 19 in the first update. That's 6 days. If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days.
+
+A schedule from P6 can have one of these, so OpenCPM reads it and calculates it as P6 does. `check` warns about each one with C0707. To clear it, delete the activity's `expected-finish` line, and the duration on its first line counts again.
+
+### What P6 does at F9
+
+If the same schedule goes back to P6, expect these. We tested them in Primavera Cloud, not in P6 Professional.
+
+- **It doesn't warn you about a passed date.** The activity gets 0 days remaining, and Primavera Cloud shows it 100% complete and still In Progress.
+- **It can overwrite the planned duration.** If the project links planned and at completion durations for activities that haven't started, F9 replaces the planned duration with the one the date gives. P6 no longer has the original. OpenCPM leaves it on the activity's first line.
+- **The first F9 can ignore an FF or SF.** Under Retained Logic, an activity with too much remaining duration to finish by its date first finishes on the date, even when an FF or SF needs it later. Press F9 again, and the FF or SF holds. OpenCPM gives the second answer the first time. Under Progress Override, Primavera Cloud can keep the longer remaining duration and finish later than OpenCPM, however many times you press F9.
+- **It ignores the date on an As Late As Possible activity or a level of effort.** OpenCPM doesn't let you write one there.
+
 ## Next
 
 - [Language](/language#expected-finish): every rule for an expected finish.
 - [Importing from P6](/importing-from-p6): Expected Finish dates come in from P6 and go back.
-- [Diagnostics](/diagnostics): C0705 and C0706, with every other code.
+- [Diagnostics](/diagnostics): C0705, C0706 and C0707, with every other code.

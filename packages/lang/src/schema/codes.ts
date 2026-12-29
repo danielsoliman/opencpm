@@ -65,6 +65,7 @@ export const diagnosticCodes = {
   C0704: { summary: "Expected finish where there can't be one" },
   C0705: { summary: "Expected finish isn't after the data date", severity: "warning" },
   C0706: { summary: "Can't finish by the expected finish", severity: "warning" },
+  C0707: { summary: "Expected finish on an activity that hasn't started", severity: "warning" },
   C0801: { summary: "Data doesn't match the input schema" },
   C0802: { summary: "P6 file can't be imported" },
   C0803: { summary: "Calculated dates outside the years 0000 to 9999" },

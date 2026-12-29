@@ -68,6 +68,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0704 | error | Expected finish where there can't be one |
 | C0705 | warning | Expected finish isn't after the data date |
 | C0706 | warning | Can't finish by the expected finish |
+| C0707 | warning | Expected finish on an activity that hasn't started |
 | C0801 | error | Data doesn't match the input schema |
 | C0802 | error | P6 file can't be imported |
 | C0803 | error | Calculated dates outside the years 0000 to 9999 |

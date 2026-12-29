@@ -10,7 +10,7 @@ import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts"
 import { backwardPass } from "./backward.ts";
 import { drivenBy } from "./driving.ts";
 import { durationsOf } from "./durations.ts";
-import { missedExpectedFinishWarnings, passedExpectedFinishWarnings } from "./expectedFinish.ts";
+import { missedExpectedFinishWarnings, notStartedExpectedFinishWarnings, passedExpectedFinishWarnings } from "./expectedFinish.ts";
 import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
 import { buildGraph, type Graph, type Node, type Pins } from "./graph.ts";
@@ -53,7 +53,7 @@ function warnings(schedule: Schedule): Diagnostic[] {
       found.push({ code: "C0703", severity: "warning", where, message: `${activity.id} has an actual date ${late} after the data date; its successors use the data date` });
     }
   });
-  return [...found, ...passedExpectedFinishWarnings(schedule)];
+  return [...found, ...passedExpectedFinishWarnings(schedule), ...notStartedExpectedFinishWarnings(schedule)];
 }
 
 type OutOfSequenceRow = (typeof OUT_OF_SEQUENCE_RULES)[keyof typeof OUT_OF_SEQUENCE_RULES];

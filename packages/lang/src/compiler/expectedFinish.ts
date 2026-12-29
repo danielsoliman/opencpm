@@ -32,6 +32,16 @@ export const passedExpectedFinishWarnings = (schedule: Schedule): Diagnostic[] =
     message: `${activity.id} isn't complete, and its expected finish, ${spoken(expectedFinish)}, isn't after the data date`,
   }));
 
+export const notStartedExpectedFinishWarnings = (schedule: Schedule): Diagnostic[] =>
+  expectedFinishes(schedule)
+    .filter(({ activity }) => activity.kind === "activity" && activity.progress.status === "not-started")
+    .map(({ activity, index, expectedFinish }) => ({
+      code: "C0707",
+      severity: "warning",
+      where: whereOf(activity.source, `activities[${index}]`),
+      message: `${activity.id} hasn't started, so its expected finish, ${spoken(expectedFinish)}, sets its duration: if a predecessor slips, it gets shorter instead of finishing later`,
+    }));
+
 function whatAnExpectedFinishLeavesOf(constraint: Constraint | undefined): Constraint | undefined {
   switch (constraint?.kind) {
     case "finish-on":

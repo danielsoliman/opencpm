@@ -236,7 +236,7 @@ A2070 "Backfill Storm Drain" 5d
 ```
 
 - The date sets the duration, and the one on the first line isn't used while the date is there. The backfill above is 7 days, not 5. The results show 7 as its planned duration too.
-- When an FS or SS predecessor slips, the activity gets shorter instead of finishing later, whatever `out-of-sequence` is. Its FS successors don't show the delay until it can't start before its date.
+- When an FS or SS predecessor delays its start, the activity gets shorter instead of finishing later, whatever `out-of-sequence` is. Its FS successors don't show the delay until it can't start before its date.
 - C0707 warns about each one. Tell the user, and recommend a duration instead. Don't delete the date to clear the warning unless they agree. Deleting the line brings back the duration on the first line.
 - When the activity starts, move its date onto the `progress` line. A date left on its own line is then an error, C0704.
 

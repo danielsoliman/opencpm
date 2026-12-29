@@ -39,7 +39,7 @@ export const notStartedExpectedFinishWarnings = (schedule: Schedule): Diagnostic
       code: "C0707",
       severity: "warning",
       where: whereOf(activity.source, `activities[${index}]`),
-      message: `${activity.id} hasn't started, so its expected finish, ${spoken(expectedFinish)}, sets its duration: if an FS or SS predecessor slips, it gets shorter instead of finishing later`,
+      message: `${activity.id} hasn't started, so its expected finish, ${spoken(expectedFinish)}, sets its duration: if an FS or SS predecessor delays its start, it gets shorter instead of finishing later`,
     }));
 
 function whatAnExpectedFinishLeavesOf(constraint: Constraint | undefined): Constraint | undefined {

@@ -272,7 +272,7 @@ An Expected Finish is the date the field says an activity will finish. You enter
 
 Use an Expected Finish on work in progress. For work that hasn't started, update the duration or the logic instead.
 
-An Expected Finish there sets the activity's duration, under Retained Logic and Progress Override alike. If an FS or SS predecessor slips, the activity gets shorter instead of finishing later, and its FS successors don't show the delay until it has 0 days left. Say the plumbing had an Expected Finish of January 19 in the first update. That's 6 days. If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days.
+An Expected Finish there sets the activity's duration, under Retained Logic and Progress Override alike. If an FS or SS predecessor delays its start, the activity gets shorter instead of finishing later, and its FS successors don't show the delay until it has 0 days left. Say the plumbing had an Expected Finish of January 19 in the first update. That's 6 days. If the excavation still had 3 days left, the plumbing would start January 14 and still finish January 19, in 3 days. If it had 8 days left, the plumbing couldn't start until January 22, and it would have 0 days.
 
 A schedule from P6 can have one of these, so OpenCPM reads it and calculates it as P6 does. `check` warns about each one with C0707. To clear it, delete the activity's `expected-finish` line, and the duration on its first line counts again.
 

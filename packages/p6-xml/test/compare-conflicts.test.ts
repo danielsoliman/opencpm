@@ -19,6 +19,7 @@ import {
   withPredecessor,
   withRecord,
   withRemaining,
+  withStored,
   type P6Records,
 } from "./p6Dates.ts";
 
@@ -32,9 +33,6 @@ function onlyStale(comparisons: readonly P6Comparison[], id: string, conflicts: 
     [],
   );
 }
-
-const withStored = (records: P6Records, id: string, dates: Record<string, string>): P6Records =>
-  withRecord(records, id, { stored: { ...records.get(id)!.stored, ...Object.fromEntries(Object.entries(dates).map(([name, at]) => [name, localDateTimeSchema.parse(at)])) } });
 
 const CHAIN = `P "p" 1d\n\nA "a" 5d\n    preds P FS\n\nB "b" 2d\n    preds A FS\n\nZ "z" 20d\n    preds P FS\n`;
 
@@ -296,7 +294,8 @@ describe("criterion 10: when more than one result fits, the first one listed win
   });
 
   const LATER_REASONS = [
-    ["level of effort, over suspend and resume", `L "l" level-of-effort\n`, ["suspend-resume"], { kind: "not-calculated", code: "C0910" }],
+    ["a level of effort linked to another, over suspend and resume", `K "k" level-of-effort\n    preds A SS\n\nL "l" level-of-effort\n    preds K SS\n`, ["suspend-resume"], { kind: "linked-level-of-effort" }],
+    ["suspend and resume, on a level of effort", `L "l" level-of-effort\n    preds A SS\n`, ["suspend-resume"], { kind: "import-limitation", limitation: "suspend-resume", issue: "CPM-27" }],
     ["As Late As Possible, over Resource Dependent", `L "l" 1d\n    constraint as-late-as-possible\n`, ["resource-dependent"], { kind: "not-calculated", code: "C0911" }],
     ["Resource Dependent, over suspend and resume", `L "l" 1d\n`, ["suspend-resume", "resource-dependent"], { kind: "import-limitation", limitation: "resource-dependent", issue: "CPM-26" }],
     ["suspend and resume, over logic past the expected finish", `L "l" 1d\n    preds A FF\n    expected-finish 2027-01-12\n`, ["suspend-resume"], { kind: "import-limitation", limitation: "suspend-resume", issue: "CPM-27" }],

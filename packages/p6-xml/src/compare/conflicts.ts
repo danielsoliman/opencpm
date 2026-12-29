@@ -47,6 +47,7 @@ type ChangedWork = ChangedDuration | MovedExpectedFinish;
 export type WithoutConflicts = {
   schedule: Schedule;
   held: ReadonlyMap<ActivityId, Pin>;
+  inP6: ReadonlyMap<ActivityId, Pin>;
   conflicts: ReadonlyMap<ActivityId, P6Conflict[]>;
   pastExpectedFinish: ReadonlySet<ActivityId>;
 };
@@ -200,13 +201,18 @@ export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<Activi
   const { relationshipFits, constraintFits } = possibleDates(graph, p6);
 
   const held = new Map<ActivityId, Pin>();
+  const inP6 = new Map<ActivityId, Pin>();
   const conflicts = new Map<ActivityId, P6Conflict[]>();
   const activities = graph.nodes.map(({ activity, predecessors: links }, index): Activity => {
     const { id } = activity;
     const { constraint } = schedule.activities[index]!;
     const broken = new Set(links.filter((link) => !relationshipFits(link)));
     const constraintIsBroken = !constraintFits(index);
-    if (p6[index] && (constraintIsBroken || !p6[index].tested)) held.set(id, pinOf(p6[index].dates));
+    if (p6[index]) {
+      const pin = pinOf(p6[index].dates);
+      inP6.set(id, pin);
+      if (constraintIsBroken || !p6[index].tested) held.set(id, pin);
+    }
 
     const changed = changes[index];
     const isReported = (predecessor: Predecessor, i: number) => broken.has(links[i]!) && !finishLogicPast[index]!.has(predecessor);
@@ -229,5 +235,5 @@ export function undoConflicts(schedule: Schedule, treatments: ReadonlyMap<Activi
     };
   });
   const pastExpectedFinish = new Set(schedule.activities.filter((_, index) => isPast(index)).map(({ id }) => id));
-  return { schedule: { ...asP6HadIt, activities }, held, conflicts, pastExpectedFinish };
+  return { schedule: { ...asP6HadIt, activities }, held, inP6, conflicts, pastExpectedFinish };
 }

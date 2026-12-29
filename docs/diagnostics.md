@@ -78,7 +78,6 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | [C0902](/limitations) | error | Mandatory constraints |
 | [C0903](/limitations) | error | Activity notes |
 | [C0904](/limitations) | error | Comments in `.cpm` files |
-| [C0910](/limitations) | limitation | Checking level of effort dates against P6 |
 | [C0911](/limitations) | limitation | As Late As Possible early dates |
 | [C0912](/limitations) | limitation | Level of effort tied to As Late As Possible work |
 | [C0913](/limitations) | limitation | Longest Path critical activities |

@@ -217,9 +217,9 @@ for (const activity of activities) {
 | -- | -- | -- |
 | `matches` | Every date and duration P6 stored is OpenCPM's. | Nothing |
 | `stale` | P6's dates aren't possible with what the file says now. | `conflicts`: each duration, expected finish, relationship, constraint or data date they don't fit |
-| `not-compared` | The activity is complete, P6's dates for it are missing or incomplete, it's a level of effort, which isn't compared yet, or OpenCPM doesn't calculate it yet. Or an FF or SF needs it to finish later than its Expected Finish, where Primavera Cloud's dates can change from one F9 to the next. | `reason`. When its `kind` is `not-calculated`, look up its `code` in `diagnosticCodes`. The Expected Finish case is `logic-past-expected-finish`. |
+| `not-compared` | The activity is complete, P6's dates for it are missing or incomplete, it's a level of effort linked to another one, or OpenCPM doesn't calculate it yet. Or an FF or SF needs it to finish later than its Expected Finish, where Primavera Cloud's dates can change from one F9 to the next. | `reason`. When its `kind` is `not-calculated`, look up its `code` in `diagnosticCodes`. The Expected Finish case is `logic-past-expected-finish`. The level of effort is `linked-level-of-effort`: P6 can change its dates from one F9 to the next. |
 | `unexplained` | A date or a duration differs, nothing explains it, and the difference starts here. | `differences`, and `throwsOff`: the IDs of the activities it may have thrown off, none when only a duration differs |
-| `thrown-off` | The dates differ, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it. | `differences` |
+| `thrown-off` | A date or a duration differs, and an unexplained activity ahead of it in the logic may be why. For late dates, that activity is behind it. | `differences` |
 
 Each difference names a `date` or a `duration`, never both, with P6's value and OpenCPM's. Durations are in work minutes. So is a date's `workMinutes`: the work time from P6's date to OpenCPM's on the activity's calendar, positive when OpenCPM's is later. It's 0 when there's no work time between them, such as 17:00 and 08:00 the next workday. A `thrown-off` activity can be on no `throwsOff` list, such as when only the project finish moved its late dates.
 
@@ -229,6 +229,10 @@ A `stale` activity most likely means someone changed the file and didn't press F
 
 An `unexplained` activity is a clue that OpenCPM has a bug or something in the file isn't right. For either one, have the user press F9 in P6, export the file again and compare again. If the result is the same, open a GitHub issue.
 
+**A level of effort** is judged last, with every other open activity on P6's dates, so a new duration or constraint on work it's linked to doesn't make it differ. If it still differs, it's `unexplained`, never `stale`. If only the dates of other work made it differ, it's `thrown-off`. It never throws off another activity.
+
+A Primavera Cloud file can have one level of effort date that's `unexplained` with nothing wrong: a late start, in Retained Logic, when it has an SS lag from complete work and the lag runs past the data date. Primavera Cloud counts that lag from the actual start. P6 Professional counts it from the complete work's late start, and so does OpenCPM.
+
 **A leveled schedule.** Leveling delays activities for resources, and OpenCPM doesn't level. Their early dates can be `unexplained`. Ask whether the schedule was leveled before calling it a bug.
 
 `compareWithP6` doesn't promise to catch every file edited without F9. The early and late dates and the At Completion duration come from the last F9. Everything else, actual dates included, is what the file says now. An edit that moves no compared date or duration can leave no sign, and some edits don't show up as `stale`:
@@ -237,6 +241,8 @@ An `unexplained` activity is a clue that OpenCPM has a bug or something in the f
 - **An expected finish moved to where an FF or SF already held the activity.** P6's finish still fits, so the activity is `unexplained`. If the FF or SF holds it past the new date, it's `not-compared`.
 - **A changed calendar**, such as an added holiday. If it changes the work time between an activity's late start and late finish, that activity can be `stale`, with a duration conflict. Others can be `unexplained`.
 - **Actual dates entered without F9.** The activity itself is `unexplained` when it's in progress and its At Completion no longer fits, and the ones after it can be `unexplained` too.
+- **A relationship added, changed or deleted on a level of effort.** Its dates come from its relationships, so the level of effort is `unexplained`.
+- **Work linked to a level of effort marked complete, or given another actual date, without F9.** The file doesn't hold the date P6 used, so the level of effort can be `unexplained`. If the new dates make the level of effort itself complete, it's `not-compared`.
 - **A Must Finish By date moved earlier.** Every activity whose late dates it sets is `unexplained`.
 - **A data date moved without F9**, when an SS lag from an activity in progress is partly used up and no open activity's early start is the old data date. The successor on that lag can be `unexplained`.
 

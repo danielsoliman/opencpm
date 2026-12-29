@@ -75,12 +75,6 @@ export const diagnosticCodes = {
   C0902: { summary: "Mandatory constraints", issue: "CPM-22", whatYouSee: DOES_NOT_LOAD },
   C0903: { summary: "Activity notes", issue: "CPM-30", whatYouSee: DOES_NOT_LOAD },
   C0904: { summary: "Comments in `.cpm` files", issue: "CPM-31", whatYouSee: DOES_NOT_LOAD },
-  C0910: {
-    summary: "Checking level of effort dates against P6",
-    severity: "limitation",
-    issue: "CPM-20",
-    whatYouSee: "`compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated.",
-  },
   C0911: {
     summary: "As Late As Possible early dates",
     severity: "limitation",

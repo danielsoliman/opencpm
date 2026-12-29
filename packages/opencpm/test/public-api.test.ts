@@ -12,7 +12,7 @@ const TYPES = [
   "Diagnostic",
   ...["ActivityId", "WbsCode", "CalendarId", "LocalDate", "LocalDateTime", "DurationMinutes", "LagMinutes"],
   ...["ImportResult", "ExportResult", "P6Read", "P6Activity", "StoredDates", "StoredDurations", "P6ObjectId", "RecordedLimitation", "ExpectedFinishLeftOut", "ConstraintLeftOut", "ShortenedName", "CpmIssue", "WarningDiagnostic", "NotRead", "NotReadSummary", "NotReadGroup"],
-  ...["P6Comparison", "P6Conflict", "P6Difference", "NotComparedReason"],
+  ...["P6Comparison", "P6Conflict", "P6Difference", "NotComparedReason", "LinkedLevelOfEffort"],
 ];
 
 const entry = readFileSync(join(import.meta.dirname, "../src/index.ts"), "utf8");
@@ -34,8 +34,8 @@ test("the entry exports exactly the 10 public functions and 2 public values", ()
   assert.deepEqual(sorted(namesOf(false)), sorted([...FUNCTIONS, ...VALUES]));
 });
 
-test("the entry exports exactly the 44 public types", () => {
-  assert.equal(TYPES.length, 44);
+test("the entry exports exactly the 45 public types", () => {
+  assert.equal(TYPES.length, 45);
   assert.deepEqual(sorted(namesOf(true)), sorted(TYPES));
 });
 

@@ -25,7 +25,6 @@ test("the code table is the spec's", () => {
     "C0708",
     ...range("C08", 1, 3),
     ...range("C09", 1, 4),
-    "C0910",
     "C0911",
     "C0912",
     "C0913",
@@ -41,8 +40,8 @@ test("criterion 25: the warnings are exactly C0303, C0508, C0605, C0606, C0608, 
   assert.deepEqual(WARNING_CODES, ["C0303", "C0508", "C0605", "C0606", "C0608", "C0609", "C0703", "C0705", "C0706", "C0708", "C1002", "C1003", "C1004"]);
 });
 
-test("AC 5: the limitations are exactly C0910, C0911, C0912, C0913, C0915 and C0916", () => {
-  assert.deepEqual(LIMITATION_CODES, ["C0910", "C0911", "C0912", "C0913", "C0915", "C0916"]);
+test("AC 5: the limitations are exactly C0911, C0912, C0913, C0915 and C0916", () => {
+  assert.deepEqual(LIMITATION_CODES, ["C0911", "C0912", "C0913", "C0915", "C0916"]);
 });
 
 test("every code is exactly one of error, warning or limitation", () => {
@@ -51,7 +50,7 @@ test("every code is exactly one of error, warning or limitation", () => {
 
 test("every C09 row names its CPM issue and what you see", () => {
   const c09 = DIAGNOSTIC_CODES.filter((code) => code.startsWith("C09"));
-  assert.equal(c09.length, 10);
+  assert.equal(c09.length, 9);
   for (const code of c09) {
     const entry = diagnosticCodes[code];
     assert.ok("issue" in entry && /^CPM-\d+$/.test(entry.issue), code);
@@ -88,10 +87,10 @@ test("severity is tied to the code at runtime", () => {
   const where = { file: "a.cpm", line: 1 };
   assert.ok(diagnosticSchema.safeParse({ code: "C0601", where, message: "" }).success);
   assert.ok(diagnosticSchema.safeParse({ code: "C0303", severity: "warning", where, message: "" }).success);
-  assert.ok(diagnosticSchema.safeParse({ code: "C0910", severity: "limitation", where, message: "" }).success);
+  assert.ok(diagnosticSchema.safeParse({ code: "C0911", severity: "limitation", where, message: "" }).success);
   assert.equal(diagnosticSchema.safeParse({ code: "C0303", where, message: "" }).success, false);
   assert.equal(diagnosticSchema.safeParse({ code: "C0601", severity: "warning", where, message: "" }).success, false);
-  assert.equal(diagnosticSchema.safeParse({ code: "C0910", severity: "warning", where, message: "" }).success, false);
+  assert.equal(diagnosticSchema.safeParse({ code: "C0911", severity: "warning", where, message: "" }).success, false);
   assert.equal(diagnosticSchema.safeParse({ code: "C0601", where: { ...where, path: "activities[0]" }, message: "" }).success, false);
   assert.equal(diagnosticSchema.safeParse({ code: "C0601", where, message: "", extra: true }).success, false);
 });
@@ -103,8 +102,8 @@ test("severity is tied to the code by type", () => {
   const errorWithoutSeverity: Accepts<Base & { code: "C0601" }> = true;
   const warningWithoutSeverity: Accepts<Base & { code: "C0303" }> = false;
   const errorMarkedWarning: Accepts<Base & { code: "C0601"; severity: "warning" }> = false;
-  const limitationWithoutSeverity: Accepts<Base & { code: "C0910" }> = false;
-  const limitationMarkedWarning: Accepts<Base & { code: "C0910"; severity: "warning" }> = false;
+  const limitationWithoutSeverity: Accepts<Base & { code: "C0911" }> = false;
+  const limitationMarkedWarning: Accepts<Base & { code: "C0911"; severity: "warning" }> = false;
   assert.deepEqual(
     [errorWithoutSeverity, warningWithoutSeverity, errorMarkedWarning, limitationWithoutSeverity, limitationMarkedWarning],
     [true, false, false, false, false],

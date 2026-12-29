@@ -1,12 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { localDateTimeSchema, readSchedule, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { activityIdSchema, lagMinutesSchema, localDateTimeSchema, readSchedule, type Activity, type Predecessor, type Schedule, type ScheduleInput } from "@opencpm/lang";
+import { generate } from "../../lang/test/helpers/generate.ts";
 import { cpuMs, MAX_TIME_RATIO, timeRatio } from "@opencpm/lang/testkit";
 import { compareWithP6 } from "../src/compare/compareWithP6.ts";
 import type { P6Path } from "../src/place.ts";
 import { importP6Xml, type P6ObjectId } from "../src/read.ts";
 import { readWbs, type P6Wbs } from "../src/wbs.ts";
-import { p6Dates, withConstraint, withoutConstraint, type P6Records } from "./p6Dates.ts";
+import { loadCpm } from "./fixtures.ts";
+import { p6Dates, resultOf, withConstraint, withoutConstraint, withoutLinksBetweenLevelsOfEffort, type P6Records } from "./p6Dates.ts";
 import { activity, element, p6, relationship, scheduleOf, wbs } from "./p6File.ts";
 import { exportP6Xml } from "./p6Schema.ts";
 
@@ -195,3 +197,28 @@ for (const [what, { comparable, maxRatio }] of Object.entries(COMPARED)) {
     assertScales(what, () => compareWithP6(small), () => compareWithP6(big), maxRatio);
   });
 }
+
+function levelsOfEffortOnOneCause(count: number) {
+  const generated = withoutLinksBetweenLevelsOfEffort(loadCpm(generate(count, { levelsOfEffort: true })));
+  const open = generated.activities.slice(count / 2, count).filter(({ kind }) => kind === "activity");
+  const [cause] = open.map(({ id }) => id);
+  assert.ok(cause);
+  const link = (id: Predecessor["id"], type: Predecessor["type"]): Predecessor => ({ id, type, lag: lagMinutesSchema.parse(0) });
+  const levelsOfEffort = open.map(
+    ({ id, name, wbs, codes }): Activity => ({ id: activityIdSchema.parse(`L-${id}`), name, kind: "level-of-effort", progress: { status: "not-started" }, wbs, codes, predecessors: [link(cause, "SS"), link(id, "FF")] }),
+  );
+  const schedule: Schedule = { ...generated, activities: [...generated.activities, ...levelsOfEffort] };
+  return { schedule, activities: p6Dates(withConstraint(schedule, cause, "start-on-or-after", "2027-04-01T08:00")), cause, linked: levelsOfEffort.map(({ id }) => id) };
+}
+
+test(`comparing 20,000 activities in many files, with 9,000 levels of effort linked to one unexplained activity, takes at most ${MAX_TIME_RATIO} times as long as 2,000, and lists all 9,000`, () => {
+  const small = levelsOfEffortOnOneCause(2000);
+  const big = levelsOfEffortOnOneCause(20000);
+  assert.equal(big.linked.length, 9000);
+  for (const { schedule, activities, cause, linked } of [small, big]) {
+    const comparisons = compareWithP6({ schedule, activities });
+    assert.deepEqual(comparisons.flatMap(({ id, result }) => (result === "unexplained" ? [id] : [])), [cause]);
+    assert.deepEqual(resultOf(comparisons, cause, "unexplained").throwsOff.filter((id) => id.startsWith("L-")), linked);
+  }
+  assertScales("activities with levels of effort", () => compareWithP6(small), () => compareWithP6(big));
+});

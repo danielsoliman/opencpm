@@ -15,6 +15,7 @@ export type {
   Durations,
   FinishSetBy,
   LagMinutes,
+  LinkedLevelOfEffort,
   LocalDate,
   LocalDateTime,
   Predecessor,

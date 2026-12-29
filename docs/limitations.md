@@ -15,7 +15,6 @@ Issue numbers such as CPM-22 name issues in OpenCPM's own tracker, which isn't p
 | C0902 | Mandatory constraints | The schedule doesn't load until the line is removed. | CPM-22 |
 | C0903 | Activity notes | The schedule doesn't load until the line is removed. | CPM-30 |
 | C0904 | Comments in `.cpm` files | The schedule doesn't load until the line is removed. | CPM-31 |
-| C0910 | Checking level of effort dates against P6 | `compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated. | CPM-20 |
 | C0911 | As Late As Possible early dates | The activity shows late dates only (`late-only`). Its early dates still drive its successors. | CPM-21 |
 | C0912 | Level of effort tied to As Late As Possible work | A level of effort that needs the early dates of an As Late As Possible activity gets no dates (`not-calculated`), and neither does an open one linked to it. | CPM-21 |
 | C0913 | Longest Path critical activities | Dates and float are calculated, but `critical` and the critical path are left out. | CPM-24 |

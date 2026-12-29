@@ -3,6 +3,7 @@ import type { FinishSetBy, LevelOfEffortResult, StartSetBy } from "../schema/cal
 import { whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { ActivityId } from "../schema/ids.ts";
 import { RELATIONSHIP_TYPES, type RelationshipType } from "../schema/keywords.ts";
+import type { Activity, Schedule } from "../schema/schedule.ts";
 import { FIRST_MINUTE, LAST_MINUTE, localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
 import type { backwardPass } from "./backward.ts";
 import { momentFrom, type Moment } from "./calendar.ts";
@@ -25,7 +26,8 @@ type Placed =
   | CompleteLevelOfEffort;
 type SetBy = { startSetBy: StartSetBy[]; finishSetBy: FinishSetBy[] };
 
-const isLevelOfEffort = ({ activity }: Node) => activity.kind === "level-of-effort";
+export const isLevelOfEffortActivity = ({ kind }: Activity): boolean => kind === "level-of-effort";
+const isLevelOfEffort = ({ activity }: Node) => isLevelOfEffortActivity(activity);
 const isTypedComplete = ({ activity }: Node) => activity.progress.status === "complete";
 const earliest = (dates: readonly Moment[]) => dates.reduce((a, b) => (b < a ? b : a));
 const latest = (dates: readonly Moment[]) => dates.reduce((a, b) => (b > a ? b : a));
@@ -275,6 +277,16 @@ export function levelsOfEffort(graph: Graph, { early, late, finish }: Passes, no
     results.set(index, openResult(graph, node, own, dates));
   }
   return { results, pastLastMinute, beforeFirstMinute };
+}
+
+/** Why `compareWithP6` leaves a level of effort out when it has a relationship to another level of effort: P6 can change their dates from one F9 to the next. */
+export type LinkedLevelOfEffort = { kind: "linked-level-of-effort" };
+
+export function linkedLevelsOfEffort({ activities }: Schedule): ReadonlyMap<ActivityId, LinkedLevelOfEffort> {
+  const levelsOfEffort = activities.filter(isLevelOfEffortActivity);
+  const ids = new Set(levelsOfEffort.map(({ id }) => id));
+  const linked = levelsOfEffort.flatMap(({ id, predecessors }) => predecessors.filter((link) => ids.has(link.id)).flatMap((link) => [id, link.id]));
+  return new Map(linked.map((id) => [id, { kind: "linked-level-of-effort" }]));
 }
 
 export function linkedLevelsOfEffortWarnings({ nodes }: Graph): Diagnostic[] {

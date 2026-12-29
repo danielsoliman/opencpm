@@ -65,7 +65,7 @@ const calculated = (activities: unknown[], changes: Record<string, unknown> = {}
   wbs: [{ path: ["SITE"], start: "2027-03-01T08:00", activities: 4 }],
   codes: [{ name: "Phase", values: [{ value: "Site", description: "Sitework", color: "9999FF" }, { value: "Bldg", description: "" }] }],
   criticalPath: ["A1"],
-  diagnostics: [{ code: "C0910", severity: "limitation", where: { path: "activities[3]" }, message: "Level of effort" }],
+  diagnostics: [{ code: "C0911", severity: "limitation", where: { path: "activities[3]" }, message: "As Late As Possible" }],
   ...changes,
 });
 

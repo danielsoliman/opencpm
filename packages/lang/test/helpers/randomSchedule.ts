@@ -51,7 +51,8 @@ const constraint = fc.oneof(
   { weight: 1, arbitrary: fc.constant({ kind: "as-late-as-possible" as const }) },
 );
 
-const sharedFields = { calendar: fc.option(calendarId, { nil: undefined }), constraint: fc.option(constraint, { nil: undefined, freq: 2 }) };
+const calendar = fc.option(calendarId, { nil: undefined });
+const sharedFields = { calendar, constraint: fc.option(constraint, { nil: undefined, freq: 2 }) };
 const notStarted = fc.constant({ status: "not-started" as const });
 const started = fc.record({ status: fc.constant("in-progress" as const), actualStart: dateWithin(-30, 2) });
 const complete = actualDates.map((actuals) => ({ status: "complete" as const, ...actuals }));
@@ -87,7 +88,7 @@ const milestoneWhere = ({ toCome }: Unfinished) =>
     })
     .map(withoutAnIgnoredDate);
 
-const levelOfEffort = fc.record({ ...sharedFields, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, started, complete) });
+const levelOfEffort = fc.record({ calendar, kind: fc.constant("level-of-effort" as const), progress: fc.oneof(notStarted, started, complete) });
 
 const fieldsWhere = (unfinished: Unfinished) =>
   fc.oneof({ weight: 7, arbitrary: activityWhere(unfinished) }, { weight: 3, arbitrary: milestoneWhere(unfinished) }, { weight: 1, arbitrary: levelOfEffort });

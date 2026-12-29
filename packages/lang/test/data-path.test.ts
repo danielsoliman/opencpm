@@ -1,6 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { calculate } from "./helpers/calculate.ts";
+import { CONSTRAINT_KINDS } from "../src/schema/keywords.ts";
 import { readSchedule, readShape } from "../src/schema/readSchedule.ts";
 import type { Schedule, ScheduleInput } from "../src/schema/schedule.ts";
 import { sameCalculated } from "../testkit/index.ts";
@@ -118,6 +119,16 @@ describe("bad states can't be written", () => {
       "activities[0].progress.remaining",
     ));
   test("a level of effort with a duration", () => rejects(schedule([levelOfEffort({ duration: 480 })]), "activities[0].duration"));
+  test("every constraint kind on a level of effort, with one message", () => {
+    for (const kind of CONSTRAINT_KINDS) {
+      const constraint = kind === "as-late-as-possible" ? { kind } : { kind, at: "2027-02-01T08:00" };
+      const { schedule: none, diagnostics } = readSchedule(schedule([levelOfEffort({ constraint })]));
+      assert.equal(none, undefined);
+      assert.deepEqual(diagnostics, [
+        { code: "C0801", where: { path: "activities[0].constraint" }, message: "A level of effort can't have a constraint: its dates come from its relationships" },
+      ]);
+    }
+  });
   test("a date for as-late-as-possible", () =>
     rejects(schedule([activity({ constraint: { kind: "as-late-as-possible", at: "2027-02-01T08:00" } })]), "activities[0].constraint.at"));
   test("a work exception with no periods", () =>

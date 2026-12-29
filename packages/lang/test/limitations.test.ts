@@ -44,23 +44,11 @@ describe("AC 63: As Late As Possible", () => {
   });
 });
 
-describe("a level of effort that is also As Late As Possible", () => {
-  const both = (progress = "") => calculated(`A "Work" 5d\n\nL "Supervision" level-of-effort\n    preds A SS\n    constraint as-late-as-possible${progress}\n`);
-  const limitationsOn = (c: Calculated) => c.diagnostics.filter((d) => d.severity === "limitation").map((d) => `${d.code} ${d.message}`);
-
-  test("reports C0910 and C0911, and gets no dates", () => {
-    assert.deepEqual(limitationsOn(both()), [
-      "C0910 L is a level of effort; it gets no dates yet",
-      "C0911 L is As Late As Possible; it shows late dates only",
-    ]);
-    assert.deepEqual(resultOf(both(), "L"), { id: "L", result: "not-calculated" });
-  });
-
-  test("reports neither once it's complete", () => {
-    const c = both("\n    progress complete 2027-02-15 2027-02-16");
-    assert.deepEqual(limitationsOn(c), []);
-    assert.equal(resultOf(c, "L")?.result, "complete");
-  });
+test("a level of effort reports C0910 until it's complete", () => {
+  const limitationsOn = (progress: string) =>
+    calculated(`A "Work" 5d\n\nL "Supervision" level-of-effort\n    preds A SS\n${progress}`).diagnostics.filter((d) => d.severity === "limitation").map((d) => `${d.code} ${d.message}`);
+  assert.deepEqual(limitationsOn(""), ["C0910 L is a level of effort; it gets no dates yet"]);
+  assert.deepEqual(limitationsOn("    progress complete 2027-02-15 2027-02-16\n"), []);
 });
 
 describe("AC 64: schedule-wide limitations", () => {

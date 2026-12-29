@@ -35,14 +35,15 @@ type Complete = { status: "complete"; actualStart: TextMoment; actualFinish: Tex
 
 type Header = { kind: "activity"; duration: WorkTimeParts } | { kind: "milestone"; edge: "start" | "finish" } | { kind: "level-of-effort" };
 
+export type ParsedConstraint = { kind: DatedConstraintKind; at: TextMoment } | { kind: "as-late-as-possible" };
+
 export type ParsedKind =
-  | { kind: "activity"; duration: WorkTimeParts; progress: NotStarted | ({ status: "in-progress"; actualStart: TextMoment } & WorkLeft) | Complete }
-  | { kind: "milestone"; edge: "start" | "finish"; progress: NotStarted | { status: "complete"; at: TextMoment } }
-  | { kind: "level-of-effort"; progress: { status: "not-started" } | { status: "in-progress"; actualStart: TextMoment } | Complete };
+  | { kind: "activity"; duration: WorkTimeParts; constraint?: ParsedConstraint; progress: NotStarted | ({ status: "in-progress"; actualStart: TextMoment } & WorkLeft) | Complete }
+  | { kind: "milestone"; edge: "start" | "finish"; constraint?: ParsedConstraint; progress: NotStarted | { status: "complete"; at: TextMoment } }
+  | { kind: "level-of-effort"; constraint?: never; progress: { status: "not-started" } | { status: "in-progress"; actualStart: TextMoment } | Complete };
 
 export type ParsedLag = { negative: boolean; time: WorkTimeParts };
 export type ParsedPredecessor = { id: ActivityId; type: RelationshipType; lag?: ParsedLag };
-export type ParsedConstraint = { kind: DatedConstraintKind; at: TextMoment } | { kind: "as-late-as-possible" };
 export type ParsedCode = { type: string; value: string };
 
 export type ParsedActivity = ParsedKind & {
@@ -50,7 +51,6 @@ export type ParsedActivity = ParsedKind & {
   name: string;
   wbs: string[];
   calendar?: CalendarId;
-  constraint?: ParsedConstraint;
   predecessors: ParsedPredecessor[];
   codes: ParsedCode[];
   source: Source;
@@ -295,22 +295,26 @@ function parseActivity(block: Block, wbs: string[], path: string, report: Report
   const hours = hoursPerDay(calendar);
   const kind = name === undefined ? undefined : readHeader(header, fail, hours);
   const predecessors = read("preds", readPredecessors);
-  const constraint = read("constraint", readConstraint);
-  const codes = read("codes", readCodes);
   const named = id ?? "This activity";
+  const constraint = read("constraint", (line, lineFail) =>
+    kind?.kind === "level-of-effort"
+      ? lineFail("C0517", `${named} is a level of effort, so it can't have a constraint: its dates come from its relationships. Remove its constraint line.`)
+      : readConstraint(line, lineFail),
+  );
+  const codes = read("codes", readCodes);
   const progressed = kind && withProgress(kind, named, lines.get("progress"), report, hours);
   const typed = progressed && withExpectedFinish(progressed, named, lines.get("expected-finish"), report);
 
   if (broken || id === undefined || name === undefined || typed === undefined) return undefined;
   const ignored = ignoredExpectedFinish(typed, constraint);
   if (ignored) return failAt(report, lines.get(ignored.on) ?? header)("C0704", `${id} is as late as possible, so it can't have an expected finish: P6 ignores it. ${ignored.instead}`);
+  const constrained = typed.kind === "level-of-effort" || constraint === undefined ? typed : { ...typed, constraint };
   return {
-    ...typed,
+    ...constrained,
     id,
     name,
     wbs,
     ...(calendar !== undefined && { calendar }),
-    ...(constraint !== undefined && { constraint }),
     predecessors: predecessors ?? [],
     codes: codes ?? [],
     source: { file: path, line: header.line },

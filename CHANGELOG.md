@@ -4,6 +4,8 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+## 0.9.0
+
 ### Added
 
 - `ConstraintLeftOut`

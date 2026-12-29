@@ -1,7 +1,8 @@
-import type { Durations } from "../schema/calculated.ts";
+import type { Durations, LevelOfEffortResult } from "../schema/calculated.ts";
 import type { Activity } from "../schema/schedule.ts";
 import { momentFrom, type Moment, type WorkCalendar } from "./calendar.ts";
 
+export type ActivityWithDurations = Exclude<Activity, { kind: "level-of-effort" }>;
 type WorkMinutes = { planned: number; remaining: number; actual: number; percentComplete: number };
 
 function percentComplete(planned: number, remaining: number): number {
@@ -30,13 +31,17 @@ const inHours = ({ planned, remaining, actual, percentComplete: durationPercentC
   durationPercentComplete,
 });
 
-export function durationsOf(activity: Activity, calendar: WorkCalendar, dataDate: Moment, remaining: number): Durations | undefined {
+export function durationsOf(activity: ActivityWithDurations, calendar: WorkCalendar, dataDate: Moment, remaining: number): Durations {
   switch (activity.kind) {
     case "activity":
       return inHours(workMinutes(activity, calendar, dataDate, remaining));
     case "milestone":
       return inHours({ planned: 0, remaining: 0, actual: 0, percentComplete: activity.progress.status === "complete" ? 100 : 0 });
-    case "level-of-effort":
-      return undefined;
   }
 }
+
+export const levelOfEffortDurations = ({ remaining, actual }: Pick<WorkMinutes, "remaining" | "actual">): LevelOfEffortResult["durations"] => ({
+  remainingHours: remaining / 60,
+  actualHours: actual / 60,
+  atCompletionHours: (actual + remaining) / 60,
+});

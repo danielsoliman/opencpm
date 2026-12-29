@@ -26,6 +26,7 @@ test("the code table is the spec's", () => {
     ...range("C09", 1, 4),
     "C0910",
     "C0911",
+    "C0912",
     "C0913",
     "C0915",
     "C0916",
@@ -39,8 +40,8 @@ test("criterion 25: the warnings are exactly C0303, C0508, C0605, C0606, C0703, 
   assert.deepEqual(WARNING_CODES, ["C0303", "C0508", "C0605", "C0606", "C0703", "C0705", "C0706", "C0707", "C1002", "C1003", "C1004"]);
 });
 
-test("AC 5: the limitations are exactly C0910, C0911, C0913, C0915 and C0916", () => {
-  assert.deepEqual(LIMITATION_CODES, ["C0910", "C0911", "C0913", "C0915", "C0916"]);
+test("AC 5: the limitations are exactly C0910, C0911, C0912, C0913, C0915 and C0916", () => {
+  assert.deepEqual(LIMITATION_CODES, ["C0910", "C0911", "C0912", "C0913", "C0915", "C0916"]);
 });
 
 test("every code is exactly one of error, warning or limitation", () => {
@@ -49,7 +50,7 @@ test("every code is exactly one of error, warning or limitation", () => {
 
 test("every C09 row names its CPM issue and what you see", () => {
   const c09 = DIAGNOSTIC_CODES.filter((code) => code.startsWith("C09"));
-  assert.equal(c09.length, 9);
+  assert.equal(c09.length, 10);
   for (const code of c09) {
     const entry = diagnosticCodes[code];
     assert.ok("issue" in entry && /^CPM-\d+$/.test(entry.issue), code);

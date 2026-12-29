@@ -64,7 +64,8 @@ const SAYS = new Map<string, "no change" | "first release">([
 
 const CODE = "`([^`]+)`";
 const ITEM_LINE = new RegExp(`^- ${CODE}$`);
-const VALUE_LINE = new RegExp(`^- ${CODE} value ${CODE}$`);
+const CODE_HOLDING_BACKTICKS = "``(.*`.*)``";
+const VALUE_LINE = new RegExp(`^- ${CODE} value (?:${CODE}|${CODE_HOLDING_BACKTICKS})$`);
 const RENAME_LINE = new RegExp(`^- ${CODE} → ${CODE}$`);
 const RETYPE_LINE = new RegExp(`^- ${CODE}: ${CODE} → ${CODE}$`);
 
@@ -77,12 +78,12 @@ function readLine(subsection: ApiSubsection, text: string): LineContent | undefi
   }
   const kind = subsection === "Added" ? "added" : "removed";
   const value = VALUE_LINE.exec(text);
-  if (value) return { kind: `value ${kind}`, path: value[1]!, value: value[2]! };
+  if (value) return { kind: `value ${kind}`, path: value[1]!, value: (value[2] ?? value[3])! };
   const item = ITEM_LINE.exec(text);
   return item ? { kind, path: item[1]! } : undefined;
 }
 
-const tick = (text: string) => `\`${text}\``;
+const tick = (text: string) => (text.includes("`") ? `\`\`${text}\`\`` : `\`${text}\``);
 
 export function formatLine(line: LineContent): string {
   switch (line.kind) {

@@ -88,6 +88,37 @@ Y "Late as possible, started" 5d
   });
 });
 
+describe("AC 14: a WBS node with a level of effort", () => {
+  const wbsWith = (crane: string) =>
+    calculate(
+      scheduleOf(
+        withBasics({
+          "activities.cpm": `wbs SITE "Site"\n\nwbs SITE.WORK "Work"\n\nA "Slab" 2d\n    constraint start-on-or-after 2027-03-08\n${crane}\nwbs OTHER "Other"\n\nD "Survey" 2d\n    progress complete 2027-02-15 2027-02-16\n\nB "First" 5d\n\nZ "Long" 20d\n    preds B FS\n`,
+        }),
+      ),
+    ).wbs.filter(({ path }) => path[0] === "SITE");
+  const rolledUp = (dates: { start: string; finish: string; lateStart: string; lateFinish: string }, activities: number) => [
+    { path: ["SITE"], ...dates, activities },
+    { path: ["SITE", "WORK"], ...dates, activities },
+  ];
+  const alone = { start: "2027-03-08T08:00", finish: "2027-03-09T16:00", lateStart: "2027-04-01T08:00", lateFinish: "2027-04-02T16:00" };
+
+  test("one that starts earlier and finishes later than the other work widens it and its parents, early and late", () => {
+    assert.deepEqual(wbsWith(""), rolledUp(alone, 1));
+    const widened = { start: "2027-03-01T08:00", finish: "2027-04-02T16:00", lateStart: "2027-03-01T08:00", lateFinish: "2027-04-02T16:00" };
+    assert.deepEqual(wbsWith(`\nL "Crane" level-of-effort\n    preds B SS, Z FF\n`), rolledUp(widened, 2));
+  });
+
+  test("its start is its actual start when it has one, and both actual dates when it's complete", () => {
+    assert.deepEqual(wbsWith(`\nL "Crane" level-of-effort\n    preds D SS, A FF\n`), rolledUp({ ...alone, start: "2027-02-15T08:00", lateStart: "2027-02-15T08:00" }, 2));
+    assert.deepEqual(wbsWith(`\nL "Crane" level-of-effort\n    preds D SS, D FF\n`), rolledUp({ ...alone, start: "2027-02-15T08:00" }, 2));
+  });
+
+  test("a typed start the calculation doesn't use doesn't count", () => {
+    assert.deepEqual(wbsWith(`\nL "Crane" level-of-effort\n    preds A SS, A FF\n    progress started 2027-02-22\n`), rolledUp(alone, 2));
+  });
+});
+
 describe("criterion 17: rollups come in display order", () => {
   const schedule = scheduleOf(
     withBasics({

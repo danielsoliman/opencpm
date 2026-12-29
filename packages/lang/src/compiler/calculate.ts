@@ -9,12 +9,13 @@ import type { Activity, Schedule } from "../schema/schedule.ts";
 import { localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
 import { backwardPass } from "./backward.ts";
 import { drivenBy } from "./driving.ts";
-import { durationsOf } from "./durations.ts";
+import { durationsOf, type ActivityWithDurations } from "./durations.ts";
 import { missedExpectedFinishWarnings, notStartedExpectedFinishWarnings, passedExpectedFinishWarnings } from "./expectedFinish.ts";
 import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
 import { buildGraph, type Graph, type Node, type Pins } from "./graph.ts";
-import { activityLimitations, type ActivityLimitation } from "./notCalculated.ts";
+import { levelsOfEffort, levelsOfEffortNotCalculated, typedCompleteResult, type WhyNotCalculated } from "./levelOfEffort.ts";
+import { showsLateDatesOnly } from "./notCalculated.ts";
 import { OUT_OF_SEQUENCE_RULES } from "./relationships.ts";
 import { rollups } from "./rollups.ts";
 import { VERSION } from "../version.ts";
@@ -65,18 +66,19 @@ const NOT_CALCULATED_MESSAGES: Record<NotCalculated["limitation"], string> = {
 
 const notCalculated = Object.values(OUT_OF_SEQUENCE_RULES).filter((rule): rule is NotCalculated => rule.kind === "not-calculated");
 
-const ACTIVITY_LIMITATION_MESSAGES: Record<ActivityLimitation, (id: ActivityId) => string> = {
-  C0910: (id) => `${id} is a level of effort; it gets no dates yet`,
-  C0911: (id) => `${id} is As Late As Possible; it shows late dates only`,
+const NO_DATES_YET_MESSAGES: Record<WhyNotCalculated["kind"], (id: ActivityId, activity: ActivityId) => string> = {
+  "needs-early-dates": (id, activity) => `${id} gets no dates yet: it needs the early dates of ${activity}, which is As Late As Possible`,
+  "linked-to": (id, activity) => `${id} gets no dates yet: it's linked to ${activity}, which gets none`,
 };
 
-function limitations(schedule: Schedule): Diagnostic[] {
+function limitations(schedule: Schedule, withoutDates: ReadonlyMap<number, WhyNotCalculated[]>): Diagnostic[] {
   const { options, source } = schedule.project;
   const found: Diagnostic[] = [];
   schedule.activities.forEach((activity, i) => {
     const where = whereOf(activity.source, `activities[${i}]`);
-    for (const code of activityLimitations(activity)) {
-      found.push({ code, severity: "limitation", where, message: ACTIVITY_LIMITATION_MESSAGES[code](activity.id) });
+    if (showsLateDatesOnly(activity)) found.push({ code: "C0911", severity: "limitation", where, message: `${activity.id} is As Late As Possible; it shows late dates only` });
+    for (const why of withoutDates.get(i) ?? []) {
+      found.push({ code: "C0912", severity: "limitation", where, message: NO_DATES_YET_MESSAGES[why.kind](activity.id, why.activity) });
     }
   });
   if (options.critical.kind === "longest-path") {
@@ -95,11 +97,16 @@ function limitations(schedule: Schedule): Diagnostic[] {
 
 const SCHEDULE_WIDE = new Set<Diagnostic["code"]>([...notCalculated.map((rule) => rule.limitation), "C0916"]);
 
-function completeResult({ activity, calendar }: Node, { dataDate }: Graph): ActivityResult | undefined {
+function completeResult(activity: ActivityWithDurations, { calendar }: Node, { dataDate }: Graph): ActivityResult | undefined {
   const actuals = actualsOf(activity);
   if (actuals.status !== "complete") return undefined;
-  const durations = durationsOf(activity, calendar, dataDate, 0);
-  return { id: activity.id, result: "complete", actualStart: actuals.start, actualFinish: actuals.finish, ...(durations === undefined ? {} : { durations }) };
+  return { id: activity.id, result: "complete", actualStart: actuals.start, actualFinish: actuals.finish, durations: durationsOf(activity, calendar, dataDate, 0) };
+}
+
+function resultWithoutCalculating(node: Node, graph: Graph): ActivityResult {
+  const { activity } = node;
+  const complete = activity.kind === "level-of-effort" ? typedCompleteResult(node) : completeResult(activity, node, graph);
+  return complete ?? { id: activity.id, result: "not-calculated" };
 }
 
 const codesOf = (schedule: Schedule): Calculated["codes"] =>
@@ -110,6 +117,11 @@ const codesOf = (schedule: Schedule): Calculated["codes"] =>
 
 const byId = (a: { id: ActivityId }, b: { id: ActivityId }) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
+const LEVEL_OF_EFFORT_OUT_OF_RANGE_MESSAGES = {
+  past: (id: ActivityId) => `The calculation runs past the year 9999 at ${id}: check the lags on its relationships`,
+  before: (id: ActivityId) => `The calculation runs back before the year 0000 at ${id}: check the lags on its relationships and the project's finish-by`,
+};
+
 const OUT_OF_RANGE_MESSAGES = {
   past: (id: ActivityId) => `The calculation runs past the year 9999 at ${id}: check its duration, lags, calendar and constraint`,
   before: (id: ActivityId) => `The calculation runs back before the year 0000 at ${id}: check its duration, its constraint, the lags to its successors and the project's finish-by`,
@@ -118,8 +130,9 @@ const OUT_OF_RANGE_MESSAGES = {
 function outOfRange(schedule: Schedule, indexes: readonly number[], direction: keyof typeof OUT_OF_RANGE_MESSAGES): Diagnostic[] {
   return sortDiagnostics(
     indexes.map((i) => {
-      const { id, source } = schedule.activities[i]!;
-      return { code: "C0803", where: whereOf(source, `activities[${i}]`), message: OUT_OF_RANGE_MESSAGES[direction](id) };
+      const { id, kind, source } = schedule.activities[i]!;
+      const messages = kind === "level-of-effort" ? LEVEL_OF_EFFORT_OUT_OF_RANGE_MESSAGES : OUT_OF_RANGE_MESSAGES;
+      return { code: "C0803", where: whereOf(source, `activities[${i}]`), message: messages[direction](id) };
     }),
   );
 }
@@ -132,9 +145,10 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   if (problems.length > 0) return stoppedBy(problems);
 
   const graph = buildGraph(schedule, pins);
-  const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule)]);
+  const withoutDates = levelsOfEffortNotCalculated(graph);
+  const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule, withoutDates)]);
   if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
-    const activities = graph.nodes.map((node): ActivityResult => completeResult(node, graph) ?? { id: node.activity.id, result: "not-calculated" });
+    const activities = graph.nodes.map((node) => resultWithoutCalculating(node, graph));
     return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), codes: codesOf(schedule), diagnostics };
   }
 
@@ -142,20 +156,24 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
   if (pastLastMinute.length > 0) return stoppedBy(outOfRange(schedule, pastLastMinute, "past"));
   const { late, beforeFirstMinute, finish } = backwardPass(graph, { early, shapes });
   if (beforeFirstMinute.length > 0) return stoppedBy(outOfRange(schedule, beforeFirstMinute, "before"));
+  const linked = levelsOfEffort(graph, { early, late, ...(finish === undefined ? {} : { finish }) }, withoutDates);
+  if (linked.pastLastMinute.length > 0) return stoppedBy(outOfRange(schedule, linked.pastLastMinute, "past"));
+  if (linked.beforeFirstMinute.length > 0) return stoppedBy(outOfRange(schedule, linked.beforeFirstMinute, "before"));
   const { totalFloat: floatKind, critical } = schedule.project.options;
   const onPath: { id: ActivityId; early: NonNullable<(typeof early)[number]> }[] = [];
 
   const activities = graph.nodes.map((node, i): ActivityResult => {
     const { activity, role } = node;
     const id = activity.id;
-    const complete = completeResult(node, graph);
+    if (activity.kind === "level-of-effort") return linked.results.get(i) ?? { id, result: "not-calculated" };
+    const complete = completeResult(activity, node, graph);
     if (complete) return complete;
     const e = early[i];
     const l = late[i];
     const shape = shapes[i];
     const durations = shape && durationsOf(activity, node.calendar, graph.dataDate, shape.kind === "span" ? shape.minutes : 0);
     if (!durations || !e || !l || finish === undefined) return { id, result: "not-calculated" };
-    if (activityLimitations(activity).includes("C0911")) return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish), durations };
+    if (showsLateDatesOnly(activity)) return { id, result: "late-only", lateStart: shown(l.start), lateFinish: shown(l.finish), durations };
     const totalFloatMinutes = totalFloat(node.calendar, e, l, floatKind);
     const isOnPath = isCritical(totalFloatMinutes, critical);
     if (isOnPath) onPath.push({ id, early: e });

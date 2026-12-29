@@ -74,16 +74,22 @@ export const diagnosticCodes = {
   C0903: { summary: "Activity notes", issue: "CPM-30", whatYouSee: DOES_NOT_LOAD },
   C0904: { summary: "Comments in `.cpm` files", issue: "CPM-31", whatYouSee: DOES_NOT_LOAD },
   C0910: {
-    summary: "Level of effort dates",
+    summary: "Checking level of effort dates against P6",
     severity: "limitation",
     issue: "CPM-20",
-    whatYouSee: "The activity gets no dates (`not-calculated`), and its relationships are ignored.",
+    whatYouSee: "`compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated.",
   },
   C0911: {
     summary: "As Late As Possible early dates",
     severity: "limitation",
     issue: "CPM-21",
     whatYouSee: "The activity shows late dates only (`late-only`). Its early dates still drive its successors.",
+  },
+  C0912: {
+    summary: "Level of effort tied to As Late As Possible work",
+    severity: "limitation",
+    issue: "CPM-21",
+    whatYouSee: "A level of effort that needs the early dates of an As Late As Possible activity gets no dates (`not-calculated`), and neither does an open one linked to it.",
   },
   C0913: {
     summary: "Longest Path critical activities",

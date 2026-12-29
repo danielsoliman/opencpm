@@ -30,7 +30,7 @@ const plan = (to: Version | typeof LOWEST, surface: readonly Item[] = now, files
 const released = (result: ReleasePlan) => (result.kind === "release" ? result.files : assert.fail(`refused: ${result.reason}`));
 const refusal = (result: ReleasePlan) => (result.kind === "refused" ? result.reason : assert.fail("released"));
 
-const renamedFloat = surfaceOf(committedReport().replace("totalFloatHours: z.ZodNumber;", "totalFloatWorkHours: z.ZodNumber;"));
+const renamedFloat = surfaceOf(committedReport().replaceAll("totalFloatHours: z.ZodNumber;", "totalFloatWorkHours: z.ZodNumber;"));
 const lowest = lowestAllowed(last.version, compareSurfaces(last.surface, now).bump);
 const patch = lowestAllowed(last.version, "none");
 const minor = lowestAllowed(last.version, "breaking");

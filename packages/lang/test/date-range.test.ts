@@ -62,6 +62,28 @@ describe("dates past the year 9999 stop the calculation, naming the activity tha
   });
 });
 
+describe("AC 17: a level of effort outside the years 0000 to 9999 stops the calculation", () => {
+  const pastLastByLags = (id: string) => `The calculation runs past the year 9999 at ${id}: check the lags on its relationships`;
+  const beforeFirstByLags = (id: string) => `The calculation runs back before the year 0000 at ${id}: check the lags on its relationships and the project's finish-by`;
+
+  test("pushed past the year 9999 by a lag, on either end, it's named, and one linked after it isn't", () => {
+    for (const relationship of ["A FF+2090000d", "A SS+2090000d"]) {
+      const c = calculated(`A "Work" 5d\n\nL "Crane" level-of-effort\n    preds ${relationship}\n\nM "After it" level-of-effort\n    preds L SS, L FF, A SS\n`);
+      assertStopped(c, [{ line: 3, message: pastLastByLags("L") }]);
+    }
+  });
+
+  test("an actual start before the year 0000", () => {
+    assertStopped(calculated(`A "Work" 5d\n\nL "Crane" level-of-effort\n    preds A SS-2090000d, A FF\n`), [{ line: 3, message: beforeFirstByLags("L") }]);
+  });
+
+  test("a late start before the year 0000, named without the level of effort before it", () => {
+    const activities = `A "Work" 5d\n    preds L FF+30000d\n\nB "More" 5d\n\nK "Before it" level-of-effort\n    preds B SS\n\nL "Crane" level-of-effort\n    preds K FF, B SS\n`;
+    assert.equal(calculated(activities).calculated, true);
+    assertStopped(calculated(activities, { "project.cpm": `${PROJECT}    finish-by 0100-06-01\n` }), [{ line: 9, message: beforeFirstByLags("L") }]);
+  });
+});
+
 describe("late dates before the year 0000 stop the calculation, naming the activity that first passes it", () => {
   test("a finish-by far earlier than a long duration allows", () => {
     assertStopped(calculated(`A "Before" 1d\n\nB "Long" 1300000d\n    preds A FS\n`, FINISH_BY), [{ line: 3, message: beforeFirst("B") }]);

@@ -15,6 +15,25 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `P6Read.constraintsLeftOut`
 - `Diagnostic.code` value `"C0517"`
 - `Diagnostic.code` value `"C0707"`
+- `StartSetBy`
+- `FinishSetBy`
+- `ActivityResult.status`
+- `diagnosticCodes.C0912`
+- `ActivityResult.startSetBy`
+- `ActivityResult.finishSetBy`
+- `Diagnostic.code` value `"C0912"`
+- `ActivityResult.result` value `"level-of-effort"`
+- `diagnosticCodes.C0910.summary` value `"Checking level of effort dates against P6"`
+- `diagnosticCodes.C0910.whatYouSee` value ``"`compareWithP6` doesn't compare a level of effort with P6 (`not-compared`). Its dates are calculated."``
+
+### Changed
+
+- `ActivityResult.durations`: `object | undefined` → `object`
+
+### Removed
+
+- `diagnosticCodes.C0910.summary` value `"Level of effort dates"`
+- `diagnosticCodes.C0910.whatYouSee` value ``"The activity gets no dates (`not-calculated`), and its relationships are ignored."``
 
 ### Notes
 

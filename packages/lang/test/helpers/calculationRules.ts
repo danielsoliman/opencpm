@@ -13,9 +13,31 @@ const SUCCESSOR_END = { FS: "start", SS: "start", FF: "finish", SF: "finish" } a
 
 const hasLateDatesOnly = (activity: Activity) => activity.constraint?.kind === "as-late-as-possible";
 
-function resultExpectedOf(activity: Activity): ActivityResult["result"] {
+type Tie = { levelOfEffort: ActivityId; other: Activity; otherEnd: End };
+
+const isOpenLevelOfEffort = ({ kind, progress }: Activity) => kind === "level-of-effort" && progress.status !== "complete";
+const hasActualDateAt = ({ progress }: Activity, end: End) => progress.status === "complete" || (progress.status === "in-progress" && end === "start");
+
+function levelsOfEffortWithoutDates({ activities }: Schedule): ReadonlySet<ActivityId> {
+  const byId = new Map(activities.map((activity) => [activity.id, activity]));
+  const ties = activities.flatMap((successor) =>
+    successor.predecessors.flatMap(({ id, type }): Tie[] => {
+      const predecessor = byId.get(id)!;
+      const fromSuccessor = isOpenLevelOfEffort(successor) ? [{ levelOfEffort: successor.id, other: predecessor, otherEnd: PREDECESSOR_END[type] }] : [];
+      const fromPredecessor = isOpenLevelOfEffort(predecessor) ? [{ levelOfEffort: predecessor.id, other: successor, otherEnd: SUCCESSOR_END[type] }] : [];
+      return [...fromSuccessor, ...fromPredecessor];
+    }),
+  );
+  const neighbors = new Map<ActivityId, ActivityId[]>(activities.map(({ id }) => [id, []]));
+  for (const { levelOfEffort, other } of ties) if (isOpenLevelOfEffort(other)) neighbors.get(levelOfEffort)!.push(other.id);
+  const without = new Set(ties.filter(({ other, otherEnd }) => hasLateDatesOnly(other) && !hasActualDateAt(other, otherEnd)).map(({ levelOfEffort }) => levelOfEffort));
+  for (const id of without) for (const neighbor of neighbors.get(id)!) without.add(neighbor);
+  return without;
+}
+
+function resultExpectedOf(activity: Activity, withoutDates: ReadonlySet<ActivityId>): ActivityResult["result"] {
+  if (activity.kind === "level-of-effort") return withoutDates.has(activity.id) ? "not-calculated" : "level-of-effort";
   if (activity.progress.status === "complete") return "complete";
-  if (activity.kind === "level-of-effort") return "not-calculated";
   return hasLateDatesOnly(activity) ? "late-only" : "scheduled";
 }
 
@@ -233,11 +255,13 @@ export function brokenRules(schedule: Schedule, calculated: Calculated): string[
     else if (!holding.some(({ end }) => fits[end])) broken.push(`${activity.id}: ${name} start and ${name} finish aren't its duration apart`);
   }
 
+  const withoutDates = levelsOfEffortWithoutDates(schedule);
   for (const activity of schedule.activities) {
     const { id } = activity;
     const result = results.get(id);
-    if (result?.result !== resultExpectedOf(activity)) {
-      broken.push(`${id}: the result is ${result?.result ?? "missing"}, not ${resultExpectedOf(activity)}`);
+    const expectedResult = resultExpectedOf(activity, withoutDates);
+    if (result?.result !== expectedResult) {
+      broken.push(`${id}: the result is ${result?.result ?? "missing"}, not ${expectedResult}`);
       continue;
     }
     if (result.result !== "scheduled" && result.result !== "late-only") continue;

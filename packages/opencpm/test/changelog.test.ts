@@ -41,7 +41,7 @@ const released = textLines.slice(sections[1]!.number - 1).join("\n");
 const changelogWith = (unreleased: string, release?: { readonly version: Version; readonly body: string }) =>
   `${intro}\n## Unreleased\n\n${unreleased}${release ? `## ${release.version}\n\n${release.body}` : ""}${released}`;
 
-const renamedFloat = committedReport().replace("totalFloatHours: z.ZodNumber;", "totalFloatWorkHours: z.ZodNumber;");
+const renamedFloat = committedReport().replaceAll("totalFloatHours: z.ZodNumber;", "totalFloatWorkHours: z.ZodNumber;");
 
 const linesSinceLastRelease = (report: string) => compareSurfaces(last.surface, surfaceOf(report)).changes.map(lineFor);
 
@@ -67,6 +67,17 @@ describe("CHANGELOG.md", () => {
     const broken = changelogWith("### Added\n\n- totalFloatHours\n\n");
     const number = broken.split("\n").indexOf("- totalFloatHours") + 1;
     assert.deepEqual(checkChangelog({ changelog: broken, version, releases, now }), [`line ${number}: matches no line form for ### Added: - totalFloatHours`]);
+  });
+
+  test("a value that holds backticks is written in double ones and read back whole, and in single ones it matches no line form", () => {
+    const holdsBackticks: LineContent = { kind: "value added", path: "diagnosticCodes.C0999.whatYouSee", value: '"No dates (`not-calculated`)."' };
+    const line = formatLine(holdsBackticks);
+    assert.equal(line, '- `diagnosticCodes.C0999.whatYouSee` value ``"No dates (`not-calculated`)."``');
+    const { sections, problems } = parseChangelog(changelogWith(`### Added\n\n${line}\n\n`));
+    assert.deepEqual(problems, []);
+    const { api } = sections[0]!;
+    assert.deepEqual(api.kind === "lines" ? api.lines.map(({ number: _number, ...content }) => content) : api.kind, [holdsBackticks]);
+    assert.equal(parseChangelog(changelogWith(`### Added\n\n${line.replaceAll("``", "`")}\n\n`)).problems.length, 1);
   });
 
   test("a ### heading with nothing under it fails, as when a release leaves one behind under Unreleased", () => {

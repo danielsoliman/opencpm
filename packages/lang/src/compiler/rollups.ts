@@ -34,10 +34,16 @@ function datesOf(activity: Activity, result: ActivityResult | undefined): Dated 
         lateStart: result.lateStart,
         lateFinish: result.lateFinish,
       };
+    case "level-of-effort":
+      return result.status === "complete"
+        ? { start: result.actualStart, finish: result.actualFinish }
+        : { start: result.status === "in-progress" ? result.actualStart : result.earlyStart, finish: result.earlyFinish, lateStart: result.lateStart, lateFinish: result.lateFinish };
     case "late-only":
       return { ...actual, lateStart: result.lateStart, lateFinish: result.lateFinish };
     case "complete":
+      return actual;
     case "not-calculated":
+      return activity.kind === "level-of-effort" ? UNDATED : actual;
     case undefined:
       return actual;
   }

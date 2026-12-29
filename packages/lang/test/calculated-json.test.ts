@@ -42,9 +42,9 @@ describe("AC 61: determinism", () => {
 });
 
 describe("every kind of hand-built result passes calculatedSchema", () => {
-  test("scheduled, complete, late-only and not-calculated, with warnings and limitations", () => {
-    const calculated = calculatedOf(withBasics({ "activities.cpm": ACTIVITIES }));
-    assert.deepEqual(new Set(calculated.activities.map((a) => a.result)), new Set(["scheduled", "complete", "late-only", "not-calculated"]));
+  test("scheduled, complete, late-only, level-of-effort and not-calculated, with warnings and limitations", () => {
+    const calculated = calculatedOf(withBasics({ "activities.cpm": `${ACTIVITIES}\nK "Over late work" level-of-effort\n    preds X SS\n` }));
+    assert.deepEqual(new Set(calculated.activities.map((a) => a.result)), new Set(["scheduled", "complete", "late-only", "level-of-effort", "not-calculated"]));
     assert.deepEqual(new Set(calculated.diagnostics.map((d) => d.severity ?? "error")), new Set(["warning", "limitation"]));
   });
 

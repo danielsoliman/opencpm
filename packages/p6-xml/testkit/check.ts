@@ -18,6 +18,8 @@ function valuesIn(result: ActivityResult | undefined): CheckedValues {
     case "late-only":
     case "complete":
       return result;
+    case "level-of-effort":
+      return { ...result, remainingHours: result.durations.remainingHours };
     case "not-calculated":
     case undefined:
       return {};

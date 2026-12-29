@@ -422,7 +422,16 @@ describe("AC 53: complete activities", () => {
     assert.deepEqual(
       result.activities.filter((a) => a.id !== "A"),
       [
-        { id: "L", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-12T16:00" },
+        {
+          id: "L",
+          result: "level-of-effort",
+          status: "complete",
+          actualStart: "2027-02-01T08:00",
+          actualFinish: "2027-02-12T16:00",
+          durations: { remainingHours: 0, actualHours: 80, atCompletionHours: 80 },
+          startSetBy: [{ kind: "typed" }],
+          finishSetBy: [{ kind: "typed" }],
+        },
         { id: "M", result: "complete", actualStart: "2027-02-19T16:00", actualFinish: "2027-02-19T16:00", durations: { ...done, plannedHours: 0, actualHours: 0, atCompletionHours: 0 } },
         { id: "X", result: "complete", actualStart: "2027-02-15T08:00", actualFinish: "2027-02-16T16:00", durations: { ...done, plannedHours: 16, actualHours: 16, atCompletionHours: 16 } },
       ],

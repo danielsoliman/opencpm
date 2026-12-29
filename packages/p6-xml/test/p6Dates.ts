@@ -14,7 +14,7 @@ const unconstrained = ({ constraint: _constraint, ...activity }: Activity): Acti
 
 const withoutAsLateAsPossible = (activity: Activity): Activity => (activity.constraint?.kind === "as-late-as-possible" ? unconstrained(activity) : activity);
 
-const storedDurations = (durations: Durations | undefined): StoredDurations =>
+const storedDurations = (durations: Pick<Durations, "remainingHours" | "atCompletionHours"> | undefined): StoredDurations =>
   durations === undefined ? {} : { remaining: Math.round(durations.remainingHours * 60), atCompletion: Math.round(durations.atCompletionHours * 60) };
 
 /** What P6 would have stored for a schedule, with OpenCPM's calculation standing in for P6's. An As Late As Possible activity, whose early dates OpenCPM doesn't show, takes the ones the schedule gives without that constraint. */

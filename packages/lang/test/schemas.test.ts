@@ -32,6 +32,30 @@ const scheduled = {
   drivenBy: [{ kind: "relationship", predecessor: "M1", type: "FS" }, { kind: "constraint" }, { kind: "data-date" }],
 };
 
+const linked = { activity: "A1", type: "SS" };
+const levelOfEffort = { result: "level-of-effort", durations: { remainingHours: 8, actualHours: 0, atCompletionHours: 8 } };
+const openLevelOfEffort = {
+  ...levelOfEffort,
+  id: "L2",
+  status: "not-started",
+  earlyStart: "2027-03-01T08:00",
+  earlyFinish: "2027-03-05T16:00",
+  lateStart: "2027-03-02T08:00",
+  lateFinish: "2027-03-08T16:00",
+  totalFloatHours: 8,
+  startSetBy: [{ kind: "predecessor", ...linked }, { kind: "successor", ...linked }],
+  finishSetBy: [{ kind: "own-start" }],
+};
+const completeLevelOfEffort = {
+  ...levelOfEffort,
+  id: "L4",
+  status: "complete",
+  actualStart: "2027-02-01T08:00",
+  actualFinish: "2027-02-05T16:00",
+  startSetBy: [{ kind: "typed" }],
+  finishSetBy: [{ kind: "typed" }],
+};
+
 const calculated = (activities: unknown[], changes: Record<string, unknown> = {}) => ({
   format: "opencpm-calculated/0",
   opencpm: "0.1.0",
@@ -50,7 +74,9 @@ test("calculatedSchema accepts each activity result", () => {
     calculated([
       scheduled,
       { id: "A2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00", durations },
-      { id: "L2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00" },
+      openLevelOfEffort,
+      { ...openLevelOfEffort, id: "L3", status: "in-progress", actualStart: "2027-02-01T08:00" },
+      completeLevelOfEffort,
       { id: "A3", result: "late-only", lateStart: "2027-03-02T08:00", lateFinish: "2027-03-08T16:00", durations },
       { id: "L1", result: "not-calculated" },
     ]),
@@ -69,6 +95,29 @@ test("calculatedSchema rejects early dates on a late-only result, a scheduled re
     withoutDurations,
   ]) {
     assert.equal(calculatedSchema.safeParse(calculated([bad])).success, false);
+  }
+});
+
+test("AC 13: calculatedSchema holds a level of effort to the fields its status has", () => {
+  const { totalFloatHours: _float, ...withoutFloat } = openLevelOfEffort;
+  const { startSetBy: _setBy, ...withoutSetBy } = openLevelOfEffort;
+  for (const bad of [
+    withoutFloat,
+    withoutSetBy,
+    { ...openLevelOfEffort, startSetBy: [] },
+    { ...openLevelOfEffort, finishSetBy: [{ kind: "data-date" }] },
+    { ...openLevelOfEffort, startSetBy: [{ kind: "own-start" }] },
+    { ...openLevelOfEffort, startSetBy: [{ kind: "predecessor", activity: "A1" }] },
+    { ...openLevelOfEffort, critical: false },
+    { ...openLevelOfEffort, freeFloatHours: 0 },
+    { ...openLevelOfEffort, actualStart: "2027-02-01T08:00" },
+    { ...openLevelOfEffort, status: "in-progress" },
+    { ...openLevelOfEffort, durations },
+    { ...completeLevelOfEffort, earlyStart: "2027-03-01T08:00" },
+    { ...completeLevelOfEffort, totalFloatHours: 0 },
+    { id: "A2", result: "complete", actualStart: "2027-02-01T08:00", actualFinish: "2027-02-05T16:00" },
+  ]) {
+    assert.equal(calculatedSchema.safeParse(calculated([bad])).success, false, JSON.stringify(bad));
   }
 });
 

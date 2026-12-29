@@ -8,7 +8,7 @@ const TEN_HOUR_DAYS = `calendar tens "Four tens"\n    hours-per-day 10\n    mon-
 function durationsOf(activity: string) {
   const calculated = calculatedOf(withBasics({ "project.cpm": DATA_DATE_MON_MAR_15, "calendars/tens.cpm": TEN_HOUR_DAYS, "activities.cpm": activity }));
   const result = calculated.activities.find(({ id }) => id === "A");
-  assert.ok(result && result.result !== "not-calculated");
+  assert.ok(result && result.result !== "not-calculated" && result.result !== "level-of-effort");
   return result.durations;
 }
 
@@ -81,9 +81,17 @@ describe("criterion 15: durations", () => {
     assert.deepEqual(durationsOf(`${pour}    constraint as-late-as-possible\n`), durationsOf(pour));
   });
 
-  test("a level of effort has none, complete or not", () => {
-    assert.equal(durationsOf(`A "Supervision" level-of-effort\n    progress complete 2027-03-01 2027-03-05\n`), undefined);
-    const { activities } = calculatedOf(withBasics({ "activities.cpm": `A "Supervision" level-of-effort\n` }));
-    assert.deepEqual(activities, [{ id: "A", result: "not-calculated" }]);
+  test("a level of effort has Remaining, Actual and At Completion on its own calendar, and no Planned or percent complete", () => {
+    const supervision = (progress: string) => {
+      const { activities } = calculatedOf(
+        withBasics({ "project.cpm": DATA_DATE_MON_MAR_15, "calendars/tens.cpm": TEN_HOUR_DAYS, "activities.cpm": `A "Pour" 5d\n\nL "Supervision" level-of-effort\n    preds A FF\n    calendar tens\n${progress}` }),
+      );
+      const result = activities.find(({ id }) => id === "L");
+      assert.ok(result?.result === "level-of-effort");
+      return [result.status, result.durations];
+    };
+    assert.deepEqual(supervision(""), ["not-started", { remainingHours: 40, actualHours: 0, atCompletionHours: 40 }]);
+    assert.deepEqual(supervision("    progress started 2027-03-10\n"), ["in-progress", { remainingHours: 40, actualHours: 20, atCompletionHours: 60 }]);
+    assert.deepEqual(supervision("    progress complete 2027-03-01 2027-03-04\n"), ["complete", { remainingHours: 0, actualHours: 40, atCompletionHours: 40 }]);
   });
 });

@@ -59,6 +59,21 @@ describe("criterion 8: why an activity wasn't compared", () => {
     for (const missing of [early, late]) assert.deepEqual(reasonFor("M", schedule, without(records, "M", ...missing)), { kind: "no-p6-dates" });
   });
 
+  test("an activity with no P6 dates, linked to a level of effort directly or through complete work, leaves the others matching", () => {
+    const crane = (links: string) => `L "crane" level-of-effort\n    preds ${links}\n`;
+    const ahead = `D "d" 1d\n    progress complete 2027-01-04 2027-01-04\n\n`;
+    for (const [activities, results] of [
+      [`${CHAIN}\nNEW "new" 2d\n    preds A FS\n\n${crane("NEW SS, NEW FF")}`, {}],
+      [`${ahead}${CHAIN}\nNEW "new" 2d\n    preds D FS\n\n${crane("D SS, C FF")}`, { D: "not-compared" }],
+      [`${CHAIN}\nNEW "new" 2d\n    progress started 2027-01-04 remaining 1d\n\n${crane("NEW SS, C FF")}`, {}],
+    ] as const) {
+      for (const outOfSequence of ["progress-override", "retained-logic"]) {
+        const schedule = madeUp(activities, { outOfSequence });
+        assert.deepEqual(resultsOf(compared(schedule, withRecord(p6Dates(schedule), "NEW", { stored: {} }))), { A: "matches", B: "matches", C: "matches", L: "not-compared", NEW: "not-compared", ...results });
+      }
+    }
+  });
+
   test("an activity with no P6 dates, added after an open end and long enough to finish last, leaves every other one matching", () => {
     for (const options of ["open-ends-critical yes", "open-ends-critical no"]) {
       const before = madeUp(`${CHAIN}\nD "d" 1d\n    preds A FS\n`, { options });

@@ -73,6 +73,12 @@ describe("AC 17: a level of effort outside the years 0000 to 9999 stops the calc
     }
   });
 
+  test("complete, with no work time left in 9999 after the data date", () => {
+    const project = PROJECT.replace("data-date 2027-03-01", "data-date 9999-12-31 17:00");
+    const activities = `D "Done" 1d\n    progress complete 2027-02-15 2027-02-15\n\nL "Crane" level-of-effort\n    preds D FF\n`;
+    assertStopped(calculated(activities, { "project.cpm": project }), [{ line: 4, message: pastLastByLags("L") }]);
+  });
+
   test("an actual start before the year 0000", () => {
     assertStopped(calculated(`A "Work" 5d\n\nL "Crane" level-of-effort\n    preds A SS-2090000d, A FF\n`), [{ line: 3, message: beforeFirstByLags("L") }]);
     assertStopped(calculated(`D "Done" 1d\n    progress complete 2027-02-15 2027-02-15\n\nL "Crane" level-of-effort\n    preds D SS-2090000d, D FF\n`), [{ line: 4, message: beforeFirstByLags("L") }]);

@@ -288,7 +288,7 @@ It starts when the storm drain starts and finishes when the backfill finishes. T
 - Give every level of effort a relationship to its start and one to its finish. With none to its start, it starts on the data date and moves with it. With none to its finish, it finishes when it starts. C0608 warns about each.
 - It needs no `progress` line: the work it's linked to decides whether it has started or is complete.
 - Its relationships beat a typed start. `progress started <date>` counts only when no relationship sets its start, and C0708 warns when the date isn't used. `progress complete` does keep its typed dates.
-- It never drives another activity, never moves the project finish and is never critical. So it doesn't count as an activity's predecessor or successor: give the work its own logic.
+- It never drives another activity, never moves the project finish and is never critical. So an activity linked only to a level of effort still needs logic of its own, and no warning says so.
 - Don't link one to another level of effort. P6 can change their dates from one F9 to the next, and C0609 warns about it. Link each one to the work.
 - One that needs the early dates of `as-late-as-possible` work gets no dates yet (C0912).
 

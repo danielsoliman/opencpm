@@ -225,7 +225,8 @@ export function levelsOfEffort(graph: Graph, { early, late, finish }: Passes, no
       return linkedLevelOfEffort && earlyDateOf(linkedLevelOfEffort, otherEnd);
     });
     const own = place(graph, index, dates);
-    if (own.status !== "complete" && own.early.finish > LAST_MINUTE) pastLastMinute.push(index);
+    const lastDate = own.status === "complete" ? own.actualFinish : own.early.finish;
+    if (lastDate > LAST_MINUTE) pastLastMinute.push(index);
     else if (own.status !== "not-started" && own.actualStart < FIRST_MINUTE) beforeFirstMinute.push(index);
     else placed.set(index, own);
   }

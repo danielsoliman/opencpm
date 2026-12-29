@@ -409,3 +409,93 @@ test("when a setting stops the calculation, one typed complete keeps its result 
   assert.deepEqual(c.activities.find(({ id }) => id === "L"), { id: "L", result: "not-calculated" });
   assert.equal(early(c, "M"), "complete 02-15 08:00 to 02-16 16:00");
 });
+
+describe("AC 16: the warnings on a level of effort", () => {
+  const warningsOn = (c: Calculated, id = "L") => c.diagnostics.filter(({ severity, message }) => severity === "warning" && message.startsWith(`${id} `)).map(({ code, message }) => `${code} ${message.slice(id.length + 1)}`);
+  const warned = (activities: string, project = PROJECT) => warningsOn(calculated(activities, project));
+  const crane = (lines: string) => `${DONE}\n${WORK}\nL "Crane" level-of-effort\n${lines}`;
+
+  const NO_START = "C0608 has no relationship to its start, so it starts on the data date and moves with it";
+  const NO_FINISH = "C0608 has no relationship to its finish, so it finishes when it starts";
+
+  test("with a relationship to each end, and no successors, it gets none: no C0605, no C0606", () => {
+    assert.deepEqual(warned(crane("    preds A SS, B FF\n")), []);
+    assert.deepEqual(warned(`${WORK}    preds L SS\n\nC "Last" 1d\n    preds L FS\n\nL "Crane" level-of-effort\n`), []);
+  });
+
+  test("C0605 and C0606 on other work don't change: a level of effort still counts as its predecessor or successor", () => {
+    const c = calculated(`A "Before" 1d\n\nL "Crane" level-of-effort\n    preds A SS, A FF\n\nB "After" 1d\n    preds L FS\n`);
+    assert.deepEqual(c.diagnostics.map(({ code, message }) => `${code} ${message}`), ["C0605 A has no predecessors", "C0606 B has no successors"]);
+  });
+
+  test("C0608: no relationship to its start, to its finish, or to either", () => {
+    assert.deepEqual(warned(crane("    preds B FF\n")), [NO_START]);
+    assert.deepEqual(warned(crane("    preds A SS\n")), [NO_FINISH]);
+    assert.deepEqual(warned(crane("")), [NO_START, NO_FINISH]);
+  });
+
+  test("C0608: not for a start it's typed with, a finish that falls before its start, or one that's complete", () => {
+    assert.deepEqual(warned(crane("    preds B FF\n    progress started 2027-02-22\n")), []);
+    assert.deepEqual(warned(crane("    preds B SS, A FF\n")), []);
+    assert.deepEqual(warned(crane("    preds D FF\n")), []);
+    assert.deepEqual(warned(crane("    progress complete 2027-02-15 2027-02-16\n")), []);
+  });
+
+  test("C0608: a level of effort after it sets neither of its ends", () => {
+    const c = calculated(`${WORK}\nL "Crane" level-of-effort\n\nM "Hoist" level-of-effort\n    preds L SS, L FF, A SS, B FF\n`);
+    assert.deepEqual(warningsOn(c), [NO_START, NO_FINISH]);
+  });
+
+  const linked = (to: string) => `C0609 is linked to ${to}, another level of effort: P6 can change their dates from one F9 to the next`;
+  const pair = (first: string, second: string) => calculated(`${WORK}\nL "Crane" level-of-effort\n    preds A SS, A FF\n${first}\nM "Hoist" level-of-effort\n    preds L SS, L FF, A SS\n${second}`);
+  const OVER = "    progress complete 2027-02-15 2027-02-16\n";
+  test("C0609: one for each relationship, on the successor's line", () => {
+    const c = pair("", "");
+    assert.deepEqual([warningsOn(c), warningsOn(c, "M")], [[], [linked("L"), linked("L")]]);
+    const line = c.diagnostics.find(({ code }) => code === "C0609")?.where;
+    assert.deepEqual(line, { file: "activities.cpm", line: 11 });
+  });
+
+  test("C0609: given while either is open, and not once both are typed complete", () => {
+    assert.equal(warningsOn(pair(OVER, ""), "M").length, 2);
+    assert.equal(warningsOn(pair("", OVER), "M").length, 2);
+    assert.deepEqual(warningsOn(pair(OVER, OVER), "M"), []);
+  });
+
+  const typed = (rest: string) => `C0708 is typed as started 2027-02-22 08:00, but ${rest}`;
+  const NOT_BEGUN = "the work that sets its start hasn't started, so it hasn't either";
+  const TYPED = "    progress started 2027-02-22\n";
+  test("C0708: another date than its relationships give, which is the date used", () => {
+    assert.deepEqual(warned(crane(`    preds D SS, B FF\n${TYPED}`)), [typed("its relationships start it 2027-02-15 08:00, which is the date used")]);
+    assert.deepEqual(warned(crane(`    preds D SS, D FF\n${TYPED}`)), [typed("its relationships start it 2027-02-15 08:00, which is the date used")]);
+    assert.deepEqual(warned(crane(`    preds D FS+5d, B FF\n${TYPED}`)), [typed("its relationships start it 2027-03-08 08:00, which is the date used")]);
+  });
+
+  test("C0708: the linked work hasn't started, even when that would start it on the typed date", () => {
+    assert.deepEqual(warned(crane(`    preds A SS, B FF\n${TYPED}`)), [typed(NOT_BEGUN)]);
+    const onTheSameDate = warned(crane("    preds A SS, B FF\n    progress started 2027-03-01\n"));
+    assert.deepEqual(onTheSameDate.filter((message) => message.startsWith("C0708")), [`C0708 is typed as started 2027-03-01 08:00, but ${NOT_BEGUN}`]);
+  });
+
+  test("C0708: a lead from work that hasn't started can still start it, on the date used", () => {
+    assert.deepEqual(warned(crane(`    preds A SS-2d, B FF\n${TYPED}`)), [typed("its relationships start it 2027-02-25 08:00, which is the date used")]);
+  });
+
+  test("C0708: the linked level of effort's own calculated status decides whether it has started", () => {
+    const c = calculated(`${WORK}\nM "Hoist" level-of-effort\n    preds A SS, B FF\n${TYPED}\nL "Crane" level-of-effort\n    preds M SS, B FF\n${TYPED}`);
+    assert.deepEqual(warningsOn(c).filter((message) => message.startsWith("C0708")), [typed(NOT_BEGUN)]);
+  });
+
+  test("C0708: not on the same date, with no relationship to its start, with no progress line, or typed complete", () => {
+    assert.deepEqual(warned(crane("    preds D SS, B FF\n    progress started 2027-02-15\n")), []);
+    assert.deepEqual(warned(crane(`    preds B FF\n${TYPED}`)), []);
+    assert.deepEqual(warned(crane("    preds D SS, B FF\n")), []);
+    assert.deepEqual(warned(crane("    preds D SS, B FF\n    progress complete 2027-02-22 2027-02-23\n")), []);
+  });
+
+  test("one that isn't calculated gets no C0608 and no C0708", () => {
+    const late = `X "Late" 1d\n    constraint as-late-as-possible\n\nL "Crane" level-of-effort\n    preds X SS\n${TYPED}`;
+    assert.deepEqual(warned(late), []);
+    assert.deepEqual(warned(crane(""), PROJECT.replace("progress-override", "actual-dates")), []);
+  });
+});

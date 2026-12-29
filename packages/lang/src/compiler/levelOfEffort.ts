@@ -1,8 +1,9 @@
 import { actualsOf } from "../schema/actuals.ts";
 import type { FinishSetBy, LevelOfEffortResult, StartSetBy } from "../schema/calculated.ts";
+import { whereOf, type Diagnostic } from "../schema/diagnostic.ts";
 import type { ActivityId } from "../schema/ids.ts";
 import { RELATIONSHIP_TYPES, type RelationshipType } from "../schema/keywords.ts";
-import { FIRST_MINUTE, LAST_MINUTE, localDateTimeFromMinutes } from "../schema/time.ts";
+import { FIRST_MINUTE, LAST_MINUTE, localDateTimeFromMinutes, type LocalDateTime } from "../schema/time.ts";
 import type { backwardPass } from "./backward.ts";
 import { momentFrom, type Moment } from "./calendar.ts";
 import { levelOfEffortDurations } from "./durations.ts";
@@ -282,4 +283,51 @@ export function levelsOfEffort(graph: Graph, { early, late, finish }: Passes, no
     results.set(index, openResult(graph, node, own, dates));
   }
   return { results, pastLastMinute, beforeFirstMinute };
+}
+
+export function linkedLevelsOfEffortWarnings({ nodes }: Graph): Diagnostic[] {
+  return nodes.flatMap((node, index) => {
+    if (!isLevelOfEffort(node)) return [];
+    const { id, source } = node.activity;
+    const linked = node.predecessors.map((link) => nodes[link.predecessor]!).filter((predecessor) => isLevelOfEffort(predecessor) && !(isTypedComplete(node) && isTypedComplete(predecessor)));
+    return linked.map(({ activity }): Diagnostic => ({
+      code: "C0609",
+      severity: "warning",
+      where: whereOf(source, `activities[${index}]`),
+      message: `${id} is linked to ${activity.id}, another level of effort: P6 can change their dates from one F9 to the next`,
+    }));
+  });
+}
+
+const spoken = (at: LocalDateTime) => at.replace("T", " ");
+
+function typedStartMessage({ activity }: Node, result: LevelOfEffortResult, hasStarted: (id: ActivityId) => boolean): string | undefined {
+  const { id, progress } = activity;
+  if (progress.status !== "in-progress") return undefined;
+  const setters = result.startSetBy.flatMap((entry) => ("activity" in entry ? [entry.activity] : []));
+  if (setters.length === 0) return undefined;
+  const typed = `${id} is typed as started ${spoken(progress.actualStart)}, but`;
+  if (result.status === "not-started" && !setters.some(hasStarted)) return `${typed} the work that sets its start hasn't started, so it hasn't either`;
+  const used = result.status === "not-started" ? result.earlyStart : result.actualStart;
+  return used === progress.actualStart ? undefined : `${typed} its relationships start it ${spoken(used)}, which is the date used`;
+}
+
+export function levelOfEffortWarnings(graph: Graph, results: LevelsOfEffort["results"]): Diagnostic[] {
+  const { nodes } = graph;
+  const started = new Set(nodes.flatMap(({ activity }, index) => ((results.get(index) ?? activity.progress).status === "not-started" ? [] : [activity.id])));
+  const givesAnEarlyDate = ({ as, other }: LinkedEnd) => as === "predecessor" || !isLevelOfEffort(nodes[other]!);
+  return [...results].flatMap(([index, result]): Diagnostic[] => {
+    const node = nodes[index]!;
+    const { id, source } = node.activity;
+    const warning = { severity: "warning", where: whereOf(source, `activities[${index}]`) } as const;
+    const open = result.status !== "complete";
+    const startsOnTheDataDate = open && result.startSetBy.some(({ kind }) => kind === "data-date");
+    const finishesWhenItStarts = open && !linkedEnds(node).some((end) => end.sets === "finish" && givesAnEarlyDate(end));
+    const typedStart = typedStartMessage(node, result, (activity) => started.has(activity));
+    return [
+      ...(startsOnTheDataDate ? [{ ...warning, code: "C0608", message: `${id} has no relationship to its start, so it starts on the data date and moves with it` } as const] : []),
+      ...(finishesWhenItStarts ? [{ ...warning, code: "C0608", message: `${id} has no relationship to its finish, so it finishes when it starts` } as const] : []),
+      ...(typedStart === undefined ? [] : [{ ...warning, code: "C0708", message: typedStart } as const]),
+    ];
+  });
 }

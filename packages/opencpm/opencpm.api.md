@@ -378,10 +378,13 @@ const calculatedSchema: z.ZodObject<{
             C0508: "C0508";
             C0605: "C0605";
             C0606: "C0606";
+            C0608: "C0608";
+            C0609: "C0609";
             C0703: "C0703";
             C0705: "C0705";
             C0706: "C0706";
             C0707: "C0707";
+            C0708: "C0708";
             C1002: "C1002";
             C1003: "C1003";
             C1004: "C1004";
@@ -601,6 +604,14 @@ export const diagnosticCodes: {
     readonly C0607: {
         readonly summary: "Missing or bad relationship type";
     };
+    readonly C0608: {
+        readonly summary: "Level of effort with no relationship to its start or finish";
+        readonly severity: "warning";
+    };
+    readonly C0609: {
+        readonly summary: "Level of effort linked to a level of effort";
+        readonly severity: "warning";
+    };
     readonly C0701: {
         readonly summary: "Progress doesn't fit the type";
     };
@@ -624,6 +635,10 @@ export const diagnosticCodes: {
     };
     readonly C0707: {
         readonly summary: "Expected finish on an activity that hasn't started";
+        readonly severity: "warning";
+    };
+    readonly C0708: {
+        readonly summary: "Level of effort typed as started on a date that isn't used";
         readonly severity: "warning";
     };
     readonly C0801: {
@@ -789,10 +804,13 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0508: "C0508";
         C0605: "C0605";
         C0606: "C0606";
+        C0608: "C0608";
+        C0609: "C0609";
         C0703: "C0703";
         C0705: "C0705";
         C0706: "C0706";
         C0707: "C0707";
+        C0708: "C0708";
         C1002: "C1002";
         C1003: "C1003";
         C1004: "C1004";

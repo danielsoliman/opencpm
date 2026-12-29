@@ -62,6 +62,8 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0605 | warning | No predecessors |
 | C0606 | warning | No successors |
 | C0607 | error | Missing or bad relationship type |
+| C0608 | warning | Level of effort with no relationship to its start or finish |
+| C0609 | warning | Level of effort linked to a level of effort |
 | C0701 | error | Progress doesn't fit the type |
 | C0702 | error | Actual finish before actual start |
 | C0703 | warning | Actual date after the data date |
@@ -69,6 +71,7 @@ Codes C0901 to C0916 are things OpenCPM doesn't do yet, some errors and some lim
 | C0705 | warning | Expected finish isn't after the data date |
 | C0706 | warning | Can't finish by the expected finish |
 | C0707 | warning | Expected finish on an activity that hasn't started |
+| C0708 | warning | Level of effort typed as started on a date that isn't used |
 | C0801 | error | Data doesn't match the input schema |
 | C0802 | error | P6 file can't be imported |
 | C0803 | error | Calculated dates outside the years 0000 to 9999 |

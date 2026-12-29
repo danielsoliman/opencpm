@@ -1,7 +1,7 @@
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { ActivityId, ActivityResult, Pin } from "@opencpm/lang";
-import { calculateFromDates } from "../../lang/test/helpers/calculate.ts";
+import { calculate, calculateFromDates } from "../../lang/test/helpers/calculate.ts";
 import { pinOf } from "../src/compare/differences.ts";
 import { treatmentOf } from "../src/compare/treatment.ts";
 import type { P6Read } from "../src/read.ts";
@@ -59,4 +59,15 @@ describe("the levels of effort in the real P6 exports, with all other open work 
     });
     assert.equal(spanning.length, 2);
   });
+});
+
+test("AC 16: a real schedule isn't flooded with warnings: 3 of its levels of effort have no relationship to their start, and none is linked to another or started on an unused date", () => {
+  const LEVEL_OF_EFFORT_CODES = ["C0608", "C0609", "C0708", "C0912"];
+  const given = REAL_EXPORTS.flatMap((name) => {
+    const { diagnostics } = calculate(readFixture(name).schedule);
+    return diagnostics.filter(({ code }) => LEVEL_OF_EFFORT_CODES.includes(code)).map(({ code, message }) => `${name} ${code} ${message.replace(/^\S+ /, "")}`);
+  });
+  const NO_START = "C0608 has no relationship to its start, so it starts on the data date and moves with it";
+  const NEEDS_LATE_WORK = "C0912 gets no dates yet: it needs the early dates of BD130, which is As Late As Possible";
+  assert.deepEqual(given, [`p04 ${NO_START}`, `p05 ${NO_START}`, `p07 ${NO_START}`, `p10 ${NEEDS_LATE_WORK}`, `p11 ${NEEDS_LATE_WORK}`]);
 });

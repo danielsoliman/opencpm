@@ -14,7 +14,7 @@ import { missedExpectedFinishWarnings, notStartedExpectedFinishWarnings, passedE
 import { criticalPath, freeFloat, isCritical, totalFloat } from "./float.ts";
 import { forwardPass } from "./forward.ts";
 import { buildGraph, type Graph, type Node, type Pins } from "./graph.ts";
-import { levelsOfEffort, levelsOfEffortNotCalculated, typedCompleteResult, type WhyNotCalculated } from "./levelOfEffort.ts";
+import { levelOfEffortWarnings, levelsOfEffort, levelsOfEffortNotCalculated, linkedLevelsOfEffortWarnings, typedCompleteResult, type WhyNotCalculated } from "./levelOfEffort.ts";
 import { showsLateDatesOnly } from "./notCalculated.ts";
 import { OUT_OF_SEQUENCE_RULES } from "./relationships.ts";
 import { rollups } from "./rollups.ts";
@@ -47,8 +47,9 @@ function warnings(schedule: Schedule): Diagnostic[] {
     if (activity.kind === "activity" && activity.duration === 0) {
       found.push({ code: "C0508", severity: "warning", where, message: `${activity.id} has a zero duration`, suggestion: "milestone start or milestone finish" });
     }
-    if (activity.predecessors.length === 0) found.push({ code: "C0605", severity: "warning", where, message: `${activity.id} has no predecessors` });
-    if (!withSuccessors.has(activity.id)) found.push({ code: "C0606", severity: "warning", where, message: `${activity.id} has no successors` });
+    const canBeOpenEnded = activity.kind !== "level-of-effort";
+    if (canBeOpenEnded && activity.predecessors.length === 0) found.push({ code: "C0605", severity: "warning", where, message: `${activity.id} has no predecessors` });
+    if (canBeOpenEnded && !withSuccessors.has(activity.id)) found.push({ code: "C0606", severity: "warning", where, message: `${activity.id} has no successors` });
     const late = actualDates(activity).find((date) => date > project.dataDate);
     if (late) {
       found.push({ code: "C0703", severity: "warning", where, message: `${activity.id} has an actual date ${late} after the data date; its successors use the data date` });
@@ -146,7 +147,7 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
 
   const graph = buildGraph(schedule, pins);
   const withoutDates = levelsOfEffortNotCalculated(graph);
-  const diagnostics = sortDiagnostics([...warnings(schedule), ...limitations(schedule, withoutDates)]);
+  const diagnostics = sortDiagnostics([...warnings(schedule), ...linkedLevelsOfEffortWarnings(graph), ...limitations(schedule, withoutDates)]);
   if (diagnostics.some((d) => SCHEDULE_WIDE.has(d.code))) {
     const activities = graph.nodes.map((node) => resultWithoutCalculating(node, graph));
     return { format: FORMAT, opencpm: VERSION, calculated: false, project, activities: activities.sort(byId), wbs: rollups(schedule, "counts-only"), codes: codesOf(schedule), diagnostics };
@@ -201,7 +202,7 @@ export function calculateWith(schedule: Schedule, { pins }: { pins: Pins }): Cal
     wbs: rollups(schedule, new Map(activities.map((result) => [result.id, result]))),
     codes: codesOf(schedule),
     ...(critical.kind === "float-at-most" ? { criticalPath: criticalPath(onPath) } : {}),
-    diagnostics: sortDiagnostics([...diagnostics, ...missedExpectedFinishWarnings(graph, early)]),
+    diagnostics: sortDiagnostics([...diagnostics, ...missedExpectedFinishWarnings(graph, early), ...levelOfEffortWarnings(graph, linked.results)]),
   };
 }
 

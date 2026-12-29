@@ -17,6 +17,7 @@ const firstCodeList = '    code: z.ZodEnum<{\n        C0101: "C0101";\n        C
 
 const levelOfEffortProgress = [
   '        kind: z.ZodLiteral<"level-of-effort">;',
+  "        constraint: z.ZodOptional<z.ZodNever>;",
   "        progress: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{",
   '            status: z.ZodLiteral<"not-started">;',
   "        }, z.core.$strict>, z.ZodObject<{",
@@ -41,7 +42,7 @@ export const reportEdits = {
   M8: (r) => withDeclaration(r, "export type A = ActivityResult;"),
   M9: (r) => withDeclaration(r, "export type Tree = {\n    name: string;\n    children: Tree[];\n};"),
   M10: (r) => once(r, "wbsSeparator: z.ZodPrefault<z.ZodString>;", "wbsSeparator: z.ZodString;"),
-  M11: (r) => once(r, levelOfEffortProgress, '        kind: z.ZodLiteral<"level-of-effort">;\n'),
+  M11: (r) => once(r, levelOfEffortProgress, '        kind: z.ZodLiteral<"level-of-effort">;\n        constraint: z.ZodOptional<z.ZodNever>;\n'),
   M12: (r) => everywhere(r, 'C0101: "C0101";', 'C0101: "C0101";\n        C0999: "C0999";'),
   M13: (r) => withDeclaration(r, "export type Broken = MissingType;"),
   M14: (r) => once(r, "openEndsCritical: z.ZodDefault<z.ZodBoolean>;", "openEndsCritical: z.ZodDefault<z.ZodString>;"),

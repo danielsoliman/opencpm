@@ -167,6 +167,7 @@ const calculatedSchema: z.ZodObject<{
             C0514: "C0514";
             C0515: "C0515";
             C0516: "C0516";
+            C0517: "C0517";
             C0601: "C0601";
             C0602: "C0602";
             C0603: "C0603";
@@ -251,6 +252,13 @@ export function compareWithP6(read: {
 
 // @public
 export type Constraint = NonNullable<Activity["constraint"]>;
+
+// @public
+export type ConstraintLeftOut = {
+    id: string;
+    constraint: string;
+    date?: LocalDateTime;
+};
 
 // @public
 export type CpmIssue = `CPM-${number}`;
@@ -386,6 +394,9 @@ export const diagnosticCodes: {
     };
     readonly C0516: {
         readonly summary: "Siblings mix `sort-order` and no `sort-order`";
+    };
+    readonly C0517: {
+        readonly summary: "Constraint on a level of effort";
     };
     readonly C0601: {
         readonly summary: "Unknown predecessor";
@@ -555,6 +566,7 @@ const diagnosticSchema: z.ZodUnion<readonly [z.ZodObject<{
         C0514: "C0514";
         C0515: "C0515";
         C0516: "C0516";
+        C0517: "C0517";
         C0601: "C0601";
         C0602: "C0602";
         C0603: "C0603";
@@ -834,6 +846,7 @@ export type P6Read = {
     resourceCalendars: readonly string[];
     activities: ReadonlyMap<string, P6Activity>;
     expectedFinishesLeftOut: readonly ExpectedFinishLeftOut[];
+    constraintsLeftOut: readonly ConstraintLeftOut[];
     notRead: NotRead;
 };
 
@@ -1112,19 +1125,6 @@ const scheduleSchema: z.ZodObject<{
         name: z.ZodString;
         wbs: z.ZodDefault<z.ZodArray<z.core.$ZodBranded<z.ZodString, "WbsCode", "out">>>;
         calendar: z.ZodOptional<z.core.$ZodBranded<z.ZodString, "CalendarId", "out">>;
-        constraint: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{
-            kind: z.ZodEnum<{
-                "finish-on": "finish-on";
-                "finish-on-or-after": "finish-on-or-after";
-                "finish-on-or-before": "finish-on-or-before";
-                "start-on": "start-on";
-                "start-on-or-after": "start-on-or-after";
-                "start-on-or-before": "start-on-or-before";
-            }>;
-            at: z.core.$ZodBranded<z.ZodString, "LocalDateTime", "out">;
-        }, z.core.$strict>, z.ZodObject<{
-            kind: z.ZodLiteral<"as-late-as-possible">;
-        }, z.core.$strict>], "kind">>;
         predecessors: z.ZodDefault<z.ZodArray<z.ZodObject<{
             id: z.core.$ZodBranded<z.ZodString, "ActivityId", "out">;
             type: z.ZodEnum<{
@@ -1144,6 +1144,7 @@ const scheduleSchema: z.ZodObject<{
             line: z.ZodNumber;
         }, z.core.$strict>>;
         kind: z.ZodLiteral<"level-of-effort">;
+        constraint: z.ZodOptional<z.ZodNever>;
         progress: z.ZodDefault<z.ZodDiscriminatedUnion<[z.ZodObject<{
             status: z.ZodLiteral<"not-started">;
         }, z.core.$strict>, z.ZodObject<{

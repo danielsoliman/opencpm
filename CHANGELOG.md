@@ -4,6 +4,13 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 
 ## Unreleased
 
+### Added
+
+- `ConstraintLeftOut`
+- `diagnosticCodes.C0517`
+- `P6Read.constraintsLeftOut`
+- `Diagnostic.code` value `"C0517"`
+
 ## 0.8.1
 
 No change to the public API.

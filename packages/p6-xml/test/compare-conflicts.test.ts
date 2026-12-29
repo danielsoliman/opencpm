@@ -5,6 +5,7 @@ import { compareWithP6, type P6Comparison } from "../src/compare/compareWithP6.t
 import type { RecordedLimitation } from "../src/read.ts";
 import { ANSWERED_BY_PRIMAVERA_CLOUD, readFixture } from "./fixtures.ts";
 import {
+  constrained,
   edited,
   frozen,
   madeUp,
@@ -295,7 +296,7 @@ describe("criterion 10: when more than one result fits, the first one listed win
   });
 
   const LATER_REASONS = [
-    ["level of effort, over As Late As Possible", `L "l" level-of-effort\n    constraint as-late-as-possible\n`, [], { kind: "not-calculated", code: "C0910" }],
+    ["level of effort, over suspend and resume", `L "l" level-of-effort\n`, ["suspend-resume"], { kind: "not-calculated", code: "C0910" }],
     ["As Late As Possible, over Resource Dependent", `L "l" 1d\n    constraint as-late-as-possible\n`, ["resource-dependent"], { kind: "not-calculated", code: "C0911" }],
     ["Resource Dependent, over suspend and resume", `L "l" 1d\n`, ["suspend-resume", "resource-dependent"], { kind: "import-limitation", limitation: "resource-dependent", issue: "CPM-26" }],
     ["suspend and resume, over logic past the expected finish", `L "l" 1d\n    preds A FF\n    expected-finish 2027-01-12\n`, ["suspend-resume"], { kind: "import-limitation", limitation: "suspend-resume", issue: "CPM-27" }],
@@ -333,7 +334,7 @@ describe("an activity that is both stale and held", () => {
   test("it stays held, and what follows it matches", () => {
     const suspended = compared(edits, withRecord(p6Dates(schedule), "H", { limitations: ["suspend-resume"] }));
     assert.deepEqual(resultsOf(suspended), { A: "unexplained", C: "matches", H: "not-compared" });
-    const alsoLate = compared(edited(edits, "H", (activity) => ({ ...activity, constraint: { kind: "as-late-as-possible" } })), p6Dates(schedule));
+    const alsoLate = compared(constrained(edits, "H", { kind: "as-late-as-possible" }), p6Dates(schedule));
     assert.deepEqual(resultsOf(alsoLate), { A: "unexplained", C: "matches", H: "stale" });
   });
 });

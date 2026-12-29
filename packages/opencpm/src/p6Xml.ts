@@ -1,5 +1,5 @@
 import { parseProject, writeProject } from "@opencpm/lang";
-import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type ExpectedFinishLeftOut, type P6Read, type RecordedLimitation, type ShortenedName } from "@opencpm/p6-xml";
+import { LIMITATION_ISSUES, importP6Xml, RESOURCE_CALENDARS_ISSUE, summarizeNotRead, exportP6Xml, type ConstraintLeftOut, type ExpectedFinishLeftOut, type P6Read, type RecordedLimitation, type ShortenedName } from "@opencpm/p6-xml";
 import { reasonFor, usingFiles } from "./fileErrors.ts";
 import { nodeModules } from "./node.ts";
 import { print, type Output } from "./print.ts";
@@ -30,6 +30,9 @@ const WHY_LEFT_OUT = {
 const leftOutLine = ({ id, date, reason }: ExpectedFinishLeftOut) =>
   reason === "option-off" ? [] : [`  The Expected Finish of ${id}, ${shown(date)}, left out: ${WHY_LEFT_OUT[reason]}`];
 
+const constraintLine = ({ id, constraint, date }: ConstraintLeftOut) =>
+  `  The constraint on ${id}, ${constraint}${date === undefined ? "" : ` ${shown(date)}`}, left out: it's a level of effort`;
+
 function importReport(read: P6Read, files: number, folder: string): string[] {
   const { groups, unnamed } = summarizeNotRead(read.notRead);
   const notBroughtIn = [
@@ -45,6 +48,7 @@ function importReport(read: P6Read, files: number, folder: string): string[] {
     }),
     ...(resourceCalendars === 0 ? [] : [`  ${counted(resourceCalendars, "Resource calendar", "Resource calendars")} not brought in (${RESOURCE_CALENDARS_ISSUE})`]),
     ...read.expectedFinishesLeftOut.flatMap(leftOutLine),
+    ...read.constraintsLeftOut.map(constraintLine),
     ...read.shortenedNames.map(shortenedLine),
   ];
   return [

@@ -180,14 +180,14 @@ The header is `<id> "<name>" <type>`. Activity IDs use letters, digits, `.`, `_`
 |---|---|---|
 | Activity | `A2000 "Name" 5d` | P6's Task Dependent. The duration is work time. |
 | Milestone | `M1000 "Name" milestone start` or `milestone finish` | Start or finish is required. No duration. |
-| Level of effort | `L0100 "Name" level-of-effort` | No duration. |
+| Level of effort | `L0100 "Name" level-of-effort` | No duration and no constraint. |
 
 A zero duration is not a milestone: write `milestone start` or `milestone finish`.
 
 Property lines, each at most once per activity, in this order:
 
 - `preds A1050 FS, A1040 SS+2d, A1030 FF-4h`: the predecessors. The type (`FS`, `SS`, `FF`, `SF`) is always written; a lag follows it with its sign and no spaces.
-- `constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, and `as-late-as-possible` with no date.
+- `constraint <kind> <date>`. Kinds: `start-on`, `start-on-or-before`, `start-on-or-after`, `finish-on`, `finish-on-or-before`, `finish-on-or-after`, and `as-late-as-possible` with no date. A level of effort can't have one (C0517): its dates come from its relationships.
 - `calendar <id>` when the activity doesn't use the project's calendar.
 - `progress`, once the activity has started: its actual dates, and its remaining duration or expected finish. See Progress, below.
 - `expected-finish <date>`, on an activity that hasn't started or a milestone that isn't complete. See Expected finish, below.

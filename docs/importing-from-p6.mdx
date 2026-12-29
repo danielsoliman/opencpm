@@ -27,6 +27,8 @@ Primavera Cloud allows longer names than P6 Professional. The import cuts a proj
 
 An Expected Finish comes in as `expected-finish`, on activities and milestones. OpenCPM works the remaining duration out from the date, as P6 does at F9. If "Use expected finish dates" was off in P6, the remaining durations come in instead, and a red warning at the top lists the dates that were left out. A date that P6 doesn't use, such as one on a completed activity, a level of effort or an As Late As Possible activity, is left out and listed under "Changed on the way in". OpenCPM's dates haven't been checked against P6 for an activity that has both an Expected Finish and resources.
 
+A level of effort can't have a constraint in OpenCPM, because its dates come from its relationships. If one has a constraint in P6, the import leaves the constraint out and lists it, with any date it had, under "Changed on the way in".
+
 ## 3. Check it
 
 ```bash

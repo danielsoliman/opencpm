@@ -14,6 +14,11 @@ What changed in the public API of `opencpm`, newest first. A test checks every l
 - `P6Read.constraintsLeftOut`
 - `Diagnostic.code` value `"C0517"`
 
+### Notes
+
+- A constraint on a level of effort is now an error, because its dates come from its relationships. `parseProject` and `opencpm check` give C0517, and `readSchedule` gives C0801. A schedule that has one doesn't load until the constraint is removed.
+- `importP6Xml` and `opencpm import p6-xml` leave out a constraint on a level of effort and list it, in `constraintsLeftOut` and under "Changed on the way in". A secondary or mandatory constraint on a level of effort no longer stops the import.
+
 ## 0.8.1
 
 No change to the public API.

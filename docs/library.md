@@ -129,7 +129,7 @@ Each file is `{ path, source }`. Write each `source` to its `path` under the pro
 
 ## 6. Import and export P6 XML
 
-`importP6Xml` reads one P6 project from P6 XML text. Pass it `readFileSync("schedule.xml", "utf8")` from `node:fs`. Anything OpenCPM doesn't model yet is counted in `notRead`, never dropped silently, and `summarizeNotRead` groups those counts for a report. A project, WBS or activity name longer than P6 Professional holds is cut to its limit, and `shortenedNames` lists it in full. An Expected Finish that didn't come in is in `expectedFinishesLeftOut`, with its `reason`: `option-off` when P6 wasn't using Expected Finish dates, `complete`, `level-of-effort`, or `as-late-as-possible`. `exportP6Xml` writes P6 XML for P6 to import and calculate.
+`importP6Xml` reads one P6 project from P6 XML text. Pass it `readFileSync("schedule.xml", "utf8")` from `node:fs`. Anything OpenCPM doesn't model yet is counted in `notRead`, never dropped silently, and `summarizeNotRead` groups those counts for a report. A project, WBS or activity name longer than P6 Professional holds is cut to its limit, and `shortenedNames` lists it in full. An Expected Finish that didn't come in is in `expectedFinishesLeftOut`, with its `reason`: `option-off` when P6 wasn't using Expected Finish dates, `complete`, `level-of-effort`, or `as-late-as-possible`. A level of effort can't have a constraint, so any it had in P6 is in `constraintsLeftOut`, with P6's name for it and any date it had. `exportP6Xml` writes P6 XML for P6 to import and calculate.
 
 ```ts
 import { exportP6Xml, importP6Xml, parseProject, readProjectFolder, summarizeNotRead } from "opencpm";
@@ -150,7 +150,7 @@ for (const { group, fields } of groups) console.log(`Not brought in: ${group.wha
 for (const { path, fields } of unnamed) console.log(`Not brought in: ${path}, ${fields} fields`);
 ```
 
-When `importP6Xml` can't import a file, it returns no `read`, and the diagnostics say why. A problem with its own code gets that code, such as C0902 for a mandatory constraint. Anything else is C0802: a file that's cut off, or one that holds something OpenCPM can't bring in yet, such as a WBS Summary activity. Show the user the message: it names the activity, calendar or code as P6 does, and what's wrong with it. `where.path` is the place in the P6 file, such as `Project.Activity[3].PlannedDuration`, or empty when the problem is the whole file. An error thrown on a file's text is a bug in OpenCPM. Passing something that isn't text throws too. Turn the imported schedule into text with `writeProject`.
+When `importP6Xml` can't import a file, it returns no `read`, and the diagnostics say why. A problem with its own code gets that code, such as C0902 for a mandatory constraint on anything but a level of effort. Anything else is C0802: a file that's cut off, or one that holds something OpenCPM can't bring in yet, such as a WBS Summary activity. Show the user the message: it names the activity, calendar or code as P6 does, and what's wrong with it. `where.path` is the place in the P6 file, such as `Project.Activity[3].PlannedDuration`, or empty when the problem is the whole file. An error thrown on a file's text is a bug in OpenCPM. Passing something that isn't text throws too. Turn the imported schedule into text with `writeProject`.
 
 ### Compare the dates with P6's
 
